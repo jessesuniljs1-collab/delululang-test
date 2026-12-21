@@ -28,17 +28,17 @@ files, so it still opens when the tree does not build.
 | … plus crates that are their OWN workspace (not members) | 1 — `delulu-fuzz-targets` |
 | … shipped language crates | 9 |
 | … repository tooling (`publish = false`) | 4 |
-| Rust files | 352 |
-| Rust lines | 213855 |
-| Rust files outside `src/` (test/bench targets) | 180 |
+| Rust files | 353 |
+| Rust lines | 213961 |
+| Rust files outside `src/` (test/bench targets) | 181 |
 | Markdown documents | 333 |
-| Markdown lines | 119310 |
+| Markdown lines | 119400 |
 | DeluluLang programs | 327 |
 | Registered diagnostic codes | 157 |
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1808 / 21826 |
+| Nodes / edges in this map | 1809 / 21838 |
 | … edges that are **inferred**, not read (each says so) | 400 |
 | Open discrepancies | 49 |
 

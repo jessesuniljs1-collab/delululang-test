@@ -13915,3 +13915,66 @@ map would have failed freshness on every clean checkout. The plugin's data is no
   file(s) that git ignores"*. It is green with the exclusion.
 - `accounting.rs` pins the rule: `.remember/now.md` is excluded, and the reason names the plugin.
 - `git check-ignore -v .remember/now.md` answers `.gitignore:5:/.remember/`.
+
+## 2026-12-21 — the laptop (Opus 5.5): ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories
+
+**What turned it red.** The nightly `supply-chain` job has failed since 2026-12-18 (`50262739870`, `50467446488`,
+`50604620211`) on RUSTSEC-2026-0620 alone, and `master`'s push run
+[`50774796425`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/50774796425) at `e9ae3f5a` — the
+pre-patch baseline — passed 13 jobs, skipped `heavy-gates` and `miri-slow` as every push does, and failed
+`supply-chain` alone. `cargo deny check advisories` on the laptop, with that day's database, named 22 advisories (exit 1):
+- RUSTSEC-2026-0620 against `curve25519-dalek` 4.1.3 — on the AVX-512 backend, a scalar multiplication with an
+  attacker-chosen point can be computed wrongly; every version through 5.0.0 is in range, fixed in 5.1.0. It reaches
+  the tree only through `ed25519-dalek` 2.2.0 (in `delulu-runtime`), which requires `curve25519-dalek` `^4`, so no
+  `cargo update` could clear it;
+- RUSTSEC-2026-0649, -0650 and -0659 against `serde_json` 1.0.150 (fixed in 1.0.156/1.0.157);
+- 18 against `wasmtime` 48.0.9: RUSTSEC-2026-0633 to -0643, -0646 to -0648 and -0691 to -0693 (fixed in 48.0.11 and
+  48.0.12).
+
+**The change.**
+- `crates/delulu-runtime/Cargo.toml`: `ed25519-dalek = "3"` (was `"2"`). `ed25519-dalek` 3.0.0 brings
+  `curve25519-dalek` 5.1.0, `ed25519` 3.0.0, `signature` 3.0.0, `fiat-crypto` 0.3.0 and `sha2` 0.11.3 (beside the 0.10.9
+  wasmtime and `crates/delulu` use; `multiple-versions = "allow"`), and drops `const-oid` 0.9.6, `der` 0.7.10, `pkcs8`
+  0.10.2, `rand_core` 0.6.4, `signature` 2.2.0 and `spki` 0.7.3. **No source change:** `SigningKey::from_bytes`,
+  `VerifyingKey::from_bytes`, `Signature::from_bytes`, `Signer::sign` and `verify_strict` — the nine lines of
+  `crates/delulu-runtime/src/plugin.rs` that use the crate — compile unchanged. A comment in `crates/delulu/Cargo.toml`
+  that said `sha2` came through `ed25519-dalek` at the same version now names wasmtime and Cranelift.
+- `cargo update -p serde_json --precise 1.0.157`; `cargo update -p wasmtime@48.0.9 --precise 48.0.12`, which moved
+  `wasmtime` and its 11 `wasmtime-*` siblings and the two Pulley packages to 48.0.12, the 13 Cranelift packages to
+  0.135.12, and nothing else;
+  `cargo update -p pin-project-lite --precise 0.2.19`, because 0.2.17 was yanked and `yanked = "deny"` refused it once
+  the advisories cleared. 348 packages before, 343 after. `cargo metadata --locked` accepts it and a `--locked`
+  update leaves it as it is. `delulu-wasm`'s Wasmtime Cargo features are unchanged; `harden_wasm_features` still turns
+  the threads, GC and component-model proposals off at run time.
+
+**The gate written first: `crates/delulu-runtime/tests/ed25519_kat.rs`.** Ed25519 is deterministic, so a signature the
+project wrote under version 2 must be byte-identical under version 3, and every one it wrote must still verify. The
+test checks RFC 8032 §7.1's TEST 1–3 vectors through the project's own `sign_detached`, `verify_detached` and
+`public_key_hex`: the detached `pubkey ‖ signature` equal to the RFC's, the signer identity equal, each RFC signature
+verifying, and a flipped bit in signature or message refused. **On `ed25519-dalek` 2.2.0 before the change: 4 passed**
+— so the vectors are right and so is today's code. **Falsified:** one hex digit of TEST 2's expected signature changed
+turns it red (2 of 4 failing: *"RFC 8032 TEST 2 (one byte): the detached signature differs from the RFC's"*); restored
+byte for byte. **On 3.0.0 after the change: 4 passed.**
+
+**The build before it — what was and was not reviewed.**
+- -0620: release builds were not on the AVX-512 backend. `curve25519-dalek` 4.1.3's `build.rs` emits `cfg(nightly)`
+  only for a nightly `rustc`, and only under it does 4.1.3 select AVX-512 at run time; `rust-toolchain.toml` pins
+  stable 1.96.1 for every build, release builds included. CI uses nightly in two places. The Miri jobs: `miri` and
+  `miri-slow` test `delulu-diag`, `-atlas`, `-broker`, `-syntax` and `-check`, none of which depends on
+  `delulu-runtime`; `miri-ffi` tests `delulu-runtime`'s `foreign::tests`, under Miri's interpreter rather than native
+  code. And `fuzz`, whose targets link `delulu-runtime` natively — so a fuzz build on a runner with AVX-512 IFMA could
+  have taken that backend: a test build, never shipped.
+- -0649 (`RawValue` from a map) and the `unbounded_depth` path: no `RawValue`, `unbounded_depth` or
+  `disable_recursion_limit` in the workspace (`git grep`). -0650 and -0659 and the 18 Wasmtime advisories were **not
+  reviewed one by one this time**; the patch removes them, and no exposure is claimed either way.
+
+**What ran, on the laptop (Windows), on the updated lockfile.** `cargo deny check`: advisories ok, bans ok, licenses ok,
+sources ok (exit 0). `scripts/clippy.sh -j 4`: `fmt` clean (after `cargo fmt` reordered the new test's import), clippy
+0 warnings, stamped. `cargo test -p delulu-runtime --no-fail-fast`: 13 targets, 376 passed, 0 failed, 1 ignored.
+`cargo test -p delulu-wasm -p delulu-registry --no-fail-fast`: 35 targets, 272 passed, 0 failed, 1 ignored.
+`cargo test -p delulu` on `core_invariance` 1, `egress_cli` 15, `json_contract` 16, `locale_plugin_cli` 3,
+`package_run` 6, `plugin_cli` 13, `plugin_load_cli` 31, `provenance` 17, `signing_cli` 7 and `wasm_cli` 24: all passed.
+The whole workspace and the other operating systems are CI's: the branch's `everything` run is recorded below when read.
+
+**`launch/2.0.0` stays on hold** (the owner's word) and still locks the old versions; at its next authorized sync,
+verify its resolved `Cargo.lock` and rerun `supply-chain` against that day's advisories.

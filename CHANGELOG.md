@@ -11,6 +11,21 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
+## Unreleased — ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories, 2026-12-21
+
+- **Security: `curve25519-dalek` 4.1.3 → 5.1.0, through `ed25519-dalek` 2.2.0 → 3.0.0** (RUSTSEC-2026-0620: on the
+  AVX-512 backend, a scalar multiplication with an attacker-chosen point can be computed wrongly; every 4.x is in range
+  and `ed25519-dalek` 2 cannot take 5.x). Release builds were not on that backend: `curve25519-dalek` 4.1.3 selects it
+  only when compiled with a nightly compiler, and DeluluLang is built with the pinned stable 1.96.1. No source change:
+  the signing API the project uses is the same in version 3. **Every signature stays byte-identical:** a new test,
+  `crates/delulu-runtime/tests/ed25519_kat.rs`, checks the RFC 8032 Ed25519 vectors through the project's own
+  `sign_detached`, `verify_detached` and `public_key_hex`, on version 2 before the upgrade and on version 3 after.
+- **Security: `serde_json` 1.0.150 → 1.0.157** (RUSTSEC-2026-0649, -0650, -0659) and **`wasmtime` 48.0.9 → 48.0.12**,
+  with Cranelift 0.135.9 → 0.135.12 and Pulley 48.0.9 → 48.0.12 (RUSTSEC-2026-0633 to -0643, -0646 to -0648 and
+  -0691 to -0693): patch releases, `delulu-wasm`'s Wasmtime feature selection unchanged. **`pin-project-lite` 0.2.17 →
+  0.2.19**: 0.2.17 was yanked.
+- `cargo deny check` (advisories, bans, licenses, sources) is clean on the updated lockfile.
+
 ## Unreleased — unsupported trademark statements removed; `NOTICE` is attribution only, 2026-11-27
 
 - **Licensing (D-V2-239, the owner's word).** "DeluluLang" is not a registered trademark, and no application has been

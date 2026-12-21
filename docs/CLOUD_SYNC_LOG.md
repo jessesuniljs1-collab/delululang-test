@@ -10387,3 +10387,15 @@ Survey and doctor: in the commit below.
   `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`. Deleted, renamed: nothing tracked.
 - **Open / next:** unchanged from checkpoint 33 (step 1 of D-V2-238's amended order; `launch/2.0.0` stays on hold).
   The Linux caches were not rebuilt; the first WSL or KVM run rebuilds them.
+
+### 2026-12-21 — the laptop: checkpoint 36 — ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories
+- Session: `https://claude.ai/code/session_01Deh6W8ZwzxY8wThp1LuEvT`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `high`). No sub-agent.
+- **What:** the `V2_LOG.md` entry of this date, at the owner's word (*"Patch it"*). `supply-chain` was red on
+  RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3, only reachable through `ed25519-dalek` 2) and, by today's database, on
+  three `serde_json` and 18 `wasmtime` advisories and a yanked `pin-project-lite`. A new known-answer test pins Ed25519
+  signing to RFC 8032 across the upgrade: green on 2.2 before, falsified, green on 3.0 after.
+- Files: added `crates/delulu-runtime/tests/ed25519_kat.rs`. Modified `Cargo.lock`, `crates/delulu-runtime/Cargo.toml`,
+  `crates/delulu/Cargo.toml` (a comment), `CHANGELOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` and
+  `docs/survey/*`. Deleted, renamed: nothing.
+- **Open / next:** read the branch's `everything` run to its end; on green, fast-forward `master` and read its push run;
+  record both. `launch/2.0.0` (on hold) still locks the old versions.

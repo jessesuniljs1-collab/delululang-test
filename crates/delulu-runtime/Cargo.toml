@@ -61,10 +61,12 @@ libm = "0.2.16"
 serde = { workspace = true }
 ciborium = { workspace = true }
 # Stage 6 (Live) phase 6h: ed25519 plugin signatures (spec §2.2/§3.1 step 6). House rule 5 pre-approves
-# ed25519-dalek v2 — cryptography is NEVER hand-rolled. Verification (load step 6) and signing (the
+# ed25519-dalek — cryptography is NEVER hand-rolled. Verification (load step 6) and signing (the
 # `plugin build --sign` helper) share ONE message-construction path here, so verify never drifts from
 # sign. Default features only (no rng: keys are supplied as raw 32-byte seeds, never generated here).
-ed25519-dalek = "2"
+# v3 since 2026-12-21: v2 requires curve25519-dalek ^4, and every 4.x is in RUSTSEC-2026-0620's range
+# (fixed in 5.1.0). tests/ed25519_kat.rs pins the RFC 8032 vectors byte-exact across the upgrade.
+ed25519-dalek = "3"
 # Stage 10 phase 10i (Track G, ruling D14) — vetted RustCrypto lattice implementations, adopted
 # rather than written. Both carry their own "never been independently audited" warning, which is
 # why post-quantum signing ships behind `--unstable` (DL1910) rather than as a stable path.
