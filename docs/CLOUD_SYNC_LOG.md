@@ -10399,3 +10399,13 @@ Survey and doctor: in the commit below.
   `docs/survey/*`. Deleted, renamed: nothing.
 - **Open / next:** read the branch's `everything` run to its end; on green, fast-forward `master` and read its push run;
   record both. `launch/2.0.0` (on hold) still locks the old versions.
+
+### 2026-12-21 — the laptop: checkpoint 37 — checkpoint 36 landed on `master`, both runs read
+- Session: `https://claude.ai/code/session_01Deh6W8ZwzxY8wThp1LuEvT`. Model: Claude Opus 5.5. No sub-agent.
+- **What:** branch `laptop/rustsec-2026-12-21` `everything` run `50780289136`: success, 19/19 jobs (heavy-gates and
+  every Miri job included). `master` fast-forwarded `e9ae3f5a..e3ff5a80` and pushed; push run `50796087087`: success,
+  15 jobs green, heavy-gates and miri-slow skipped as on every push. Recorded in the `V2_LOG.md` entry's *Landed* paragraph.
+- Files: modified `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added, deleted, renamed: nothing.
+- **Open / next:** read the next daily scheduled run on `master` (it should pass `supply-chain`). `launch/2.0.0` (on
+  hold by the owner's word) still locks the old versions: at its next authorized sync, verify its `Cargo.lock` and
+  rerun `supply-chain`. The branch `laptop/rustsec-2026-12-21` is merged and can stay as history.

@@ -13978,3 +13978,10 @@ The whole workspace and the other operating systems are CI's: the branch's `ever
 
 **`launch/2.0.0` stays on hold** (the owner's word) and still locks the old versions; at its next authorized sync,
 verify its resolved `Cargo.lock` and rerun `supply-chain` against that day's advisories.
+
+**Landed, 2026-12-21.** The branch `laptop/rustsec-2026-12-21` at `e3ff5a80`: `ci.yml -f jobs=everything` run
+`50780289136` — **success, 19 of 19 jobs** (`lints`, `test` on ubuntu-24.04, windows-latest and macos-latest, `arm64`,
+`supply-chain`, `formal`, `editor`, `fuzz`, `microvm`, `microvm-reproducible`, `miri-ffi`, `miri` on delulu-atlas and
+delulu-diag, `miri-slow` on delulu-check, delulu-broker and delulu-syntax, `heavy-gates`). `master` fast-forwarded
+`e9ae3f5a..e3ff5a80`; its push run `50796087087` — **success**, 15 jobs green, `heavy-gates` and `miri-slow` skipped as
+on every push. The daily scheduled run is no longer expected red on `supply-chain` from these advisories.
