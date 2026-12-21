@@ -1,0 +1,55 @@
+# Two principals as two real OS accounts, by hand (Claude Fable 5.2's audit, track T5; D-V2-242).
+#
+# One account holds the anchor key; the other runs the broker in strict mode, adopts the certificate the first one issued,
+# delegates narrower leases and runs programs under them. `measurements/fable-audit/t5.py` states what each step should do
+# BEFORE it runs, and this job fails when a step does not. The accounts are disposable, on a disposable runner; nothing
+# here touches a real credential. It gates nothing and publishes nothing.
+#
+# The build is the Python-free one: another OS account cannot start the default build, which needs the build machine's
+# libpython on the loader's path.
+name: two-accounts
+
+on:
+  workflow_dispatch:
+    inputs:
+      holder_key:
+        description: "Start the broker with --holder-key (D-V2-237). Without it, steps s17 and s19c are known to fail"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  two-principals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Build the Python-free variant (net only), commit stamped
+        shell: bash
+        run: |
+          export DELULU_BUILD_COMMIT="$(git rev-parse HEAD)"
+          cargo build -p delulu --locked --no-default-features --features net
+      - name: Two principals, two OS accounts
+        shell: bash
+        env:
+          HOLDER_KEY: ${{ inputs.holder_key }}
+        run: |
+          sudo useradd -m fable-a
+          sudo useradd -m fable-b
+          sudo install -m 0755 target/debug/delulu /usr/local/bin/delulu-fable
+          sudo -n -u fable-a /usr/local/bin/delulu-fable --version
+          sudo mkdir -p /srv/fable-t5
+          sudo chown "$(id -un)" /srv/fable-t5
+          if [ "$HOLDER_KEY" = "true" ]; then export FABLE_T5_HOLDER_KEY=1; fi
+          FABLE_EXE=/usr/local/bin/delulu-fable FABLE_T5_USER_A=fable-a FABLE_T5_USER_B=fable-b FABLE_T5_BASE=/srv/fable-t5 \
+            python -B measurements/fable-audit/t5.py | tee t5.txt
+          # Every step did what was written down for it.
+          ! grep -q '^DIFF' t5.txt
+          grep -q '^ok  *s22 ' t5.txt

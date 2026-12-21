@@ -10,7 +10,7 @@ graded by how bad they look — an `error` is a statement that contradicts the t
 | Severity | Class | Count |
 |---|---|---:|
 | warning | `prose-cites-missing-path` | 7 |
-| warning | `stale-count` | 4 |
+| warning | `stale-count` | 5 |
 | note | `c-token-not-a-campaign-finding` | 1 |
 | note | `cites-archived-path` | 31 |
 | note | `code-cited-but-not-allocated` | 1 |
@@ -30,10 +30,11 @@ graded by how bad they look — an `error` is a statement that contradicts the t
 - `docs/design/DeluluLang_V2_Execution_Master_Prompt.md:142` — prose names `docs/design/OLD_PLAN.md`, which is nowhere in the tree
 - `docs/design/DeluluLang_V2_Execution_Master_Prompt.md:145` — prose names `docs/archive/v1/design/OLD_PLAN.md`, which is nowhere in the tree
 
-## warning — `stale-count` (4)
+## warning — `stale-count` (5)
 
 **What to do:** update the number, or say plainly that it is a snapshot of a past moment
 
+- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:445` — says 157 registered diagnostic codes; the tree has 158
 - `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:536` — says 1268 Rust files; the tree has 359
 - `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:536` — says 28 Rust files; the tree has 359
 - `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:536` — says 349 Rust files; the tree has 359

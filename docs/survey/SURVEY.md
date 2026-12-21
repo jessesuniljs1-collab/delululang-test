@@ -31,16 +31,16 @@ files, so it still opens when the tree does not build.
 | Rust files | 359 |
 | Rust lines | 215439 |
 | Rust files outside `src/` (test/bench targets) | 186 |
-| Markdown documents | 334 |
-| Markdown lines | 119940 |
-| DeluluLang programs | 343 |
+| Markdown documents | 335 |
+| Markdown lines | 119971 |
+| DeluluLang programs | 344 |
 | Registered diagnostic codes | 158 |
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1843 / 21996 |
+| Nodes / edges in this map | 1849 / 22002 |
 | … edges that are **inferred**, not read (each says so) | 406 |
-| Open discrepancies | 49 |
+| Open discrepancies | 50 |
 
 Lines are counted as text lines. Test *counts* are not here: the number of passing tests
 is produced by `cargo test`, not by reading files, and the Survey does not restate numbers

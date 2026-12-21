@@ -713,7 +713,7 @@ what is not DeluluLang's.
 
 Every `measurements/*/RECORD.md` (and `study-*/REPORT.md`) is the **reproducible evidence** behind one
 published claim: `agent-loop` (why to batch `check`), `compute`, `dead-man`, `federation-demo`,
-`everyday`, `first-run`, `fleet-update`, `lts-cycle`, `order-report`, `robotics-demo`, `satellite-demo`, `scale`,
+`everyday`, `fable-audit`, `first-run`, `fleet-update`, `lts-cycle`, `order-report`, `robotics-demo`, `satellite-demo`, `scale`,
 `pqc/KAT_RECORD.md`, and studies `a`, `b`, `c` (`study-c` also carries `HOT_PATH_TABLE.md`, and
 `measurements/study-c/runs/` keeps each earlier Study-C run whole — `runs/2026-07-20/`, the v1.0 baseline
 pinned at the v1.0.0 release commit `198bf44`, and `runs/2026-10-19-vm/`, the first re-measure on a cloud VM, each with
