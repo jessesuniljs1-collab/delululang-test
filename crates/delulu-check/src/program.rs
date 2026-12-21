@@ -23,6 +23,8 @@ use crate::ty::{Effect, ResourceKind, Type, TypeDefId};
 pub struct Program {
     pub diagnostics: Vec<Diagnostic>,
     pub facts: HashMap<String, FnFacts>,
+    /// `CheckResult::given`, keyed as `facts` is.
+    pub given: HashMap<String, std::collections::BTreeSet<Effect>>,
     pub fn_types: HashMap<String, Type>,
     /// Per module: which module owns each fn name visible in it (for cross-module reachability).
     pub call_owner: HashMap<String, HashMap<String, String>>,
@@ -93,6 +95,12 @@ pub fn check_program(pkg: &Package) -> Program {
         for item in &unit.module.items {
             match item {
                 Item::Fn(f) => {
+                    // The rules a single file's names answer to (`resolve`): a package's were never asked, so `check` passed
+                    // a `fn len` that `run` then refused.
+                    if let Some(d) = crate::resolve::refused_value_name("function", &f.name) {
+                        diagnostics.push(d);
+                        continue;
+                    }
                     if !names.insert(f.name.name.clone()) {
                         diagnostics.push(dup(&unit.name, "value", &f.name.name, f.span));
                         continue;
@@ -111,11 +119,15 @@ pub fn check_program(pkg: &Package) -> Program {
                     });
                 }
                 Item::Const(c) => {
+                    if let Some(d) = crate::resolve::refused_value_name("constant", &c.name) {
+                        diagnostics.push(d);
+                        continue;
+                    }
                     if !names.insert(c.name.name.clone()) {
                         diagnostics.push(dup(&unit.name, "value", &c.name.name, c.span));
                         continue;
                     }
-                    consts.push(ConstSig { name: c.name.name.clone(), ty: c.ty.clone() });
+                    consts.push(ConstSig::of(c));
                 }
                 Item::Effect(e) => match crate::resolve::shadows_a_core_effect(&e.name) {
                     // C23, the authority-bearing case: `effect Write` is inert because rows
@@ -134,8 +146,30 @@ pub fn check_program(pkg: &Package) -> Program {
     // ----- 3. per-module scope (own + imported pub) and check --------------------------------
     let mut facts: HashMap<String, FnFacts> = HashMap::new();
     let mut fn_types: HashMap<String, Type> = HashMap::new();
+    let mut given: HashMap<String, std::collections::BTreeSet<Effect>> = HashMap::new();
     let mut call_owner: HashMap<String, HashMap<String, String>> = HashMap::new();
     let mut node_types: HashMap<String, HashMap<delulu_syntax::ast::NodeId, Type>> = HashMap::new();
+
+    // The types a module can name: its own, and its imports' `pub` ones.
+    let sees = |t: &str| -> HashMap<String, TypeDefId> {
+        let mut view: HashMap<String, TypeDefId> = owned_types[t].iter().map(|(n, id, _)| (n.clone(), *id)).collect();
+        for i in pkg.modules.iter().filter(|u| u.name == t).flat_map(|u| &u.module.imports) {
+            for (n, id, is_pub) in owned_types.get(&i.path.dotted()).into_iter().flatten() {
+                if *is_pub {
+                    view.entry(n.clone()).or_insert(*id);
+                }
+            }
+        }
+        view
+    };
+    let views: HashMap<String, HashMap<String, TypeDefId>> =
+        pkg.modules.iter().map(|u| (u.name.clone(), sees(&u.name))).collect();
+    let mut names = HashMap::new();
+    for u in &pkg.modules {
+        let own = |name: &str| owned_types[&u.name].iter().find(|(n, _, _)| n == name).map(|(_, id, _)| *id);
+        crate::resolve::field_names_of(&u.module, own, &views[&u.name], &mut names);
+    }
+    let field_names = std::rc::Rc::new(names);
 
     for unit in &pkg.modules {
         let m = &unit.name;
@@ -193,6 +227,29 @@ pub fn check_program(pkg: &Package) -> Program {
             }
         }
 
+        // IMPORT-NAMES-1: every module anything here comes from, straight or through a type it names, means by a type's
+        // name what this one does.
+        for imp in &unit.module.imports {
+            let mut queue = vec![imp.path.dotted()];
+            let mut seen: HashSet<String> = HashSet::from([m.clone()]);
+            while let Some(t) = queue.pop() {
+                let Some(other) = pkg.modules.iter().find(|u| u.name == t) else { continue };
+                if !seen.insert(t.clone()) {
+                    continue;
+                }
+                let view = &views[&t];
+                let given = crate::resolve::names_given(&other.module);
+                if let Some(name) = crate::resolve::clashing_name((&type_ix, &unit.module), (view, &other.module), &given) {
+                    diagnostics.push(crate::resolve::clash(m, &t, &name, imp.span));
+                    break;
+                }
+                let named: HashSet<TypeDefId> = given.iter().filter_map(|n| view.get(n).copied()).collect();
+                queue.extend(
+                    owned_types.iter().filter(|(_, ts)| ts.iter().any(|(_, id, _)| named.contains(id))).map(|(o, _)| o.clone()),
+                );
+            }
+        }
+
         // Foreign blocks (Stage 4): register each module's own `foreign` lib types.
         let mut foreigns: HashMap<String, ForeignDef> = HashMap::new();
         for item in &unit.module.items {
@@ -216,18 +273,14 @@ pub fn check_program(pkg: &Package) -> Program {
             }
         }
 
-        let table = DeclTable {
-            types: gtypes.clone(),
-            type_ix,
-            user_effects,
-            fns,
-            consts,
-            foreigns,
-            // Cross-MODULE actor visibility is post-v0.7 (actors are declared and used within
-            // one module in v0.7 — same staging as Stage-6 single-module plugins).
-            actors: HashMap::new(),
-            fn_order,
-        };
+        // Cross-MODULE actor visibility is post-v0.7: an actor is declared and used within one module.
+        let actors = crate::resolve::actors_of(&unit.module, &type_ix, &foreigns, &mut diagnostics);
+        for member in crate::resolve::actor_members(&actors) {
+            owner.insert(member, m.clone());
+        }
+        let field_names = field_names.clone();
+        let table =
+            DeclTable { types: gtypes.clone(), type_ix, user_effects, fns, consts, foreigns, actors, field_names, fn_order };
         let result = check_module(&unit.module, &table);
         diagnostics.extend(result.diags.iter().cloned());
         for (name, f) in result.facts {
@@ -236,13 +289,16 @@ pub fn check_program(pkg: &Package) -> Program {
         for (name, t) in result.fn_types {
             fn_types.insert(format!("{m}::{name}"), t);
         }
+        for (name, g) in result.given {
+            given.insert(format!("{m}::{name}"), g);
+        }
         node_types.insert(m.clone(), result.node_types);
         call_owner.insert(m.clone(), owner);
     }
 
     let entry_module = pkg.entry_module().map(|u| u.name.clone());
     let type_names = crate::ty::TypeNameList(gtypes.iter().map(|d| d.name.clone()).collect());
-    Program { diagnostics, facts, fn_types, call_owner, entry_module, type_names, node_types }
+    Program { diagnostics, facts, given, fn_types, call_owner, entry_module, type_names, node_types }
 }
 
 /// The whole-program authority report (§10.5), computed across the module graph from `main`.
@@ -258,6 +314,9 @@ pub fn program_authority(program: &Program, program_name: &str, scopes: &ScopeIn
             cap_kinds.extend(f.cap_kinds.iter().cloned());
             secrets.extend(f.secret_names.iter().cloned());
         }
+    }
+    if program.entry_module.is_none() {
+        effects.extend(program.given.values().flatten().cloned());
     }
 
     let mut capabilities = Vec::new();
@@ -282,7 +341,7 @@ pub fn program_authority(program: &Program, program_name: &str, scopes: &ScopeIn
         "effects": effect_names,
         "capabilities": capabilities,
         "secrets": secrets.into_iter().collect::<Vec<_>>(),
-        "foreign_calls": [],
+        "foreign_calls": scopes.foreign_calls.clone(),
         "contained_plugins": [],
         "pure_functions": pure_functions,
     })
@@ -298,6 +357,9 @@ pub fn program_effects(program: &Program) -> Vec<String> {
                 effects.insert(e.name().to_string());
             }
         }
+    }
+    if program.entry_module.is_none() {
+        effects.extend(program.given.values().flatten().map(|e| e.name().to_string()));
     }
     effects.into_iter().collect()
 }

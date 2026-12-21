@@ -2551,12 +2551,13 @@ fn cmd_test(rest: &[String]) -> i32 {
                 })
             })
             .collect();
-        let texts: Vec<&str> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).collect();
+        let modules: Vec<delulu_syntax::ast::Module> = ws.modules.iter().map(|m| m.unit.module.clone()).collect();
+        let texts: Vec<_> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).zip(&modules).collect();
         let flat_src = delulu_check::flatten_sources(&entry, &texts);
         let module_count = ws.modules.len();
         let mut map = ws.source_map;
         let fid = map.add_file(format!("{label} (flattened for testing)"), flat_src.clone());
-        let flat = check_source(fid, &flat_src);
+        let flat = delulu_check::check_flattened(fid, &flat_src, &modules.iter().collect::<Vec<_>>());
         if errors(&flat.diagnostics) > 0 {
             // The workspace accepted the program; flattening collided (the D61 limit `run` states).
             let mut diags_json = Vec::new();
@@ -3880,7 +3881,7 @@ fn source_authority_report(
     stamp_custody(&mut report, opts);
     stamp_foreign_isolation(&mut report, opts);
     stamp_isolation(&mut report, opts);
-    stamp_plugins(&mut report, &checked.module, file, map);
+    stamp_plugins(&mut report, &[&checked.module], map, |_| std::path::PathBuf::from(file));
     stamp_native_emission(&mut report, &checked.module);
     stamp_grants(&mut report, &[&checked.module]);
     stamp_secret_destinations(&mut report, &[&checked.module], map);
@@ -4629,16 +4630,28 @@ fn stamp_native_emission(report: &mut Json, module: &delulu_syntax::ast::Module)
     }
 }
 
-fn stamp_plugins(report: &mut Json, module: &delulu_syntax::ast::Module, src_path: &str, map: &SourceMap) {
+/// The plugins the modules load, each from the folder of the file that names it (`path_of` a source's name).
+fn stamp_plugins(
+    report: &mut Json,
+    modules: &[&delulu_syntax::ast::Module],
+    map: &SourceMap,
+    path_of: impl Fn(&str) -> std::path::PathBuf,
+) {
     let mut entries: Vec<Json> = Vec::new();
     let mut loads = Vec::new();
-    for item in &module.items {
-        if let Item::Fn(f) = item {
-            collect_plugin_loads(&f.body, &mut loads);
+    for item in modules.iter().flat_map(|m| &m.items) {
+        match item {
+            Item::Fn(f) => collect_plugin_loads(&f.body, &mut loads),
+            Item::Actor(a) => {
+                collect_plugin_loads(&a.ctor.body, &mut loads);
+                a.behaviors.iter().for_each(|b| collect_plugin_loads(&b.body, &mut loads));
+                a.fns.iter().for_each(|f| collect_plugin_loads(&f.body, &mut loads));
+            }
+            _ => {}
         }
     }
-    let base = std::path::Path::new(src_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
     for lc in &loads {
+        let base = path_of(map.name(lc.span.file)).parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let (line, _col) = map.position(lc.span.file, lc.span.start);
         let file_name = map.name(lc.span.file).to_string();
         let mut entry = json!({
@@ -6081,8 +6094,8 @@ pub(crate) fn checked_package(dir: &str) -> Option<CheckedPackage> {
         let units: Vec<String> = pkg.modules.iter().map(|m| m.name.clone()).collect();
         (program, name, pkg.source_map, modules, units)
     };
-    let report = program_authority(&program, &name, &scopes_in_dir(path));
     let refs: Vec<&delulu_syntax::ast::Module> = modules.iter().collect();
+    let report = program_authority(&program, &name, &package_scopes(path, &refs, &map));
     let unit_refs: Vec<&str> = units.iter().map(String::as_str).collect();
     let mut walk = requested_scopes(&refs);
     let uses = package_use_sites(&program, &refs, &unit_refs);
@@ -6200,6 +6213,16 @@ fn emit_authority(
     0
 }
 
+/// The scopes a package's report is written from: its manifest's, and the foreign code its modules hold (AUTH-PKG-1,
+/// D-V2-247: a package's report said *none, no code outside the guarantee* whatever `foreign` block or Python it held,
+/// and `--within` answered from that).
+fn package_scopes(dir: &std::path::Path, modules: &[&delulu_syntax::ast::Module], map: &SourceMap) -> delulu_check::ScopeInfo {
+    let mut scopes = scopes_in_dir(dir);
+    let allowlist = python_allowlist_in_dir(dir);
+    scopes.foreign_calls = modules.iter().flat_map(|m| foreign_calls_json(m, map, &allowlist)).collect();
+    scopes
+}
+
 /// The authority report of a checked package, stamped in the one order `delulu authority DIR` stamps it.
 fn package_authority_report(
     program: &delulu_check::Program,
@@ -6209,11 +6232,13 @@ fn package_authority_report(
     (modules, units): (&[&delulu_syntax::ast::Module], &[&str]),
     opts: &Opts,
 ) -> Json {
-    let scopes = scopes_in_dir(std::path::Path::new(dir));
+    let scopes = package_scopes(std::path::Path::new(dir), modules, map);
     let mut report = program_authority(program, name, &scopes);
     stamp_custody(&mut report, opts);
     stamp_foreign_isolation(&mut report, opts);
     stamp_isolation(&mut report, opts);
+    stamp_plugins(&mut report, modules, map, |file| std::path::Path::new(dir).join(file));
+    modules.iter().for_each(|m| stamp_native_emission(&mut report, m));
     stamp_grants(&mut report, modules);
     stamp_secret_destinations(&mut report, modules, map);
     // P9-05 (c) for a package: each module's requests by its own node types — keyed by its unit, as the check keyed them
@@ -6783,6 +6808,7 @@ fn synth_single_program(checked: &Checked) -> Program {
     Program {
         diagnostics: checked.diagnostics.clone(),
         facts,
+        given: checked.result.given.iter().map(|(n, g)| (format!("{}::{n}", checked.module.name.dotted()), g.clone())).collect(),
         fn_types,
         call_owner,
         entry_module,
@@ -10086,13 +10112,7 @@ struct PythonUsage {
 
 fn python_usage(module: &delulu_syntax::ast::Module) -> Option<PythonUsage> {
     let mut w = PyWalk { python_call: None, imports: Vec::new(), compute_call: None, devices: Vec::new(), kernels: Vec::new() };
-    for item in &module.items {
-        match item {
-            Item::Fn(f) => w.walk_block(&f.body),
-            Item::Const(c) => w.walk_expr(&c.value),
-            _ => {}
-        }
-    }
+    w.walk_module(module);
     w.python_call.map(|used_at| PythonUsage { used_at, imports_seen: w.imports })
 }
 
@@ -10106,13 +10126,7 @@ struct ComputeUsage {
 
 fn compute_usage(module: &delulu_syntax::ast::Module) -> Option<ComputeUsage> {
     let mut w = PyWalk { python_call: None, imports: Vec::new(), compute_call: None, devices: Vec::new(), kernels: Vec::new() };
-    for item in &module.items {
-        match item {
-            Item::Fn(f) => w.walk_block(&f.body),
-            Item::Const(c) => w.walk_expr(&c.value),
-            _ => {}
-        }
-    }
+    w.walk_module(module);
     w.compute_call.map(|used_at| ComputeUsage { used_at, devices: w.devices, kernels: w.kernels })
 }
 
@@ -10130,6 +10144,23 @@ struct PyWalk {
 }
 
 impl PyWalk {
+    /// Every body a run can reach: an actor's constructor, behaviours and functions among them (AUTH-ACTOR-1, D-V2-246:
+    /// they were passed over, so the modules, devices and kernels only an actor names were in no report).
+    fn walk_module(&mut self, module: &delulu_syntax::ast::Module) {
+        for item in &module.items {
+            match item {
+                Item::Fn(f) => self.walk_block(&f.body),
+                Item::Const(c) => self.walk_expr(&c.value),
+                Item::Actor(a) => {
+                    self.walk_block(&a.ctor.body);
+                    a.behaviors.iter().for_each(|b| self.walk_block(&b.body));
+                    a.fns.iter().for_each(|f| self.walk_block(&f.body));
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn walk_block(&mut self, b: &delulu_syntax::ast::Block) {
         for s in &b.stmts {
             self.walk_stmt(s);
@@ -10971,11 +11002,11 @@ pub(crate) fn atlas_from_target(target: &str, gods: usize, json: bool) -> Result
             print_diagnostics("atlas", &diags, &ws.source_map, None, json);
             return Err(1);
         };
-        let scopes = scopes_in_dir(std::path::Path::new(target));
+        let atlas_modules: Vec<&delulu_syntax::ast::Module> = ws.modules.iter().map(|m| &m.unit.module).collect();
+        let scopes = package_scopes(std::path::Path::new(target), &atlas_modules, &ws.source_map);
         let mut authority = program_authority(&program, &root, &scopes);
         // NE-14: the Atlas dropped the requested scopes exactly as the authority report did. Same
         // walk, same labelling — a map that omits what the program asks for is not a map of it.
-        let atlas_modules: Vec<&delulu_syntax::ast::Module> = ws.modules.iter().map(|m| &m.unit.module).collect();
         stamp_grants(&mut authority, &atlas_modules);
         let modules: Vec<ModuleView> = ws
             .modules

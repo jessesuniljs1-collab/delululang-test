@@ -1434,6 +1434,38 @@ fn module_any(env: &EnumEnv, module: &Module, hit: &dyn Fn(&Expr) -> bool, fors:
     module.items.iter().any(|it| matches!(it, Item::Fn(f) if body_is_compiled(env, f) && block(&f.body, hit, fors)))
 }
 
+/// Does this body hold a `return` or a `?` of its own — one that leaves IT, so not one inside a lambda it writes? An
+/// inlined body that does is compiled in a block of its own to leave (INLINE-RET-1).
+fn leaves_early(b: &Block) -> bool {
+    fn expr(e: &Expr) -> bool {
+        match e {
+            Expr::Try { .. } => true,
+            Expr::Lambda { .. } | Expr::Lit { .. } | Expr::Var { .. } | Expr::Consume { .. } => false,
+            Expr::List { items, .. } => items.iter().any(expr),
+            Expr::Record { fields, .. } => fields.iter().any(|(_, x)| expr(x)),
+            Expr::Call { callee, args, .. } => expr(callee) || args.iter().any(expr),
+            Expr::Method { recv, args, .. } => expr(recv) || args.iter().any(expr),
+            Expr::Field { recv, .. } => expr(recv),
+            Expr::Index { recv, index, .. } => expr(recv) || expr(index),
+            Expr::Unary { operand, .. } => expr(operand),
+            Expr::Binary { lhs, rhs, .. } => expr(lhs) || expr(rhs),
+            Expr::If { cond, then_, else_, .. } => expr(cond) || leaves_early(then_) || else_.as_deref().is_some_and(expr),
+            Expr::Match { scrutinee, arms, .. } => expr(scrutinee) || arms.iter().any(|a| expr(&a.body)),
+            Expr::Block(b) | Expr::Recover { body: b, .. } => leaves_early(b),
+            Expr::Spawn { args, .. } => args.iter().any(expr),
+        }
+    }
+    b.stmts.iter().any(|s| match s {
+        Stmt::Return { .. } => true,
+        Stmt::Let { value, .. } => expr(value),
+        Stmt::Assign { target, value, .. } => expr(value) || target.index_exprs().into_iter().any(expr),
+        Stmt::While { cond, body, .. } => expr(cond) || leaves_early(body),
+        Stmt::For { iter, body, .. } => expr(iter) || leaves_early(body),
+        Stmt::Expr(e) => expr(e),
+        Stmt::Break { .. } | Stmt::Continue { .. } => false,
+    })
+}
+
 /// Does the module perform console output (so it needs the console host imports)? Public helper;
 /// builds its own enum environment for callers that don't have one.
 pub fn uses_console(module: &Module) -> bool {
@@ -2709,6 +2741,9 @@ enum Lexical<'c> {
     Value(&'c Callable),
 }
 
+/// The local a name has where it is bound to no local (`Cx::cover`).
+const COVERED: u32 = u32::MAX;
+
 struct Cx<'a> {
     index: &'a HashMap<String, (u32, Vec<Ty>, Ty)>,
     str_off: &'a HashMap<String, u32>,
@@ -2743,6 +2778,10 @@ struct Cx<'a> {
     /// Each enclosing `while`, innermost last: the label depths of its `block` (`break` leaves it) and its `loop`
     /// (`continue` runs it again).
     loops: Vec<(u32, u32)>,
+    /// Where a `return` and a `?` go: out of the function being compiled (`None`), or, in an inlined body that has one, to
+    /// the end of the block that body is compiled in, whose label depth this is. INLINE-RET-1 (D-V2-244): each was a WASM
+    /// `return`, so `Some(1).map(fn(x: Int) -> Int { return x * 10 })` ended the function around it.
+    ret_to: Option<u32>,
     /// The first scope of the body being inlined (`inline_call`), or 0: an assignment inside an inlined body may name only
     /// a variable that body declared — what a function value does to its caller's variables is not this backend's to guess.
     inline_floor: usize,
@@ -2782,10 +2821,19 @@ impl<'a> Cx<'a> {
     fn lookup(&self, name: &str) -> Option<(u32, Ty)> {
         self.lookup_frame(name).map(|(_, b)| b)
     }
-    /// A local's binding and the index of the scope frame that holds it — the innermost frame this body can see.
+    /// A local's binding and the index of the scope frame that holds it — the innermost frame this body can see. `None`
+    /// where that binding is [`Cx::cover`]ed.
     fn lookup_frame(&self, name: &str) -> Option<(usize, (u32, Ty))> {
         let seen = |i: usize| !self.hidden.iter().any(|h| (h.scopes.0..h.scopes.1).contains(&i));
-        self.scopes.iter().enumerate().rev().filter(|(i, _)| seen(*i)).find_map(|(i, s)| s.get(name).map(|b| (i, *b)))
+        let found =
+            self.scopes.iter().enumerate().rev().filter(|(i, _)| seen(*i)).find_map(|(i, s)| s.get(name).map(|b| (i, *b)));
+        found.filter(|(_, (local, _))| *local != COVERED)
+    }
+    /// `name` is bound here to something that is no local: a function value, or a `Unit`. An older local of the name is
+    /// not what a read of it means now (WASM-COVER-1, D-V2-247: `Ok(x) => str(x)` over a `Result[Unit, Str]` printed the
+    /// outer `x`, and so did a `let n = fn …` read as a value). Such a read is refused, in words.
+    fn cover(&mut self, name: &str) {
+        self.scopes.last_mut().unwrap().insert(name.to_string(), (COVERED, Ty::Unit));
     }
     fn lookup_callable(&self, name: &str) -> Option<Callable> {
         let seen = |i: usize| !self.hidden.iter().any(|h| (h.callables.0..h.callables.1).contains(&i));
@@ -2935,6 +2983,7 @@ fn compile_fn<'a>(
         str_len_fn: arith_base + N_ARITH_HELPERS + 3,
         depth: 0,
         loops: Vec::new(),
+        ret_to: None,
         inline_floor: 0,
         held: std::cell::Cell::new((0, 0)),
         hidden: Vec::new(),
@@ -3023,6 +3072,7 @@ fn compile_actor_member<'a>(
         str_len_fn: arith_base + N_ARITH_HELPERS + 3,
         depth: 0,
         loops: Vec::new(),
+        ret_to: None,
         inline_floor: 0,
         held: std::cell::Cell::new((0, 0)),
         hidden: Vec::new(),
@@ -3116,6 +3166,7 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
                 let c = cx.callable(params, ret.as_ref(), body);
                 // A `let` is not recursive: the function value does not see its own name (LATE-LET-1).
                 cx.bind_after();
+                cx.cover(&name.name);
                 cx.callables.last_mut().unwrap().insert(name.name.clone(), c);
                 return Ok(Ty::Unit);
             }
@@ -3125,6 +3176,7 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
                 if path.segs.len() == 1 && cx.lookup(&path.segs[0].name).is_none() && !cx.env.is_ctor(&path.segs[0].name) {
                     if let Ok(c) = resolve_callable(value, cx) {
                         cx.bind_after();
+                        cx.cover(&name.name);
                         cx.callables.last_mut().unwrap().insert(name.name.clone(), c);
                         return Ok(Ty::Unit);
                     }
@@ -3175,15 +3227,15 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
                 Ok(Ty::Unit)
             }
         }
-        // `return e` always targets the function's declared return type (`cx.ret`).
+        // `return e` always targets the innermost function's return type (`cx.ret`), an inlined one's included.
         Stmt::Return { value: Some(e), .. } => {
             let ret = cx.ret;
             compile_expr_as(e, cx, ret)?;
-            cx.emit(Instruction::Return);
+            emit_leave(cx);
             Ok(if is_last { ret } else { Ty::Unit })
         }
         Stmt::Return { value: None, .. } => {
-            cx.emit(Instruction::Return);
+            emit_leave(cx);
             Ok(Ty::Unit)
         }
         // Stage 7 phase 7h: `self.field = …` lowers to the actor-state host import. Other
@@ -3909,6 +3961,11 @@ fn compile_match(scrutinee: &Expr, arms: &[Arm], cx: &mut Cx, expected: Option<T
     let mut arm_for_tag: Vec<Option<usize>> = vec![None; ntags];
     let mut catch_all: Option<usize> = None;
     for (ai, arm) in arms.iter().enumerate() {
+        // The first arm that fits is taken, so none after a `_` or a name is reached (WASM-ARM-ORDER-1, D-V2-247: they were,
+        // and `match c { _ => 1, Red => 2 }` was 2 here and 1 on the interpreter).
+        if catch_all.is_some() {
+            break;
+        }
         match &arm.pattern {
             Pattern::Variant { path, .. } if path.segs.len() == 1 => {
                 if let Some(t) = ctors.iter().position(|(n, _)| *n == path.segs[0].name) {
@@ -4080,6 +4137,9 @@ fn compile_pattern_test(pat: &Pattern, v: u32, t: Ty, fail: u32, cx: &mut Cx) ->
             for (i, (fp, ps)) in fields.iter().zip(payloads).enumerate() {
                 // A `Unit` field has no slot, and only `_` or a name can stand for it.
                 if matches!(fp, Pattern::Wildcard(_)) || ps == Scalar::Unit {
+                    if let Pattern::Bind(name) = fp {
+                        cx.cover(&name.name);
+                    }
                     continue;
                 }
                 let fty = ps.to_ty();
@@ -4109,7 +4169,9 @@ fn compile_arm(
         // `Ctor(f0, f1, …)` — bind each field named by a `Bind` pattern at its slot.
         Pattern::Variant { fields, .. } => {
             for (i, (fp, ps)) in fields.iter().zip(payloads.iter()).enumerate() {
-                if let (Pattern::Bind(name), false) = (fp, *ps == Scalar::Unit) {
+                if let (Pattern::Bind(name), Scalar::Unit) = (fp, ps) {
+                    cx.cover(&name.name);
+                } else if let Pattern::Bind(name) = fp {
                     let fty = ps.to_ty();
                     let flocal = cx.alloc_local(fty)?;
                     cx.emit(Instruction::LocalGet(sp));
@@ -4175,7 +4237,16 @@ fn resolve_callable(arg: &Expr, cx: &Cx) -> Result<Callable, CompileError> {
 /// into fresh locals in the current scope, bind function-typed arguments as callables, then compile
 /// the body in a new frame. This is how the backend handles generics and non-capturing lambdas —
 /// `apply(fn(x) { x * 2 }, 21)` reduces to inlined arithmetic, no function table needed (Phase 3r).
-fn inline_call(params: &[Param], body: &Block, args: &[Expr], cx: &mut Cx, lexical: Lexical) -> Result<Ty, CompileError> {
+///
+/// `result` is the call's type where the checker settled it: what a generic's early `return` gives back (INLINE-RET-1).
+fn inline_call(
+    params: &[Param],
+    body: &Block,
+    args: &[Expr],
+    cx: &mut Cx,
+    lexical: Lexical,
+    result: Option<Ty>,
+) -> Result<Ty, CompileError> {
     if cx.inline_depth >= 64 {
         return Err(CompileError::Unsupported("inlining too deep (recursive generic or lambda?)".into()));
     }
@@ -4195,7 +4266,7 @@ fn inline_call(params: &[Param], body: &Block, args: &[Expr], cx: &mut Cx, lexic
             local_binds.push((p.name.name.clone(), l, ty));
         }
     }
-    inline_body(body, local_binds, fn_binds, cx, lexical)
+    inline_body(body, local_binds, fn_binds, cx, lexical, result)
 }
 
 /// Apply a one-parameter function value to the value held in `local` (`List.map`'s per-element call): the same inlining
@@ -4210,7 +4281,7 @@ fn inline_apply(c: &Callable, local: u32, ty: Ty, cx: &mut Cx) -> Result<Ty, Com
     if is_fn_type(&p.ty) {
         return Err(CompileError::Unsupported("a function value applied to a function".into()));
     }
-    inline_body(&c.body, vec![(p.name.name.clone(), local, ty)], Vec::new(), cx, Lexical::Value(c))
+    inline_body(&c.body, vec![(p.name.name.clone(), local, ty)], Vec::new(), cx, Lexical::Value(c), None)
 }
 
 /// [`inline_apply`] of a two-parameter function value — `fold`'s step, `f(acc, x)`.
@@ -4225,7 +4296,16 @@ fn inline_apply2(c: &Callable, a: (u32, Ty), b: (u32, Ty), cx: &mut Cx) -> Resul
         return Err(CompileError::Unsupported("a function value applied to a function".into()));
     }
     let binds = vec![(p.name.name.clone(), a.0, a.1), (q.name.name.clone(), b.0, b.1)];
-    inline_body(&c.body, binds, Vec::new(), cx, Lexical::Value(c))
+    inline_body(&c.body, binds, Vec::new(), cx, Lexical::Value(c), None)
+}
+
+/// Leave the innermost function, whose result is on the stack: a WASM `return` in a function's own body, a branch to the
+/// end of its block in an inlined one (INLINE-RET-1).
+fn emit_leave(cx: &mut Cx) {
+    match cx.ret_to {
+        Some(at) => cx.emit(Instruction::Br(cx.depth - at)),
+        None => cx.emit(Instruction::Return),
+    }
 }
 
 /// Compile an inlined body with its parameters bound (`inline_call`, `inline_apply`).
@@ -4235,6 +4315,7 @@ fn inline_body(
     fn_binds: Vec<(String, Callable)>,
     cx: &mut Cx,
     lexical: Lexical,
+    result: Option<Ty>,
 ) -> Result<Ty, CompileError> {
     // Enter the inlined body with the parameters bound. It sees the names of where it was written and no others
     // (WASM-HYGIENE-1); its `break`/`continue` reach no loop of the caller's, and its assignments no variable of the
@@ -4242,11 +4323,22 @@ fn inline_body(
     // A lambda that writes its result type has its body held to it: a bare `Ok(…)`, `None`, `[]` or `Map()` at its end
     // says only half of its type, and the other half is what the lambda wrote (WASM-LAMBDA-RET-1). Only the containers
     // need it; a type parameter of an enclosing generic is no type here, and such a body is synthesized as before.
-    let declared = match &lexical {
+    let written = match &lexical {
         Lexical::Value(c) => c.ret.as_ref().and_then(|t| wasm_ty(cx.env, t)),
         Lexical::Generic => None,
-    }
-    .filter(|t| matches!(t, Ty::Option(_) | Ty::Result(..) | Ty::List(_) | Ty::Map(..)));
+    };
+    let declared = written.filter(|t| matches!(t, Ty::Option(_) | Ty::Result(..) | Ty::List(_) | Ty::Map(..)));
+    // INLINE-RET-1 (D-V2-244): a body with a `return` or a `?` of its own leaves the block it is compiled in, and never the
+    // function it is inlined into. The block needs its type first: what the lambda writes, or the checker's type of the call.
+    let leaves = if leaves_early(body) {
+        Some(written.or(result).ok_or_else(|| {
+            CompileError::Unsupported(
+                "an early `return` or a `?` in a function value or a generic function whose result type is not written".into(),
+            )
+        })?)
+    } else {
+        None
+    };
     let here = Hidden { scopes: (0, cx.scopes.len()), callables: (0, cx.callables.len()) };
     let env = match lexical {
         Lexical::Generic => vec![here],
@@ -4261,10 +4353,19 @@ fn inline_body(
     let floor = std::mem::replace(&mut cx.inline_floor, cx.scopes.len());
     let loops = std::mem::take(&mut cx.loops);
     cx.scopes.push(local_binds.into_iter().map(|(n, l, t)| (n, (l, t))).collect());
+    fn_binds.iter().for_each(|(n, _)| cx.cover(n));
     cx.callables.push(fn_binds.into_iter().collect());
-    let r = match declared {
-        Some(t) => compile_block_as(body, cx, t).map(|()| t),
-        None => compile_block(body, cx),
+    let r = match (leaves, declared) {
+        (Some(t), _) => {
+            cx.emit(Instruction::Block(wasm_valtype(t).map_or(BlockType::Empty, BlockType::Result)));
+            let outer = (std::mem::replace(&mut cx.ret, t), cx.ret_to.replace(cx.depth));
+            let r = compile_block_as(body, cx, t).map(|()| t);
+            (cx.ret, cx.ret_to) = outer;
+            cx.emit(Instruction::End);
+            r
+        }
+        (None, Some(t)) => compile_block_as(body, cx, t).map(|()| t),
+        (None, None) => compile_block(body, cx),
     };
     cx.scopes.pop();
     cx.callables.pop();
@@ -4966,7 +5067,8 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             // first, as the checker resolves a name to its innermost binding: a local `str` or `int` is called, never the
             // builtin of its name (WASM-BUILTIN-SHADOW-1 — the builtin ran, and a checked program printed other values).
             if let Some(c) = cx.lookup_callable(&name) {
-                return inline_call(&c.params, &c.body, args, cx, Lexical::Value(&c));
+                let result = cx.node_types.get(&e.id()).and_then(checked_ty);
+                return inline_call(&c.params, &c.body, args, cx, Lexical::Value(&c), result);
             }
             // Phase 3j: `str(x)` — Int formats via `__int_to_str`; a Str is already a string (identity).
             // RW 3.4: `parse_int(s)`, parsed host-side by the interpreter's own rule into `Some(n)` or `None`.
@@ -5057,7 +5159,8 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                 }
             }
             if let Some(g) = cx.generics.get(&name).cloned() {
-                return inline_call(&g.params, &g.body, args, cx, Lexical::Generic);
+                let result = cx.node_types.get(&e.id()).and_then(checked_ty);
+                return inline_call(&g.params, &g.body, args, cx, Lexical::Generic, result);
             }
             let (fidx, ptys, ret) = {
                 let e = cx
@@ -5103,7 +5206,7 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             cx.emit(Instruction::If(BlockType::Empty));
             cx.emit(Instruction::Else);
             cx.emit(Instruction::LocalGet(sp));
-            cx.emit(Instruction::Return);
+            emit_leave(cx);
             cx.emit(Instruction::End);
             // Ok path: the value of `expr?` is the Ok payload at `sp + 4`.
             if t == Scalar::Unit {

@@ -145,13 +145,13 @@ more than the rest:
 - `posture` — filesystem writes, filesystem reads, network, new programs, memory, processor time,
   privilege escalation, identity — each answered from what was **actually applied**.
 - `limitations` — every one of those questions that **nothing is enforcing on this host**.
-  `identity_separation` is always there, because the guest runs as the same OS user, and
+  `identity_separation` is there wherever the guest runs as the same OS user (macOS, and Linux without user namespaces), and
   `fully_enforced` is true only when it is the only entry. **This is the field to read** before you
   decide to run something.
 - `denied` — what the program TRIED and was refused, each entry naming its code.
 
 The sandbox is **opt-in**: ask for it. It refuses rather than downgrading — a program using actors,
-foreign C, Python, plugins or devices exits 2 with a named refusal before anything runs, and a secret is
+foreign C, Python, plugins or accelerators (`Compute`) exits 2 with a named refusal before anything runs, and a secret is
 refused at its first use (exit 1, recorded as a channel violation), because a secret's bytes never cross
 the channel. A sandbox that quietly did not apply is the failure the design exists to prevent. `--sandbox=off` is the explicit
 opposite; say it deliberately.

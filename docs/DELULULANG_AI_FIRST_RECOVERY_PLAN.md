@@ -26,7 +26,7 @@ DeluluLang is a statically typed language in which **a program can do nothing ex
 effects are in a function's type, capabilities are values, and the authority a program needs is computed from its
 code before it runs. It is one command, `delulu` (a Rust workspace of 13 workspace members, about 114,000 lines of production
 Rust and 57,000 of integration tests). Its intended users are AI models and agents — many at once — with people
-fully supported. Version `1.0.0` is tagged in the test repository; **nothing has been published as a release**.
+fully supported. **2.0.0 was released on 2026-12-22** (D-V2-243); `1.0.0` was tagged and never distributed.
 
 | Area | Works, and was tested | Incomplete | Only written down |
 |---|---|---|---|
@@ -163,7 +163,7 @@ row of the audit's registry (its Appendix A).
 |---|---|---|---|---|
 | 1 | **A Verified artifact was checked less strictly than the same program as text — closed for the parser's rules (D-V2-236).** A decoded tree is held to one id per node, no placeholders and lexer-valid names (D-V2-234), then printed with no source and parsed again, and accepted only if it is the same tree. | It is the feature named "Verified". | RW 4.94 (its remainder: terminal-safe rendering of string data), 6.71 (RW 4.93, 5.7, 6.67 closed) | **Done for the parser's rules; awaiting independent review (D-V2-234, 236).** Decoding a 13 KB program costs about 2.3 ms (2.1 ms before it; 7.7 ms in its first form, which turned `verify`'s timing witness red on macOS — D-V2-236's second amendment) |
 | 2 | **A certificate is not bound to its holder.** A broker adopts, and can then use, a certificate its anchor issued to a different key. | "Per-agent identity" is what many agents at once need most. | FABLE-022 | **Opt-in fix on `master` (D-V2-237)** — `broker start --require-anchored-roots <anchor> --holder-key <file>` adopts only what was issued to that key; the default is unchanged. Open: whether strict mode should require it (§5 Q2) |
-| 3 | **Some failures still report the wrong thing.** A panic in the tool exits 2 ("nothing was examined"); a closed output pipe panics; `main` returning `Err` exits 0; a killed guest or daemon leaves no terminal outcome. | An agent that retries on these can repeat an effect. | FABLE-013, RW 6.58, 6.59, 6.84, 6.68, 2.40 | **Open — §5 Q3.** The report half is done (D-V2-227) |
+| 3 | **Some failures still report the wrong thing.** A panic in the tool exits 2 ("nothing was examined"); a closed output pipe panics; a killed guest or daemon leaves no terminal outcome. | An agent that retries on these can repeat an effect. | FABLE-013, RW 6.58, 6.59, 6.84, 6.68, 2.40 | **Open — §5 Q3.** The report half is done (D-V2-227) |
 | 4 | **No arguments, no JSON.** | Every real agent task starts with input and ends with structured output. The language can do it by hand (§1); nobody should have to. | RW 2.40, 2.41, 2.52 | **Open — §5 Q4** |
 | 5 | **Seven merged changes have had no independent reading** (§3). | The project's own rule; and this branch shows why it exists — `11c0cce` passed its author's tests and broke macOS, and a test it added was flaky for three commits. | D-V2-227, 228, 231, 232, 234, 236, 237 (D-V2-235 records the debt) | **Owed.** Any second party — the owner, a person he names, a different AI system: read the decisions and their diffs and add a line under each in `V2_DECISION_LOG.md`. Or the owner changes the rule (§8) |
 | 6 | **A saturated broker lets a run's own dead-man fire.** At 384 runs started together, 20 were revoked (DL1403) while their beats waited in line. Fail-closed, recorded — and a ceiling. | Many agents at once is the target workload. Measured once, on one Windows laptop, debug build. | RW 4.101 (FABLE-043), RW 7.30 (FABLE-042) | **Open** — measure on Linux with a release build before choosing a remedy; who is heard first when the broker is full is the owner's to weigh |
@@ -297,7 +297,7 @@ Mandatory — each is a refusal to ship, not a nice-to-have:
 3. **The Python-free build is the one shipped,** and it names its commit (§5 Q7; §4 items 8 and 9).
 4. **An install and an upgrade from the published archive on a clean machine or account,** with an old binary first on `PATH` as the control.
 5. **Full CI green on the exact commit,** a release dry run, checksums, SBOM, provenance and signature verified by someone who did not make them.
-6. **The owner's word.** He has said: push only to the test repository, never push a tag, never switch `origin`, until he says otherwise in words. `launch/2.0.0` is prepared, not launched. No model publishes a release under any commission written so far.
+6. **The owner's word.** He has said: push only to the test repository, never push a tag, never switch `origin`, until he says otherwise in words. **Given for 2.0.0 on 2026-12-22 (*"Let's Launch 2.0.0"*, D-V2-243).** The rule holds for the next release.
 
 Can wait: §5 Q4 to Q10 make it *useful*; they do not make it *unsafe to try*. Methods, tuples, a registry, a native
 backend, more localisations, external launchers and every device beyond the simulator can all follow a preview.
@@ -342,7 +342,7 @@ from an open debt into a defined process. Keep Apache-2.0 with `NOTICE` as it is
    `DELULU_STATE_DIR` to a scratch path so nothing touches the owner's real state.
 5. **Change something:** a branch off `origin/master`; witness, fix, falsify (§5's opening); §6's second block.
 6. **Record it**, in the same commit: `V2_LOG.md` (what, why, evidence); `CHANGELOG.md` if a user would notice; a
-   `D-V2-nn` in `V2_DECISION_LOG.md` for a decision (the next free number is **D-V2-239**); the `REMAINING_WORK.md`
+   `D-V2-nn` in `V2_DECISION_LOG.md` for a decision (the next free number is in `AI_ONBOARDING.md` §10, *Counters*); the `REMAINING_WORK.md`
    row; a `CLOUD_SYNC_LOG.md` entry from its template; and the rows of this guide you made untrue.
 7. **Hand off through git alone.** Everything pushed; the sync-log entry's *Open / next* says exactly what you would
    do next.
@@ -378,11 +378,9 @@ newest [`CLOUD_SYNC_LOG.md`](CLOUD_SYNC_LOG.md) entry says what happened after t
    **require** it, which changes what RFC 0001 describes (his word, or his delegate's `D-V2-nn` plus an
    entrenched-change record).
 3. **Say who is heard first when the broker is full** (§4 item 6) once Q10's measurement exists.
-4. Housekeeping he may want: delete the branches `laptop/fable-research-runner` (or keep it as the harness),
-   `laptop/fable-deep-verification` (now equal to `master`) and the local `codex/research-recovery` (its files are
-   on `master`); remove the worktree `D:\nelan\dl-fable-audit` and the raw evidence `D:\nelan\fable-audit-evidence`
-   once he no longer wants them; update or remove the 2026-08-07 `delulu` on the laptop's `PATH`; delete the WSL copy
-   `/home/user/fable-audit-s1`. The cloud routine stays paused unless he resumes it.
+4. ~~Housekeeping~~ done on 2026-12-22 at his word (D-V2-242): the branches merged and removed, the worktrees removed, the
+   raw evidence in `local/` in his checkout. Left for him: the 2026-08-07 `delulu` on the laptop's `PATH`, and the WSL copy
+   `/home/user/fable-audit-s1`, now archived in `local/`. The cloud routine stays paused unless he resumes it.
 
 **For the next engineer, in order:**
 
@@ -392,15 +390,14 @@ newest [`CLOUD_SYNC_LOG.md`](CLOUD_SYNC_LOG.md) entry says what happened after t
 2. **Done on 2026-11-17:** `e73b050` (print-and-reparse at decode, D-V2-236; run `44041739843`, 18 of 18) and
    `9766b7f` (`broker start --holder-key`, D-V2-237; run `44045532008`, 18 of 18) are on `master`; `20a7591`'s push run was red on macOS on `verify`'s timing witness (D-V2-236's decode cost), and
    `b7f5706` streams the comparison (run `44068658511`, 18 of 18; on `master`). Still open of §5 Q1:
-   RW 6.71, and RW 4.94's terminal-safe rendering of string data. Of §5 Q2: repeat the audit's two-account steps
-   (T5) with `--holder-key`, and the owner's choice whether strict mode requires it (RW 4.102).
-3. **The roadmap at the top of §5, from M1's item 0** — commit the everyday probe first, so every later step is
-   scored by it — then M1's items in order (D-V2-238).
+   RW 6.71, and RW 4.94's terminal-safe rendering of string data. Of §5 Q2: ~~repeat the audit's two-account steps
+   (T5) with `--holder-key`~~ (25 of 25, `measurements/fable-audit/RECORD.md`), and the owner's choice whether strict mode requires it (RW 4.102).
+3. **The roadmap at the top of §5, from its step 2** (the first fresh-agent trial): step 1 is done (D-V2-241), M1's item
+   0 is `measurements/everyday/` and its item 1 is D-V2-240.
 4. Nothing outside the roadmap before the preview. A commission that means to change the order says so.
 
-**If you have one hour only:** do step 1, then M1's item 0 — commit the everyday probe under `measurements/everyday/`
-with today's result (32 of 34 day-one constructs, 0 of 18 next-step ones) and a sync-log entry. A scoreboard every
-later session reads is worth more to the next engineer than a half-built feature.
+**If you have one hour only:** do step 1, then run the everyday probe (`measurements/everyday/RECORD.md`: 35 of 53 on
+2026-12-22) and take the cheapest refused program on its list.
 
 ---
 

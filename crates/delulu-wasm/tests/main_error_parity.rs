@@ -117,6 +117,29 @@ fn an_actor_program_drains_before_its_err_ends_the_run() {
     assert!(e.message().contains("DL0909: `main` returned `Err`: after sends"), "{}", e.message());
 }
 
+/// The interpreter reads `main`'s result through an alias, a generic one and one of another included.
+#[test]
+fn an_aliased_result_is_a_result() {
+    for (decl, ret) in [
+        ("type Out = Result[Int, Str]", "Out"),
+        ("type Out[T] = Result[T, Str]", "Out[Int]"),
+        ("type R[E] = Result[Int, E]\ntype Out = R[Str]", "Out"),
+        ("type Swap[E, T] = Result[T, E]", "Swap[Str, Int]"),
+    ] {
+        let src = format!("module m\n\n{decl}\n\nfn main() -> {ret} {{\n  Err(\"x\")\n}}\n");
+        let checked = check_source(0, &src);
+        assert!(!checked.has_errors(), "{src}{:?}", checked.diagnostics);
+        let f =
+            Interp::new(&checked.module).run_main(Value::Root(Rc::new(Grants::default().build_root()))).expect_err("main failed");
+        assert_eq!((f.code, f.message.to_string().as_str()), ("DL0909", "`main` returned `Err`: x"), "{src}");
+    }
+    // The secret stands in the argument written for the parameter.
+    let hidden = "module m\n\ntype Out[T] = Result[Int, T]\ntype Why = Plain(Str) | Held(Secret[Str])\n\nfn main() -> Out[Why] {\n  Err(Plain(\"near it\"))\n}\n";
+    let checked = check_source(0, hidden);
+    let f = Interp::new(&checked.module).run_main(Value::Root(Rc::new(Grants::default().build_root()))).expect_err("main failed");
+    assert!(!f.message.contains("near it"), "{}", f.message);
+}
+
 /// A `main` the backend cannot hold is refused where it is compiled, never left out of a module that then cannot run.
 #[test]
 fn a_main_the_backend_cannot_hold_is_refused_not_dropped() {

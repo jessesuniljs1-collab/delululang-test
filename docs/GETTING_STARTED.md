@@ -219,7 +219,7 @@ data in range first, `1 << (n & 63)`. `&`, `|` and `^` on two `Bool`s are refuse
 
 > **The collection surface, and the three places it deliberately refuses.** As of 2026-09-20
 > (V2 phase P3) `List` has fifteen methods — `len`, `is_empty`, `get`, `push`, `pop`, `map`,
-> `filter`, `find`, `fold`, `sort`, `reverse`, `concat`, `slice`, `contains`, `join` — `Str` has ten,
+> `filter`, `find`, `fold`, `sort`, `reverse`, `concat`, `slice`, `contains`, `join` — `Str` has twenty,
 > and `Map[K, V]` exists. Until then `List` had four and there was no map at all, which is worth
 > knowing if you read an older document.
 >
@@ -234,7 +234,7 @@ data in range first, `1 << (n & 63)`. `&`, `|` and `^` on two `Bool`s are refuse
 >   algorithm. Decide what NaN means for your data and write that comparison yourself.
 > - **`xs.contains(x)` on secrets or capabilities** is refused with the same code `==` gives
 >   (`DL0605`). Use `Secret.verify`, which is constant-time and carries `Declassify`.
-> - **A `Map` key must be `Str`, `Int` or `Bool`** in 1.x. A `Float` key is refused for the reason
+> - **A `Map` key must be `Str`, `Int` or `Bool`**. A `Float` key is refused for the reason
 >   above plus `-0.0 == 0.0`; a structural key would need a canonical form this version does not
 >   define.
 >
@@ -490,9 +490,8 @@ note: no `.delulu` modules found under <pkg>/src — a DeluluLang package keeps 
 ```
 
 move the file into `src/`. Note also which commands take which argument: `build`, `check`,
-`authority`, and `plugin build` accept a **package directory** (`check` and `authority` also accept a
-single file); `run` takes a **single file** only. Naming a directory where `run` expects a file says
-so and points you at `build`.
+`authority`, `run` and `plugin build` accept a **package directory** (`check`, `authority` and `run` also accept a
+single file, and `run` a built `.dwx`).
 
 The `[authority]` block is a **ceiling**. Code that exceeds what the manifest declares is an error,
 so a dependency cannot quietly grow new powers in a patch release — that is what

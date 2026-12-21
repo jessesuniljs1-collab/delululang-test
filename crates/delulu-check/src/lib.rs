@@ -105,24 +105,105 @@ pub fn check_source(file: FileId, src: &str) -> Checked {
 /// fail-closed edge beats an unbounded one that sometimes runs the wrong function. Lifting it needs
 /// per-module resolution inside `Interp`, for which the checker already computes
 /// `Program::call_owner`.
-pub fn flatten_sources(entry_module: &str, sources: &[&str]) -> String {
-    let mut out = format!("module {entry_module}\n");
-    for src in sources {
-        for line in src.lines() {
-            let t = line.trim_start();
-            // The module header and imports are dropped: every name they resolved to is now in this
-            // one text, and asking the resolver to find modules the flattened program no longer has
-            // would fail. Matched at line start on the canonical spellings, which is where the
-            // grammar puts them; a mis-strip cannot pass silently — it becomes a check error.
-            if t.starts_with("module ") || t.starts_with("import ") || t.starts_with("pub import ") {
-                continue;
+///
+/// **What is taken out of each text is exactly what the parser read as its header and its imports** (FLAT-TEXT-1, D-V2-249).
+/// Every line that BEGAN with `module ` or `import ` was dropped, inside a comment too, and a comment that opened or closed
+/// on such a line then covered other text: a program whose `check` and `authority` saw one `main` ran another, reading a
+/// secret no report named. [`check_flattened`] holds the result to the modules that were checked, whatever the text did.
+pub fn flatten_sources(entry_module: &str, sources: &[(&str, &delulu_syntax::ast::Module)]) -> String {
+    let mut attrs: Vec<&str> = Vec::new();
+    let mut body = String::new();
+    for (src, m) in sources {
+        let end = |span: delulu_diag::Span| (span.end as usize).min(src.len());
+        // The header is the file's first words: nothing before its name but comments and its own attributes.
+        let mut cut = vec![(0, end(m.name.span()))];
+        cut.extend(m.imports.iter().map(|i| (i.span.start as usize, end(i.span))));
+        for a in &m.attrs {
+            let text = &src[a.span.start as usize..end(a.span)];
+            if !attrs.contains(&text) {
+                attrs.push(text);
             }
-            out.push_str(line);
-            out.push('\n');
         }
-        out.push('\n');
+        let mut at = 0;
+        for (from, to) in cut {
+            body.push_str(&src[at..from.max(at)]);
+            // Its lines stay, empty, and so does no `;` that ended it.
+            body.extend(src[from..to].chars().filter(|c| *c == '\n'));
+            let rest = &src[to..];
+            let gap = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+            at = if rest[gap..].starts_with(';') { to + gap + 1 } else { to };
+        }
+        body.push_str(&src[at..]);
+        body.push_str("\n\n");
     }
-    out
+    // A hint on any module's header is asked of the program that runs (`@jit`, and the policy that may refuse it).
+    let attrs: String = attrs.iter().map(|a| format!("{a}\n")).collect();
+    format!("{attrs}module {entry_module}\n{body}")
+}
+
+/// Check the flattened form of `modules` ([`flatten_sources`]), adding the collision the check itself cannot see
+/// (FLAT-CTOR-1, D-V2-247). In one scope a constructor is taken before a function of its name, so where one module has a
+/// constructor `Wrap` and another a function `Wrap`, the function's callers built the first one's value: a program that
+/// checked ran something else, and a dependency's PRIVATE type was enough. It is a DL0302 here, as two functions of one name
+/// are.
+pub fn check_flattened(file: FileId, flat: &str, modules: &[&delulu_syntax::ast::Module]) -> Checked {
+    use delulu_syntax::ast::{Item, TypeDeclKind};
+    let mut checked = check_source(file, flat);
+    let mut ctors: std::collections::BTreeMap<&str, usize> = Default::default();
+    let mut shared: Vec<String> = Vec::new();
+    for (at, m) in modules.iter().enumerate() {
+        for item in &m.items {
+            if let Item::Type(d) = item {
+                if let TypeDeclKind::Sum(vs) = &d.kind {
+                    for v in vs {
+                        let first = *ctors.entry(&v.name.name).or_insert(at);
+                        if first != at {
+                            let (here, there) = (m.name.dotted(), modules[first].name.dotted());
+                            shared.push(format!("`{}` is a constructor in module `{here}` and in `{there}`", v.name.name));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // FLAT-TEXT-1: the flattened program is the checked modules' items, one after another, or it does not run.
+    let whole = delulu_syntax::ast::Module {
+        name: checked.module.name.clone(),
+        imports: Vec::new(),
+        items: modules.iter().flat_map(|m| m.items.iter().cloned()).collect(),
+        attrs: checked.module.attrs.clone(),
+        recovered: checked.module.recovered.clone(),
+    };
+    let same = delulu_syntax::fmt::same_tree(&checked.module, &whole);
+    let collision =
+        |message: String| delulu_diag::Diagnostic::error("DL0302", message).with_bare_span(delulu_diag::Span::new(file, 0, 0));
+    // Two of one name are a collision only where the bare name is written, which the check above refused as unknown: say
+    // why first.
+    if !same {
+        checked.diagnostics.insert(
+            0,
+            collision("the program these modules make when they are joined is not the one that was checked".to_string()),
+        );
+    }
+    if checked.has_errors() {
+        checked.diagnostics.splice(0..0, shared.into_iter().map(collision));
+    }
+    for (at, m) in modules.iter().enumerate() {
+        for item in &m.items {
+            let (what, name) = match item {
+                Item::Fn(f) => ("a function", &f.name.name),
+                Item::Const(c) => ("a constant", &c.name.name),
+                _ => continue,
+            };
+            if let Some(&owner) = ctors.get(name.as_str()).filter(|&&o| o != at) {
+                let (here, there) = (m.name.dotted(), modules[owner].name.dotted());
+                checked
+                    .diagnostics
+                    .push(collision(format!("`{name}` is {what} in module `{here}` and a constructor in `{there}`")));
+            }
+        }
+    }
+    checked
 }
 
 #[cfg(test)]
@@ -135,6 +216,20 @@ mod tests {
 
     fn errors(src: &str) -> Vec<String> {
         check(src).diagnostics.iter().filter(|d| d.is_error()).map(|d| d.code.to_string()).collect()
+    }
+
+    /// FLAT-TEXT-1: the joined program is the modules that were checked, and anything else is refused, whatever made it so.
+    #[test]
+    fn a_joined_program_that_is_not_the_checked_one_is_refused() {
+        let of = |src: &str| delulu_syntax::parse_file(0, src).0;
+        let (a, b) = ("module a; import b\nfn f() -> Int { g() }\n", "module b\n\npub fn g() -> Int { 1 }\n");
+        let (ma, mb) = (of(a), of(b));
+        let flat = flatten_sources("a", &[(a, &ma), (b, &mb)]);
+        assert!(!check_flattened(0, &flat, &[&ma, &mb]).has_errors(), "{flat}");
+        for other in [flat.replace("{ 1 }", "{ 2 }"), format!("{flat}fn h() {{}}\n"), flat.replace("fn f", "pub fn f")] {
+            let said = check_flattened(0, &other, &[&ma, &mb]);
+            assert!(said.diagnostics.iter().any(|d| d.message.contains("is not the one that was checked")), "{other}");
+        }
     }
 
     // ----- prelude-builtin collisions (HARDENING_CAMPAIGN C11) ---------------

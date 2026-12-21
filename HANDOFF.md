@@ -58,7 +58,8 @@ every session — laptop or cloud — starts by fetching `origin`** and reading 
 programming language are not in delululang. Still cannot write complete program like in java or python."* A probe
 bore him out: 25 of 39 everyday constructs were refused (RW 1.15, 2.33–2.40). The release checklist had measured
 quality, security and proof, never an ordinary program. So "objective readiness" now includes writing the programs
-users will write (§11.2). Whether the launch waits for the language basics is his choice, asked that day.
+users will write (§11.2). Whether the launch waited for the language basics was his choice, asked that day; on
+2026-12-22 he said to launch (D-V2-243).
 
 **Commit identity.** From 2026-10-17 this repository commits as
 `227307678+jessesuniljs1-collab@users.noreply.github.com` (a repository-local `git config user.email`; account id
@@ -249,7 +250,7 @@ repository, which is already connected to Claude; the laptop's checkout is synce
 | Memory | auto memory, loaded every session | none — §11 and `docs/assistant-memory/` |
 | Other operating systems | native Windows; macOS through CI | all through CI |
 | KVM and the microVM | the WSL2 lab | none documented — CI's `microvm` job |
-| Agent-pass folders | `D:\nelan\DeluluLang-agent-transcripts\` | nothing persists outside the repository — record verified results in `V2_LOG.md` |
+| Agent-pass folders | `D:\nelan\DeluluLang\local\agent-transcripts\` (gitignored) | nothing persists outside the repository — record verified results in `V2_LOG.md` |
 
 **Rules for the cloud period** — §1 still holds in full; these are added to it:
 
@@ -351,7 +352,7 @@ none of its crates a dependency — bind every run.
 | | |
 | --- | --- |
 | **Where** | `origin` → `https://github.com/jessesuniljs1-collab/delululang-test.git`. **Public since 2026-09-17**, when the owner changed its visibility; private from its first push on 2026-09-14 until then. It is a testing repository: the project's final public repository will be a different one. |
-| **Why** | In the owner's words: for testing DeluluLang *"in mac os and other os"*, and for *"editing and working on delululang from the cloud"*. It is not a distribution channel — README's *Not distributed* row still holds. |
+| **Why** | In the owner's words: for testing DeluluLang *"in mac os and other os"*, and for *"editing and working on delululang from the cloud"*. It is not a distribution channel: releases go to `DeluluLang` (D-V2-243). |
 | **What was pushed** | `master` (the GitHub default branch; local `master` tracks `origin/master`), `rc/1.0.0-drill` (DRILL-001's one unmerged commit, kept as a record) and the annotated tag `v1.0.0` (`198bf44`). The branch stays `master`, the name this history has always used, rather than GitHub's suggested `main`; `ci.yml` triggers on both. |
 | **What it switched on** | `.github/workflows/ci.yml` — the three-OS matrix **including `macos-latest`**, arm64, clippy, Miri, the editor build, `cargo deny` and the formal models — on every push to `master` and on pull requests; **by hand** from Actions → CI → *Run workflow*, whose `jobs` choice runs `everything` by default, or just `heavy` (`heavy-gates` and `miri-slow`, the two jobs no push runs), or one of those two; and **nightly at 03:00 UTC, every job, unless the repository variable `NIGHTLY` is `off`** (see *What it costs*). **Activated is not executed**, and the first run's result is read and recorded in `docs/design/CROSS_PLATFORM_VERIFICATION.md` §9. |
 | **What it costs** | **Nothing, since 2026-09-17.** GitHub documents its standard hosted runners as *free and unlimited on public repositories*. While the repository was private (2026-09-14 to 2026-09-17) its minutes came out of the account's quota, with macOS and Windows billed at higher rates than Linux, so three things were rationed: the nightly schedule was **opt-in** (it ran only where the repository variable `NIGHTLY` was `on`), the manual button defaulted to the two heavy jobs, and docs-only commits said `[skip ci]`. On 2026-09-17 the owner asked for the restrictions kept for cost to be reconsidered, and all three were lifted: the nightly runs every job unless `NIGHTLY` is `off` (Settings → Secrets and variables → Actions → Variables) — kept as an off-switch for a private copy, which would pay again — the button defaults to `everything`, and every push runs CI. Two things remain true: a nightly run re-tests the newest commit on `master` whether or not anything changed, and GitHub disables a public repository's scheduled workflows after 60 days without activity. |
@@ -771,8 +772,8 @@ wins, and you should update the memory to match.
   pattern-based; the boundary against a determined process is a second account (`docs/DEPLOYMENT.md` Tier 2).
 - **Save everything agents do as they go** (owner, 2026-10-24: *"save everything agents are doing to storage. My usage
   limits will hit faster when running agents. I don't want anything to be lost"*). A timer outside Claude (Task
-  Scheduler) mirrors the agents' workdirs to `D:\nelan\dogfood-campaign\mirror\`, copies their transcripts to
-  `D:\nelan\DeluluLang-agent-transcripts\` (local only: a transcript holds reasoning), and pushes a filtered snapshot
+  Scheduler) mirrors the agents' workdirs to `D:\nelan\DeluluLang\local\evidence\dogfood-campaign\mirror\`, copies their transcripts to
+  `D:\nelan\DeluluLang\local\agent-transcripts\` (local only: a transcript holds reasoning), and pushes a filtered snapshot
   to `autosave/dogfood` (no keys, tokens, owner code or test secret; never merged; no CI). Write every brief to a file
   at launch, and tell each agent to write findings to disk the moment they are confirmed.
 - **The owner may be told to change any rule** (owner, 2026-11-05, during the AI-first pipeline audit: *"I allow u to
@@ -1035,7 +1036,7 @@ wins, and you should update the memory to match.
   day KVM was not loaded at all: there was no `/dev/kvm` and no `kvm_amd` module.
 - **The GitHub CLI** is at `C:\Program Files\GitHub CLI\gh.exe`, not on Git-Bash's `PATH`; one job's
   log: `gh api --allow-escape-sequences repos/…/actions/jobs/<id>/logs` (only once the job finishes).
-- **Agent-pass folders live outside the repository**, at `D:\nelan\DeluluLang-agent-transcripts\` —
+- **Agent-pass folders are never committed.** They are at `D:\nelan\DeluluLang\local\agent-transcripts\`, gitignored —
   `2026-09-18-ps0`, `2026-09-18-psa`, `2026-09-26-ai-usability-pilot`, `2026-09-27-p5-multios`,
   `2026-09-27-p5b-haiku-guard` — each with its brief, the agents' logs and a `FINDINGS.md` carrying the
   head chef's verdicts. The verified results are in `V2_LOG.md`.

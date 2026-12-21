@@ -54,6 +54,10 @@ pub fn authority_report(program: &str, result: &CheckResult, scopes: &ScopeInfo)
             secrets.extend(f.secret_names.iter().cloned());
         }
     }
+    // A library's caller runs what it is handed (AUTH-GIVEN-1). A program's own `main` shows it in its row.
+    if !result.main_present {
+        effects.extend(result.given.values().flatten().cloned());
+    }
 
     // Group capability kinds; Declassify is reported as an effect, not a wielded resource line.
     // `ForeignLoad`/`Python` are disclosed under the "outside the proof" separator (`foreign_calls`),

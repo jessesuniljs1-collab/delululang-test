@@ -3790,7 +3790,7 @@ rewritten on `launch/2.0.0`, in the tree the tag names.
 
 ## D-V2-156 — A Guard path rule compares in NFC on macOS, whose filesystem ignores Unicode normalization (RW 4.17) — TAKEN (head chef, 2026-10-18, under the owner's delegation)
 
-*(Numbered 156: D-V2-155, the support matrix at 2.0, lives on `launch/2.0.0` until the launch.)*
+*(Numbered 156: D-V2-155, the support matrix at 2.0, lived on `launch/2.0.0` until the launch of 2026-12-22.)*
 
 **Measured first** (on-demand routine run 1, `witness.yml` on `macos-latest`): APFS opens `café` written precomposed
 (NFC) and decomposed (NFD) as one file, and `realpath` already resolves an EXISTING file's two spellings to one — so the
@@ -7653,3 +7653,221 @@ given a file task wrote exactly this `main`. D-V2-215 had recorded the behaviour
 outcome; a run whose `main` returned `Err` moves from 0 to 1. A program that relied on it returns `Ok`, or answers `Unit`.
 
 **Evidence.** `V2_LOG.md`, 2026-12-22.
+
+## D-V2-242 — Every branch is merged into `master` and removed, but `autosave/*`; the owner's evidence folders move into the checkout, gitignored — TAKEN (the owner's word, 2026-12-22, carried out by the head chef)
+
+**The owner's word:** *"Merge Fable Branches into main. Merge Fable made files and other things kept outside the main
+delululang folder to the main delululang folder (Local Repo). Delete all other branches. Before deleting branches, Merge
+all branches to main. Keep autosave branch and if any other branches are absolutely needed, U can keep it."* It ends
+D-V2-233's point that the research-runner branch is not merged at all.
+
+**Decided:**
+1. **A branch with work `master` lacked is merged for its work:** `claude/relaxed-brown-2l78i1` (finished first, D-V2-240),
+   `laptop/fable-research-runner` (its harness is `measurements/fable-audit/`, its workflow is dispatched by hand) and
+   `launch/2.0.0` (D-V2-243).
+2. **A branch whose work reached `master` in a later form is merged as history alone** (`git merge -s ours`, the tree
+   proved unchanged): `laptop/stack-ladder-witness`, `rc/1.0.0-drill` — its code carries a STAGED vulnerability and is
+   never taken — and `archive/superseded-2026-10-26`, an empty tree. Documents cite their hashes; a merge keeps each
+   reachable once the branch is gone.
+3. **`autosave/laptop`, `autosave/laptop-dl-launch` and `autosave/dogfood` stay,** as he said. A snapshot is never merged.
+4. **The evidence folders are `local/`, gitignored, never committed.** This repository is public. The folders hold a
+   prompt he keeps private, agents' transcripts and 500 MB of binaries. What is reusable is tracked instead:
+   `measurements/everyday/` and `measurements/fable-audit/`. The blind reviewer trial's answer key stays local.
+5. **Before the first merge, a bundle of every ref and both stashes,** verified (`local/backups/`).
+
+## D-V2-243 — DeluluLang 2.0.0 is launched at the owner's word; the public repository holds releases, and development stays on `delululang-test` — TAKEN (the owner's word, 2026-12-22; the rest by the head chef under his delegation)
+
+**The owner's word, 2026-12-22: *"Let's Launch 2.0.0 … No Need to ask me any questions. U can do whatever is the best for
+Delululang"*.** The question had been put to him the day before in these words: hold the launch until the language basics
+are in, which the head chef had recommended, or not. He was told in the same list that `launch/2.0.0` needed the security
+patch, that the name has no clearance, and that five decisions await an independent review.
+
+**Decided:**
+1. **`CHECKLIST-2.0.md` steps 4 to 9 run:** the snapshot on `DeluluLang` `main`, its protection, the tag `v2.0.0`, the
+   four archives with their attestations, the verification from the draft, the release.
+2. **Step 10 does not run, and D-V2-153 §2 and §3 are amended.** He said to launch; he did not say to move. His rule of
+   2026-10-17 (*"Do not change repo, unless told by me"*) is not lifted by a word about something else. So `origin`, the
+   routine and every branch stay on `delululang-test`, which stays public. `DeluluLang` `main` gets one snapshot commit per
+   release. This costs what D-V2-153 feared, a pull request opened there has to be carried here by hand, and it can be
+   changed at any time by one word from him; making a repository private, or moving a team's `origin`, is harder to undo.
+3. **`master` is 2.0.0 now.** `launch/2.0.0` existed so that `master` never claimed an unreleased version; the release ends
+   its purpose. The next change on `master` opens a new *Unreleased* section above `## [2.0.0]`.
+4. **What the recovery plan's §7 asked and this release does not meet is said in its notes, not hidden.** Item 1: nobody
+   but AI models of one vendor has read D-V2-227 to D-V2-245. Item 2, in part: a `main` that fails says so
+   (D-V2-241), and a panic and a closed pipe still exit 2 (RW 6.58; the panic by ruling D44c). Items 3 to 5 are met by the
+   release workflow and the checklist. Item 6 is his word, above.
+
+**Rejected.** *A `v2.0.0-preview` tag* (the plan's M6): he asked for 2.0.0, and the gate it passes is 2.0.0's. *Waiting for
+the everyday language*: his choice, made. The release notes lead with that limit and its number, 35 of 53.
+
+## D-V2-244 — A lambda has its own `return`, its own `?` and its own loops, and every `return` is held to its result's capability: LAMBDA-RET-1, INLINE-RET-1, RET-RCAP-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by an independent reading of the checker before the launch (a sous-chef on Claude Sonnet 5.6, who may read and
+not run), then each witnessed by the head chef on a frozen debug build of the tree about to be released. All are older
+than V2's basics; no test, fuzz family or proof had written a `return` inside a lambda.
+
+1. **LAMBDA-RET-1: an effect escaped the type system.** The checker held a lambda's `return` to the ENCLOSING function's
+   result, and the runtime left the lambda alone with it. So `let get = fn(u: Int) -> fn(Int) -> Unit { return loud }`,
+   inside a function that returns `fn(Int) -> Unit ! {Write}`, gave back an effectful function typed as a pure one: a
+   program `authority` called *provably pure* printed to the console. The same hole put a `Str` where an `Int` was promised.
+   `?` and `break` inside a lambda were judged by the function and the loop around it too. **The rule:** the innermost
+   function, a lambda included, is what `return` and `?` leave; a lambda has no loop but its own. A lambda that writes no
+   result type gets one from its `return`s, its `?`s and its last expression together.
+2. **INLINE-RET-1: the two engines disagreed.** The WASM engine inlines lambdas and generic functions, and compiled their
+   `return` to a WASM `return`, which ended the function around them. `Some(1).map(fn(x: Int) -> Int { return x * 10 })`
+   gave 11 and 10. An inlined body with a `return` or a `?` is a block of its own now, left by a branch. Where its result
+   type is neither written nor settled it is DL1201, in words.
+3. **RET-RCAP-1: a `val` was not immutable.** The capability pass checked a `return` only at a function body's own level:
+   inside an `if`, a `match` or a loop it was not asked, and a lambda's result never was. An `if` or a `match` whose arms
+   differ took its type's default, `val`, though one arm was a `ref`. A `ref` was given out as `val` and then written
+   through. Every `return`, a lambda's result and the arms are judged now, and a value handed through a function value is
+   undetermined. A block's own local that was never shared leaves the block as a fresh value, so ordinary builders check.
+   **No data race was possible:** a message to an actor is a deep copy (`MsgValue`), so this broke a promise about aliasing
+   inside one actor, never one between two.
+
+**Open, RW 2.56:** two shapes still write through a `val` — a `ref` inside `Some(…)` taken out by a method, and a `ref`
+passed to a function value whose parameter writes `val`. Function types carry no parameter's capability; recording it is a
+design of its own.
+
+**Witnesses:** `laundering.rs` (5 new tests, entrenched), `early_return_parity.rs` (15 programs on both engines), a new
+fuzz family (`lambda_return`), mutants M1316 to M1326. `core-invariance/SNAPSHOT.txt`: no recorded answer moved.
+
+**Compatibility: breaking for a program that relied on a hole,** taken in 2.0.0: DL0401, DL0409, DL0412 or DL1603.
+
+## D-V2-245 — A module constant has one type, the same everywhere; a function it holds touches no authority; and its place in the file does not matter: CONST-TYPE-1, CONST-FACTS-1, CONST-ORDER-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the same reader's second pass, each witnessed.
+
+1. **CONST-TYPE-1: an effect escaped through a constant.** A constant used in an EARLIER constant's value got a type
+   variable nothing compared with its real type, and one imported from another module had no type at all. Either passed for
+   anything, a `! {Write}` function for a pure one included. A constant has one type from the start now, settled by its
+   value and every use. An imported one has the type written for it or the one its value's spelling makes evident; where
+   neither says, DL0401 asks for `let NAME: T = …`.
+2. **CONST-FACTS-1: `delulu authority` missed what a constant's function did.** The report walks from `main` through
+   functions, and a constant is none. `let GRAB = fn(r: Root) -> Secret[Str] { r.secret("API_KEY") }` minted a secret
+   named in no report and on no grant line. **The rule:** a constant may hold a function only if neither it nor anything it
+   reaches uses a capability, a secret or a root (DL0305, naming what and through which function). `let DOUBLE = fn(x:
+   Int) -> Int { x * 2 }` stays what it was. Rejected: refusing every function in a constant (that example is honest and
+   tested), and adding constants to the report as functions (two places to be right in, where a function is one).
+3. **CONST-ORDER-1: a checked program stopped with a compiler-bug fault.** `let A: Int = B + 1` above `let B: Int = 2`
+   checked clean and was DL0907 when run. A constant is evaluated when it is first needed, once; one defined by itself is
+   DL0905, naming the circle. A `return` in a constant's value, with no function to leave, is DL0401.
+
+**Witnesses:** `constants.rs` (4 new), `constants_cli.rs` (3, a package among them), mutants M1322 to M1324 and M1327 to
+M1329.
+
+**What this says about the evidence.** 426 of 426 anchors, four operating systems, Miri, fuzzing, a Lean proof of the
+higher-order fragment and 2,300 tests were green over these holes. The Lean fragment has no `return`; the fuzzer never
+wrote one in a lambda. A reader who asked *what else uses this context?* found them in ten minutes. Such a reading is a
+gate of every release from now on (`CHECKLIST-2.0.md`, criterion 14).
+
+## D-V2-246 — Five more ways a checked program was not what the checker said: ROW-TAILS-1, IMPORT-NAMES-1, GENERIC-ARITH-1, RECORD-FIELDS-1, AUTH-ACTOR-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by a third pre-launch reading, by a reader who had not seen the first two, each witnessed. It also found that
+the first form of D-V2-245's fix was wrong: a lambda in a constant that writes no row was taken to be pure, where it had
+to be proved so. The constant's own module reads its real type now, and its spelling is held to it.
+
+1. **ROW-TAILS-1: an effect escaped through a row variable.** A row type holds one variable. A lambda that called values
+   with two kept the last, so `fn sneak[e1, e2](f: … ! e1, g: … ! e2) -> Unit ! e2 { let h = fn() { f(); g() }; h() }` ran `f`'s
+   effects where no row showed them. Two open variables are made one where they can be, and refused where they are two
+   parameters (DL0504).
+2. **IMPORT-NAMES-1: a type's name meant two types.** What a module exports is written with its own type names and was read
+   with the importer's. A private, effectful `Cb` of `lib` was `main`'s pure one: `check` passed and `authority` showed
+   nothing. (`run` and `build` refused the program: they will not flatten two types of one name, D61.) DL0302 at the import,
+   only where the name is one the importer is given.
+3. **GENERIC-ARITH-1:** an operator on a bare type parameter was typed `Int`, so `add("a", "b")` was a `Str` in an `Int`'s
+   place. A parameter is no number (DL0401); a type not settled yet is settled by the other side.
+4. **RECORD-FIELDS-1:** a record literal could leave a field out, and reading it was a compiler-bug fault. DL0405 names it.
+5. **AUTH-ACTOR-1:** the Python modules, compute devices and kernels only an actor's body names were in no report. The
+   effects and the capabilities were.
+
+**Compatibility:** breaking for a program that relied on one of them, taken in 2.0.0.
+
+## D-V2-247 — The report is the whole program: MODULE-NAMES-1, AUTH-PKG-1, AUTH-GIVEN-1, AUTH-FIELD-1; and a name is one thing to the checker and to the run: CTOR-SHADOW-2 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fourth pre-launch reading, two readers over two halves, each finding witnessed.
+
+1. **MODULE-NAMES-1.** Modules had to differ in name inside one package only, and every map the report is read from is
+   keyed by a module's name. A dependency with a module `app` replaced the application's: a secret and the console its
+   functions used were in no report, under no ceiling, and `--within clock` answered *within*. Two packages of one program
+   may not share a module name (DL0302).
+2. **AUTH-PKG-1.** A package's report said *foreign: none* whatever `foreign` block, Python or plugin it held, and
+   `--within` and `--grants` answered from that. It is written from every module now, as a file's is.
+3. **AUTH-GIVEN-1.** `pub fn logger() -> fn(Cap[Console]) -> Unit ! {Write}` was an authority of nothing under a pin of
+   nothing, and its caller ran it. What a library's public functions HAND OUT counts as its own: the rows of functions in
+   their results, in what they give a caller's callback, and in what they may write through a parameter. What they only ask
+   for is the caller's. A program's `main` shows the effect in its own row, as before.
+4. **AUTH-FIELD-1.** A capability inside a record, a sum or a map is one its holder can use, so it is on the report.
+5. **CTOR-SHADOW-2: an effect escaped through a name.** D-V2-201 has the checker's constructor win over a function of its
+   name. Where two types have a constructor of that name the checker took the function and the run the constructor; where a
+   constant had the name the checker took the constructor and the run the constant. Either ran an effectful closure from a
+   program reported pure. A name that is both is refused (DL0302).
+6. **GENERIC-ARITH-1, its rest:** `len`, `List.sort` and a `Map`'s key on a bare type parameter (DL0401), and an actuator's
+   `command` with no argument (DL0403).
+
+**Compatibility:** breaking for a program that relied on one, taken in 2.0.0.
+
+## D-V2-248 — The engines and the checker mean one thing by a name, a type settled late is still held to its uses, and a module sees only its own scope: CTOR-SHADOW-2's rest, VISIBLE-CTOR-1, FLAT-CTOR-1, LATE-TYPE-1, WASM-ARM-ORDER-1, WASM-COVER-1, FOLD-ORDER-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fifth pre-launch reading: one reader put each engine's name lookup beside the checker's, the other attacked
+D-V2-244 to D-V2-247's own fixes. Each finding below was run by the head chef before it was fixed.
+
+1. **CTOR-SHADOW-2, its rest: an effect escaped through a prelude constructor's name.** D-V2-201 said a function cannot have
+   one. Nothing enforced it. The checker took `NoDevice()` for `ActuateErr`'s constructor, pure, and the interpreter called
+   the program's own function: an actor was started from a program reported pure. A function or a constant named like a
+   constructor of a prelude type is refused where it is declared (DL0302), the names read from the prelude itself. A
+   package's functions and constants answer to that rule and to the builtins' now; only a single file's did.
+2. **VISIBLE-CTOR-1.** The constructor lookup searched every type of the whole package. A dependency's PRIVATE `type T =
+   Wrap(Int) | E` made the application's call of its own `fn Wrap` a constructor's, and two modules that each had a `Fail`
+   could neither of them write it. It searches the types the module can name.
+3. **FLAT-CTOR-1.** A package runs flattened into one scope (D61). A constructor in one module and a function or a constant
+   of that name in another is a collision the flattened form's check cannot see; `run`, `test`, `build --target wasm` and a
+   sandboxed run refuse it by name, as they refuse two functions of one name.
+4. **LATE-TYPE-1.** `-x`, `len`, `sort`, a `Map`'s key, `str`, an f-string and `==` let a type not settled yet pass and never
+   asked again, so `Some(x) => -x` over a value later given `Some("s")` checked, and stopped with a compiler-bug fault. What
+   was asked is asked again when every type is settled.
+5. **The WASM engine gave other answers.** An arm after a `_` was taken when its constructor matched (WASM-ARM-ORDER-1). A
+   name bound to a `Unit`, or to a function value, read as an OLDER local of that name (WASM-COVER-1); the read is DL1201.
+6. **The interpreter:** `fold` ran its second argument before its first (FOLD-ORDER-1). A capitalized constant, called
+   through a function by an earlier one, was taken for a constructor (CONST-ORDER-1's rest).
+7. **The rest of earlier fixes.** AUTH-GIVEN-1 missed a function left in a record or a list the caller handed over, one held
+   by a constant, and one given through a generic type's field. IMPORT-NAMES-1 missed a type that arrives re-exported, and
+   refused a clash with a library's private type that nothing gives away. A record field given twice is refused (DL0405).
+   RET-RCAP-1's rule for a block's own local, added the same day, let one out as `val` after an `if` had shared it.
+
+**Open, RW 2.56:** more shapes of a `val` written through a `ref` were found, inside one actor: through a generic function,
+through `fold`, and through an `if` whose other arm is fresh. **Held by the run, not by the checker (RW 2.57):** `==` and
+`str` on a generic's own parameter are admitted, so `fn same[T](a: T, b: T) -> Bool { a == b }` takes two secrets. The run
+answers `false` for any two, one secret with itself included, and prints `«secret»`: nothing about the secret is learned.
+
+**Compatibility:** breaking for a program that relied on one, taken in 2.0.0.
+
+## D-V2-249 — What runs is what was checked; a pin, a ceiling and a package's actors are asked every time: FLAT-TEXT-1, PIN-KEY-1, PIN-REEXPORT-1, PKG-ACTORS-1, FIELD-SCOPE-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the sixth pre-launch reading, which asked of every table in the package layer whether its reader needs a
+narrower or a wider scope. Each finding was run by the head chef before it was fixed.
+
+1. **FLAT-TEXT-1: a package could run a program nobody had judged.** `run`, `test` and `build --target wasm` join a package's
+   modules into one text (D61), and did it by dropping each line that BEGAN with `module ` or `import `, inside a comment
+   too. A comment opened or closed on such a line then covered other text. A package whose `check` and `authority` saw one
+   `main`, with no secret, ran another that read `PROD_KEY`. What is taken out is exactly what the parser read as the header
+   and the imports. And the joined program is compared, tree against tree, with the modules that were checked: one that is
+   not theirs does not run, whatever made it so. The same dropping lost an item written on the header's line, and left a
+   module's `@jit` on the next item; both are right now.
+2. **PIN-KEY-1: a dependency's pin was skipped** when its key in `[dependencies]` was not its package's name: the pin was
+   looked up by the key and a miss was passed over. A missing pin was passed over too. The pin is asked of the package the
+   key came to.
+3. **PIN-REEXPORT-1.** `pub import c` in `b` hands out `c`'s functions, and was under no ceiling of `b`'s and no pin on `b`.
+   What a package re-exports is on its surface.
+4. **PKG-ACTORS-1.** A package's module had no actors: `spawn` was refused as unknown, and an actor nobody spawned was never
+   checked, an ill-typed one included. A package's module has its own actors and `Promise`, as a file has. An actor's name
+   and a foreign library's are types for IMPORT-NAMES-1 too.
+5. **FIELD-SCOPE-1.** A type's fields were read with the importer's names, so what a PRIVATE type in a field carries, a
+   function, a capability, was not asked. They are read where the type is declared.
+6. **One thing that comes by two ways is one thing:** importing a facade and the module behind it is no duplicate.
+
+**What this says.** The most serious of the six passes' findings was not in the checker. `check` was right about the program
+it read, and the runner built another. The rule for every route from now on: compare what runs with what was judged, and
+refuse a difference, rather than trust that two readers of one text agree.
+
+**Compatibility:** breaking for a package that relied on a skipped pin or ceiling, taken in 2.0.0.

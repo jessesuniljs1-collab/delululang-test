@@ -70,8 +70,8 @@ digest. The full texts are in the files each line names, and the head chef's who
 
 | Never | Why / where |
 | --- | --- |
-| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (the future public home, empty) until he says so in words. |
-| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). The launch (steps 4–10 of the release procedure) waits for the owner's word. |
+| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (releases only; 2.0.0 is there) without his word for that push (D-V2-243). |
+| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). 2.0.0 was launched at the owner's word of 2026-12-22; the next release, tag or push to `DeluluLang` waits for his next one (D-V2-243). |
 | Put CI's skip token (the bracketed word *skip* followed by *ci*) in a commit message. | It silently skips the push run, so nothing is tested. |
 | Write the word the owner banned: *graph* and *ify* as one word. | It may appear in no file, commit, branch or product surface. Check every diff with `grep -ci 'graph''ify'` before committing. |
 | Delete a `.md` file. | Move a superseded document to `docs/archive/`. |
@@ -79,7 +79,7 @@ digest. The full texts are in the files each line names, and the head chef's who
 | Claim what did not run, or invent a result, contact, key or compliance claim. | "Prepared", "dispatched" and "green" are different words. A CI run counts only once its result is READ and recorded. Failed runs are recorded, not tidied away. |
 | Change what Authority and the Guard *mean*. | Harden, never redefine: closing a hole is welcome, redefining is the owner's. |
 | Edit an entrenched file casually. | Entrenched files: `docs/design/` CONSTITUTION, DELULU_CORE, STABILITY, SOUNDNESS_AUDIT; `SECURITY.md`; `rfcs/`; `docs/security/`; `crates/delulu-check/tests/laundering.rs`; `crates/delulu-conform/`; `tests/conformance/witnesses.toml`; CODEOWNERS "entrenched"; the licence. Each change needs a `D-V2-nn` decision plus an `ENTRENCHED_CHANGE_RECORD.md` entry. Ask `cargo run -p delulu-survey -- query doc:<path>` before editing under `docs/design/`. |
-| Add a new `DL` diagnostic code casually. | There are 157. A new one needs a `D-V2-nn`, and several documents quote the count. |
+| Add a new `DL` diagnostic code casually. | There are 158. A new one needs a `D-V2-nn`, and several documents quote the count. |
 | Commit or ship a built Linux kernel or microVM image. | D-NE-27: GPL obligations first. |
 | Change the licence (Apache-2.0 + `NOTICE`, ruling D27; the name policy withdrawn 2026-11-27, D-V2-239). | The owner's intent of 2026-07-24, as he narrowed it on 2026-11-27, is the evidence any change must serve. |
 
@@ -132,7 +132,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 | Dispatch | `gh workflow run ci.yml --ref <branch> -f jobs=everything` (or `heavy`, `heavy-gates`, `miri-slow`); `release.yml` (a dry run without a tag); `witness.yml -f os=macos-latest -f target=<test file> -f filter=<name>` for one test on one runner |
 | A run's verdicts | `python3 scripts/ci-annotations.py <run-id>…` and `python3 scripts/ci-log-summary.py` |
 | Interpreter profile | `scripts/interp-profile.sh [--base REF] [--profile NAME]` (RW 3.24's harness) |
-| The launch branch | `launch/2.0.0` lives in the worktree `D:\nelan\dl-launch`. Bring it current with `git merge --no-ff --no-commit origin/master`, then `git checkout --theirs docs/survey/`, `python3 -I scripts/launch-changelog.py`, `python3 -I scripts/launch-criterion-2.py '<who>'` and `bash scripts/launch-gates.sh` (it must print `LAUNCH-GATES=ok`) |
+| A release | `docs/release/CHECKLIST-2.0.md`, *Release procedure*, on `master`; `bash scripts/launch-gates.sh` on a `launch/*` branch must print `LAUNCH-GATES=ok`. Steps 4 to 9 wait for the owner's word, each release (D-V2-243) |
 | Other OSes | `scripts/check-other-os.sh` lints macOS and Windows code from Linux. `witness.yml` runs it for real. |
 | The owner's installed toolchain | `which delulu` and its date. On 2026-11-02 the laptop's `delulu` on `PATH` and its VS Code extension were from 2026-08-07, three months behind (RW 6.53). Reinstall only on the owner's word. |
 | WSL | Ubuntu with `/dev/kvm`. The microVM toolchain is at `~/microvm-image-a` and `~/bin/firecracker`. Builds there can be killed for lack of memory, so don't restart a killed job on your own. |
@@ -172,8 +172,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
   suggestion. Entrenched files change only by the recorded route (`HANDOFF.md` §11.1).
 - **2026-11-02:**
   - *"Still cannot write complete program like in java or python"*: "ready" is judged against an ordinary program too,
-    not only against gates (RW 1.15, 2.33–2.40). Whether the launch waits for the language basics is his choice,
-    asked and not yet answered.
+    not only against gates (RW 1.15, 2.33–2.40). On 2026-12-22 he answered: launch (*"Let's Launch 2.0.0"*, D-V2-243).
   - The autosave task renewed for seven days, to 2026-11-09.
 - **2026-11-01:**
   - One AI at a time, handed over through git (§1).
@@ -282,7 +281,20 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 - `docs/REPOSITORY_STRUCTURE.md` lists every file and what it is for.
 - `docs/for-agents.md` is different: it is for agents that *use* DeluluLang, not for developers of it.
 
-## 10. Where the project stands (2026-11-05) — the newest sync-log entry supersedes this
+## 10. Where the project stands (2026-12-22) — the newest sync-log entry supersedes this
+
+- **2.0.0 is released** (D-V2-243), from `github.com/jessesuniljs1-collab/DeluluLang`, at the owner's word. That repository
+  holds releases only. Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
+- **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
+- **An independent reading before the launch found holes in the checker, all closed in 2.0.0** (D-V2-244, D-V2-245): an
+  effect that left a lambda by its `return`, constants whose type nothing compared, and authority a constant hid from
+  `delulu authority`. Two shapes where a `val` can still be written through a `ref` are open (RW 2.56).
+- **Next: the roadmap** ([`DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](DELULULANG_AI_FIRST_RECOVERY_PLAN.md) §5), step 2: a trial
+  with fresh agents from two vendors. Step 1 is done (D-V2-241).
+- **The owner's raw evidence is in `local/`**, in the checkout on his laptop, gitignored. Never commit it, and never run
+  `git clean -x` there.
+
+*What follows is the state of 2026-11-05 to 11-22, kept as written.*
 
 **Since 2026-11-17 the current account is [`DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](DELULULANG_AI_FIRST_RECOVERY_PLAN.md),
 Part I** — status by area, the open issues that matter, the build queue with files and tests, and exact next
@@ -425,9 +437,9 @@ Read it before the list below, which is the state of 2026-11-05.
   - the OpenShell pin bump (RW 7.28);
   - the launch, only on the owner's word.
 - **Counters:**
-  - the last decision is D-V2-238 (the next is D-V2-239);
-  - the last mutant is M1303, so continue from M1304;
-  - there are 157 DL codes and 411 reference anchors;
+  - the last decision is D-V2-245 (the next is D-V2-246);
+  - the last mutant is M1329, so continue from M1330;
+  - there are 158 DL codes, 151 primitives and 426 reference anchors;
   - pull requests are numbered on GitHub, and #145 was the last merged (by fast-forward, on the owner's instruction, 2026-11-17, D-V2-235).
 
 ## 11. Keep this file true

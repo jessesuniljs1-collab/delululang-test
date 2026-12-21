@@ -981,3 +981,28 @@ effect rule changes meaning.
 git checkout <this-commit>^ -- crates/delulu-conform/src/rules.rs tests/conformance/witnesses.toml
 ```
 — together with the two decisions' code, or the coverage gate fails on unwitnessed anchors.
+
+## 2026-12-22 — `crates/delulu-check/tests/laundering.rs`, `docs/design/STABILITY.md` §2 and `SECURITY.md` §6: five exploits added; two sentences made true for 2.0.0
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `crates/delulu-check/tests/laundering.rs`: five tests added at the end (`lambda_ret_*`, `ret_rcap_*`), and nothing above them touched. `docs/design/STABILITY.md` §2: *"not because it is distributed today"* now says the CLI is distributed as release archives, never as a crate. `SECURITY.md`: the AI-contribution policy's row cites `CONTRIBUTING.md` §4, where the policy is; it cited a section that does not exist. |
+| Entrenched by | `.github/CODEOWNERS` → `@jessesuniljs1-collab` |
+| Campaign | the 2.0.0 launch; decisions D-V2-243 and D-V2-244 |
+| Approved by | **the head chef, 2026-12-22, under the owner's delegation of 2026-10-17** (his commission, `docs/design/DeluluLang_Autonomous_Development_Prompt.md`): *"You do not need to wait for my review or approval for any outstanding project decisions"* |
+
+**Why**
+
+`laundering.rs` asks one question: can authority escape the type? Three programs said yes (D-V2-244), so each is a
+permanent rejection there, with its honest twin. No promise of `STABILITY.md` or `SECURITY.md` changes.
+
+**Verified before the change**
+
+Each new rejection was accepted by the checker before the fix, and the programs ran: `ESCAPED` on the console from a
+program reported pure. Mutants M1316 to M1321 turn the tests red.
+
+**How to revert**
+
+`git checkout <this-commit>^ -- <the file>`; for `laundering.rs`, together with D-V2-244's code.

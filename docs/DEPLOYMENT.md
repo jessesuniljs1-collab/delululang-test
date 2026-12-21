@@ -167,10 +167,10 @@ most a day; the run says so on standard error, in its report and in the audit ch
 nothing but the sandbox. `sandbox release` with a `--release` ticket takes the policy off. A process
 running as you can still delete the policy file — Tier 2 is what stops that.
 
-**What this is not.** It is not a substitute for Tier 2. On Linux and macOS the guest runs as the same
+**What this is not.** It is not a substitute for Tier 2. On macOS, and on Linux without user namespaces, the guest runs as the same
 OS user, so it is a second wall under the account boundary, not instead of it. On Windows the guest is
 a separate identity, but the broker, the CLI and every run without `--sandbox` are still you. And it does not carry every program yet:
-actors, foreign C, Python, plugins and devices are **refused** before anything runs, rather than run
+actors, foreign C, Python, plugins and accelerators are **refused** before anything runs, rather than run
 unconfined — which `delulu sandbox policy <file> --json` reports in advance — and a secret is refused
 at its first use, because a secret's bytes never cross the channel.
 

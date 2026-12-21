@@ -122,6 +122,29 @@ fn higher_order_closure(rng: &mut Rng) -> Program {
     Program { src, expect: if honest { Expect::Accept } else { Expect::Reject("DL0501") } }
 }
 
+/// The **LAMBDA-RET-1 family** (D-V2-244): a function's row laundered through a `return` inside a lambda. The lambda
+/// promises a pure function and gives back the enclosing function's effectful one, which has that function's own result
+/// type — the one the checker used to judge the `return` by. Refused (DL0401); promising the honest type is accepted, with
+/// the call's effects in the caller's row. No family wrote a `return` in a lambda before, so none could see it.
+fn lambda_return(rng: &mut Rng) -> Program {
+    let ops = pick_ops(rng);
+    let honest = rng.chance(1, 2);
+    let row = row_of(&ops);
+    let promised = if honest { "Loud" } else { "fn(Int) -> Int" };
+    // The `return` at the lambda's end, or under an `if`, or in a loop.
+    let give = match rng.below(3) {
+        0 => "return loud".to_string(),
+        1 => "if u > 0 { return loud }; loud".to_string(),
+        _ => "for i in 0..1 { return loud }; loud".to_string(),
+    };
+    let src = format!(
+        "module fuzz\n\ntype Loud = fn(Int) -> Int ! {row}\n\nfn relay(loud: Loud) -> Loud {{\n  let get = fn(u: Int) -> {promised} {{ {give} }}\n  let got = get(1)\n  loud\n}}\n\n\
+         fn main(root: Root) ! {row} {{\n{PRELUDE}  let f = relay(fn(x: Int) -> Int ! {row} {{ {}; x }})\n  let n = f(1)\n}}\n",
+        stmts(&ops),
+    );
+    Program { src, expect: if honest { Expect::Accept } else { Expect::Reject("DL0401") } }
+}
+
 /// The **C88 family**: a bare type parameter reaching a higher-order builtin, so the callback's
 /// row cannot be determined. Must be refused (DL0401) rather than assumed pure — an undetermined
 /// row is not an empty row.
@@ -243,13 +266,14 @@ pub fn is_check_only(src: &str) -> bool {
 
 /// Generate one danger-zone program.
 pub fn generate(rng: &mut Rng) -> Program {
-    match rng.below(7) {
+    match rng.below(8) {
         0 => higher_order_closure(rng),
         1 => bare_type_param(rng),
         2 => row_polymorphic_apply(rng),
         3 => captured_closure(rng),
         4 => nested_higher_order(rng),
         5 => secret_oracle(rng),
+        6 => lambda_return(rng),
         _ => expose_undeclared(rng),
     }
 }
@@ -303,6 +327,7 @@ mod tests {
         let mut saw_closure_capture = false;
         let mut saw_higher_order = false;
         let mut saw_nested = false;
+        let mut saw_lambda_return = false; // the LAMBDA-RET-1 shape
 
         for _ in 0..4000 {
             let p = generate(&mut rng);
@@ -330,6 +355,10 @@ mod tests {
             if p.src.contains("fn twice(") {
                 saw_nested = true;
             }
+            if p.src.contains("fn(u: Int) -> fn(Int) -> Int { return loud }") {
+                saw_lambda_return = true;
+                assert_eq!(p.expect, Expect::Reject("DL0401"));
+            }
         }
 
         assert!(saw_generic, "the C88 family (generic reaching a higher-order builtin) was never generated");
@@ -338,6 +367,7 @@ mod tests {
         assert!(saw_closure_capture, "the captured-closure family was never generated");
         assert!(saw_higher_order, "the higher-order-closure family was never generated");
         assert!(saw_nested, "the nested-higher-order family was never generated");
+        assert!(saw_lambda_return, "the LAMBDA-RET-1 family (a row laundered through a lambda's `return`) was never generated");
     }
 
     /// The original generator could not express any of these. This documents the gap that made it

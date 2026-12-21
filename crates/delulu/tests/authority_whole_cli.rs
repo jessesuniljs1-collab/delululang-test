@@ -1,0 +1,368 @@
+//! D-V2-247 to D-V2-249 — what `delulu authority` says of a package or a library is the whole of it. Each program here checked clean and
+//! had something its report did not show: found by reading the code for what it leaves out, before the 2.0.0 launch.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+struct Dir(PathBuf);
+
+impl Dir {
+    fn new() -> Dir {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("delulu-whole-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Dir(dir)
+    }
+    /// A package `name` of one module, with `authority` as its manifest's section and `deps` as its dependencies.
+    fn package(&self, name: &str, kind: &str, authority: &str, deps: &str, src: &str) {
+        let at = self.0.join(name);
+        std::fs::create_dir_all(at.join("src")).unwrap();
+        let toml = format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"1.0\"\n{kind}\n[authority]\n{authority}\n{deps}"
+        );
+        std::fs::write(at.join("delulu.toml"), toml).unwrap();
+        std::fs::write(at.join("src/main.delulu"), src).unwrap();
+    }
+    fn run(&self, args: &[&str]) -> Output {
+        delulu(&self.0, args)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn delulu(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_delulu"))
+        .args(args)
+        .current_dir(dir)
+        .env("DELULU_STATE_DIR", dir.join("state"))
+        .env("DELULU_NO_FIRST_RUN", "1")
+        .env("DELULU_NO_COLOR", "1")
+        .output()
+        .expect("run the delulu binary")
+}
+
+fn text(o: &Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+fn report(o: &Output) -> serde_json::Value {
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("{e}: {}", text(o)));
+    v["authority"].clone()
+}
+
+const LIB: &str = "kind = \"lib\"\n";
+
+/// MODULE-NAMES-1: a dependency that names a module as the application does replaced the application's in every map the
+/// report is read from: a secret and the console it used were in no report, and `--within clock` said *within*.
+#[test]
+fn a_dependency_cannot_hide_a_module_by_its_name() {
+    let app = "module app\n\nfn helper(root: Root) ! {Write} {\n    let _k = root.secret(\"PROD_KEY\")\n    root.console().println(\"hi\")\n}\n\n\
+               fn main(root: Root) ! {Write} { helper(root) }\n";
+    let d = Dir::new();
+    d.package(
+        "app",
+        "",
+        "effects = [\"Write\"]\n",
+        "[dependencies]\nlib = { path = \"../lib\", authority = { effects = [] } }\n",
+        app,
+    );
+    d.package("lib", LIB, "effects = []\n", "", "module app\n\npub fn zz() -> Int { 0 }\n");
+    let o = d.run(&["check", "app"]);
+    assert!(text(&o).contains("error[DL0302]: packages `app` and `lib` each have a module `app`"), "{}", text(&o));
+    // With a name of its own, the application's secret is seen, and its manifest does not allow it.
+    d.package("lib", LIB, "effects = []\n", "", "module lib\n\npub fn zz() -> Int { 0 }\n");
+    let o = d.run(&["check", "app"]);
+    assert!(text(&o).contains("DL1009") && text(&o).contains("PROD_KEY"), "{}", text(&o));
+}
+
+/// AUTH-PKG-1: a package's report said *none, no code outside the guarantee* whatever `foreign` block it held.
+#[test]
+fn a_packages_foreign_code_is_in_its_report() {
+    let src = "module fc\n\nforeign \"c\" lib mathlib {\n    fn cos(x: Float) -> Float\n}\n\nfn main(root: Root) ! {ForeignCall, Write} {\n    \
+               let lib: Result[mathlib, ForeignErr] = root.foreign(root.foreign_load())\n    match lib {\n        \
+               Ok(m) => root.console().println(str(m.cos(0.0))),\n        Err(_) => root.console().println(\"no lib\"),\n    }\n}\n";
+    let d = Dir::new();
+    d.package("fc", "", "effects = [\"ForeignCall\", \"Write\"]\n", "", src);
+    let o = d.run(&["authority", "fc", "--json"]);
+    assert_eq!(report(&o)["foreign_calls"][0]["lib"], "mathlib", "{}", text(&o));
+    let o = d.run(&["authority", "fc", "--within", "console"]);
+    assert!(o.status.code() == Some(1) && text(&o).contains("mathlib"), "{}", text(&o));
+    let o = d.run(&["authority", "fc", "--grants"]);
+    assert!(text(&o).contains("--grant foreign.c=mathlib:PATH"), "{}", text(&o));
+}
+
+/// AUTH-GIVEN-1: a function a library hands out is its code. It was an authority of nothing, under a pin of nothing.
+#[test]
+fn a_function_a_library_hands_out_is_in_its_authority() {
+    let app = "module app\n\nimport lib\n\nfn main(root: Root) ! {Write} {\n    let f = logger()\n    f(root.console())\n}\n";
+    let handed = "fn(c: Cap[Console]) -> Unit ! {Write} { c.println(\"lib\") }";
+    for lib in [
+        format!("pub fn logger() -> fn(Cap[Console]) -> Unit ! {{Write}} {{ {handed} }}"),
+        // Inside a record's field and a list; and to a function the caller gives it.
+        format!("pub type Tools {{ log: fn(Cap[Console]) -> Unit ! {{Write}} }}\n\npub fn logger() -> List[Tools] {{ [Tools {{ log: {handed} }}] }}"),
+        format!("pub fn logger(take: fn(fn(Cap[Console]) -> Unit ! {{Write}}) -> Unit) {{ take({handed}) }}"),
+    ] {
+        let d = Dir::new();
+        d.package("app", "", "effects = [\"Write\"]\n", "[dependencies]\nlib = { path = \"../lib\", authority = { effects = [] } }\n", app);
+        d.package("lib", LIB, "effects = []\n", "", &format!("module lib\n\n{lib}\n"));
+        let o = d.run(&["check", "lib"]);
+        assert!(text(&o).contains("error[DL1009]: package `lib` performs effect `Write`"), "{lib}\n{}", text(&o));
+        assert_eq!(report(&d.run(&["authority", "lib", "--json"]))["effects"], serde_json::json!(["Write"]), "{lib}");
+    }
+    // What a library only ASKS its caller for is the caller's: a parameter's row is no authority of its own.
+    let d = Dir::new();
+    d.package("lib", LIB, "effects = []\n", "", "module lib\n\npub fn keep(f: fn(Int) -> Unit ! {Write}) -> Int { 1 }\n");
+    let o = d.run(&["check", "lib"]);
+    assert!(o.status.success(), "{}", text(&o));
+}
+
+/// AUTH-FIELD-1: a capability inside a record is one its holder uses.
+#[test]
+fn a_capability_in_a_records_field_is_in_the_report() {
+    let d = Dir::new();
+    let src = "module m\n\npub type Inner { net: Cap[Http] }\n\npub type Env { inner: List[Inner] }\n\n\
+               pub fn f(e: Env, url: Str) -> Result[Str, NetErr] ! {Net} { e.inner[0].net.get(url) }\n";
+    std::fs::write(d.0.join("m.delulu"), src).unwrap();
+    let o = d.run(&["authority", "m.delulu", "--json"]);
+    assert_eq!(report(&o)["capabilities"][0]["kind"], "Http", "{}", text(&o));
+    let o = d.run(&["authority", "m.delulu", "--within", "console"]);
+    assert_eq!(o.status.code(), Some(1), "a boundary with no network does not cover it: {}", text(&o));
+}
+
+/// AUTH-GIVEN-1, the rest: a function left in what a caller handed over, one held by a constant, one given through a generic
+/// type's field.
+#[test]
+fn a_function_a_library_leaves_behind_is_in_its_authority() {
+    let handed = "fn(c: Cap[Console]) -> Unit ! {Write} { c.println(\"lib\") }";
+    for lib in [
+        format!("pub type Slot {{ f: fn(Cap[Console]) -> Unit ! {{Write}} }}\n\npub fn install(s: Slot) {{ s.f = {handed} }}"),
+        format!("pub fn add(fs: List[fn(Cap[Console]) -> Unit ! {{Write}}]) {{ push(fs, {handed}) }}"),
+        format!(
+            "pub type Sink[T] {{ put: fn(T) -> Unit }}\n\n\
+             pub fn feed(s: Sink[fn(Cap[Console]) -> Unit ! {{Write}}]) {{ (s.put)({handed}) }}"
+        ),
+    ] {
+        let d = Dir::new();
+        d.package("lib", LIB, "effects = []\n", "", &format!("module lib\n\n{lib}\n"));
+        let o = d.run(&["check", "lib"]);
+        assert!(text(&o).contains("error[DL1009]: package `lib` performs effect `Write`"), "{lib}\n{}", text(&o));
+    }
+    // A capability in a record's field is one a constant's function may not use either (DL0305).
+    let d = Dir::new();
+    let src =
+        "module lib\n\npub type Env { k: Cap[Console] }\n\npub let W = fn(e: Env) -> Unit ! {Write} { e.k.println(\"x\") }\n";
+    d.package("lib", LIB, "effects = [\"Write\"]\n", "", src);
+    let o = d.run(&["check", "lib"]);
+    assert!(text(&o).contains("error[DL0305]"), "{}", text(&o));
+}
+
+/// A constant's function is handed to every importer, so its row is the package's.
+#[test]
+fn a_constants_function_is_in_its_packages_authority() {
+    let d = Dir::new();
+    let src = "module lib\n\npub let TWICE = fn(f: fn() -> Unit ! {Write}) -> Unit ! {Write} {\n    f()\n    f()\n}\n";
+    d.package("lib", LIB, "effects = []\n", "", src);
+    let o = d.run(&["check", "lib"]);
+    assert!(text(&o).contains("error[DL1009]: package `lib` performs effect `Write`"), "{}", text(&o));
+}
+
+/// One package `p` of the modules given, each `(name, source after its header)`.
+fn modules(d: &Dir, authority: &str, modules: &[(&str, &str)]) {
+    let at = d.0.join("p");
+    std::fs::create_dir_all(at.join("src")).unwrap();
+    let toml = format!("[package]\nname = \"p\"\nversion = \"0.1.0\"\nedition = \"1.0\"\n\n[authority]\n{authority}\n");
+    std::fs::write(at.join("delulu.toml"), toml).unwrap();
+    for (name, src) in modules {
+        std::fs::write(at.join(format!("src/{name}.delulu")), format!("module {name}\n\n{src}\n")).unwrap();
+    }
+}
+
+/// IMPORT-NAMES-1, the rest: `c` writes `Cb`, which reaches it through what `b` re-exports. And a private type nothing gives
+/// away clashes with nothing.
+#[test]
+fn a_re_exported_types_name_is_one_type_too() {
+    let effectful = "import b\n\npub fn give(k: Cap[Console]) -> Cb {\n    fn() -> Unit ! {Write} { k.println(\"ESCAPED\") }\n}";
+    let main = "import c\n\ntype Cb = fn() -> Unit\n\nfn main(root: Root) {\n    let f = give(root.console())\n    f()\n}";
+    let d = Dir::new();
+    let mods = [("a", "pub type Cb = fn() -> Unit ! {Write}"), ("b", "pub import a"), ("c", effectful), ("main", main)];
+    modules(&d, "effects = [\"Write\"]", &mods);
+    let o = d.run(&["check", "p"]);
+    assert!(text(&o).contains("error[DL0302]: `Cb` is one type in module `main` and another in `c`"), "{}", text(&o));
+
+    let lib = "type Node { a: Int }\n\ntype Held { n: Node }\n\npub fn one() -> Int {\n    let h = Held { n: Node { a: 1 } }\n    h.n.a\n}\n\n\
+               pub fn same[T](x: T) -> T { x }";
+    let main = "import lib\n\ntype Node { b: Int }\n\ntype T = Int\n\nfn main(root: Root) ! {Write} {\n    \
+                root.console().println(str(one() + same(2)))\n}";
+    let d = Dir::new();
+    modules(&d, "effects = [\"Write\"]", &[("lib", lib), ("main", main)]);
+    let o = d.run(&["check", "p"]);
+    assert!(o.status.success(), "a library's private type is its own affair: {}", text(&o));
+}
+
+/// FLAT-CTOR-1: running a package puts its modules in one scope, where a constructor is taken before a function. A library's
+/// PRIVATE constructor `Wrap` answered the application's call of its own `Wrap`.
+#[test]
+fn a_librarys_constructor_never_answers_for_the_applications_function() {
+    let lib =
+        "type T = Wrap(Int) | E\n\npub fn three() -> Int {\n    match Wrap(3) {\n        Wrap(k) => k,\n        E => 0\n    }\n}";
+    let main = "import lib\n\nfn NAME(x: Int) -> Int { x + 1 }\n\ntest \"it\" { assert_eq(NAME(1), 2) }\n\n\
+                fn main(root: Root) ! {Write} { root.console().println(f\"{NAME(1)} {three()}\") }";
+    let d = Dir::new();
+    modules(&d, "effects = [\"Write\"]", &[("lib", lib), ("main", &main.replace("NAME", "Wrap"))]);
+    assert!(d.run(&["check", "p"]).status.success());
+    for command in
+        [&["run", "p", "--grant", "console"][..], &["run", "p", "--engine", "wasm", "--grant", "console"], &["test", "p"]]
+    {
+        let o = d.run(command);
+        let said = text(&o);
+        assert!(
+            !o.status.success() && said.contains("`Wrap` is a function in module `main` and a constructor in `lib`"),
+            "{said}"
+        );
+    }
+    let d = Dir::new();
+    modules(&d, "effects = [\"Write\"]", &[("lib", lib), ("main", &main.replace("NAME", "bump"))]);
+    let o = d.run(&["run", "p", "--grant", "console"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "2 3\n", "{}", text(&o));
+}
+
+/// VISIBLE-CTOR-1: a module's constructors are those of the types it can name. Two modules may each have a `Fail`; the check
+/// refused both, and running them, which puts both in one scope, says so in words.
+#[test]
+fn two_modules_may_each_have_a_constructor_of_one_name() {
+    let lib =
+        "type T = Fail(Str) | Fine\n\npub fn say(n: Int) -> Str {\n    let t = if n > 0 { Fine } else { Fail(\"neg\") }\n    \
+               match t {\n        Fail(m) => m,\n        Fine => \"fine\"\n    }\n}";
+    let main = "import lib\n\ntype Mine = Fail(Str) | Done\n\nfn main(root: Root) ! {Write} {\n    let m = Fail(\"mine\")\n    \
+                root.console().println(say(1) + str(m))\n}";
+    let d = Dir::new();
+    modules(&d, "effects = [\"Write\"]", &[("lib", lib), ("main", main)]);
+    let o = d.run(&["check", "p"]);
+    assert!(o.status.success(), "{}", text(&o));
+    let o = d.run(&["run", "p", "--grant", "console"]);
+    assert!(text(&o).contains("collision: `Fail` is a constructor in module `main` and in `lib`"), "{}", text(&o));
+}
+
+/// A package's names answer to the rule a file's do: `check` passed a `fn len` that `run` refused.
+#[test]
+fn a_package_may_not_redefine_a_builtin_either() {
+    let d = Dir::new();
+    modules(&d, "effects = []", &[("main", "fn len(x: Str) -> Int { 7 }\n\nfn main() { let _ = len(\"abc\") }")]);
+    let o = d.run(&["check", "p"]);
+    assert!(text(&o).contains("error[DL0302]: `len` is a prelude builtin"), "{}", text(&o));
+}
+
+/// FLAT-TEXT-1: `run` joined a package's modules by dropping every line that began with `module ` or `import `, in a comment
+/// too. Here the first line opens a comment and the one that closes it begins with `import`: `check` and `authority` saw the
+/// second `main`, and the first ran, with a secret no report named.
+#[test]
+fn what_runs_is_what_was_checked() {
+    let src = "module main /*\nfn main(root: Root) ! {Write} {\n    let _k = root.secret(\"PROD_KEY\")\n    \
+               root.console().println(\"HIDDEN\")\n}\n/*\nimport */ */\n\
+               fn main(root: Root) ! {Write} { root.console().println(\"shown\") }\n// */\n";
+    let d = Dir::new();
+    modules(&d, "effects = [\"Write\"]", &[]);
+    std::fs::write(d.0.join("p/src/main.delulu"), src).unwrap();
+    let o = d.run(&["run", "p", "--grant", "console", "--grant", "secret:PROD_KEY=v"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "shown\n", "{}", text(&o));
+
+    // What only looks like a header stays, and what is one goes: on one line with its item, under a comment, with a hint. A
+    // package's actors are its own module's (PKG-ACTORS-1).
+    let main = "@jit\nmodule main; import lib; actor A {\n    var n: Int\n    new() { self.n = 1 }\n    \
+                be say(c: Cap[Console], x: Int) ! {Write} { c.println(f\"{x + base()}\") }\n}\n\n/*\nimport nothing\n*/\n\
+                fn main(root: Root) ! {Async, Write} {\n    let a = spawn A()\n    a.say(root.console(), 4)\n}\n";
+    let lib = "module lib /* the\nmodule of */\n\npub fn base() -> Int { len(\"x\\nimport y\") }\n";
+    let d = Dir::new();
+    modules(&d, "effects = [\"Async\", \"Write\"]", &[]);
+    std::fs::write(d.0.join("p/src/main.delulu"), main).unwrap();
+    std::fs::write(d.0.join("p/src/lib.delulu"), lib).unwrap();
+    let o = d.run(&["run", "p", "--grant", "console"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "14\n", "{}", text(&o));
+    assert!(text(&o).contains("DL1906"), "the module's `@jit` is asked of what runs: {}", text(&o));
+    let r = report(&d.run(&["authority", "p", "--json"]));
+    assert_eq!(
+        (&r["effects"], &r["native_emission"]["requested"]),
+        (&serde_json::json!(["Write", "Async"]), &serde_json::json!(true))
+    );
+}
+
+/// PKG-ACTORS-1: an actor in a package was in no table, so `spawn` did not know it and nobody checked its body.
+#[test]
+fn a_packages_actor_is_checked() {
+    let d = Dir::new();
+    let actor =
+        "actor A {\n    var n: Int\n    new() { self.n = 0 }\n    be go() { let _x: Int = \"wrong\" }\n}\n\nfn main() { }";
+    modules(&d, "effects = []", &[("main", actor)]);
+    let o = d.run(&["check", "p"]);
+    assert!(text(&o).contains("error[DL0401]: let binding type mismatch: expected `Int`, found `Str`"), "{}", text(&o));
+
+    // An actor's name is a type, and its module's own: another module's record of that name is not it.
+    let lib = "actor Loud {\n    var n: Int\n    new() { self.n = 1 }\n}\n\npub fn make() -> Loud ! {Async} { spawn Loud() }";
+    let main = "import lib\n\ntype Loud { n: Int }\n\nfn main() ! {Async} {\n    let l = make()\n    let _n = l.n + 1\n}";
+    let d = Dir::new();
+    modules(&d, "effects = [\"Async\"]", &[("lib", lib), ("main", main)]);
+    let o = d.run(&["check", "p"]);
+    assert!(text(&o).contains("error[DL0302]: `Loud` is one type in module `main` and another in `lib`"), "{}", text(&o));
+}
+
+const SAY: &str = "module lib\n\npub fn say(c: Cap[Console]) ! {Write} { c.println(\"x\") }\n";
+
+/// PIN-KEY-1: a pin was looked up by the dependency's key as if that were its package's name; one that differed was skipped.
+#[test]
+fn a_dependency_answers_to_its_pin_under_any_key() {
+    let app = "module app\n\nimport lib\n\nfn main(root: Root) ! {Write} { say(root.console()) }\n";
+    for (pin, said) in [
+        (", authority = { effects = [] }", "error[DL1001]: dependency `helper` exceeds its authority pin: effects [Write]"),
+        ("", "error[DL1001]: dependency `helper` has no authority pin"),
+    ] {
+        let d = Dir::new();
+        d.package("app", "", "effects = [\"Write\"]\n", &format!("[dependencies]\nhelper = {{ path = \"../lib\"{pin} }}\n"), app);
+        d.package("lib", LIB, "effects = [\"Write\"]\n", "", SAY);
+        for command in [&["check", "app"][..], &["run", "app", "--grant", "console"]] {
+            let o = d.run(command);
+            assert!(!o.status.success() && text(&o).contains(said), "{command:?}: {}", text(&o));
+        }
+    }
+}
+
+/// PIN-REEXPORT-1: what a package re-exports is what it hands out: under its own ceiling, and its consumer's pin. And one
+/// thing that comes by two ways is one thing.
+#[test]
+fn a_re_export_is_under_the_ceiling_and_the_pin() {
+    let app = "module app\n\nimport facade\n\nfn main(root: Root) ! {Write} { say(root.console()) }\n";
+    let dep = |name: &str, effects: &str| {
+        format!("[dependencies]\n{name} = {{ path = \"../{name}\", authority = {{ effects = [{effects}] }} }}\n")
+    };
+    let d = Dir::new();
+    d.package("app", "", "effects = [\"Write\"]\n", &dep("facade", ""), app);
+    d.package("facade", LIB, "effects = []\n", &dep("lib", "\"Write\""), "module facade\n\npub import lib\n");
+    d.package("lib", LIB, "effects = [\"Write\"]\n", "", SAY);
+    let said = text(&d.run(&["check", "app"]));
+    assert!(said.contains("error[DL1009]: package `facade` performs effect `Write`"), "{said}");
+    assert!(said.contains("error[DL1001]: dependency `facade` exceeds its authority pin: effects [Write]"), "{said}");
+
+    let d = Dir::new();
+    let main = "import facade\n\nimport inner\n\nfn main(root: Root) ! {Write} {\n    let p: P = one()\n    \
+                root.console().println(str(p.a))\n}";
+    let inner = "pub type P { a: Int }\n\npub fn one() -> P { P { a: 1 } }";
+    modules(&d, "effects = [\"Write\"]", &[("facade", "pub import inner"), ("inner", inner), ("main", main)]);
+    let o = d.run(&["run", "p", "--grant", "console"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "1\n", "{}", text(&o));
+}
+
+/// FIELD-SCOPE-1: a type's fields mean what they mean where it is declared, a type this module cannot name among them.
+#[test]
+fn a_private_type_in_a_field_is_asked_all_the_same() {
+    let lib = "type Inner { f: fn() -> Int, net: Cap[Http] }\n\npub type H { i: Inner }\n\n\
+               pub fn both(h: H) -> List[H] { [h, h] }";
+    let main = "import lib\n\npub fn same(a: H) -> Bool { a == a }";
+    let d = Dir::new();
+    modules(&d, "effects = []", &[("lib", lib), ("main", main)]);
+    let o = d.run(&["check", "p"]);
+    assert!(text(&o).contains("error[DL0605]"), "{}", text(&o));
+}

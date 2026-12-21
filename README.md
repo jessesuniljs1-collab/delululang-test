@@ -320,8 +320,7 @@ Six more things worth knowing before you evaluate it:
   recursion that aborted, instead of raising `DL0905`, under `hostile-agent` or a `ulimit -v` (3.29), and the
   refusal that named one missing grant at a time (6.73: it names every grant the run lacks, and `run --preflight`
   refuses before anything runs), the MCP server that could not cancel a call or answer a `ping` behind one (6.74),
-  and the sandboxed fault that reached neither the envelope nor the report (6.75). Open: a sandboxed run refused before
-  its guest starts writes no report (6.83), and a guest that ends without saying goodbye has no outcome of its own
+  and the sandboxed fault that reached neither the envelope nor the report (6.75). Open: a guest that ends without saying goodbye has no outcome of its own
   (6.84). None is a containment escape. **Now, at the owner's word: the language basics.** Compound assignment
   (`x += 1`) landed 2026-11-08, math with its checked forms (`x.sqrt()`, `n.checked_div(d)`) 2026-11-09, and ranges
   (`for i in 0..n`, `1..=n`, `step_by`) 2026-11-10; next strings, methods, tuples, argv and JSON (`docs/REMAINING_WORK.md` §8

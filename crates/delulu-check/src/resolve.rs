@@ -46,7 +46,195 @@ pub struct FnSig {
 #[derive(Clone, Debug)]
 pub struct ConstSig {
     pub name: String,
+    /// The type written for it, or the one its value makes evident ([`evident_type`]): what every module that uses it sees.
     pub ty: Option<TypeExpr>,
+}
+
+impl ConstSig {
+    pub fn of(c: &delulu_syntax::ast::ConstDecl) -> ConstSig {
+        ConstSig { name: c.name.name.clone(), ty: c.ty.clone().or_else(|| evident_type(&c.value)) }
+    }
+}
+
+/// Every type name written in `t`.
+fn names_in(t: &TypeExpr, out: &mut std::collections::BTreeSet<String>) {
+    match t {
+        TypeExpr::Named { path, args, .. } => {
+            if let [seg] = path.segs.as_slice() {
+                out.insert(seg.name.clone());
+            }
+            args.iter().for_each(|a| names_in(a, out));
+        }
+        TypeExpr::Fn { params, ret, .. } => {
+            params.iter().for_each(|p| names_in(p, out));
+            ret.iter().for_each(|r| names_in(r, out));
+        }
+        TypeExpr::Rcap { inner, .. } => names_in(inner, out),
+    }
+}
+
+/// Every type name a module writes in what it gives others: its `pub fn`s' signatures, its constants' types, its `pub`
+/// types, and the fields of any type of its own those name. A private type nothing gives away is its own affair, and a
+/// generic's own parameter names no type.
+pub(crate) fn names_given(m: &Module) -> std::collections::BTreeSet<String> {
+    type Names = std::collections::BTreeSet<String>;
+    let without = |mut names: Names, generics: &[Ident]| {
+        generics.iter().for_each(|g| {
+            names.remove(&g.name);
+        });
+        names
+    };
+    let fields = |d: &delulu_syntax::ast::TypeDecl| {
+        let mut out = Names::new();
+        match &d.kind {
+            TypeDeclKind::Record(fs) => fs.iter().for_each(|f| names_in(&f.ty, &mut out)),
+            TypeDeclKind::Sum(vs) => vs.iter().flat_map(|v| &v.fields).for_each(|t| names_in(t, &mut out)),
+            TypeDeclKind::Alias(t) => names_in(t, &mut out),
+        }
+        without(out, &d.generics)
+    };
+    let mut out = Names::new();
+    for item in &m.items {
+        match item {
+            Item::Fn(f) if f.public => {
+                let mut names = Names::new();
+                f.params.iter().for_each(|p| names_in(&p.ty, &mut names));
+                f.ret.iter().for_each(|r| names_in(r, &mut names));
+                out.extend(without(names, &f.generics));
+            }
+            Item::Const(c) => ConstSig::of(c).ty.iter().for_each(|t| names_in(t, &mut out)),
+            Item::Type(d) if d.public => {
+                out.insert(d.name.name.clone());
+            }
+            _ => {}
+        }
+    }
+    let mut queue: Vec<String> = out.iter().cloned().collect();
+    while let Some(name) = queue.pop() {
+        for item in &m.items {
+            if let Item::Type(d) = item {
+                if d.name.name == name {
+                    queue.extend(fields(d).into_iter().filter(|n| out.insert(n.clone())));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// IMPORT-NAMES-1 (D-V2-246): a type an imported module names, which here is another type.
+///
+/// What a module gives others is written with ITS type names, and the module that imports it reads them with its own. So
+/// where `lib` says `type Cb = fn() -> Unit ! {Write}` and gives a `Cb` away, and `main` has a `type Cb = fn() -> Unit`,
+/// `main` took the effectful function for a pure one: `check` passed and `authority` showed nothing. (Running it was
+/// refused: `run` flattens the modules and will not hold two of one name.) `mine` is what each name is here, `theirs` what
+/// it is in the module that wrote it, and `given` the names it wrote. An actor's name and a foreign library's are types too,
+/// each its own module's ([`handles`]).
+pub(crate) fn clashing_name(
+    (mine, my_module): (&HashMap<String, TypeDefId>, &Module),
+    (theirs, their_module): (&HashMap<String, TypeDefId>, &Module),
+    given: &std::collections::BTreeSet<String>,
+) -> Option<String> {
+    let (my_handles, their_handles) = (handles(my_module), handles(their_module));
+    given
+        .iter()
+        .find(|n| {
+            let two = matches!((mine.get(*n), theirs.get(*n)), (Some(a), Some(b)) if a != b);
+            let here = mine.contains_key(*n) || my_handles.contains(n.as_str());
+            two || (their_handles.contains(n.as_str()) && here) || (theirs.contains_key(*n) && my_handles.contains(n.as_str()))
+        })
+        .cloned()
+}
+
+/// The actors and the foreign libraries a module declares.
+fn handles(m: &Module) -> HashSet<&str> {
+    m.items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Actor(a) => Some(a.name.name.as_str()),
+            Item::Foreign(f) => Some(f.name.name.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What each name written in the fields of the types `m` declares means there (`DeclTable::field_names`).
+pub(crate) fn field_names_of(
+    m: &Module,
+    own: impl Fn(&str) -> Option<TypeDefId>,
+    view: &HashMap<String, TypeDefId>,
+    into: &mut HashMap<(TypeDefId, String), TypeDefId>,
+) {
+    for item in &m.items {
+        let Item::Type(d) = item else { continue };
+        let Some(id) = own(&d.name.name) else { continue };
+        let mut names = std::collections::BTreeSet::new();
+        match &d.kind {
+            TypeDeclKind::Record(fs) => fs.iter().for_each(|f| names_in(&f.ty, &mut names)),
+            TypeDeclKind::Sum(vs) => vs.iter().flat_map(|v| &v.fields).for_each(|t| names_in(t, &mut names)),
+            TypeDeclKind::Alias(t) => names_in(t, &mut names),
+        }
+        for n in names.into_iter().filter(|n| !d.generics.iter().any(|g| g.name == *n)) {
+            if let Some(&means) = view.get(&n) {
+                into.insert((id, n), means);
+            }
+        }
+    }
+}
+
+pub(crate) fn clash(module: &str, other: &str, name: &str, span: delulu_diag::Span) -> delulu_diag::Diagnostic {
+    delulu_diag::Diagnostic::error(
+        "DL0302",
+        format!(
+            "`{name}` is one type in module `{module}` and another in `{other}`, which writes it in what `{module}` takes from \
+             it: rename one of them"
+        ),
+    )
+    .with_span(span, format!("`{other}` comes in here"))
+}
+
+/// The type a constant's value says by its spelling alone, for a constant that writes none (CONST-TYPE-1, D-V2-245). A
+/// module is checked without its neighbours' bodies, so an imported constant with neither has no type there, and a use of
+/// it was once given a fresh one: any type at all, a `! {Write}` function taken for a pure one among them.
+pub fn evident_type(value: &delulu_syntax::ast::Expr) -> Option<TypeExpr> {
+    use delulu_syntax::ast::{BinOp, Expr, Ident, LitKind, Path, UnOp};
+    let named = |name: &str, args: Vec<TypeExpr>, span| TypeExpr::Named {
+        path: Path { segs: vec![Ident { name: name.to_string(), span }] },
+        args,
+        span,
+    };
+    match value {
+        Expr::Lit { kind, span, .. } => {
+            let name = match kind {
+                LitKind::Int(_) => "Int",
+                LitKind::Float(_) => "Float",
+                LitKind::Str(_) => "Str",
+                LitKind::Bool(_) => "Bool",
+            };
+            Some(named(name, Vec::new(), *span))
+        }
+        Expr::Unary { op: UnOp::Neg | UnOp::Not | UnOp::BitNot, operand, .. } => evident_type(operand),
+        Expr::Binary { op: BinOp::Interp, span, .. } => Some(named("Str", Vec::new(), *span)),
+        Expr::Binary {
+            op: BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::And | BinOp::Or,
+            span,
+            ..
+        } => Some(named("Bool", Vec::new(), *span)),
+        // Both sides of any other operator have the answer's type; a range is a list of its bounds'.
+        Expr::Binary { op: BinOp::Range | BinOp::RangeInclusive, span, .. } => {
+            Some(named("List", vec![named("Int", Vec::new(), *span)], *span))
+        }
+        Expr::Binary { lhs, rhs, .. } => evident_type(lhs).or_else(|| evident_type(rhs)),
+        Expr::List { items, span, .. } => items.iter().find_map(evident_type).map(|t| named("List", vec![t], *span)),
+        // A function constant touches no authority (`Checker::check_const_authority`), so one that writes no row has none.
+        Expr::Lambda { params, ret: Some(ret), row, span, .. } => Some(TypeExpr::Fn {
+            params: params.iter().map(|p| p.ty.clone()).collect(),
+            ret: Some(Box::new(ret.clone())),
+            row: row.clone(),
+            span: *span,
+        }),
+        _ => None,
+    }
 }
 
 /// One function declared inside a `foreign` block (spec §2). Kept so T-ForeignCall can re-lower
@@ -113,6 +301,10 @@ pub struct DeclTable {
     pub foreigns: HashMap<String, ForeignDef>,
     /// `actor` declarations by name (Stage 7, spec §2) — also type-namespace citizens.
     pub actors: HashMap<String, ActorDef>,
+    /// What a name written in a declared type's fields means where that type is declared, for each a module of a package
+    /// declares: `(the type, the name)`. A module holds a value of a type whose fields name a type it cannot
+    /// (FIELD-SCOPE-1, D-V2-249), and what such a value carries is asked all the same. Empty for a single file.
+    pub field_names: std::rc::Rc<HashMap<(TypeDefId, String), TypeDefId>>,
     /// Insertion order of functions, for deterministic checking and reporting.
     pub fn_order: Vec<String>,
 }
@@ -162,23 +354,40 @@ impl DeclTable {
         self.type_ix["ComputeErr"]
     }
 
+    /// The type a name written in the fields of `owner` means.
+    pub fn type_in(&self, owner: TypeDefId, name: &str) -> Option<TypeDefId> {
+        self.field_names.get(&(owner, name.to_string())).or_else(|| self.type_ix.get(name)).copied()
+    }
+
+    /// Is `name` a constructor of a type the program declares, whether or not it is the only one of that name? The
+    /// interpreter and the WASM engine build a constructor wherever the program has one so named, so a function or a
+    /// constant that shares the name is never what a call of it means (CTOR-SHADOW-2, D-V2-247).
+    pub fn declares_ctor(&self, name: &str) -> bool {
+        self.ctors_named(name).next().is_some()
+    }
+
+    /// Every type in this module's scope that has a constructor `name`, with the constructor's fields.
+    ///
+    /// In scope, because `types` is the whole package's (VISIBLE-CTOR-1, D-V2-248): a dependency's PRIVATE `type T =
+    /// Wrap(Int) | E` made the application's call of its own `fn Wrap` a constructor's, and two modules that each had a
+    /// `Fail` could neither of them write it.
+    fn ctors_named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (TypeDefId, &'a Vec<TypeExpr>)> + 'a {
+        self.types.iter().enumerate().filter_map(move |(i, def)| {
+            let TypeDefKind::Sum(variants) = &def.kind else { return None };
+            let (_, fields) = variants.iter().find(|(n, _)| n == name)?;
+            let id = TypeDefId(i as u32);
+            (self.type_ix.get(&def.name) == Some(&id)).then_some((id, fields))
+        })
+    }
+
     /// Resolve a bare constructor name to the UNIQUE sum type that declares it, with the variant's
     /// declared field types. `None` if no sum type has the constructor, or if more than one does —
     /// e.g. `Other` is a variant of both `IoErr` and `NetErr`, so bare `Other(..)` is ambiguous and
     /// must be disambiguated by the expected type (a later refinement), not synthesised here.
     pub fn variant_ctor(&self, ctor: &str) -> Option<(TypeDefId, Vec<TypeExpr>)> {
-        let mut found: Option<(TypeDefId, Vec<TypeExpr>)> = None;
-        for (i, def) in self.types.iter().enumerate() {
-            if let TypeDefKind::Sum(variants) = &def.kind {
-                if let Some((_, fields)) = variants.iter().find(|(n, _)| n == ctor) {
-                    if found.is_some() {
-                        return None; // ambiguous across sum types
-                    }
-                    found = Some((TypeDefId(i as u32), fields.clone()));
-                }
-            }
-        }
-        found
+        let mut found = self.ctors_named(ctor);
+        let (id, fields) = found.next()?;
+        found.next().is_none().then(|| (id, fields.clone())) // more than one: ambiguous
     }
 }
 
@@ -193,6 +402,7 @@ pub fn resolve(module: &Module) -> (DeclTable, Vec<Diagnostic>) {
         consts: HashMap::new(),
         foreigns: HashMap::new(),
         actors: HashMap::new(),
+        field_names: Default::default(),
         fn_order: Vec::new(),
     };
 
@@ -291,42 +501,13 @@ pub fn resolve(module: &Module) -> (DeclTable, Vec<Diagnostic>) {
         }
     }
 
-    // `std.actors` (Stage 7 phase 7j, spec §8): the stdlib Promise actor, written in
-    // DeluluLang and injected as a PRELUDE actor wherever actors exist (v0.7 actors are
-    // single-module; a source-level `import std.actors` lands with multi-module actors,
-    // build-order §5). Registered before user actors so a user `actor Promise` is a dup.
-    {
-        let (std_mod, std_diags) = delulu_syntax::parse_file(u32::MAX, STD_ACTORS_SRC);
-        debug_assert!(!std_diags.iter().any(|d| d.is_error()), "std.actors must parse clean: {std_diags:?}");
-        for item in &std_mod.items {
-            if let Item::Actor(a) = item {
-                table.actors.insert(a.name.name.clone(), actor_def_of(a));
-            }
-        }
-    }
-
-    // Actors (Stage 7, spec §2): the actor name joins the TYPE namespace (`Type::Actor`).
-    for item in &module.items {
-        if let Item::Actor(a) = item {
-            let name = a.name.name.clone();
-            if table.type_ix.contains_key(&name) || table.foreigns.contains_key(&name) || table.actors.contains_key(&name) {
-                diags.push(dup("type", &a.name));
-                continue;
-            }
-            // C23: the actor name joins the TYPE namespace too, and is matched after the builtins.
-            if let Some(d) = shadows_a_builtin_type("actor", &a.name) {
-                diags.push(d);
-                continue;
-            }
-            table.actors.insert(name, actor_def_of(a));
-        }
-    }
+    table.actors = actors_of(module, &table.type_ix, &table.foreigns, &mut diags);
 
     // Functions and consts (shared value namespace).
     for item in &module.items {
         match item {
             Item::Fn(f) => {
-                if let Some(d) = shadows_a_builtin("function", &f.name) {
+                if let Some(d) = refused_value_name("function", &f.name) {
                     diags.push(d);
                     continue;
                 }
@@ -352,7 +533,7 @@ pub fn resolve(module: &Module) -> (DeclTable, Vec<Diagnostic>) {
                 );
             }
             Item::Const(c) => {
-                if let Some(d) = shadows_a_builtin("constant", &c.name) {
+                if let Some(d) = refused_value_name("constant", &c.name) {
                     diags.push(d);
                     continue;
                 }
@@ -360,7 +541,7 @@ pub fn resolve(module: &Module) -> (DeclTable, Vec<Diagnostic>) {
                     diags.push(dup("value", &c.name));
                     continue;
                 }
-                table.consts.insert(c.name.name.clone(), ConstSig { name: c.name.name.clone(), ty: c.ty.clone() });
+                table.consts.insert(c.name.name.clone(), ConstSig::of(c));
             }
             _ => {}
         }
@@ -483,6 +664,34 @@ fn dup(what: &str, name: &Ident) -> Diagnostic {
 /// Refusing is the right resolution rather than letting the user's definition win: a call would
 /// otherwise mean different things depending on which module it appears in. See
 /// `HARDENING_CAMPAIGN.md` C11.
+///
+/// A constructor of the prelude's own types (`NotFound`, `Timeout`, …) is refused for the same reason (CTOR-SHADOW-2,
+/// D-V2-247): the checker takes `Timeout()` for `NetErr`'s, whatever function has the name, and the interpreter ran the
+/// function, so an actor was started from a program `authority` called pure.
+pub(crate) fn refused_value_name(what: &str, name: &Ident) -> Option<Diagnostic> {
+    if let Some(ty) = prelude_ctors().get(&name.name) {
+        return Some(
+            Diagnostic::error("DL0302", format!("`{}` is a constructor of `{ty}` and cannot be the name of a {what}", name.name))
+                .with_span(name.span, "a use of this name means the constructor: rename it"),
+        );
+    }
+    shadows_a_builtin(what, name)
+}
+
+/// Each constructor of the prelude's sum types, and one type that has it. Read from the prelude itself.
+fn prelude_ctors() -> &'static HashMap<String, String> {
+    static CTORS: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
+    CTORS.get_or_init(|| {
+        let mut prelude = Vec::new();
+        crate::program::push_prelude(&mut prelude);
+        let sums = prelude.iter().filter_map(|d| match &d.kind {
+            TypeDefKind::Sum(variants) => Some((d, variants)),
+            _ => None,
+        });
+        sums.flat_map(|(d, vs)| vs.iter().map(|(v, _)| (v.clone(), d.name.clone()))).collect()
+    })
+}
+
 fn shadows_a_builtin(what: &str, name: &Ident) -> Option<Diagnostic> {
     if !crate::check::PRELUDE_BUILTINS.contains(&name.name.as_str()) {
         return None;
@@ -644,6 +853,60 @@ actor Promise[T, e] {
   }
 }
 ";
+
+/// The actors a module may name: its own and `std.actors`' `Promise`. A single file's and a package's alike: a package's
+/// module had none, so its `spawn` was refused as unknown and an actor nobody spawned was never checked (PKG-ACTORS-1,
+/// D-V2-249).
+pub(crate) fn actors_of(
+    module: &Module,
+    type_ix: &HashMap<String, TypeDefId>,
+    foreigns: &HashMap<String, ForeignDef>,
+    diags: &mut Vec<Diagnostic>,
+) -> HashMap<String, ActorDef> {
+    let mut actors = HashMap::new();
+    // `std.actors` (Stage 7 phase 7j, spec §8): the stdlib Promise actor, written in
+    // DeluluLang and injected as a PRELUDE actor wherever actors exist (v0.7 actors are
+    // single-module; a source-level `import std.actors` lands with multi-module actors,
+    // build-order §5). Registered before user actors so a user `actor Promise` is a dup.
+    {
+        let (std_mod, std_diags) = delulu_syntax::parse_file(u32::MAX, STD_ACTORS_SRC);
+        debug_assert!(!std_diags.iter().any(|d| d.is_error()), "std.actors must parse clean: {std_diags:?}");
+        for item in &std_mod.items {
+            if let Item::Actor(a) = item {
+                actors.insert(a.name.name.clone(), actor_def_of(a));
+            }
+        }
+    }
+
+    // Actors (Stage 7, spec §2): the actor name joins the TYPE namespace (`Type::Actor`).
+    for item in &module.items {
+        if let Item::Actor(a) = item {
+            let name = a.name.name.clone();
+            if type_ix.contains_key(&name) || foreigns.contains_key(&name) || actors.contains_key(&name) {
+                diags.push(dup("type", &a.name));
+                continue;
+            }
+            // C23: the actor name joins the TYPE namespace too, and is matched after the builtins.
+            if let Some(d) = shadows_a_builtin_type("actor", &a.name) {
+                diags.push(d);
+                continue;
+            }
+            actors.insert(name, actor_def_of(a));
+        }
+    }
+    actors
+}
+
+/// The members of `actors` as callees, each owned by `module`, so a call chain crosses into them.
+pub(crate) fn actor_members(actors: &HashMap<String, ActorDef>) -> Vec<String> {
+    let mut out = Vec::new();
+    for (name, a) in actors {
+        out.push(format!("{name}.new"));
+        out.extend(a.behaviors.iter().map(|b| format!("{name}.{}", b.name)));
+        out.extend(a.fns.iter().map(|f| format!("{name}.{}", f.name)));
+    }
+    out
+}
 
 /// Build the resolved [`ActorDef`] for one `actor` declaration (shared by user actors and
 /// the injected `std.actors` prelude).

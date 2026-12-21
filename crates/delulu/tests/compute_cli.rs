@@ -516,3 +516,20 @@ fn an_actor_dispatches_through_the_runs_compute_broker() {
     assert!(o.status.success(), "{out}\n{}", stderr(&o));
     assert_eq!(out.trim(), "OK 10.0", "the actor's dispatch reaches the bound adapter:\n{out}\n{}", stderr(&o));
 }
+
+/// AUTH-ACTOR-1 (D-V2-246): a kernel only an actor names is in the report. The walk that collects device and kernel names
+/// read functions and constants, and passed over every actor's bodies.
+#[test]
+fn a_kernel_an_actor_dispatches_is_in_the_authority_report() {
+    let f = scratch("actor-kernel").join("a.delulu");
+    std::fs::write(
+        &f,
+        "module a\n\nactor Worker {\n    var n: Int\n    new() { self.n = 0 }\n    be go(g: Cap[Compute]) ! {ForeignCall} { let _ = g.dispatch(\"hidden_kernel\", [1.0]) }\n}\n\n\
+         fn main(root: Root) ! {Async, ForeignCall} {\n    let w = spawn Worker()\n    w.go(root.compute(\"gpu0\"))\n}\n",
+    )
+    .unwrap();
+    let o = delulu(&["authority", "--json", &f.to_string_lossy()]);
+    let said = String::from_utf8_lossy(&o.stdout).to_string();
+    assert!(o.status.success(), "{said}{}", stderr(&o));
+    assert!(said.contains("gpu0") && said.contains("hidden_kernel"), "the actor's kernel is named: {said}");
+}

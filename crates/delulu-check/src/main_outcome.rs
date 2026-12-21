@@ -42,12 +42,35 @@ fn result_error(t: &TypeExpr, module: &Module, seen: &mut HashSet<String>) -> Op
         return None;
     }
     module.items.iter().find_map(|it| match it {
-        Item::Type(d) if d.name.name == name && d.generics.is_empty() => match &d.kind {
-            TypeDeclKind::Alias(inner) => result_error(inner, module, seen),
+        Item::Type(d) if d.name.name == name && d.generics.len() == args.len() => match &d.kind {
+            // `type Outcome[T] = Result[T, Str]`: its parameters stand for the arguments written.
+            TypeDeclKind::Alias(inner) => {
+                let given: Vec<(&str, &TypeExpr)> = d.generics.iter().map(|g| g.name.as_str()).zip(args).collect();
+                result_error(&substitute(inner, &given), module, seen)
+            }
             _ => None,
         },
         _ => None,
     })
+}
+
+/// `t` with each type parameter in `given` replaced by what was written for it.
+fn substitute(t: &TypeExpr, given: &[(&str, &TypeExpr)]) -> TypeExpr {
+    match t {
+        TypeExpr::Named { path, args, span } => {
+            if let ([seg], true) = (path.segs.as_slice(), args.is_empty()) {
+                if let Some((_, arg)) = given.iter().find(|(name, _)| *name == seg.name) {
+                    return (*arg).clone();
+                }
+            }
+            TypeExpr::Named { path: path.clone(), args: args.iter().map(|a| substitute(a, given)).collect(), span: *span }
+        }
+        TypeExpr::Rcap { rcap, inner, span } => {
+            TypeExpr::Rcap { rcap: *rcap, inner: Box::new(substitute(inner, given)), span: *span }
+        }
+        // A function is hidden wherever it stands (`holds_opaque`), so what it names does not matter.
+        TypeExpr::Fn { .. } => t.clone(),
+    }
 }
 
 /// Can a value of type `t` hold something `str` refuses? A name this walk does not know counts as one: the answer decides

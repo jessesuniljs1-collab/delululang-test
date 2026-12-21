@@ -32,6 +32,8 @@ pub struct ResolvedPackage {
     pub is_root: bool,
     /// Package indices of this package's resolved `path` dependencies.
     pub dep_idxs: Vec<usize>,
+    /// The package each `path` dependency came to, by the key the manifest gives it, which need not be that package's name.
+    pub dep_targets: HashMap<String, usize>,
     /// Path-relative source string for the lockfile (`path+<relpath-from-root>`).
     pub source_id: String,
 }
@@ -199,6 +201,7 @@ fn resolve_dir(
         manifest: manifest.clone(),
         is_root,
         dep_idxs: Vec::new(),
+        dep_targets: HashMap::new(),
         source_id,
     });
     ws.index.insert(name.clone(), idx);
@@ -209,6 +212,7 @@ fn resolve_dir(
     // Recurse into dependencies.
     stack.push(name.clone());
     let mut dep_idxs = Vec::new();
+    let mut dep_targets = HashMap::new();
     for dep in &manifest.dependencies {
         match &dep.source {
             DepSource::Path(rel) => {
@@ -227,6 +231,7 @@ fn resolve_dir(
                     if !dep_idxs.contains(&child) {
                         dep_idxs.push(child);
                     }
+                    dep_targets.insert(dep.name.clone(), child);
                 }
             }
             DepSource::Git { rev, tag, .. } => {
@@ -246,6 +251,7 @@ fn resolve_dir(
     }
     stack.pop();
     ws.packages[idx].dep_idxs = dep_idxs;
+    ws.packages[idx].dep_targets = dep_targets;
     Some(idx)
 }
 
@@ -297,6 +303,31 @@ pub fn check_workspace(ws: &Workspace) -> Program {
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let n = ws.modules.len();
 
+    // MODULE-NAMES-1 (D-V2-247): everything below names a module by its name alone, and only one package's modules were
+    // held to have different ones. A dependency with a module `app` replaced the application's own in the maps the report
+    // is read from: its functions were found nowhere, so the capabilities and secrets they use were in no report, no
+    // ceiling and no `--within` answer, and the program ran.
+    let mut named: HashMap<&str, usize> = HashMap::new();
+    for (gi, wm) in ws.modules.iter().enumerate() {
+        if let Some(&first) = named.get(wm.unit.name.as_str()) {
+            if ws.modules[first].pkg != wm.pkg {
+                let (a, b) = (&ws.packages[ws.modules[first].pkg].name, &ws.packages[wm.pkg].name);
+                diagnostics.push(
+                    Diagnostic::error(
+                        "DL0302",
+                        format!(
+                            "packages `{a}` and `{b}` each have a module `{}`: a program names a module one way, so rename one",
+                            wm.unit.name
+                        ),
+                    )
+                    .with_span(wm.unit.module.name.span(), format!("also a module of `{a}`")),
+                );
+            }
+        } else {
+            named.insert(&wm.unit.name, gi);
+        }
+    }
+
     // 1. Global type registry.
     let mut gtypes: Vec<TypeDef> = Vec::new();
     push_prelude(&mut gtypes);
@@ -343,6 +374,12 @@ pub fn check_workspace(ws: &Workspace) -> Program {
         for item in &unit.module.items {
             match item {
                 Item::Fn(f) => {
+                    // The rules a single file's names answer to (`resolve`): a package's were never asked, so `check` passed
+                    // a `fn len` that `run` then refused.
+                    if let Some(d) = crate::resolve::refused_value_name("function", &f.name) {
+                        diagnostics.push(d);
+                        continue;
+                    }
                     if !names.insert(f.name.name.clone()) {
                         diagnostics.push(dup(&unit.name, "value", &f.name.name, f.span));
                         continue;
@@ -361,11 +398,15 @@ pub fn check_workspace(ws: &Workspace) -> Program {
                     });
                 }
                 Item::Const(c) => {
+                    if let Some(d) = crate::resolve::refused_value_name("constant", &c.name) {
+                        diagnostics.push(d);
+                        continue;
+                    }
                     if !names.insert(c.name.name.clone()) {
                         diagnostics.push(dup(&unit.name, "value", &c.name.name, c.span));
                         continue;
                     }
-                    owned_consts[gi].push(ConstSig { name: c.name.name.clone(), ty: c.ty.clone() });
+                    owned_consts[gi].push(ConstSig::of(c));
                 }
                 Item::Effect(e) => match crate::resolve::shadows_a_core_effect(&e.name) {
                     Some(d) => diagnostics.push(d), // C23, authority-bearing (see program.rs)
@@ -385,6 +426,7 @@ pub fn check_workspace(ws: &Workspace) -> Program {
     // 4. Per-module scope (own + imported pub, local-then-dependency) and check.
     let mut facts = HashMap::new();
     let mut fn_types = HashMap::new();
+    let mut given: HashMap<String, BTreeSet<crate::ty::Effect>> = HashMap::new();
     let mut call_owner: HashMap<String, HashMap<String, String>> = HashMap::new();
     let mut node_types: HashMap<String, HashMap<delulu_syntax::ast::NodeId, crate::Type>> = HashMap::new();
     // Modules that have already had a re-export cycle reported (DL1005), to avoid duplicates.
@@ -393,6 +435,38 @@ pub fn check_workspace(ws: &Workspace) -> Program {
     // Which module owns each source file, so a diagnostic that lands outside the module being
     // checked can be attributed to the module whose text it actually is (C58).
     let file_owner: HashMap<delulu_diag::FileId, usize> = (0..n).map(|gi| (ws.modules[gi].unit.file, gi)).collect();
+
+    // The types a module can name: its own, and what each import GIVES it, a type its target re-exports too.
+    let sees = |t: usize| -> HashMap<String, TypeDefId> {
+        let mut view: HashMap<String, TypeDefId> = owned_types[t].iter().map(|(n, id, _)| (n.clone(), *id)).collect();
+        for i in &ws.modules[t].unit.module.imports {
+            if let Some(g) = resolve_target_gi(ws.modules[t].pkg, &i.path.dotted(), ws, &gi_by_pkg_name) {
+                let given = compute_exports_gi(
+                    g,
+                    ws,
+                    &owned_types,
+                    &owned_fns,
+                    &owned_consts,
+                    &owned_effects,
+                    &gi_by_pkg_name,
+                    &mut HashSet::new(),
+                    &mut HashSet::new(), // a cycle, and anything else wrong, is reported where that module is checked
+                    &mut Vec::new(),
+                );
+                for (n, id) in &given.types {
+                    view.entry(n.clone()).or_insert(*id);
+                }
+            }
+        }
+        view
+    };
+    let views: Vec<HashMap<String, TypeDefId>> = (0..n).map(sees).collect();
+    let mut names = HashMap::new();
+    for (gi, view) in views.iter().enumerate() {
+        let own = |name: &str| owned_types[gi].iter().find(|(n, _, _)| n == name).map(|(_, id, _)| *id);
+        crate::resolve::field_names_of(&ws.modules[gi].unit.module, own, view, &mut names);
+    }
+    let field_names = std::rc::Rc::new(names);
 
     for gi in 0..n {
         let unit = &ws.modules[gi].unit;
@@ -468,10 +542,16 @@ pub fn check_workspace(ws: &Workspace) -> Program {
                 &mut reported_cycles,
                 &mut diagnostics,
             );
+            // One thing that comes by two ways is one thing (a facade and the module behind it).
             for (name, id) in &ex.types {
-                insert_unique_type(&mut type_ix, name, *id, m, &mut diagnostics, imp);
+                if type_ix.get(name) != Some(id) {
+                    insert_unique_type(&mut type_ix, name, *id, m, &mut diagnostics, imp);
+                }
             }
             for (sig, owner_mod) in &ex.fns {
+                if owner.get(&sig.name) == Some(owner_mod) {
+                    continue;
+                }
                 if fns.contains_key(&sig.name) {
                     diagnostics.push(dup(m, "imported value", &sig.name, imp.span));
                 } else {
@@ -484,6 +564,30 @@ pub fn check_workspace(ws: &Workspace) -> Program {
             }
             for e in &ex.effects {
                 user_effects.insert(e.clone());
+            }
+        }
+
+        // IMPORT-NAMES-1: every module anything here comes from, straight, re-exported or through a type it names, means by
+        // a type's name what this one does.
+        for imp in &unit.module.imports {
+            let mut queue: Vec<usize> = resolve_target_gi(p, &imp.path.dotted(), ws, &gi_by_pkg_name).into_iter().collect();
+            let mut seen: HashSet<usize> = HashSet::from([gi]);
+            while let Some(t) = queue.pop() {
+                if !seen.insert(t) {
+                    continue;
+                }
+                let other = &ws.modules[t].unit;
+                let view = &views[t];
+                let given = crate::resolve::names_given(&other.module);
+                if let Some(name) = crate::resolve::clashing_name((&type_ix, &unit.module), (view, &other.module), &given) {
+                    diagnostics.push(crate::resolve::clash(m, &other.name, &name, imp.span));
+                    break;
+                }
+                let named: HashSet<TypeDefId> = given.iter().filter_map(|n| view.get(n).copied()).collect();
+                queue.extend((0..owned_types.len()).filter(|&o| owned_types[o].iter().any(|(_, id, _)| named.contains(id))));
+                for i in other.module.imports.iter().filter(|i| i.public) {
+                    queue.extend(resolve_target_gi(ws.modules[t].pkg, &i.path.dotted(), ws, &gi_by_pkg_name));
+                }
             }
         }
 
@@ -510,8 +614,13 @@ pub fn check_workspace(ws: &Workspace) -> Program {
             }
         }
 
+        let actors = crate::resolve::actors_of(&unit.module, &type_ix, &foreigns, &mut diagnostics);
+        for member in crate::resolve::actor_members(&actors) {
+            owner.insert(member, m.clone());
+        }
+        let field_names = field_names.clone();
         let table =
-            DeclTable { types: gtypes.clone(), type_ix, user_effects, fns, consts, foreigns, actors: HashMap::new(), fn_order };
+            DeclTable { types: gtypes.clone(), type_ix, user_effects, fns, consts, foreigns, actors, field_names, fn_order };
         let result = check_module(&unit.module, &table);
         diagnostics.extend(reframe_foreign_scope_errors(&result.diags, gi, ws, &owned_types, &file_owner));
         for (name, f) in result.facts {
@@ -519,6 +628,9 @@ pub fn check_workspace(ws: &Workspace) -> Program {
         }
         for (name, t) in result.fn_types {
             fn_types.insert(format!("{m}::{name}"), t);
+        }
+        for (name, g) in result.given {
+            given.insert(format!("{m}::{name}"), g);
         }
         node_types.insert(m.clone(), result.node_types);
         call_owner.insert(m.clone(), owner);
@@ -533,7 +645,7 @@ pub fn check_workspace(ws: &Workspace) -> Program {
 
     let entry_module = ws.root_entry_module();
     let type_names = crate::ty::TypeNameList(gtypes.iter().map(|d| d.name.clone()).collect());
-    Program { diagnostics, facts, fn_types, call_owner, entry_module, type_names, node_types }
+    Program { diagnostics, facts, given, fn_types, call_owner, entry_module, type_names, node_types }
 }
 
 /// Re-frame diagnostics that landed in **another module's file** (C58).
@@ -664,15 +776,27 @@ pub struct PackageAuthority {
     pub secrets: BTreeSet<String>,
 }
 
-/// Seed keys (`mod::fn`) for a package's public surface (+ `main` if present).
+/// Seed keys (`mod::fn`) for a package's public surface (+ `main` if present). What a module re-exports is on it
+/// (PIN-REEXPORT-1, D-V2-249): `pub import c` in `b` handed out `c`'s functions, under no ceiling of `b`'s and no pin on it.
 fn public_seeds(ws: &Workspace, pkg_idx: usize) -> Vec<String> {
+    let named: HashMap<(usize, String), usize> =
+        ws.modules.iter().enumerate().map(|(gi, m)| ((m.pkg, m.unit.name.clone()), gi)).collect();
+    let mut surface: Vec<usize> = (0..ws.modules.len()).filter(|&gi| ws.modules[gi].pkg == pkg_idx).collect();
+    let mut at = 0;
+    while let Some(&gi) = surface.get(at) {
+        at += 1;
+        for i in ws.modules[gi].unit.module.imports.iter().filter(|i| i.public) {
+            surface.extend(resolve_target_gi(ws.modules[gi].pkg, &i.path.dotted(), ws, &named).filter(|t| !surface.contains(t)));
+        }
+    }
     let mut seeds = Vec::new();
-    for wm in ws.modules.iter().filter(|m| m.pkg == pkg_idx) {
+    for wm in surface.into_iter().map(|gi| &ws.modules[gi]) {
         for item in &wm.unit.module.items {
-            if let Item::Fn(f) = item {
-                if f.public || f.name.name == "main" {
-                    seeds.push(format!("{}::{}", wm.unit.name, f.name.name));
-                }
+            match item {
+                Item::Fn(f) if f.public || f.name.name == "main" => seeds.push(format!("{}::{}", wm.unit.name, f.name.name)),
+                // Every module that imports this one sees its constants, and one may hold a function (`Program::given`).
+                Item::Const(c) => seeds.push(format!("{}::{}", wm.unit.name, c.name.name)),
+                _ => {}
             }
         }
     }
@@ -713,6 +837,11 @@ pub fn package_authority(ws: &Workspace, program: &Program, pkg_idx: usize) -> P
             }
             auth.secrets.extend(f.secret_names.iter().cloned());
         }
+    }
+    // AUTH-GIVEN-1: the functions a package hands out are its code. `pub fn logger() -> fn(Cap[Console]) -> Unit ! {Write}`
+    // was an authority of nothing, under a pin of nothing, and its caller ran it.
+    for key in public_seeds(ws, pkg_idx) {
+        auth.effects.extend(program.given.get(&key).into_iter().flatten().map(|e| e.name().to_string()));
     }
     auth
 }
@@ -929,11 +1058,9 @@ pub fn check_pins(ws: &Workspace, program: &Program) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for pkg in &ws.packages {
         for dep in &pkg.manifest.dependencies {
-            // Resolve the dependency package index (path deps only; git is deferred).
-            let Some(&dep_idx) = ws.index.get(&dep.name) else { continue };
-            if !pkg.dep_idxs.contains(&dep_idx) {
-                continue;
-            }
+            // The package this dependency came to (path deps only; git is deferred). PIN-KEY-1 (D-V2-249): it was looked up
+            // by the key as if that were the package's name, and one that differed was skipped, its pin unread.
+            let Some(&dep_idx) = pkg.dep_targets.get(&dep.name) else { continue };
             let auth = package_authority(ws, program, dep_idx);
             let dep_manifest = &ws.packages[dep_idx].manifest;
 

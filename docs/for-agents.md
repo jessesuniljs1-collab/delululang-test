@@ -179,7 +179,7 @@ Every `--json` command emits one object:
 {
   "command": "check",
   "schema": 1,
-  "delulu_version": "1.0.0",
+  "delulu_version": "2.0.0",
   "diagnostics": [ ... ],
   "summary": { "errors": 1, "warnings": 0 }
 }
@@ -463,8 +463,8 @@ path-scoped entry *exceeds*, named at the request by the narrowest line that tak
   left. This holds on the ordinary run and under `--sandbox` alike.
 - **What stays lazy.** A scope the program computes is still decided at its call. Against no grant of its kind it is
   refused up front, by its placeholder (`fs.write=PATH`).
-- **Not yet.** A `.dwx` refuses `--preflight` by name. A sandboxed run refused before its guest starts writes no report
-  yet (row 6.83), so read the envelope.
+- **Not yet.** A `.dwx` refuses `--preflight` by name. A sandboxed run refused before its guest starts writes a report
+  too, with `ran: false`.
 
 **When a run is refused, ask for the narrowest grant, not a wider one** (P9-03): run with `--report-out FILE` —
 sandboxed or not, the report records the refusal and the call it was made at — then `delulu grants propose FILE --json`.
@@ -613,7 +613,6 @@ assuming the list above.
 - **Still open.**
   - A guest that ends without saying goodbye (killed by a signal, or a channel closed) is reported as exit 1 with an
     empty `diagnostics` and no outcome of its own (row 6.84). Read that as "the guest failed", with the reason on stderr.
-  - A sandboxed run refused before its guest starts writes no report (row 6.83).
 
 **Three isolation levels**, and the report's `level` says which one you got: **L1** `--sandbox` (a
 jailed process, all three systems); **L2** `--isolation microvm` (its own kernel under Firecracker —
@@ -830,7 +829,7 @@ overstate it downstream:
   state directory, the boundary is not there.
 - **The guarantee is about the authority boundary, not intent.** A dependency that was always
   granted `Net` and starts using it differently is not caught.
-- **The network client is `GET` over verified HTTPS, host-side, and nothing more.** `http.get` is
+- **The network client is verified HTTPS alone, host-side: `GET`, `POST`, `PUT`, `PATCH` and `DELETE`.** Each request is
   performed by the runtime (for a `--sandbox` guest, by the HOST — the guest has no socket and no
   resolver): allowlisted host, name resolved once and pinned, special-use addresses refused unless the
   host was granted with `--grant net.special=HOST` (never plain `net=`; under a lease, only when its node was delegated
@@ -841,7 +840,7 @@ overstate it downstream:
   a path outside it, or one a server could read another way — `..`, `//`, `;`, an escaped `/` — is
   refused at the call, DL0904, under every custody), and its methods (`--grant net=api.example.com:GET,POST/v1/**`,
   P9-05 (d), D-V2-182: named after the host in the order GET, HEAD, POST, PUT, PATCH, DELETE, each once; an entry
-  naming none allows GET alone, the one request a program makes today, so a POST-only entry refuses it, DL0904),
+  naming none allows GET alone, and a request outside the methods named is refused, DL0904),
   response bounded, TLS verified against the platform store, no plain HTTP. The program sees only
   `NetErr`'s three variants; `Refused` is deliberately opaque. The reason is machine-readable in the
   run report: `egress.records[].reason` under `--report-out` (for a guest, also in `sandbox.denied`).

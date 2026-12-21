@@ -46,7 +46,10 @@ later arms dead (RW 2.26, D-V2-203); the index in `xs[e] = v` is checked as one 
 an effect its function's row does not declare (DL0501), names an unknown name (DL0301), is not an `Int` (DL0401), uses
 a binding a `consume` there ended (DL1602), or indexes a value that is no list (DL0405) is refused, where 1.x checked
 it. Each broke a rule 1.x's reference already stated (INDEX-TARGET-1, D-V2-205); **a run whose `main` returns `Err`
-exits 1 as DL0909, where 1.x said nothing and exited 0** (D-V2-241); only a `var` is assigned: assigning a `let`, a
+exits 1 as DL0909, where 1.x said nothing and exited 0** (D-V2-241); a `return`, `?` or `break` inside a lambda is held to
+the lambda (DL0401, DL0409, DL0412) and every `return` to its result's capability (DL1603), where 1.x let an effect, a
+wrong type or a `ref` out (D-V2-244); a constant holds no function that touches authority (DL0305), and one imported
+without an evident type writes it (DL0401) (D-V2-245); only a `var` is assigned: assigning a `let`, a
 parameter, a `for` loop's variable or a pattern's binding is DL0207, where 1.x allowed it, and `delulu fix` rewrites the
 `let` (RW 2.46, D-V2-222); `p.get` refuses a plugin's export at a type narrower than its own, `VerifyFailed`, where 1.x
 handed it out (D-V2-210), and a Verified plugin whose tree the parser could not have made is refused, DL1504 (D-V2-234,
@@ -60,7 +63,8 @@ not check, or whose id names another package, is refused (D-V2-214).
 sets, JSON or command-line arguments (35 of 53 everyday programs run, `measurements/everyday/`). The interpreter, the
 default, is slow on computation: use `--engine wasm`. An internal fault and a closed output pipe both exit 2, the usage
 code (`REMAINING_WORK.md` 6.58). A broker that adopts certificates needs `--holder-key` (4.102). The decisions D-V2-227 to
-D-V2-243 have had no reader but the AI models that wrote and tested them. The name "DeluluLang" has had no professional
+D-V2-245 have had no reader but AI models of one vendor. A `val` can still be written through a `ref` in two shapes
+(2.56). The name "DeluluLang" has had no professional
 clearance (7.33). `docs/REMAINING_WORK.md` has every open item.
 
 **History.** 2.0.0 is the first release from the public repository, `jessesuniljs1-collab/DeluluLang`, whose history
@@ -68,6 +72,23 @@ starts here. Commit hashes and CI run ids cited below, and in every record, refe
 `jessesuniljs1-collab/delululang-test` (D-V2-153, D-V2-243).
 
 The sections below are V2's development record, newest first, exactly as each was written when its change landed.
+
+### an effect no longer leaves a lambda, or a constant, unseen, 2026-12-22
+
+- **Security: a function's effect could escape its type** (LAMBDA-RET-1, D-V2-244). A `return` inside a lambda was checked
+  against the enclosing function's result type, so a lambda could hand back a `! {Write}` function as a pure one, and a
+  program `delulu authority` called *provably pure* could write, read or use the network under the grants of its run. A
+  value of a wrong type could leave the same way. `return`, `?`, `break` and `continue` inside a lambda are the lambda's.
+  **Every earlier version is affected; the run's grants, the Guard and the sandbox still bounded what such a program did.**
+- **Security: a constant's type and authority were not checked where it was used** (D-V2-245). A constant used by an earlier
+  one, or imported from another module, passed for any type; and what a function held by a constant minted, a secret or a
+  file capability, was missing from `delulu authority`. A constant has one type everywhere, and a function it holds may
+  touch no authority (DL0305): write it as a `fn`.
+- **Fixed: `return` and `?` in a lambda or a generic function on `--engine wasm`** left the function around it, and the
+  program printed another answer than on the interpreter (INLINE-RET-1).
+- **Fixed: a `ref` was given out as `val`** by a `return` inside an `if`, a `match` or a loop, by a lambda's result, and by
+  an `if` or `match` whose arms differ (RET-RCAP-1); each is DL1603. Two shapes are still open (RW 2.56).
+- **Fixed: constants may be written in any order** (CONST-ORDER-1). One that named a later one stopped with DL0907.
 
 ### a `main` that returns `Err` fails its run: DL0909, exit 1, 2026-12-22
 

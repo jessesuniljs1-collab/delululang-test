@@ -46,8 +46,7 @@ So every routine run has this shape:
    for it — which becomes the first line of the sync-log entry's *What*. A milestone is a substantial, coherent unit that
    moves the work order: a defect class closed end to end (witnessed red, fixed, mutants, suite, runners); a feature or
    phase slice built, tested and documented; a decision taken with its evidence and records; a related group of smaller
-   items closed together (three to six papercuts of one subsystem from the campaign ledger, say); `launch/2.0.0` brought
-   current with its `everything` run read. One records edit, one trivial papercut, or reading CI alone is not a
+   items closed together (three to six papercuts of one subsystem from the campaign ledger, say). One records edit, one trivial papercut, or reading CI alone is not a
    milestone: when such a thing is done and the inbox holds more, go on until the named milestone is done.
 3. **Build it to done** (steps 5–7): every change through the inner loop, each verified slice committed and pushed as
    soon as it is green — a usage limit can still end a run early, and a pushed checkpoint is never lost work — and the
@@ -373,7 +372,8 @@ another OS, and then takes about seven minutes itself (run 5).
    images (no KVM in the VM), the VS Code test on Windows, and every launch step (configuring the public repository, the
    fresh-history push, the tag, `RELEASES=on`, publishing) — each named in *Open / next* as the laptop's. When nothing a
    VM can do is left, go on to items 4–7 below.
-   **Keeping `launch/2.0.0` current is a VM's work too** (on-demand run 1, release procedure step 1): `git worktree add
+   **The launch branch is gone: 2.0.0 is released and `master` is 2.0.0 (D-V2-243).** What follows is how
+   `launch/2.0.0` was kept current, for the next release that needs a branch of its own (on-demand run 1, release procedure step 1): `git worktree add
    ../launch-wt launch/2.0.0` with its own target (the worktree's default `target/`: the pre-commit hook looks for the
    Survey's binary there, so an exported `CARGO_TARGET_DIR` elsewhere fails it); `git merge --no-ff origin/master`; fold
    `master`'s new `## Unreleased` CHANGELOG sections into `## [2.0.0]` as `###` entries with `python3 -I

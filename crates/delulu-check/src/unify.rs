@@ -106,7 +106,7 @@ impl InferCtx {
         v
     }
 
-    fn rigid_type(&self, v: u32) -> bool {
+    pub fn rigid_type(&self, v: u32) -> bool {
         self.type_rigid[v as usize]
     }
 

@@ -430,6 +430,8 @@ pub struct Interp {
     current_self: RefCell<Option<(Value, crate::actors::ActorId, String, String)>>,
     /// Consts evaluated into `globals` (idempotence guard — Stage 7 evaluates per turn).
     consts_ready: Cell<bool>,
+    /// The constants being evaluated, outermost first: one that needs itself is a fault that names it, never a loop.
+    consts_open: RefCell<Vec<String>>,
     /// `--debug-rcaps` (Stage 7 phase 7i, spec §6.4): the checker's iso-move send-argument
     /// node ids. When set, each such argument's graph is verified unaliased at the boundary
     /// (DL1610 on violation — a compiler-bug detector, never the guarantee).
@@ -523,6 +525,7 @@ impl Interp {
             actors_host: None,
             current_self: RefCell::new(None),
             consts_ready: Cell::new(false),
+            consts_open: RefCell::new(Vec::new()),
             debug_rcaps: None,
             devices: None,
             computes: None,
@@ -899,13 +902,36 @@ impl Interp {
         if self.consts_ready.get() {
             return Ok(());
         }
-        for (name, expr) in &self.consts {
-            let globals = self.home().globals.clone();
-            let v = self.eval_expr(expr, &globals)?;
-            globals.define(name, v);
+        for i in 0..self.consts.len() {
+            self.eval_const(i)?;
         }
         self.consts_ready.set(true);
         Ok(())
+    }
+
+    /// The value of the `i`th constant, evaluated once. One that names a later constant, itself or through a function it
+    /// calls, evaluates that first: the order constants are written in is not a rule a program can see (CONST-ORDER-1,
+    /// D-V2-245 — `let A: Int = B + 1` above `let B: Int = 2` checked clean and stopped with a compiler-bug fault).
+    fn eval_const(&self, i: usize) -> R<Value> {
+        let (name, expr) = &self.consts[i];
+        let globals = self.home().globals.clone();
+        if let Some(v) = globals.get_here(name) {
+            return Ok(v);
+        }
+        if self.consts_open.borrow().contains(name) {
+            let through = self.consts_open.borrow().join("` → `");
+            return Err(Escape::Fault(Fault::at(
+                "DL0905",
+                format!("the constant `{name}` is defined by itself (`{through}` → `{name}`), so it has no value"),
+                expr.span(),
+            )));
+        }
+        self.consts_open.borrow_mut().push(name.clone());
+        let v = self.eval_expr(expr, &globals);
+        self.consts_open.borrow_mut().pop();
+        let v = v?;
+        globals.define(name, v.clone());
+        Ok(v)
     }
 
     // ----- calls ----------------------------------------------------------
@@ -1317,6 +1343,12 @@ impl Interp {
         if let Some(v) = env.get_near(name) {
             return Ok(v);
         }
+        // A constant not evaluated yet (CONST-ORDER-1).
+        if !self.consts_ready.get() {
+            if let Some(i) = self.consts.iter().position(|(n, _)| n == name) {
+                return self.eval_const(i);
+            }
+        }
         // A nullary constructor of the module's own types as a value (a user enum's `Red`) — before a function of the same
         // name, as the checker resolves it (CTOR-SHADOW-1).
         if self.home().ctors.contains(name.as_str()) {
@@ -1398,7 +1430,17 @@ impl Interp {
                 // it holds, as the checker resolves the name. LOCAL-CALLEE-1: only a closure was asked for, so a plugin's
                 // export kept in a local named like one of the module's functions called that function — the checker
                 // had typed a pure export there, and the function wrote.
-                match env.get(name) {
+                //
+                // A constant not evaluated yet is evaluated for the call, as it is for a use (`eval_var`): a capitalized
+                // one, called through a function by an earlier constant, was taken for a constructor (CONST-ORDER-1).
+                let bound = match env.get(name) {
+                    None if !self.consts_ready.get() => match self.consts.iter().position(|(n, _)| n == name) {
+                        Some(i) => Some(self.eval_const(i)?),
+                        None => None,
+                    },
+                    bound => bound,
+                };
+                match bound {
                     Some(Value::Closure(clo)) => return self.call_closure(&clo, argvals),
                     Some(Value::PluginFn(f)) => return self.call_plugin_export(&f, argvals, span),
                     Some(other) => {
@@ -1484,8 +1526,9 @@ impl Interp {
         // definition a reader can rely on, and it is the same definition `map` already has.
         if matches!(name.name.as_str(), "filter" | "find" | "fold") {
             if let Value::List(items) = &recvv {
-                let cb_at = if name.name == "fold" { 1 } else { 0 };
-                let f = self.eval_expr(&args[cb_at], env)?;
+                // Arguments run left to right: `fold`'s start before its function (FOLD-ORDER-1).
+                let start = if name.name == "fold" { Some(self.eval_expr(&args[0], env)?) } else { None };
+                let f = self.eval_expr(&args[usize::from(start.is_some())], env)?;
                 let Value::Closure(clo) = f else {
                     return Err(Escape::Fault(Fault::at(
                         "DL0907",
@@ -1537,7 +1580,7 @@ impl Interp {
                     // `fold(init, f)` — left fold, `f(acc, x)`. The argument order is the reason
                     // `higher_order_callback_arg` returns a POSITION: the callback is argument 1.
                     _ => {
-                        let mut acc = self.eval_expr(&args[0], env)?;
+                        let mut acc = start.unwrap_or(Value::Unit);
                         for it in snapshot {
                             acc = self.call_closure(&clo, vec![acc, it])?;
                         }

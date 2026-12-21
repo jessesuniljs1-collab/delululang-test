@@ -107,14 +107,15 @@ pub(crate) fn load_package_flattened(
     // by node id then reads one module's entry for another module's expression. The first attempt did
     // that and produced a nonsense reference-capability complaint about a correct program.
     let module_count = ws.modules.len();
-    let texts: Vec<&str> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).collect();
+    let modules: Vec<delulu_syntax::ast::Module> = ws.modules.iter().map(|m| m.unit.module.clone()).collect();
+    let texts: Vec<_> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).zip(&modules).collect();
     let flat_src = delulu_check::flatten_sources(&entry_name, &texts);
 
     // The flattened program gets its own file in the map, so a diagnostic from it can still be
     // rendered with a real snippet rather than pointing into a file whose offsets no longer apply.
     let mut map = ws.source_map;
     let fid = map.add_file(flattened_name(dir), flat_src.clone());
-    let flat = check_source(fid, &flat_src);
+    let flat = delulu_check::check_flattened(fid, &flat_src, &modules.iter().collect::<Vec<_>>());
     let flat_src_out = flat_src;
 
     if errors(&flat.diagnostics) > 0 {
@@ -168,9 +169,11 @@ pub(crate) fn flattened_package(dir: &str) -> Option<String> {
     if !ws.modules.iter().any(|m| m.unit.name == entry) {
         return None;
     }
-    let texts: Vec<&str> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).collect();
+    let modules: Vec<&delulu_syntax::ast::Module> = ws.modules.iter().map(|m| &m.unit.module).collect();
+    let texts: Vec<_> =
+        ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).zip(modules.iter().copied()).collect();
     let flat = delulu_check::flatten_sources(&entry, &texts);
-    (errors(&check_source(0, &flat).diagnostics) == 0).then_some(flat)
+    (errors(&delulu_check::check_flattened(0, &flat, &modules).diagnostics) == 0).then_some(flat)
 }
 
 /// DL0701 against the manifest a program runs under — a package's own `delulu.toml`, or the one

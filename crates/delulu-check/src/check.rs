@@ -122,9 +122,29 @@ pub struct FnFacts {
     pub secret_names: BTreeSet<String>,
 }
 
+/// What a use asks of a type that is not settled where it is used (`Checker::needs`).
+#[derive(Clone, Copy)]
+enum Need {
+    /// `-x`: a number.
+    Negate,
+    /// `len(x)`: a `Str`, a `List` or a `Map`.
+    Count,
+    /// `xs.sort()`: elements with an order.
+    Sort,
+    /// A `Map`'s key.
+    Key,
+    /// `str(x)` or an f-string's hole: nothing opaque.
+    Text,
+    /// `==`, `!=`, `assert_eq`, `contains`: nothing opaque and no function.
+    Equal,
+}
+
 pub struct CheckResult {
     pub diags: Vec<Diagnostic>,
     pub facts: HashMap<String, FnFacts>,
+    /// The effects of the functions each function hands to its caller, where it hands out any (AUTH-GIVEN-1): the caller's
+    /// row shows them when it runs one, and the ceiling of the package that WROTE them has to.
+    pub given: HashMap<String, BTreeSet<Effect>>,
     pub main_row: Option<BTreeSet<Effect>>,
     pub main_present: bool,
     /// Type of the last top-level binding checked (for the REPL). Keyed by fn name.
@@ -244,6 +264,10 @@ pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
         too_large_at: None,
         var_names: VarNames::default(),
         const_types: HashMap::new(),
+        const_fns: Vec::new(),
+        pending_needs: Vec::new(),
+        lower_in: None,
+        given: HashMap::new(),
         recovered: module.recovered.iter().copied().collect(),
     };
     // BEFORE anything lowers a type: validate the alias declarations themselves. Cycles must be
@@ -251,7 +275,22 @@ pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
     // diagnostic), and an alias target must resolve where it is WRITTEN rather than only where it is
     // used. See `check_type_aliases`.
     checker.check_type_aliases(module);
-    // Top-level constants first, in order, so a use anywhere sees the type its value has (CONST-UNCHECKED-1).
+    // Top-level constants first, so a use anywhere sees the type its value has (CONST-UNCHECKED-1). Each has ONE type from
+    // the start, settled by its value and by every use of it, before or after (CONST-TYPE-1): a use in an earlier
+    // constant's value was given a type of its own that nothing compared with the real one.
+    for item in &module.items {
+        if let Item::Const(c) = item {
+            // The type it writes, or that its spelling makes evident, so `let A = G(1)` above `let G = fn(x: Int) -> Int
+            // { … }` is a call of a function. What is wrong with that type is said where the constant is checked.
+            let said = checker.diags.len();
+            let t = match crate::resolve::ConstSig::of(c).ty {
+                Some(te) => checker.lower_type(&te, &Genv::default(), &mut FnFacts::default()),
+                None => checker.cx.fresh_type(),
+            };
+            checker.diags.truncate(said);
+            checker.const_types.insert(c.name.name.clone(), t);
+        }
+    }
     for item in &module.items {
         if let Item::Const(c) = item {
             checker.check_const(c);
@@ -269,6 +308,7 @@ pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
             _ => {}
         }
     }
+    checker.check_const_authority();
     // The compile-time foreign fence (T-ForeignSig): every foreign signature must marshal.
     for item in &module.items {
         if let Item::Foreign(fd) = item {
@@ -298,6 +338,7 @@ pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
     // call site — and because a generic's variables are instantiated FRESH per call site, the
     // body's own variable is never unified with the caller's argument. Without this, a closure
     // launders into an opaque module through a generic helper and R-6a never fires (DL1509).
+    checker.settle_needs();
     let pending_gets = std::mem::take(&mut checker.pending_gets);
     // RW 4.95: each site's settled `F` and class, for the interpreter's R-Get — recorded for every site,
     // whatever its class, before the R-6a loop below skips the Verified ones.
@@ -417,6 +458,7 @@ pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
         diags: checker.diags,
         iso_moves,
         facts: checker.facts,
+        given: checker.given,
         performed,
         main_row,
         main_present,
@@ -477,6 +519,10 @@ pub fn lower_export_signature(t: &delulu_syntax::ast::TypeExpr, table: &DeclTabl
         too_large_at: None,
         var_names: VarNames::default(),
         const_types: HashMap::new(),
+        const_fns: Vec::new(),
+        pending_needs: Vec::new(),
+        lower_in: None,
+        given: HashMap::new(),
         recovered: std::collections::HashSet::new(),
     };
     let ty = checker.lower_type(t, &Genv::default(), &mut FnFacts::default());
@@ -531,6 +577,15 @@ struct Checker<'a> {
     /// Each top-level constant's type, as its value was checked (CONST-UNCHECKED-1): an unannotated constant has one
     /// type at every use, not a fresh one per use.
     const_types: HashMap<String, Type>,
+    /// The constants whose value holds a function, each with where it is and what its value touches
+    /// ([`Checker::check_const_authority`]).
+    const_fns: Vec<(String, Span, FnFacts)>,
+    /// What was asked of a type not settled yet ([`Checker::needs`]).
+    pending_needs: Vec<(Need, Type, Span)>,
+    /// The declared type whose fields are being lowered, when their names are to be read as it reads them (FIELD-SCOPE-1).
+    lower_in: Option<TypeDefId>,
+    /// Each function's [`Checker::given_effects`], when it has any.
+    given: HashMap<String, BTreeSet<Effect>>,
     /// The parser's placeholders (`Module::recovered`, C13): each is typed unknown, its parse error already said.
     recovered: std::collections::HashSet<NodeId>,
 }
@@ -565,10 +620,16 @@ struct FnCtx {
     #[allow(dead_code)]
     name: String,
     genv: Genv,
-    /// The function's declared return type (for `?` and `return`).
+    /// The return type of the INNERMOST function being checked, a lambda included (for `?` and `return`). LAMBDA-RET-1
+    /// (D-V2-244): a lambda was checked with its enclosing function's here, while the runtime leaves the lambda alone. So
+    /// `return` handed a value of the outer function's type to a caller promised the lambda's, a `! {Write}` function
+    /// typed as `! {}` among them: a program `authority` called provably pure wrote to the console.
     ret: Type,
-    /// The error type extracted from a `Result` return, if any (for `?`).
-    ret_err: Option<Type>,
+    /// True inside a lambda that writes no result type: `ret` is then a type variable that its `return`s, its `?`s and its
+    /// last expression settle between them.
+    ret_open: bool,
+    /// Whether there is a function here for `return` to leave: false in a constant's value alone, outside any lambda in it.
+    returns: bool,
     /// Local variable environment (name → type).
     locals: Vec<HashMap<String, Type>>,
     facts: FnFacts,
@@ -758,11 +819,6 @@ impl<'a> Checker<'a> {
             Some(r) => self.lower_row(r, &genv),
             None => Row::pure(),
         };
-        let ret_err = match &ret {
-            Type::Result(_, e) => Some((**e).clone()),
-            _ => None,
-        };
-
         if f.name.name == "main" {
             self.check_main_signature(f, &param_types);
         }
@@ -775,7 +831,8 @@ impl<'a> Checker<'a> {
             name: f.name.name.clone(),
             genv,
             ret: ret.clone(),
-            ret_err,
+            ret_open: false,
+            returns: true,
             locals: vec![HashMap::new()],
             facts: FnFacts::default(),
             loop_depth: 0,
@@ -810,6 +867,25 @@ impl<'a> Checker<'a> {
         facts.pure = facts.effects.is_empty();
         facts.declassifies = facts.effects.contains(&Effect::Declassify);
         self.facts.insert(f.name.name.clone(), facts);
+
+        // AUTH-GIVEN-1 (D-V2-247): what a function hands out is its package's code, whoever runs it.
+        use delulu_syntax::ast::Rcap;
+        let mut given = BTreeSet::new();
+        self.given_effects(&ret, true, &mut given, &mut Vec::new());
+        for (p, ty) in f.params.iter().zip(&param_types) {
+            self.given_effects(ty, false, &mut given, &mut Vec::new());
+            // Through a parameter it may write, it can leave a function behind too: `s.f = …`, `push(fs, …)`. A record or
+            // a list that holds a function is a `ref` unless it says otherwise.
+            let settled = self.cx.apply_type(ty);
+            let held = |id| crate::rcap_check::components_of(self.table, id);
+            let rcap = p.ty.written_rcap().or_else(|| crate::rcaps::default_rcap(&settled, &held));
+            if !matches!(rcap, Some(Rcap::Val | Rcap::Box_ | Rcap::Tag)) {
+                self.given_effects(ty, true, &mut given, &mut Vec::new());
+            }
+        }
+        if !given.is_empty() {
+            self.given.insert(f.name.name.clone(), given);
+        }
     }
 
     // ===== actors (Stage 7 phase 7e: T-Actor / T-Ctor / T-Behavior / T-SyncMethod) ======
@@ -897,15 +973,12 @@ impl<'a> Checker<'a> {
             key.clone(),
             Type::Fn { params: param_types.clone(), ret: Box::new(ret_ty.clone()), row: declared_row.clone() },
         );
-        let ret_err = match &ret_ty {
-            Type::Result(_, e) => Some((**e).clone()),
-            _ => None,
-        };
         let mut ctx = FnCtx {
             name: key.clone(),
             genv: genv.clone(),
             ret: ret_ty.clone(),
-            ret_err,
+            ret_open: false,
+            returns: true,
             locals: vec![HashMap::new()],
             facts: FnFacts::default(),
             loop_depth: 0,
@@ -1338,7 +1411,8 @@ impl<'a> Checker<'a> {
             name: format!("constant `{}`", c.name.name),
             genv,
             ret: Type::Unit,
-            ret_err: None,
+            ret_open: false,
+            returns: false,
             locals: vec![HashMap::new()],
             facts: FnFacts::default(),
             loop_depth: 0,
@@ -1356,6 +1430,22 @@ impl<'a> Checker<'a> {
             }
             None => ty,
         };
+        if let Some(used) = self.const_types.get(&c.name.name).cloned() {
+            self.expect_type(&used, &ty, c.value.span(), "a constant's value must match how an earlier constant uses it");
+        }
+        // What another module will take this constant's type to be, from its spelling (`resolve::evident_type`), is what it
+        // is. A lambda that writes no row reads as pure there, and one that calls an effectful parameter is not.
+        if c.ty.is_none() {
+            if let Some(te) = crate::resolve::evident_type(&c.value) {
+                let evident = self.lower_type(&te, &ctx.genv, &mut FnFacts::default());
+                let why = "a constant is known elsewhere by what its value writes, so an effectful function writes its row";
+                self.expect_type(&evident, &ty, c.value.span(), why);
+            }
+        }
+        // A function is a value's only way to carry authority out of a constant: nothing else a constant can hold does.
+        if self.opaque_for(&self.cx.apply_type(&ty), true, &mut HashSet::new()) {
+            self.const_fns.push((c.name.name.clone(), c.value.span(), std::mem::take(&mut ctx.facts)));
+        }
         let mut effects = row.effects.clone();
         let mut open = false;
         for &t in &row.tails {
@@ -1378,7 +1468,62 @@ impl<'a> Checker<'a> {
                 .with_span(c.value.span(), "this value is evaluated before `main`"),
             );
         }
+        // AUTH-GIVEN-1: whoever imports the module runs what the constant holds.
+        let mut given = BTreeSet::new();
+        self.given_effects(&ty, true, &mut given, &mut Vec::new());
+        if !given.is_empty() {
+            self.given.insert(c.name.name.clone(), given);
+        }
         self.const_types.insert(c.name.name.clone(), ty);
+    }
+
+    /// A constant may hold a function only if that function touches no authority (CONST-FACTS-1, D-V2-245).
+    ///
+    /// `delulu authority` walks from `main` through the functions it calls. A function held by a constant is none of
+    /// those, so `let GRAB = fn(r: Root) -> Secret[Str] { r.secret(\"KEY\") }` minted a secret that no report named, and no
+    /// grant line did. Everything the value names is asked, through every function it reaches; one that is another module's
+    /// cannot be, and is refused. A pure function of data (`fn(x: Int) -> Int { x * 2 }`) is what a constant may hold.
+    fn check_const_authority(&mut self) {
+        for (name, span, facts) in std::mem::take(&mut self.const_fns) {
+            let mut why: Option<String> = None;
+            let mut seen: HashSet<String> = HashSet::new();
+            let mut queue: Vec<(Option<String>, FnFacts)> = vec![(None, facts)];
+            while let Some((through, f)) = queue.pop() {
+                let by = through.map(|t| format!(", through `{t}`")).unwrap_or_default();
+                if let Some(k) = f.cap_kinds.iter().next() {
+                    why = Some(format!("uses the capability `{}`{by}", k.name()));
+                } else if let Some(s) = f.secret_names.iter().next() {
+                    why = Some(format!("asks for the secret `{s}`{by}"));
+                } else if f.uses_secret || f.declassifies {
+                    why = Some(format!("handles a secret{by}"));
+                }
+                if why.is_some() {
+                    break;
+                }
+                for callee in &f.callees {
+                    if !seen.insert(callee.clone()) {
+                        continue;
+                    }
+                    match self.facts.get(callee) {
+                        Some(cf) => queue.push((Some(callee.clone()), cf.clone())),
+                        None => why = Some(format!("calls `{callee}`, whose authority is not known here")),
+                    }
+                }
+            }
+            if let Some(why) = why {
+                self.diags.push(
+                    Diagnostic::error(
+                        "DL0305",
+                        format!(
+                            "constant `{name}` holds a function that {why}: a constant is data, and `delulu authority` reads \
+                             what a program can do from its functions — write it as one, `fn {}(…)`",
+                            name.to_lowercase()
+                        ),
+                    )
+                    .with_span(span, "this function touches authority"),
+                );
+            }
+        }
     }
 
     fn check_test(&mut self, t: &TestDecl) {
@@ -1391,7 +1536,8 @@ impl<'a> Checker<'a> {
             name: format!("test \"{}\"", t.name),
             genv,
             ret: Type::Unit,
-            ret_err: None,
+            ret_open: false,
+            returns: true,
             locals: vec![HashMap::new()],
             facts: FnFacts::default(),
             loop_depth: 0,
@@ -1651,6 +1797,16 @@ impl<'a> Checker<'a> {
                     value_ty = Type::Unit;
                 }
                 Stmt::Return { value, span } => {
+                    if !ctx.returns {
+                        self.diags.push(
+                            Diagnostic::error(
+                                "DL0401",
+                                "a constant's value has no function to `return` from: write the value itself, or compute it in \
+                                 a function and call that",
+                            )
+                            .with_span(*span, "not inside a function"),
+                        );
+                    }
                     match value {
                         Some(e) => {
                             let (vt, vr) = self.check_expr(e, ctx);
@@ -1912,6 +2068,7 @@ impl<'a> Checker<'a> {
             }
             // A nullary user/prelude variant constructor used as a value (`Red`, `NotFound`, …).
             if let Some((id, fields)) = self.table.variant_ctor(name) {
+                self.constant_named_like_a_ctor(name, span);
                 if fields.is_empty() {
                     let def = self.table.type_def(id).clone();
                     let args: Vec<Type> = def.generics.iter().map(|_| self.cx.fresh_type()).collect();
@@ -1925,19 +2082,48 @@ impl<'a> Checker<'a> {
             }
             // A reference to a top-level function value (row carried — invariant 3).
             if let Some(sig) = self.table.fns.get(name).cloned() {
+                // CTOR-SHADOW-2 (D-V2-247): two types have a constructor of this name, so the bare name settled on neither
+                // and the function was taken. The run builds the constructor. A `! {Write}` closure given to a pure-typed
+                // field that way was then called from a program `authority` called pure.
+                if self.table.declares_ctor(name) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            "DL0302",
+                            format!(
+                                "`{name}` is a function and a constructor of more than one type, so what this names is not \
+                                 settled: rename the function"
+                            ),
+                        )
+                        .with_span(span, "a function, or a constructor?"),
+                    );
+                }
                 ctx.facts.callees.insert(name.clone());
                 return self.instantiate_fn(&sig);
             }
             if let Some(c) = self.table.consts.get(name) {
-                if let Some(ty) = &c.ty {
-                    return self.lower_type(&ty.clone(), &ctx.genv, &mut ctx.facts);
+                if self.table.declares_ctor(name) {
+                    self.constant_named_like_a_ctor(name, span);
                 }
-                // The type its value was checked to have (CONST-UNCHECKED-1); fresh only for a constant used in an
-                // earlier constant's value, before its own is checked.
+                // The type its value has (CONST-UNCHECKED-1), the same one at every use (CONST-TYPE-1).
                 if let Some(t) = self.const_types.get(name) {
                     return t.clone();
                 }
-                return self.cx.fresh_type();
+                // Another module's: the type written or evident there, which that module's own check held it to.
+                if let Some(ty) = &c.ty {
+                    return self.lower_type(&ty.clone(), &ctx.genv, &mut ctx.facts);
+                }
+                // Another module's, whose body is not checked here and whose type its spelling does not say.
+                self.diags.push(
+                    Diagnostic::error(
+                        "DL0401",
+                        format!(
+                            "`{name}` is another module's constant, and nothing there says its type: write it where the \
+                             constant is, `let {name}: T = …`"
+                        ),
+                    )
+                    .with_span(span, "its type is not known here"),
+                );
+                return self.fresh_poisoned();
             }
         }
         // RW 2.38 (D-V2-223): math is written as methods (`x.abs()`, `a.max(b)`), so `abs(x)` — the spelling most
@@ -1981,6 +2167,17 @@ impl<'a> Checker<'a> {
         (Type::List(Box::new(elem)), acc)
     }
 
+    /// CTOR-SHADOW-2 (D-V2-247): a constructor this program's checker takes, whose name a constant has too. A run looks
+    /// among the module's values first and calls what the constant holds.
+    fn constant_named_like_a_ctor(&mut self, name: &str, span: Span) {
+        if self.table.consts.contains_key(name) {
+            self.diags.push(
+                Diagnostic::error("DL0302", format!("`{name}` is a constant and a constructor: rename one of them"))
+                    .with_span(span, "a constant, or a constructor?"),
+            );
+        }
+    }
+
     fn check_record(&mut self, path: &Path, fields: &[(Ident, Expr)], span: Span, ctx: &mut FnCtx) -> (Type, RowAcc) {
         let name = path.segs.last().unwrap().name.clone();
         let mut acc = RowAcc::default();
@@ -2005,9 +2202,15 @@ impl<'a> Checker<'a> {
                 v
             })
             .collect();
-        for (fname, fexpr) in fields {
+        for (at, (fname, fexpr)) in fields.iter().enumerate() {
             let (ft, fr) = self.check_expr(fexpr, ctx);
             acc.add_row_acc(&fr);
+            if fields[..at].iter().any(|(before, _)| before.name == fname.name) {
+                self.diags.push(
+                    Diagnostic::error("DL0405", format!("record `{name}` is given its field `{}` twice", fname.name))
+                        .with_span(fname.span, "given a value already"),
+                );
+            }
             if let Some((_, decl_ty)) = deffields.iter().find(|(n, _)| *n == fname.name) {
                 let expected = self.lower_type(&decl_ty.clone(), &genv, &mut ctx.facts);
                 self.expect_type(&expected, &ft, fexpr.span(), "record field type mismatch");
@@ -2017,6 +2220,20 @@ impl<'a> Checker<'a> {
                         .with_span(fname.span, "unknown field"),
                 );
             }
+        }
+        // RECORD-FIELDS-1 (D-V2-246): a record holds every field its type names. One left out checked, and reading it was a
+        // compiler-bug fault.
+        let missing: Vec<String> = deffields
+            .iter()
+            .filter(|(n, _)| !fields.iter().any(|(given, _)| given.name == *n))
+            .map(|(n, _)| format!("`{n}`"))
+            .collect();
+        if !missing.is_empty() {
+            let (s, them) = if missing.len() == 1 { ("", "it") } else { ("s", "each") };
+            self.diags.push(
+                Diagnostic::error("DL0405", format!("record `{name}` is missing its field{s} {}", missing.join(", ")))
+                    .with_span(span, format!("give {them} a value")),
+            );
         }
         (Type::Record(id, args), acc)
     }
@@ -2031,6 +2248,7 @@ impl<'a> Checker<'a> {
                 }
                 // A user/prelude variant constructor with fields (`Say(x)`, `Other(m)`, …).
                 if let Some((id, fields)) = self.table.variant_ctor(name) {
+                    self.constant_named_like_a_ctor(name, callee.span());
                     let def = self.table.type_def(id).clone();
                     let mut genv = Genv::default();
                     let targs: Vec<Type> = def
@@ -2223,6 +2441,7 @@ impl<'a> Checker<'a> {
                     self.expect_type(a, b, span, "assert_eq compares two values of one type");
                     // R-5: opaque types have no structural equality — comparing secrets in
                     // tests is refused exactly like `==` refuses it everywhere else.
+                    self.needs(Need::Equal, a, span);
                     if self.lacks_equality(a) || self.lacks_equality(b) {
                         let d = self.no_equality(a, b, span);
                         self.diags.push(d);
@@ -2233,6 +2452,7 @@ impl<'a> Checker<'a> {
             "str" => {
                 let ts = check_args(self, ctx, &mut acc);
                 if let Some(t) = ts.first() {
+                    self.needs(Need::Text, t, span);
                     if self.is_opaque(t, &mut HashSet::new()) {
                         self.diags.push(
                             Diagnostic::error("DL0604", format!("value of type `{}` cannot be stringified", self.ty(t)))
@@ -2248,7 +2468,8 @@ impl<'a> Checker<'a> {
                 let ts = check_args(self, ctx, &mut acc);
                 if let (Some(t), Some(a)) = (ts.first(), args.first()) {
                     let t = self.cx.apply_type(t);
-                    if !matches!(t, Type::Str | Type::List(_) | Type::Map(..) | Type::Var(_)) {
+                    self.needs(Need::Count, &t, a.span());
+                    if !matches!(t, Type::Str | Type::List(_) | Type::Map(..)) && !self.is_open(&t) {
                         self.diags.push(
                             Diagnostic::error(
                                 "DL0401",
@@ -2826,7 +3047,9 @@ impl<'a> Checker<'a> {
             // command dies, not the process.
             Type::Cap(ResourceKind::Actuator) => match method {
                 "command" => {
-                    let _ = self.cx.fresh_type(); // the command value: any shape, scope-checked at runtime
+                    // The command's value: any shape, scope-checked at run time. That there is one is checked here.
+                    let any = self.cx.fresh_type();
+                    self.expect_arg(args, 0, &any, span);
                     let aerr = Type::Sum(self.table.actuate_err(), vec![]);
                     Some((Type::result(Type::Unit, aerr), Some(Effect::Actuate), None))
                 }
@@ -3189,7 +3412,8 @@ impl<'a> Checker<'a> {
                         // Still a variable AFTER unification means no key was supplied at all (the
                         // missing-argument case `expect_arg` has just reported), so there is nothing
                         // to rule on and nothing silently admitted.
-                        Type::Str | Type::Int | Type::Bool | Type::Var(_) => {}
+                        Type::Str | Type::Int | Type::Bool => {}
+                        t if me.is_open(&t) => me.needs(Need::Key, &t, at),
                         Type::Float => me.diags.push(
                             Diagnostic::error(
                                 "DL0401",
@@ -3275,6 +3499,7 @@ impl<'a> Checker<'a> {
                 // back a confident, wrong `false` — an equality answer derived from secret data,
                 // which is the shape of finding IF-1. D-V2-29 decision 3; no new code (D-V2-26).
                 "contains" => {
+                    self.needs(Need::Equal, elem, span);
                     if self.lacks_equality(elem) {
                         let d = self.no_equality(elem, elem, span);
                         self.diags.push(d);
@@ -3298,7 +3523,8 @@ impl<'a> Checker<'a> {
                 // answer is reproducible across runs and platforms.
                 "sort" => {
                     match self.cx.apply_type(elem) {
-                        Type::Int | Type::Str | Type::Bool | Type::Var(_) => {}
+                        Type::Int | Type::Str | Type::Bool => {}
+                        t if self.is_open(&t) => self.needs(Need::Sort, &t, span),
                         Type::Float => self.diags.push(
                             Diagnostic::error(
                                 "DL0401",
@@ -3687,7 +3913,10 @@ impl<'a> Checker<'a> {
         let t = self.cx.apply_type(&t);
         match op {
             UnOp::Neg => {
-                if !t.is_numeric() && !matches!(t, Type::Var(_)) {
+                // A generic's own parameter is no number (GENERIC-ARITH-1); a type not settled yet may turn out to be one.
+                let open = self.is_open(&t);
+                self.needs(Need::Negate, &t, operand.span());
+                if !t.is_numeric() && !open {
                     self.diags.push(
                         Diagnostic::error("DL0401", format!("cannot negate `{}`", self.ty(&t)))
                             .with_span(operand.span(), "expected Int or Float"),
@@ -3778,6 +4007,7 @@ impl<'a> Checker<'a> {
                 Type::Bool
             }
             Eq | Ne => {
+                self.needs(Need::Equal, &lt, span);
                 if self.lacks_equality(&lt) || self.lacks_equality(&rt) {
                     let d = self.no_equality(&lt, &rt, span);
                     self.diags.push(d);
@@ -3803,6 +4033,7 @@ impl<'a> Checker<'a> {
             // a value holding a secret, a capability or `Root` has no text (DL0604, R-5), whatever spells the conversion.
             Interp => {
                 self.expect_type(&Type::Str, &lt, lhs.span(), "an f-string's text is a `Str`");
+                self.needs(Need::Text, &rt, rhs.span());
                 if self.is_opaque(&rt, &mut HashSet::new()) {
                     self.diags.push(
                         Diagnostic::error("DL0604", format!("value of type `{}` cannot be stringified", self.ty(&rt)))
@@ -3886,11 +4117,16 @@ impl<'a> Checker<'a> {
                 );
                 Type::Int
             }
-            (Type::Var(_), other) | (other, Type::Var(_)) if other.is_numeric() => other.clone(),
-            (Type::Var(_), Type::Var(_)) => {
-                let _ = self.cx.unify_type(&lt, &Type::Int);
-                let _ = self.cx.unify_type(&rt, &Type::Int);
-                Type::Int
+            // GENERIC-ARITH-1 (D-V2-246): a type not settled yet is settled by the other side, and a generic's own
+            // parameter is refused, because it is whatever a caller makes it. Both were waved through, so `fn add[T](a: T,
+            // b: T) -> Int { a + b }` checked, and `add("a", "b")` was a `Str` in an `Int`'s place.
+            (Type::Var(_), other) if other.is_numeric() => {
+                self.expect_type(other, &lt, ls, what);
+                other.clone()
+            }
+            (other, Type::Var(_)) if other.is_numeric() => {
+                self.expect_type(other, &rt, rs, what);
+                other.clone()
             }
             _ => {
                 self.expect_type(&Type::Int, &lt, ls, what);
@@ -4341,16 +4577,31 @@ impl<'a> Checker<'a> {
         ctx: &mut FnCtx,
     ) -> (Type, RowAcc) {
         let param_types: Vec<Type> = params.iter().map(|p| self.lower_type(&p.ty, &ctx.genv, &mut ctx.facts)).collect();
+        // A capability its parameter holds in a field is one it uses, as one written `Cap[…]` is (AUTH-FIELD-1).
+        param_types.iter().for_each(|t| self.note_caps_in(t, &mut ctx.facts));
         // A lambda body is checked in the enclosing function's local scope plus its params.
         ctx.push_scope();
         for (p, ty) in params.iter().zip(&param_types) {
             ctx.bind(&p.name.name, ty.clone(), Binder::Param);
         }
+        // LAMBDA-RET-1 (D-V2-244): the body's `return` and `?` leave the lambda, and its `break` and `continue` reach no
+        // loop around it, so all of them are judged by the lambda's own result type and its own loops.
+        let ret_ty = match ret {
+            Some(t) => self.lower_type(t, &ctx.genv, &mut ctx.facts),
+            None => self.cx.fresh_type(),
+        };
+        let outer = (
+            std::mem::replace(&mut ctx.ret, ret_ty.clone()),
+            std::mem::replace(&mut ctx.ret_open, ret.is_none()),
+            std::mem::replace(&mut ctx.loop_depth, 0),
+            std::mem::replace(&mut ctx.returns, true),
+        );
         let (body_ty, body_row) = self.check_block(body, ctx);
+        (ctx.ret, ctx.ret_open, ctx.loop_depth, ctx.returns) = outer;
         ctx.pop_scope();
 
         // T-Lambda: the row is inferred as exactly the body's row, unless annotated (then checked).
-        let inferred = self.acc_to_row(&body_row);
+        let inferred = self.acc_to_row(&body_row, body.span);
         let final_row = match row {
             Some(r) => {
                 let declared = self.lower_row(r, &ctx.genv);
@@ -4365,14 +4616,8 @@ impl<'a> Checker<'a> {
             }
             None => inferred,
         };
-        let ret_ty = match ret {
-            Some(t) => {
-                let rt = self.lower_type(t, &ctx.genv, &mut ctx.facts);
-                self.expect_type(&rt, &body_ty, body.span, "lambda body type must match its return type");
-                rt
-            }
-            None => body_ty,
-        };
+        self.expect_type(&ret_ty, &body_ty, body.span, "lambda body type must match its return type");
+        let ret_ty = self.cx.apply_type(&ret_ty);
         let mut acc = RowAcc::default();
         // The lambda VALUE is pure to construct; its row lives in its type, surfacing when called.
         let _ = &mut acc;
@@ -4384,11 +4629,16 @@ impl<'a> Checker<'a> {
         let it = self.cx.apply_type(&it);
         match it {
             Type::Result(ok, err) => {
-                match &ctx.ret_err {
-                    Some(re) => {
-                        self.expect_type(re, &err, span, "`?` error type must match the function's Result error type");
+                match self.cx.apply_type(&ctx.ret) {
+                    Type::Result(_, re) => {
+                        self.expect_type(&re, &err, span, "`?` error type must match the function's Result error type");
                     }
-                    None => {
+                    // A lambda that writes no result type: this `?` says it is a `Result` with this error.
+                    open @ Type::Var(_) if ctx.ret_open => {
+                        let result = Type::result(self.cx.fresh_type(), (*err).clone());
+                        self.expect_type(&open, &result, span, "`?` makes this function return Result");
+                    }
+                    _ => {
                         self.diags.push(
                             Diagnostic::error("DL0409", "`?` is only allowed in a function that returns Result")
                                 .with_span(span, "this function does not return Result"),
@@ -4535,7 +4785,11 @@ impl<'a> Checker<'a> {
                         }
                         return Type::Foreign(name.clone());
                     }
-                    if let Some(&id) = self.table.type_ix.get(name) {
+                    let named = match self.lower_in {
+                        Some(owner) => self.table.type_in(owner, name),
+                        None => self.table.type_ix.get(name).copied(),
+                    };
+                    if let Some(id) = named {
                         let def = self.table.type_def(id).clone();
                         if args.len() != def.generics.len() {
                             self.diags.push(
@@ -4561,7 +4815,11 @@ impl<'a> Checker<'a> {
                                 for (g, a) in def.generics.iter().zip(&targs) {
                                     agenv.types.insert(g.clone(), a.clone());
                                 }
-                                self.lower_type(&inner, &agenv, facts)
+                                let outer = self.lower_in;
+                                self.lower_in = outer.map(|_| id);
+                                let t = self.lower_type(&inner, &agenv, facts);
+                                self.lower_in = outer;
+                                t
                             }
                         };
                     }
@@ -4673,9 +4931,15 @@ impl<'a> Checker<'a> {
                 facts.cap_kinds.insert(*k);
             }
             Type::List(t) | Type::Option(t) | Type::Secret(t) => self.note_caps_in(t, facts),
-            Type::Result(a, b) => {
+            Type::Result(a, b) | Type::Map(a, b) => {
                 self.note_caps_in(a, facts);
                 self.note_caps_in(b, facts);
+            }
+            // AUTH-FIELD-1 (D-V2-247): a capability a record or a sum holds is one its holder can use. `fn f(e: Env)` with
+            // `type Env { net: Cap[Http] }` reached the network with no capability on its report.
+            Type::Record(id, args) | Type::Sum(id, args) => {
+                args.iter().for_each(|a| self.note_caps_in(a, facts));
+                self.note_caps_in_def(*id, facts, &mut HashSet::new());
             }
             Type::Fn { params, ret, .. } => {
                 for p in params {
@@ -4687,12 +4951,166 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn acc_to_row(&self, acc: &RowAcc) -> Row {
-        // Fold the tails into a single representative row by resolution.
+    /// The capability kinds the declaration of type `id` names, in its fields and in the types they name.
+    fn note_caps_in_def(&self, id: TypeDefId, facts: &mut FnFacts, seen: &mut HashSet<TypeDefId>) {
+        if !seen.insert(id) {
+            return;
+        }
+        let def = self.table.type_def(id);
+        let written: Vec<&TypeExpr> = match &def.kind {
+            TypeDefKind::Record(fields) => fields.iter().map(|(_, t)| t).collect(),
+            TypeDefKind::Sum(variants) => variants.iter().flat_map(|(_, ts)| ts).collect(),
+            TypeDefKind::Alias(t) => vec![t],
+        };
+        let mut queue = written;
+        while let Some(t) = queue.pop() {
+            match t {
+                TypeExpr::Named { path, args, .. } if path.segs.len() == 1 => {
+                    let name = path.segs[0].name.as_str();
+                    if let ("Cap", [TypeExpr::Named { path: kind, .. }]) = (name, args.as_slice()) {
+                        facts.cap_kinds.extend(ResourceKind::from_name(&kind.dotted()));
+                        continue;
+                    }
+                    queue.extend(args);
+                    if let Some(inner) = self.table.type_in(id, name) {
+                        self.note_caps_in_def(inner, facts, seen);
+                    }
+                }
+                TypeExpr::Named { args, .. } => queue.extend(args),
+                TypeExpr::Rcap { inner, .. } => queue.push(inner),
+                TypeExpr::Fn { params, ret, .. } => {
+                    queue.extend(params);
+                    queue.extend(ret.as_deref());
+                }
+            }
+        }
+    }
+
+    /// Ask `need` of `ty` again once every type is settled, if part of it is not settled here (LATE-TYPE-1, D-V2-247):
+    /// `var o = None`, then `Some(x) => -x`, then `o = Some("s")` negated a `Str` in a program that checked.
+    fn needs(&mut self, need: Need, ty: &Type, at: Span) {
+        if type_contains_var(&self.cx.apply_type(ty)) {
+            self.pending_needs.push((need, ty.clone(), at));
+        }
+    }
+
+    fn settle_needs(&mut self) {
+        for (need, ty, at) in std::mem::take(&mut self.pending_needs) {
+            let t = self.cx.apply_type(&ty);
+            // Still open: no value of it is ever made. A generic's own parameter was judged where it was used.
+            if matches!(t, Type::Var(_)) {
+                continue;
+            }
+            let shown = self.ty(&t);
+            let refused = match need {
+                Need::Negate if !t.is_numeric() => ("DL0401", format!("cannot negate `{shown}`")),
+                Need::Count if !matches!(t, Type::Str | Type::List(_) | Type::Map(..)) => {
+                    ("DL0401", format!("`len` counts a `Str`, a `List` or a `Map`, and this is `{shown}`"))
+                }
+                Need::Sort if !matches!(t, Type::Int | Type::Str | Type::Bool) => {
+                    ("DL0401", format!("`List.sort` needs an ordered element type (Int, Str or Bool), found `{shown}`"))
+                }
+                Need::Key if !matches!(t, Type::Int | Type::Str | Type::Bool) => {
+                    ("DL0401", format!("a Map key must be `Str`, `Int` or `Bool` in 1.x, found `{shown}`"))
+                }
+                Need::Text if self.is_opaque(&t, &mut HashSet::new()) => {
+                    ("DL0604", format!("value of type `{shown}` cannot be stringified"))
+                }
+                Need::Equal if self.lacks_equality(&t) => {
+                    let d = self.no_equality(&t, &t, at);
+                    self.diags.push(d);
+                    continue;
+                }
+                _ => continue,
+            };
+            self.diags.push(
+                Diagnostic::error(refused.0, refused.1)
+                    .with_span(at, "its type is settled later in the program, and this is what it is"),
+            );
+        }
+    }
+
+    /// Not settled yet, and not a generic's own parameter: a type variable something may still decide.
+    fn is_open(&self, t: &Type) -> bool {
+        matches!(t, Type::Var(v) if !self.cx.rigid_type(v.0))
+    }
+
+    /// The effects of the code a value of type `ty` can carry to whoever receives it: the rows of the functions in it that
+    /// the giver wrote (`out`), as against those it only asks for. A function's parameters turn the direction round.
+    ///
+    /// `seen` holds the declared types on the way, each with its arguments and direction, so a recursive one ends. One that
+    /// grows as it recurs is followed [`GIVEN_DEEP`] types far: every row in it was met on its first two rounds.
+    fn given_effects(&mut self, ty: &Type, out: bool, into: &mut BTreeSet<Effect>, seen: &mut Vec<(Type, bool)>) {
+        const GIVEN_DEEP: usize = 256;
+        match self.cx.apply_type(ty) {
+            Type::Fn { params, ret, row } => {
+                if out {
+                    into.extend(self.cx.apply_row(&row).effects);
+                }
+                params.iter().for_each(|p| self.given_effects(p, !out, into, seen));
+                self.given_effects(&ret, out, into, seen);
+            }
+            Type::List(t) | Type::Option(t) | Type::Secret(t) => self.given_effects(&t, out, into, seen),
+            Type::Result(a, b) | Type::Map(a, b) => {
+                self.given_effects(&a, out, into, seen);
+                self.given_effects(&b, out, into, seen);
+            }
+            ref declared @ (Type::Record(id, ref args) | Type::Sum(id, ref args)) => {
+                let met = (declared.clone(), out);
+                if seen.len() >= GIVEN_DEEP || seen.contains(&met) {
+                    return;
+                }
+                seen.push(met);
+                let def = self.table.type_def(id).clone();
+                let written: Vec<TypeExpr> = match def.kind {
+                    TypeDefKind::Record(fields) => fields.into_iter().map(|(_, t)| t).collect(),
+                    TypeDefKind::Sum(variants) => variants.into_iter().flat_map(|(_, ts)| ts).collect(),
+                    TypeDefKind::Alias(t) => vec![t],
+                };
+                let mut genv = Genv::default();
+                for (g, a) in def.generics.iter().zip(args) {
+                    genv.types.insert(g.clone(), a.clone());
+                }
+                for t in &written {
+                    // A type that does not lower here was reported where it is written.
+                    let at = self.diags.len();
+                    let outer = self.lower_in.replace(id);
+                    let field = self.lower_type(t, &genv, &mut FnFacts::default());
+                    self.lower_in = outer;
+                    self.diags.truncate(at);
+                    self.given_effects(&field, out, into, seen);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A lambda's row, from all its body did. A row type has one tail, so tails that are still open must be ONE variable.
+    /// ROW-TAILS-1 (D-V2-246): the last one stood for all, so `fn() { f(); g() }` over `f: fn() -> Unit ! e1` and
+    /// `g: … ! e2` had the row `! e2`, and what `f` did was in no caller's row and in no report. Two that can be made one
+    /// are; two parameters of an enclosing function cannot, and are refused.
+    fn acc_to_row(&mut self, acc: &RowAcc, span: Span) -> Row {
         let mut effects = acc.effects.clone();
-        let mut tail = None;
+        let mut tail: Option<RowVar> = None;
         for &t in &acc.tails {
-            let r = self.cx.apply_row(&Row { effects: BTreeSet::new(), tail: Some(t) });
+            let mut r = self.cx.apply_row(&Row { effects: BTreeSet::new(), tail: Some(t) });
+            if let (Some(kept), Some(open)) = (tail, r.tail) {
+                if kept != open {
+                    let one = |v| Row { effects: BTreeSet::new(), tail: Some(v) };
+                    if self.cx.unify_row(&one(kept), &one(open)).is_err() {
+                        self.diags.push(
+                            Diagnostic::error(
+                                "DL0504",
+                                "this function calls values with two different row variables, and its own row can hold one: \
+                                 give both the same variable, or call one of them outside it",
+                            )
+                            .with_span(span, "two open rows meet here"),
+                        );
+                    }
+                    tail = self.cx.apply_row(&one(kept)).tail;
+                    r = self.cx.apply_row(&one(open));
+                }
+            }
             effects.extend(r.effects.iter().cloned());
             if r.tail.is_some() {
                 tail = r.tail;
@@ -4759,11 +5177,13 @@ impl<'a> Checker<'a> {
                     genv.types.insert(g.clone(), a.clone());
                 }
                 let opaque = match &def.kind {
-                    TypeDefKind::Record(fields) => fields.iter().any(|(_, ft)| self.type_expr_opaque(ft, &genv, fns, visiting)),
-                    TypeDefKind::Sum(variants) => {
-                        variants.iter().any(|(_, fts)| fts.iter().any(|ft| self.type_expr_opaque(ft, &genv, fns, visiting)))
+                    TypeDefKind::Record(fields) => {
+                        fields.iter().any(|(_, ft)| self.type_expr_opaque(ft, *id, &genv, fns, visiting))
                     }
-                    TypeDefKind::Alias(inner) => self.type_expr_opaque(inner, &genv, fns, visiting),
+                    TypeDefKind::Sum(variants) => {
+                        variants.iter().any(|(_, fts)| fts.iter().any(|ft| self.type_expr_opaque(ft, *id, &genv, fns, visiting)))
+                    }
+                    TypeDefKind::Alias(inner) => self.type_expr_opaque(inner, *id, &genv, fns, visiting),
                 };
                 visiting.remove(id);
                 opaque
@@ -4789,7 +5209,15 @@ impl<'a> Checker<'a> {
     /// It must name every type `opaque_for` does (OPAQUE-FIELD-1: it named no `Map`, no `Plugin` and no actor, so a record
     /// holding `Map[Str, Secret[Str]]` or an actor reference was admitted to `==`, which the same type outside a record is
     /// refused). With `fns`, a function type counts too.
-    fn type_expr_opaque(&self, t: &TypeExpr, genv: &Genv, fns: bool, visiting: &mut HashSet<TypeDefId>) -> bool {
+    /// `within` is the type whose field this is: its names are read where it is declared.
+    fn type_expr_opaque(
+        &self,
+        t: &TypeExpr,
+        within: TypeDefId,
+        genv: &Genv,
+        fns: bool,
+        visiting: &mut HashSet<TypeDefId>,
+    ) -> bool {
         match t {
             TypeExpr::Named { path, args, .. } => {
                 if path.segs.len() == 1 {
@@ -4800,20 +5228,20 @@ impl<'a> Checker<'a> {
                     match name.as_str() {
                         "Secret" | "Cap" | "Root" | "ForeignPtr" | "PyObj" | "Plugin" => return true,
                         "List" | "Option" => {
-                            return args.first().map(|a| self.type_expr_opaque(a, genv, fns, visiting)).unwrap_or(false)
+                            return args.first().map(|a| self.type_expr_opaque(a, within, genv, fns, visiting)).unwrap_or(false)
                         }
-                        "Result" | "Map" => return args.iter().any(|a| self.type_expr_opaque(a, genv, fns, visiting)),
+                        "Result" | "Map" => return args.iter().any(|a| self.type_expr_opaque(a, within, genv, fns, visiting)),
                         _ => {}
                     }
                     if self.table.foreigns.contains_key(name) || self.table.actors.contains_key(name) {
                         return true;
                     }
-                    if let Some(&id) = self.table.type_ix.get(name) {
+                    if let Some(id) = self.table.type_in(within, name) {
                         // Its written arguments are asked first, as `opaque_for` asks a type's arguments: `Box[Secret[Str]]`
                         // and `Box[fn(Int) -> Int]` are opaque whatever `Box` declares (OPAQUE-FIELD-2: each argument stood
                         // for `Unit` unasked, so a record holding one was admitted to `==` and `str`, which the same type
                         // outside a record is refused).
-                        if args.iter().any(|a| self.type_expr_opaque(a, genv, fns, visiting)) {
+                        if args.iter().any(|a| self.type_expr_opaque(a, within, genv, fns, visiting)) {
                             return true;
                         }
                         let targs: Vec<Type> = args.iter().map(|_| Type::Unit).collect();
@@ -4824,7 +5252,7 @@ impl<'a> Checker<'a> {
             }
             TypeExpr::Fn { .. } => fns,
             // Opacity is a property of the core type; the rcap prefix does not change it.
-            TypeExpr::Rcap { inner, .. } => self.type_expr_opaque(inner, genv, fns, visiting),
+            TypeExpr::Rcap { inner, .. } => self.type_expr_opaque(inner, within, genv, fns, visiting),
         }
     }
 
