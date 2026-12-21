@@ -193,3 +193,21 @@ compacted the virtual disk file."* `ext4.vhdx` 37,691,064,320 → **37,690,015,7
 since WSL had not changed since the morning's compaction (`df /` 32 GB used before and after). WSL started again with
 its files in place ( `fable-audit-s1/dl`, `microvm-image-a`, `delulu-linux2`,
 `.cache/delulu-microvm`).
+
+**Then `C:`, at the owner's word** (*"Also delete unwanted DeluluLang files in C drive"*). A search of
+`%USERPROFILE%` to depth 4 for `*delulu*`, `*DeluluLang*`, `*dlmon*` and `*starve*`, and of `CrashDumps`, found:
+
+| Path | Size | What it is, and how that was established | Decision |
+|---|---:|---|---|
+| `AppData\Local\CrashDumps\delulu.exe.{17256,24764,6580}.dmp` | 1,644,475,151 bytes | Windows' crash dumps of `delulu.exe`, 2026-08-02 → 08-10; nothing in the repository names them; the builds they came from are long gone | **deleted** |
+| `AppData\Local\Temp\starve_channel_frozen.exe`, `…2.exe` | 2 × 20,878,848 bytes | **now traced** (the morning had kept them as untraced): both embed `D:\nelan\DeluluLang\crates\delulu-runtime\src\actors.rs`, `adapter.rs`, `broker.rs` … — `delulu-runtime` test binaries frozen on 2026-10-23 for a timing investigation; the two differ (`cmp`) | **deleted** |
+| `AppData\Local\DeluluLang\guest-runtime\{00c5017fe9ada00c, 0f58b260055c6e7e, 1db71e330cd48184}` | 239,190,640 bytes | the runtime copies `delulu` makes for a sandboxed guest (`crates/delulu/src/identity.rs`, `runtime_copy`), keyed by the executable's path, size and time; their executables were removed by the `cargo clean` above, so they can never be used again (`prune_unused_copies` would have removed each after a day idle) | **deleted** |
+| `…\guest-runtime\3b315a422875808a` | 79,783,120 bytes | the copy of the current build (`target\debug\delulu.exe` 20:48, copy last used 21:00) | kept |
+| `AppData\Local\DeluluLang\autosave.*` | 0.4 MB | the autosave task's script, log and indexes | kept |
+| `.delulu`, `.cargo\bin\delulu.exe`, the VS Code extension | | the broker's keys and audit chain; the installed toolchain (RW 6.53) | kept |
+| `.claude\projects\D--nelan-DeluluLang` | 75 MB | the session transcripts and the head chef's memory | kept |
+| `AppData\Local\Temp\claude` | 382 MB in all | Claude Code's own working area (DeluluLang's part: 18 MB of old task output) | kept |
+| rustup toolchains `1.96.1` (pinned), `nightly` (Miri, fuzz), `stable` (the default) | | needed | kept |
+
+Deleted: **1,925,423,487 bytes** (8 items, 0 failed). `C:` free 93,657,919,488 → **95,583,375,360 bytes**. The other
+programs' crash dumps are not DeluluLang's and were left.

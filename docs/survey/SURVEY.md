@@ -32,13 +32,13 @@ files, so it still opens when the tree does not build.
 | Rust lines | 213961 |
 | Rust files outside `src/` (test/bench targets) | 181 |
 | Markdown documents | 333 |
-| Markdown lines | 119496 |
+| Markdown lines | 119522 |
 | DeluluLang programs | 327 |
 | Registered diagnostic codes | 157 |
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1809 / 21844 |
+| Nodes / edges in this map | 1809 / 21845 |
 | … edges that are **inferred**, not read (each says so) | 400 |
 | Open discrepancies | 49 |
 

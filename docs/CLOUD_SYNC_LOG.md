@@ -10425,3 +10425,9 @@ Survey and doctor: in the commit below.
 - **Then, at the owner's word, the WSL disk compacted** (`fstrim` → `wsl --shutdown` → `diskpart compact vdisk`,
   elevated): `ext4.vhdx` 37,691,064,320 → 37,690,015,744 bytes — nothing to reclaim, WSL unchanged since the morning's
   compaction; WSL restarted with its files in place. Recorded in the same section of the cleanup record.
+- **Then `C:`, at the owner's word:** deleted three `delulu.exe` crash dumps of 2026-08 (1.64 GB), the two
+  `starve_channel_frozen*.exe` in Temp (now traced: `delulu-runtime` test binaries of 2026-10-23, their paths embedded)
+  and three `guest-runtime` copies whose executables `cargo clean` had removed (239 MB) — 1.93 GB, `C:` free
+  93.66 → 95.58 GB. Kept: the current build's guest copy, the autosave files, `.delulu`, the installed `delulu`, the
+  transcripts and memory, Claude Code's temp folder, the toolchains and the owner's own files. Push runs read: `64ca9a97` → `50800879723` success; `582854db` → `50832674438` success
+  (15 jobs, heavy-gates and miri-slow skipped as on every push).
