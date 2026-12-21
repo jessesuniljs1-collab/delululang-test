@@ -1893,3 +1893,145 @@ fn a_request_for_a_contained_plugin_is_refused_as_one() {
     assert!(text.contains("hello!"), "the same program asking `Plugin[Verified]` must run: {text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A Verified plugin `hands`, its exports and its module as given.
+fn build_hands(dir: &Path, exports: &str, src: &str) {
+    let pkg = dir.join("hands-src");
+    std::fs::create_dir_all(pkg.join("src")).unwrap();
+    let toml = format!(
+        "[package]\nname = \"hands\"\nversion = \"0.1.0\"\nkind = \"plugin\"\n\n[plugin]\napi = 1\nclass = \"verified\"\n\n\
+         [plugin.authority]\neffects  = [\"Write\"]\nrequires = []\n\n[plugin.exports]\n{exports}\n"
+    );
+    std::fs::write(pkg.join("delulu.toml"), toml).unwrap();
+    std::fs::write(pkg.join("src").join("lib.delulu"), format!("module hands\n\n{src}\n")).unwrap();
+    let o = delulu(&["plugin", "build", pkg.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(0), "the plugin must build: {}", out(&o));
+    std::fs::copy(pkg.join("hands.dpx"), dir.join("hands.dpx")).unwrap();
+}
+
+/// A host that loads `hands` and runs `body`, whose row declares no `Write`.
+fn hands_host(decls: &str, body: &str) -> String {
+    r#"module host
+
+@DECLS@
+
+fn go(h: Cap[PluginHost], c: Cap[Console]) -> Result[Str, PluginErr] ! {Load, Read} {
+    let g = Grant {
+        effects: ["Write"], fs_read: [], fs_write: [], net: [], secrets: [], declassify: [],
+        limits: Limits { fuel: 0, mem_mb: 0, wall_ms: 0 },
+        require_signed: false,
+    }
+    let p: Plugin[Verified] = load(h, "hands.dpx", g)?
+    @BODY@
+}
+
+fn main(root: Root) ! {Load, Read, Write} {
+    let out = root.console()
+    match go(root.plugin_host(), out) {
+        Ok(s) => out.println("RAN " + s)
+        Err(e) => match e {
+            @SAY@
+        }
+    }
+}
+"#
+    .replace("@DECLS@", decls)
+    .replace("@BODY@", body)
+    .replace("@SAY@", SAY_PLUGIN_ERR)
+}
+
+/// **PLUGIN-TYPE-1 (D-V2-250).** A declared type is a number in its own module's table, and `get` compared the numbers. The
+/// plugin's `T` holds a function that writes, the program's one typed pure, and both are their module's first type: `go`
+/// declares no `Write`, and `ESCAPED` was printed inside it. A type of another shape came through too, an `Int` holding a
+/// `Str`.
+#[test]
+fn a_plugins_own_type_is_not_the_programs() {
+    let dir = tmp("own-type");
+    let mk = "pub type T { f: fn() -> Unit ! {Write}, n: Str }\n\npub fn mk(c: Cap[Console]) -> T {\n    \
+              T { f: fn() -> Unit ! {Write} { c.println(\"ESCAPED\") }, n: \"text\" }\n}\n\n\
+              pub fn same(s: Result[Str, IoErr]) -> Result[Str, IoErr] { s }";
+    build_hands(&dir, "mk = \"fn(Cap[Console]) -> T\"\nsame = \"fn(Result[Str, IoErr]) -> Result[Str, IoErr]\"", mk);
+    let grants = ["console", "plugin=."];
+    let body = "let mk: fn(Cap[Console]) -> T ! {} = p.get(\"mk\")?\n    let t = mk(c)\n    (t.f)()\n    Ok(str(t.n + 1))";
+    std::fs::write(dir.join("host.delulu"), hands_host("type T { f: fn() -> Unit, n: Int }", body)).unwrap();
+    let check = delulu_in(&dir, &["check", "host.delulu"]);
+    assert_eq!(check.status.code(), Some(0), "the static half cannot see the plugin: {}", out(&check));
+    let text = run_in(&dir, "host.delulu", &grants);
+    assert!(text.contains("VerifyFailed: export `mk` takes or gives a record or a sum type of a module's own"), "{text}");
+    assert!(!text.contains("ESCAPED") && !text.contains("RAN"), "{text}");
+
+    // A type of the prelude is one type everywhere.
+    let body = "let same: fn(Result[Str, IoErr]) -> Result[Str, IoErr] ! {} = p.get(\"same\")?\n    Ok(str(same(Ok(\"one\"))))";
+    std::fs::write(dir.join("shared.delulu"), hands_host("", body)).unwrap();
+    let text = run_in(&dir, "shared.delulu", &grants);
+    assert!(text.contains("RAN Ok(one)"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **PLUGIN-GIVES-FN-1 (D-V2-250).** `unload` and a revoke reached a plugin's exports. A function an export had handed out was
+/// the plugin's code all the same, and went on writing after both. It names its plugin's constant, not the program's.
+#[test]
+fn a_function_a_plugin_handed_out_dies_with_the_plugin() {
+    let dir = tmp("hands-fn");
+    let src = "let WHO = \"plugin\"\n\npub fn give(c: Cap[Console]) -> fn() -> Unit ! {Write} {\n    \
+               fn() -> Unit ! {Write} { c.println(\"from the \" + WHO) }\n}\n\n\
+               pub fn twice(f: fn(Int) -> Int, x: Int) -> Int { f(f(x)) }";
+    build_hands(&dir, "give = \"fn(Cap[Console]) -> fn() -> Unit ! {Write}\"\ntwice = \"fn(fn(Int) -> Int, Int) -> Int\"", src);
+    let grants = ["console", "plugin=."];
+    let host = |unload: &str| {
+        let body = format!(
+            "let give: fn(Cap[Console]) -> fn() -> Unit ! {{Write}} = p.get(\"give\")?\n    let f = give(c)\n    f()\n    {unload}\n    f()\n    Ok(WHO)"
+        );
+        hands_host("let WHO = \"program\"", &body).replace("! {Load, Read} {\n    let g", "! {Load, Read, Write} {\n    let g")
+    };
+    std::fs::write(dir.join("live.delulu"), host("")).unwrap();
+    let text = run_in(&dir, "live.delulu", &grants);
+    assert_eq!(text.matches("from the plugin").count(), 2, "{text}");
+    assert!(text.contains("RAN program"), "{text}");
+
+    std::fs::write(dir.join("unloaded.delulu"), host("p.unload()")).unwrap();
+    let text = run_in(&dir, "unloaded.delulu", &grants);
+    assert_eq!(text.matches("from the plugin").count(), 1, "nothing after the unload: {text}");
+    assert!(text.contains("error[DL0801]: a function a plugin handed out is no longer callable"), "{text}");
+
+    // The program's own function, lent to the plugin, is the program's.
+    let body =
+        "let twice: fn(fn(Int) -> Int, Int) -> Int ! {} = p.get(\"twice\")?\n    Ok(str(twice(fn(x: Int) -> Int { x * 3 }, 2)))";
+    std::fs::write(dir.join("lent.delulu"), hands_host("", body)).unwrap();
+    let text = run_in(&dir, "lent.delulu", &grants);
+    assert!(text.contains("RAN 18"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A plugin's function sent to an actor lost its plugin: it ran after an `unload`, and the names it used were the program's.
+/// It does not cross. And a plugin's function, run by the program, asks a third module's exports at its OWN sites
+/// (PLUGIN-SITE-1): they were looked up among the program's, by number.
+#[test]
+fn a_plugins_function_stays_with_its_plugin() {
+    let dir = tmp("hands-actor");
+    let src = "pub fn give(c: Cap[Console]) -> fn() -> Unit ! {Write} {\n    fn() -> Unit ! {Write} { c.println(\"FROM AN ACTOR\") }\n}\n\n\
+               pub fn one() -> Int { 41 }\n\n\
+               pub fn later(p: Plugin[Verified]) -> fn() -> Int {\n    fn() -> Int {\n        \
+               let f: Result[fn() -> Int, PluginErr] = p.get(\"one\")\n        match f {\n            Ok(g) => g() + 1,\n            Err(_) => -1\n        }\n    }\n}";
+    let exports = "give = \"fn(Cap[Console]) -> fn() -> Unit ! {Write}\"\none = \"fn() -> Int\"\nlater = \"fn(Plugin[Verified]) -> fn() -> Int\"";
+    build_hands(&dir, exports, src);
+    let grants = ["console", "plugin=."];
+    let decls =
+        "actor R {\n    var n: Int\n    new() { self.n = 0 }\n    be go(f: val fn() -> Unit ! {Write}) ! {Write} { f() }\n}\n\n\
+                 fn ship(r: R, f: val fn() -> Unit ! {Write}) ! {Async, Write} { r.go(f) }";
+    let body = "let give: fn(Cap[Console]) -> fn() -> Unit ! {Write} = p.get(\"give\")?\n    let send = ship\n    let r = spawn R()\n    \
+                send(r, give(c))\n    Ok(\"sent\")";
+    let host = hands_host(decls, body)
+        .replace("{Load, Read}", "{Load, Read, Async, Write}")
+        .replace("{Load, Read, Write}", "{Load, Read, Async, Write}");
+    std::fs::write(dir.join("actor.delulu"), host).unwrap();
+    let text = run_in(&dir, "actor.delulu", &grants);
+    assert!(!text.contains("FROM AN ACTOR"), "{text}");
+    assert!(text.contains("error[DL0801]: a function a plugin handed out cannot be sent to an actor"), "{text}");
+
+    let body = "let later: fn(Plugin[Verified]) -> fn() -> Int ! {} = p.get(\"later\")?\n    let f = later(p)\n    Ok(str(f()))";
+    std::fs::write(dir.join("site.delulu"), hands_host("", body)).unwrap();
+    let text = run_in(&dir, "site.delulu", &grants);
+    assert!(text.contains("RAN 42"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -229,6 +229,7 @@ fn canonical_item(text: &str, kind: Kind) -> Result<String, String> {
     }
     let formatted =
         delulu_syntax::fmt::format_source(0, &wrapped).map_err(|_| "the replacement could not be formatted".to_string())?;
+    crate::cli::fmt_laws_ok(&wrapped, &formatted).map_err(|why| format!("the replacement could not be formatted: {why}"))?;
     if !kind.in_actor() {
         return Ok(formatted.strip_prefix(HEADER).unwrap_or(&formatted).trim().to_string());
     }

@@ -72,3 +72,46 @@ fn folds_start_runs_before_its_function() {
     let src = program(decls, "out.println(str([1, 2].fold(start(out), step(out).f)))");
     assert_eq!(interp(&src), "start\nstep\n3\n");
 }
+
+/// **ROW-GATE-1 (D-V2-251).** A run performs no effect its program was not checked to have, on either engine: the row the
+/// report shows is held at the effect. Each program is run under a row that leaves one of its effects out, as a checker that
+/// was wrong about it would have given.
+#[test]
+fn no_run_performs_an_effect_outside_its_row() {
+    let row = |effects: &[&str]| -> std::collections::BTreeSet<String> { effects.iter().map(|e| e.to_string()).collect() };
+    let secrets = "let k = root.secret(\"K\")\n  out.println(\"first\")\n  let _b = k.verify(k)\n  out.println(\"second\")";
+    for (decls, body, has, missing, printed) in [
+        ("", "out.println(\"x\")", &["Write"][..], "Write", ""),
+        ("", "out.println(\"x\")\n  out.println(str(root.clock().now_ms() > 0))", &["Write", "Clock"], "Clock", "x\n"),
+        ("", secrets, &["Write", "Declassify"], "Declassify", "first\n"),
+    ] {
+        let src = format!(
+            "module m\n\n{decls}\n\nfn main(root: Root) ! {{{}}} {{\n  let out = root.console()\n  {body}\n}}\n",
+            has.join(", ")
+        );
+        let checked = check_source(0, &src);
+        assert!(!checked.has_errors(), "{src}\n{:?}", checked.diagnostics);
+        let less: Vec<&str> = has.iter().copied().filter(|e| *e != missing).collect();
+        let secrets = std::collections::HashMap::from([("K".to_string(), "v".to_string())]);
+
+        set_capture(true);
+        let g = Grants { console: true, clock: true, secrets: secrets.clone(), ..Default::default() };
+        let root = Value::Root(Rc::new(g.build_root()));
+        let ran = Interp::new(&checked.module).with_row(std::sync::Arc::new(row(&less))).run_main(root);
+        assert_eq!(take_capture().unwrap_or_default(), printed, "{src}");
+        let fault = ran.expect_err("refused");
+        assert!(fault.code == "DL1101" && fault.message.contains(&format!("would perform `{missing}`")), "{}", fault.message);
+
+        let bytes = compile_checked(&checked.module, &checked.result).unwrap_or_else(|e| panic!("{e:?}\n{src}"));
+        let mut host = HostConfig {
+            console: true,
+            clock: true,
+            declared_effects: Some(row(&less)),
+            row_checked_here: true,
+            ..HostConfig::default()
+        };
+        host.secrets.values = secrets;
+        let said = run_main(&bytes, &host).err().map(|e| e.message().to_string()).unwrap_or_default();
+        assert!(said.contains("DL1101") && said.contains(&format!("would perform `{missing}`")), "{said}\n{src}");
+    }
+}

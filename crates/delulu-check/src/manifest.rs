@@ -1,7 +1,7 @@
 //! The canonical compile-time package manifest (`delulu.toml`), Stage 2 §3.2.
 //!
-//! This is the *checker's* view of a manifest — richer than the minimal runtime parser in
-//! `delulu-runtime` (which serves load-time grants and is intentionally left untouched). It models
+//! This is the *checker's* view of a manifest, and [`read_declared`] is what a run, a test and a deployment read of it: one
+//! TOML parse behind both, so the two never disagree about what a package may do (MANIFEST-READ-1). It models
 //! `[package]`, `[authority]`, `[dependencies]`, and per-dependency authority pins, and it is a
 //! **pure** function of source text (no code runs at resolution time — spec §3.3). Malformed input
 //! becomes diagnostics (DL1004), never a panic.
@@ -120,6 +120,9 @@ impl Manifest {
             }
         };
 
+        for (key, wrong) in mistakes(&table) {
+            diags.push(Diagnostic::error("DL1004", wrong).with_span(key_span(src, file, &key), "here"));
+        }
         let authority = parse_authority(table.get("authority").and_then(|v| v.as_table()));
 
         let mut dependencies = Vec::new();
@@ -202,6 +205,134 @@ impl Manifest {
         }
         section_span(&self.raw, self.file, "dependencies")
     }
+}
+
+/// What a key of a manifest's table holds.
+#[derive(Clone, Copy)]
+enum Holds {
+    Strings,
+    Text,
+    Flag,
+    Count,
+}
+
+/// The tables this toolchain reads for what a package may do, and every key of each. A key nobody reads, or one that holds
+/// another kind of value, is refused (MANIFEST-READ-1, D-V2-250): `nett = ["good.com"]` or `net = "good.com"` in a pin read as a
+/// pin that says nothing about hosts, and one that says nothing allows any.
+const AUTHORITY_KEYS: &[(&str, Holds)] = &[
+    ("effects", Holds::Strings),
+    ("net", Holds::Strings),
+    ("secrets", Holds::Strings),
+    ("fs.read", Holds::Strings),
+    ("fs.write", Holds::Strings),
+    ("foreign.c", Holds::Strings),
+    ("foreign.python", Holds::Strings),
+    ("exec.native", Holds::Flag),
+];
+const PIN_KEYS: &[(&str, Holds)] = &[
+    ("effects", Holds::Strings),
+    ("net", Holds::Strings),
+    ("secrets", Holds::Strings),
+    ("fs.read", Holds::Strings),
+    ("fs.write", Holds::Strings),
+];
+const TEST_KEYS: &[(&str, Holds)] = &[("effects", Holds::Strings), ("fs.read", Holds::Strings)];
+const PLUGIN_KEYS: &[(&str, Holds)] = &[("allow", Holds::Strings)];
+const ACTOR_KEYS: &[(&str, Holds)] = &[("mailbox", Holds::Count), ("overflow", Holds::Text)];
+
+/// What is wrong with the keys of `value`, the table named `at`: each `(the key, in words)`.
+fn misread(at: &str, value: &toml::Value, keys: &[(&str, Holds)], out: &mut Vec<(String, String)>) {
+    fn walk(at: &str, prefix: &str, t: &toml::Table, keys: &[(&str, Holds)], out: &mut Vec<(String, String)>) {
+        for (k, v) in t {
+            let name = format!("{prefix}{k}");
+            if let Some((_, holds)) = keys.iter().find(|(n, _)| *n == name) {
+                let (right, kind) = match holds {
+                    Holds::Strings => {
+                        (v.as_array().is_some_and(|a| a.iter().all(|x| x.is_str())), "a list of strings, `[\"…\"]`")
+                    }
+                    Holds::Text => (v.is_str(), "a string"),
+                    Holds::Flag => (v.is_bool(), "`true` or `false`"),
+                    Holds::Count => (v.as_integer().is_some_and(|n| n >= 0), "a whole number"),
+                };
+                if !right {
+                    out.push((k.clone(), format!("`{name}` in {at} must be {kind}")));
+                }
+            } else if let Some(inner) = v.as_table().filter(|_| keys.iter().any(|(n, _)| n.starts_with(&format!("{name}.")))) {
+                walk(at, &format!("{name}."), inner, keys, out);
+            } else {
+                let known = keys.iter().map(|(n, _)| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+                out.push((k.clone(), format!("`{name}` is not a key of {at}, which has {known}")));
+            }
+        }
+    }
+    match value.as_table() {
+        Some(t) => walk(at, "", t, keys, out),
+        None => out.push((at.trim_matches(['[', ']']).to_string(), format!("{at} must be a table"))),
+    }
+}
+
+/// Every mistake in the tables that say what a package may do ([`misread`]).
+fn mistakes(table: &toml::Table) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (name, keys) in
+        [("authority", AUTHORITY_KEYS), ("test-authority", TEST_KEYS), ("plugins", PLUGIN_KEYS), ("actors", ACTOR_KEYS)]
+    {
+        if let Some(v) = table.get(name) {
+            misread(&format!("[{name}]"), v, keys, &mut out);
+        }
+    }
+    // `[plugin]` is a plugin package's own table. In any other it was read by nobody, and `allow` under it pinned nothing.
+    let kind = table.get("package").and_then(|p| p.get("kind")).and_then(|k| k.as_str());
+    if table.contains_key("plugin") && kind != Some("plugin") {
+        let words =
+            "[plugin] is the table of a package of `kind = \"plugin\"`; the artifacts a program may load are `[plugins] allow`";
+        out.push(("plugin".to_string(), words.to_string()));
+    }
+    for (dep, v) in table.get("dependencies").and_then(|d| d.as_table()).into_iter().flatten() {
+        if let Some(pin) = v.as_table().and_then(|t| t.get("authority")) {
+            misread(&format!("the `authority` of dependency `{dep}`"), pin, PIN_KEYS, &mut out);
+        }
+    }
+    out
+}
+
+/// What the commands that run, test and deploy read of a `delulu.toml` or an environment profile. ONE reader, TOML's own: a
+/// run read its manifest line by line, so it took a table written inside a string for the table, a comment for a scope, and
+/// an array on several lines for nothing (MANIFEST-READ-1).
+#[derive(Clone, Debug, Default)]
+pub struct Declared {
+    pub name: Option<String>,
+    pub authority: AuthoritySpec,
+    pub foreign_c: Vec<String>,
+    pub foreign_python: Vec<String>,
+    pub exec_native: bool,
+    pub mailbox: Option<u64>,
+    pub overflow: Option<String>,
+    pub plugins_allow: Vec<String>,
+    /// `[test-authority]`: the effects a test may declare, and the folders it may read.
+    pub tests: AuthoritySpec,
+}
+
+/// Read `src`, or say in words why it cannot be read. Nothing is permitted by a manifest that is wrong.
+pub fn read_declared(src: &str) -> Result<Declared, String> {
+    let table: toml::Table = src.parse().map_err(|e: toml::de::Error| e.message().to_string())?;
+    if let Some((_, wrong)) = mistakes(&table).into_iter().next() {
+        return Err(wrong);
+    }
+    let of = |name: &str| table.get(name).and_then(|v| v.as_table());
+    let foreign = of("authority").and_then(|a| a.get("foreign")).and_then(|v| v.as_table());
+    let exec = of("authority").and_then(|a| a.get("exec")).and_then(|v| v.as_table());
+    Ok(Declared {
+        name: of("package").and_then(|p| p.get("name")).and_then(|v| v.as_str()).map(str::to_string),
+        authority: parse_authority(of("authority")),
+        foreign_c: arr_of_str(foreign.and_then(|f| f.get("c"))),
+        foreign_python: arr_of_str(foreign.and_then(|f| f.get("python"))),
+        exec_native: exec.and_then(|e| e.get("native")).and_then(|v| v.as_bool()).unwrap_or(false),
+        mailbox: of("actors").and_then(|a| a.get("mailbox")).and_then(|v| v.as_integer()).and_then(|n| u64::try_from(n).ok()),
+        overflow: of("actors").and_then(|a| a.get("overflow")).and_then(|v| v.as_str()).map(str::to_string),
+        plugins_allow: arr_of_str(of("plugins").and_then(|p| p.get("allow"))),
+        tests: parse_authority(of("test-authority")),
+    })
 }
 
 fn parse_authority(table: Option<&toml::Table>) -> AuthoritySpec {

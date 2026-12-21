@@ -571,6 +571,8 @@ impl ComputeEnvelope {
             Ok((lo, hi))
         };
 
+        // A term stated twice is refused, as an actuator's is: this parser kept the last of the two.
+        let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
         for part in rest.split(',') {
             let part = part.trim();
             if part.is_empty() {
@@ -584,6 +586,9 @@ impl ComputeEnvelope {
             }
             let (k, v) = part.split_once('=').ok_or_else(|| format!("bad compute grant part `{part}`"))?;
             let (k, v) = (k.trim(), v.trim());
+            if !seen.insert(k.to_string()) {
+                return Err(format!("`{k}` appears twice in this grant — a term stated twice is an ambiguity; state `{k}` once"));
+            }
             match k {
                 "memory_bytes" => {
                     let n: u64 = v.parse().map_err(|_| format!("bad memory_bytes `{v}`"))?;
@@ -724,7 +729,11 @@ impl ActuatorEnvelope {
             seen.insert(k.to_string());
             match k {
                 "rate_hz" => {
-                    rate_hz = Some(v.parse::<u32>().map_err(|_| format!("bad rate_hz `{v}`"))?);
+                    let n = v.parse::<u32>().map_err(|_| format!("bad rate_hz `{v}`"))?;
+                    if n == 0 {
+                        return Err("rate_hz=0 would allow no command — leave `rate_hz` out for no bound of its own".into());
+                    }
+                    rate_hz = Some(n);
                     continue;
                 }
                 "heartbeat_ms" => {
@@ -1279,6 +1288,10 @@ impl Scope {
         for (_, v) in &self.vars.borrow().slots {
             f(v);
         }
+    }
+    /// The names bound here.
+    pub fn names(&self) -> Vec<String> {
+        self.vars.borrow().slots.iter().map(|(n, _)| n.to_string()).collect()
     }
     /// Empty this scope's bindings — called by the cycle collector ONLY on scopes it has
     /// proven unreachable from every root; the drop cascade collapses the rest of the cycle.

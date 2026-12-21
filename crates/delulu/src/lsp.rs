@@ -682,7 +682,8 @@ impl Server {
         let Ok(formatted) = delulu_syntax::fmt::format_source(0, text) else {
             return json!([]); // parse-dirty: fmt refuses, and so do we
         };
-        if formatted == text {
+        // What `delulu fmt` refuses to write (DL1702), an editor is not given either.
+        if formatted == text || crate::cli::fmt_laws_ok(text, &formatted).is_err() {
             return json!([]);
         }
         // `end` is the position one past the last byte — the whole document, however it ends.

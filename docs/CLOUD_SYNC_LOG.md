@@ -10612,3 +10612,19 @@ Survey and doctor: in the commit below.
   0.2.17): `launch/2.0.0` (on hold by the owner's word), `claude/relaxed-brown-2l78i1` (RW 2.50 WIP — take `master`'s
   `Cargo.lock` when it is merged) and `laptop/fable-deep-verification` (merged, kept as history). Exposure of the
   `serde_json` and `wasmtime` advisories in builds before the patch was not reviewed one by one (the entry says so).
+
+### 2026-12-22 — the laptop: checkpoint 40 — the 2.0.0 launch, IN PROGRESS: stopped by a usage limit before the launch steps
+- Session: `https://claude.ai/code/session_01Deh6WA7Ajjuti8V5sXXF1a`. Model: Claude Opus 5.6. Readers: Claude Sonnet 5.6, who may read and not run.
+- **The owner's word:** *"Let's Launch 2.0.0 … Merge Fable Branches into main … Delete all other branches … Keep autosave branch"* (D-V2-242, D-V2-243).
+- **Done:** every branch merged into `launch/2.0.0` (all 12 candidates' tips are in it); the owner's outside files in `local/` (gitignored);
+  eight pre-launch readings, what they found fixed or recorded (D-V2-244 to D-V2-251).
+- **NOT done, nothing claimed:** no push to `DeluluLang`, no tag, no release, no branch deleted, `master` not moved.
+- **Tests:** the whole suite passed at the seventh batch (2,877 passed, 0 failed). The eighth batch (`apart.rs`, ROW-GATE-1, manifests, rates) passed
+  its own tests only; the whole suite on it was started and stopped, so it has NO result.
+- **Open / next, in order:** (1) the whole suite on this commit; (2) a ninth reading, of ROW-GATE-1, `apart.rs`, and one fresh reader: launch only when a
+  reading finds no secret, effect or authority hole; (3) the mutants M1330 to M1380, unrun, script in `local/evidence/launch-2.0.0-2026-12-22/mut6.py`
+  (run it on a COPY of the tree); (4) records: CHANGELOG for D-V2-246 to 251 and its date, `ENTRENCHED_CHANGE_RECORD.md`
+  (`laundering.rs`; `SOUNDNESS_AUDIT.md` must say R-2 was open again until SECRET-KEEP-1), REMAINING_WORK rows 2.56 (more shapes), 2.57, 2.58, 2.59,
+  what the Book, README and QUESTIONS say of `Secret.map` ("gated only on purity"), CHECKLIST-2.0 (criterion 14, the reading), SUPPORT_MATRIX,
+  BRANCH-CLEANUP record, AI_ONBOARDING counters (its section 10 says 2.0.0 is released and the branches are gone: NOT YET TRUE);
+  (5) `scripts/launch-gates.sh`, CI `everything` and the release dry run on `launch/2.0.0`; (6) `CHECKLIST-2.0.md` steps 4 to 9; (7) branches deleted last.

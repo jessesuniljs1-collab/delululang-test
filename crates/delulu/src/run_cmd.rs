@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use delulu_check::check_source;
 use delulu_diag::{render_human_with, Diagnostic, SourceMap};
-use delulu_runtime::{parse_manifest, Grants, Interp, Value};
+use delulu_runtime::{Grants, Interp, Value};
 use serde_json::{json, Value as Json};
 
 use super::cli::*;
@@ -176,6 +176,11 @@ pub(crate) fn flattened_package(dir: &str) -> Option<String> {
     (errors(&delulu_check::check_flattened(0, &flat, &modules).diagnostics) == 0).then_some(flat)
 }
 
+/// The effects `main` was checked to have: what the report shows, and all that its run may perform (ROW-GATE-1).
+pub(crate) fn program_row(checked: &delulu_check::Checked) -> delulu_runtime::interp::ProgramRow {
+    std::sync::Arc::new(checked.result.main_row.iter().flatten().map(|e| e.name().to_string()).collect())
+}
+
 /// DL0701 against the manifest a program runs under — a package's own `delulu.toml`, or the one
 /// beside a single file: `main`'s checked row must lie inside what the manifest declares. Shared by
 /// the ordinary run and the sandboxed one, so a program one of them refuses for its manifest the
@@ -189,7 +194,21 @@ pub(crate) fn manifest_gate(
 ) -> Result<Option<delulu_runtime::Manifest>, i32> {
     let file_dir = std::path::Path::new(file).parent().unwrap_or_else(|| std::path::Path::new("."));
     let dir = if is_package { std::path::Path::new(file) } else { file_dir };
-    let manifest = std::fs::read_to_string(dir.join("delulu.toml")).ok().map(|s| parse_manifest(&s));
+    // Only a manifest that is not there is none: one that is, and cannot be read, was taken for none, and so for no ceiling.
+    let text = match std::fs::read_to_string(dir.join("delulu.toml")) {
+        Ok(s) => Some(Ok(s)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Some(Err("it is not UTF-8 text".to_string())),
+        Err(e) => Some(Err(crate::cli::unreadable(&dir.join("delulu.toml"), &e))),
+    };
+    let manifest = match text.map(|t| t.and_then(|s| delulu_runtime::read_manifest(&s))) {
+        Some(Err(wrong)) => {
+            let d = Diagnostic::error("DL1004", format!("cannot read `{}`: {wrong}", dir.join("delulu.toml").display()));
+            print_diagnostics("run", &[d], map, None, json);
+            return Err(1);
+        }
+        read => read.and_then(Result::ok),
+    };
     let empty = std::collections::BTreeSet::new();
     let main_row = checked.result.main_row.as_ref().unwrap_or(&empty);
     if let Some(m) = &manifest {
@@ -1731,7 +1750,8 @@ fn cmd_run_inner(rest: &[String]) -> i32 {
             net: root.net.clone(),
             net_special: root.net_special.clone(),
             secrets: wasm_secrets(&root, daemon_mode),
-            declared_effects: None, // the checker computed this program's row; ARTIFACT-CLAIM-1 is a `.dwx`'s
+            declared_effects: Some((*program_row(&checked)).clone()), // ROW-GATE-1: what the checker found, enforced
+            row_checked_here: true,
 
             fixed_clock_ms: opts.clock_ms,
             rand_seed: opts.seed,
@@ -1831,7 +1851,10 @@ fn cmd_run_inner(rest: &[String]) -> i32 {
     }
     let root = Value::Root(Rc::new(root_val));
     let max_ret = opts.foreign_max_ret.unwrap_or(delulu_runtime::foreign::DEFAULT_MAX_RET);
+    // ROW-GATE-1: no effect happens in this run that `delulu authority` did not show.
+    let row = program_row(&checked);
     let mut interp = Interp::new(&checked.module)
+        .with_row(row.clone())
         .with_foreign(checked.result.foreign_binds.clone(), grants.foreign_c.clone(), max_ret)
         // P2: the plugin container reader. `delulu-wasm` implements the trait `delulu-runtime`
         // DEFINES, so the runtime cannot reach it and the binary wires it — the same arrangement the
@@ -1929,7 +1952,9 @@ fn cmd_run_inner(rest: &[String]) -> i32 {
     };
     // Stage 7 (phase 7g): a module with actors gets the actor system. Gated on declaration —
     // a program with no actors takes the identical path to v0.6, byte for byte.
-    let has_actors = checked.module.items.iter().any(|it| matches!(it, delulu_syntax::ast::Item::Actor(_)));
+    // Every module has `std.actors`' `Promise`, so one that declares no actor may still spawn (its `main` says `Async`).
+    let has_actors = checked.module.items.iter().any(|it| matches!(it, delulu_syntax::ast::Item::Actor(_)))
+        || checked.result.main_row.as_ref().is_some_and(|r| r.contains(&delulu_check::Effect::Async));
     let mut actor_trace: Option<std::sync::Arc<std::sync::Mutex<Vec<delulu_runtime::TraceRecord>>>> = None;
     let actor_system = if has_actors {
         let threads = opts.actors_threads.unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1));
@@ -1960,6 +1985,7 @@ fn cmd_run_inner(rest: &[String]) -> i32 {
             // ACTOR-CUSTODY-1: the run's custody and brokers, so a capability handed to an actor answers
             // to the daemon, the e-stop and the device's lease exactly as it did in `main`.
             delulu_runtime::actors::WorkerEffects {
+                row: Some(row.clone()),
                 custody: actor_custody.clone(),
                 devices: devices.clone(),
                 computes: computes.clone(),

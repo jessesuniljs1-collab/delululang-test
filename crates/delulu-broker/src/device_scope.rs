@@ -149,7 +149,12 @@ pub fn parse(spec: &str) -> Result<DeviceScope, String> {
         }
         seen.insert(k.to_string());
         match k {
-            "rate_hz" => rate_hz = Some(v.parse::<u32>().map_err(|_| format!("bad rate_hz `{v}`"))?),
+            // RATE-ZERO-1 (D-V2-250): it reads as no command at all and was enforced as no bound at all, and a delegate under
+            // `rate_hz=10` was given it as something narrower.
+            "rate_hz" => match v.parse::<u32>().map_err(|_| format!("bad rate_hz `{v}`"))? {
+                0 => return Err("rate_hz=0 would allow no command — leave `rate_hz` out for no bound of its own".into()),
+                n => rate_hz = Some(n),
+            },
             "heartbeat_ms" => {
                 let n = v.parse::<u64>().map_err(|_| format!("bad heartbeat_ms `{v}`"))?;
                 if n == 0 {
@@ -480,6 +485,10 @@ mod tests {
         assert!(parse("d0:x=0..1,heartbeat_ms=1,fail=hold").is_err(), "no ttl");
         assert!(parse("d0:x=0..1,heartbeat_ms=1,ttl_ms=1").is_err(), "no fail-state");
         assert!(parse("d0:x=0..1,heartbeat_ms=0,ttl_ms=1,fail=hold").is_err(), "zero heartbeat");
+        assert!(
+            parse("d0:x=0..1,rate_hz=0,heartbeat_ms=1,ttl_ms=1,fail=hold").is_err(),
+            "a zero rate bounds nothing (RATE-ZERO-1)"
+        );
         assert!(parse("d0:x=0..1,heartbeat_ms=10,ttl_ms=5,fail=hold").is_err(), "ttl < heartbeat");
         assert!(parse("x=0..1,heartbeat_ms=1,ttl_ms=1,fail=hold").is_err(), "no device");
     }

@@ -678,6 +678,16 @@ pub(crate) fn refused_value_name(what: &str, name: &Ident) -> Option<Diagnostic>
     shadows_a_builtin(what, name)
 }
 
+/// How many types the prelude declares: the first numbers of every module's table (`TypeDefId`), the same types in each.
+pub fn prelude_types() -> usize {
+    static COUNT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *COUNT.get_or_init(|| {
+        let mut prelude = Vec::new();
+        crate::program::push_prelude(&mut prelude);
+        prelude.len()
+    })
+}
+
 /// Each constructor of the prelude's sum types, and one type that has it. Read from the prelude itself.
 fn prelude_ctors() -> &'static HashMap<String, String> {
     static CTORS: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();

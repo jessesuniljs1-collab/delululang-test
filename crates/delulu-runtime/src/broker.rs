@@ -48,55 +48,31 @@ pub struct Manifest {
     pub plugins_allow: Vec<String>,
 }
 
-/// Parse the tiny subset of TOML the Stage-1 manifest uses: `[section]` headers and
-/// `key = "s"` / `key = ["a", "b"]` lines. Dotted keys (`fs.read`) are supported literally.
+/// What a manifest says, or nothing at all where it cannot be read ([`read_manifest`] says why): a manifest that is wrong
+/// permits nothing.
 pub fn parse_manifest(src: &str) -> Manifest {
-    let mut m = Manifest::default();
-    let mut section = String::new();
-    for raw in src.lines() {
-        let line = raw.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        if let Some(inner) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            section = inner.trim().to_string();
-            continue;
-        }
-        let Some((key, val)) = line.split_once('=') else { continue };
-        let key = key.trim();
-        let val = val.trim();
-        let values = parse_toml_strings(val);
-        match (section.as_str(), key) {
-            ("package", "name") => m.name = values.into_iter().next(),
-            ("authority", "effects") => m.effects = values,
-            ("authority", "fs.read") => m.fs_read = values,
-            ("authority", "fs.write") => m.fs_write = values,
-            ("authority", "net") => m.net = values,
-            ("authority", "secrets") => m.secrets = values,
-            ("authority", "foreign.c") => m.foreign_c = values,
-            ("authority", "foreign.python") => m.foreign_python = values,
-            // Stage 10 (invariant 46): `exec.native = true` is how a package DECLARES that it
-            // requests native-code emission. Declaring is not getting — the human grant
-            // (`--grant exec.native`) is a separate decision, and both default to off.
-            ("authority", "exec.native") => m.exec_native = val == "true",
-            // Stage 10 (10c, spec §3): package-wide mailbox defaults. A per-actor
-            // `(mailbox = N)` on the declaration wins over this; nothing = unbounded (1.0).
-            ("actors", "mailbox") => m.actors_mailbox = val.parse::<u64>().ok(),
-            ("actors", "overflow") => m.actors_overflow = values.into_iter().next(),
-            // P2 (D-V2-27): the hash ceiling. Lower-cased on the way in, because a hash is compared
-            // to decide whether code may load, and two spellings of one hash deciding differently is
-            // the campaign's recurring shape (a security decision on an unnormalized representation).
-            ("plugins", "allow") => m.plugins_allow = values.into_iter().map(|h| h.trim().to_ascii_lowercase()).collect(),
-            _ => {}
-        }
-    }
-    m
+    read_manifest(src).unwrap_or_default()
 }
 
-fn parse_toml_strings(val: &str) -> Vec<String> {
-    let body = val.trim();
-    let inner = body.strip_prefix('[').and_then(|s| s.strip_suffix(']')).unwrap_or(body);
-    inner.split(',').map(|s| s.trim().trim_matches('"').to_string()).filter(|s| !s.is_empty()).collect()
+/// A manifest, read by the one reader the checker uses too ([`delulu_check::manifest::read_declared`]).
+pub fn read_manifest(src: &str) -> Result<Manifest, String> {
+    let d = delulu_check::manifest::read_declared(src)?;
+    Ok(Manifest {
+        name: d.name,
+        effects: d.authority.effects,
+        fs_read: d.authority.fs_read,
+        fs_write: d.authority.fs_write,
+        net: d.authority.net,
+        secrets: d.authority.secrets,
+        foreign_c: d.foreign_c,
+        foreign_python: d.foreign_python,
+        exec_native: d.exec_native,
+        actors_mailbox: d.mailbox,
+        actors_overflow: d.overflow,
+        // P2 (D-V2-27): the hash ceiling. Lower-cased on the way in, because a hash is compared to decide whether code may
+        // load, and two spellings of one hash deciding differently is the campaign's recurring shape.
+        plugins_allow: d.plugins_allow.into_iter().map(|h| h.trim().to_ascii_lowercase()).collect(),
+    })
 }
 
 impl Manifest {

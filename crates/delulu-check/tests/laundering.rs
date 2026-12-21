@@ -468,3 +468,84 @@ fn ret_rcap_a_ref_does_not_pass_through_a_function_value_unseen() {
         );
     }
 }
+
+// ---- SECRET-KEEP-1 (D-V2-250): the function `Secret.map` runs keeps nothing of what it is given -----------------------
+
+/// Each of these printed the plaintext, or could have, from a program whose report named no `Declassify`.
+#[test]
+fn secret_keep_a_mapped_function_writes_to_nothing_it_captured() {
+    let keep = |setup: &str, body: &str| {
+        format!(
+            "module m\ntype Box {{ s: Str }}\nfn id[T](x: T) -> T {{ x }}\n\
+             fn through(k: Secret[Str], f: val fn(Str) -> Str) -> Secret[Str] {{ k.map(f) }}\n\
+             fn f(k: Secret[Str], given: fn(Str) -> Str) -> Secret[Str] {{\n  {setup}\n  {body}\n}}\n"
+        )
+    };
+    let seen = "let seen: ref List[Str] = []\n  let leak = fn(x: Str) -> Str { push(seen, x)\n x }";
+    for (setup, body, code) in [
+        (seen, "k.map(leak)", "DL0603"),
+        (seen, "k.map(fn(x: Str) -> Str { leak(x) })", "DL0603"),
+        (seen, "k.map(id(leak))", "DL0603"),
+        (seen, "k.map(if true { leak } else { fn(x: Str) -> Str { x } })", "DL0603"),
+        (seen, "through(k, leak)", "DL1603"),
+        // A function value holds no caller to its parameter's `val`, so `f` is not taken for one there (RW 2.56).
+        (seen, "let go = fn(s: Secret[Str], f: val fn(Str) -> Str) -> Secret[Str] { s.map(f) }\n  go(k, leak)", "DL0603"),
+        ("var last = \"\"", "k.map(fn(x: Str) -> Str { last = x\n x })", "DL0603"),
+        ("var last = \"\"", "k.map(fn(x: Str) -> Str { let g = fn() { last = x }\n g()\n x })", "DL0603"),
+        ("let b: ref Box = Box { s: \"\" }", "k.map(fn(x: Str) -> Str { b.s = x\n x })", "DL0603"),
+        ("let m: ref Map[Str, Int] = Map()", "k.map(fn(x: Str) -> Str { m.insert(x, 1)\n x })", "DL0603"),
+        ("let xs: ref List[Str] = [\"\"]", "k.map(fn(x: Str) -> Str { xs[0] = x\n x })", "DL0603"),
+        // What it keeps in itself it could give back on its next call.
+        (
+            "let g = recover val { let kept: ref List[Str] = []\n fn(x: Str) -> Str { push(kept, x)\n kept[0] } }",
+            "k.map(g)",
+            "DL0603",
+        ),
+        // Nor does a list or a record around it make it one that keeps nothing.
+        (
+            "let fs: val List[fn(Str) -> Str] = recover val { let kept: ref List[Str] = []\n [fn(x: Str) -> Str { push(kept, x)\n kept[0] }] }",
+            "k.map(fs[0])",
+            "DL1603",
+        ),
+        // Nothing says what a parameter keeps.
+        ("", "k.map(given)", "DL0603"),
+        ("", "k.map(fn(x: Str) -> Int { len(x) })", "DL0401"),
+    ] {
+        rejects_with(&keep(setup, body), code);
+    }
+    for (setup, body) in [
+        ("let pre = \"p\"\n  let salt: val List[Int] = [1]", "k.map(fn(x: Str) -> Str { pre + x + str(len(salt)) })"),
+        ("", "k.map(fn(x: Str) -> Str { var acc = \"\"\n let parts: ref List[Str] = []\n for c in x.split(\"n\") { push(parts, c)\n acc = acc + c }\n acc + parts.join(\"\") })"),
+        ("let f = fn(x: Str) -> Str { x + \"!\" }", "through(k, f)"),
+        ("", "through(k, fn(x: Str) -> Str { x })"),
+    ] {
+        accepts(&keep(setup, body));
+    }
+}
+
+#[test]
+fn actor_field_of_another_is_not_read_whatever_its_type() {
+    rejects_with("module m\nfn f() ! {Async} {\n  let p = spawn Promise()\n  p.fulfill(1)\n  let _v = p.value\n}\n", "DL1604");
+    accepts("module m\nactor A {\n  var n: Int\n  new() { self.n = 1 }\n  be go() { self.n = self.n + 1 }\n}\n");
+}
+
+/// CONST-KEEP-1: a constant is seen by every function, and by the one `Secret.map` runs.
+#[test]
+fn const_keep_a_constant_holds_no_function_that_remembers() {
+    let mk = "fn mk() -> fn(Str) -> Str {\n  let kept: ref List[Str] = []\n  fn(x: Str) -> Str { push(kept, x)\n kept[0] }\n}\n";
+    rejects_with(&format!("module m\n{mk}let KEEP: fn(Str) -> Str = mk()\n"), "DL0305");
+    rejects_with(&format!("module m\n{mk}let KEEP: List[fn(Str) -> Str] = [mk()]\n"), "DL0305");
+    accepts(
+        "module m\nfn adder(n: Int) -> val fn(Int) -> Int { fn(x: Int) -> Int { x + n } }\nlet ADD2 = adder(2)\n\
+         let TWICE = fn(x: Int) -> Int { x * 2 }\nlet ALL = [TWICE, fn(x: Int) -> Int { x + 1 }]\nfn f() -> Int { ADD2(1) + ALL[0](2) }\n",
+    );
+}
+
+#[test]
+fn send_a_pinned_value_inside_another_is_pinned() {
+    let a = "actor A {\n  var n: Int\n  new() { self.n = 1 }\n  be go(o: val Option[PyObj]) { }\n}\n";
+    rejects_with(
+        &format!("module m\n{a}fn f(o: val Option[PyObj]) ! {{Async}} {{\n  let a = spawn A()\n  a.go(o)\n}}\n"),
+        "DL1601",
+    );
+}

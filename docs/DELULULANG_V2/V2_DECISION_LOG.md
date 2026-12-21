@@ -7871,3 +7871,76 @@ it read, and the runner built another. The rule for every route from now on: com
 refuse a difference, rather than trust that two readers of one text agree.
 
 **Compatibility:** breaking for a package that relied on a skipped pin or ceiling, taken in 2.0.0.
+
+## D-V2-250 — A secret stays in `Secret.map`; a plugin's types and functions stay the plugin's; one reader of a manifest; a test is itself: SECRET-KEEP-1, SECRET-SAY-1, PLUGIN-TYPE-1, PLUGIN-GIVES-FN-1, MANIFEST-READ-1, TEST-NAME-1, PUBLISH-BLIND-1, ACTOR-FIELD-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the seventh and eighth pre-launch readings. The seventh followed every route that runs or ships code and asked
+whether what runs is what was judged, and read actors, plugins and the capability primitives. The eighth attacked the
+seventh's fixes, and read messages, scopes, foreign code, devices and the editor's tools. Each was run first.
+
+1. **SECRET-KEEP-1: a secret's plaintext left without `Declassify`.** `Secret.map` asked its function for an empty row, and
+   a write to a captured list is no effect: `k.map(fn(x: Str) -> Str { push(seen, x); x })`, then `seen` printed, under a
+   report of `Write` alone. So did assigning a captured `var`. **The first fix was not enough:** the checker was made to ask
+   for a `val` closure, and the eighth reading walked past it with a closure in a list, in a record, in a constant, and
+   through a function value, because `val` has known gaps (RW 2.56). **The rule is the run's now:** the function works on a
+   copy of everything it could write, constants included, and the copy is dropped with the call (`apart.rs`). All that
+   leaves is its answer, a `Secret`. The checker still refuses what it can see (DL0603). What only reads is shared, not
+   copied.
+2. **SECRET-SAY-1.** A fault inside that function said what it held: `assert_eq(x, "")` printed the plaintext, and its code
+   and line say which branch it took. The fault is DL0603 at the `map`, and nothing else is said. *What is still learned:*
+   whether the function failed, or how long it ran.
+3. **PLUGIN-TYPE-1: an effect escaped through a plugin.** `get` compared declared types by their number in each module's own
+   table, so a plugin's first record was the program's first record. A field typed `fn() -> Unit` was given a function that
+   wrote. A type a module declares does not cross; the prelude's do (`VerifyFailed`, in words).
+4. **PLUGIN-GIVES-FN-1.** A function a plugin handed out outlived its `unload` and its revoke. It answers to the plugin's
+   node now, at the call and at each use, as an export does (DL0801); it is not sent to an actor, which could not ask that
+   node; and the `p.get` sites in it are its own module's, not the program's of the same number (PLUGIN-SITE-1). *Rejected:* refusing such exports; they are a tested
+   feature (CLOSURE-SCOPE-1). A plugin's constants are ready before its export runs.
+5. **MANIFEST-READ-1: two readers of one manifest.** `check` read TOML; `run`, `test`, `authority` and `deploy plan` read
+   lines. A comment widened `[test-authority]`, a table inside a string was the table, a list on several lines was empty.
+   There is one reader. And `nett = [...]` or `net = "good.com"` in a pin said nothing about hosts, which allows any: a key
+   nobody reads, or a value of another kind, is DL1004 in every table that says what a package may do.
+6. **TEST-NAME-1.** A test ran by its name, so of two with one name the last ran twice, a dependency's `assert(true)` in
+   place of the package's failing test. Each test runs its own body.
+7. **PUBLISH-BLIND-1.** `publish --dry-run` called a package that does not check "publishable", with an index line that said
+   it could do nothing. It is refused. `add` puts its line under `[dependencies]`, and says so only when it reads back.
+8. **ACTOR-FIELD-1.** Reading a field of another, generic actor checked, and was a compiler-bug fault. DL1604. A program that
+   spawns only `Promise` runs.
+
+9. **CONST-KEEP-1.** A constant that holds a function with a list of its own is a variable every function shares, which a
+   module may not have (DL0305).
+10. **RATE-ZERO-1.** `rate_hz=0` was enforced as no bound at all and delegated as narrower than any. Refused where it is
+    written. A compute grant that states a term twice is refused, as an actuator's is.
+11. **A manifest that is there and cannot be read** (UTF-16, say) was taken beside a single file for no manifest, so for no
+    ceiling: DL1004. `[plugin] allow` in a package that is no plugin pinned nothing, and says so.
+12. A value that belongs to one actor, a `PyObj`, a plugin's or a library's handle, is refused inside another value too
+    (DL1601). `edit` and the language server hold a formatted text to the formatter's own laws, as `fmt` does.
+
+**Open and recorded:** an actor generic over a row cannot read its own field of that row (RW 2.58). It must not be fixed
+alone: `spawn` charges only the constructor's row, and a send drops a row variable no parameter names, so the read is what
+stands between that and an effect in no row. An actor's worker has no plugin reader, so an actor cannot load one (RW 2.59).
+
+**Compatibility:** breaking for a program, a plugin or a manifest that relied on one, taken in 2.0.0.
+
+## D-V2-251 — A run performs no effect its report did not show: ROW-GATE-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Why.** Eight readings in one day found, again and again, a way for the checker to be wrong about a program's effects: a
+lambda's `return`, a constant's type, a row's second variable, an imported name, a constructor's name, a plugin's record.
+Each is closed. Each had the same consequence, because the row was computed and reported and never held: a program
+`delulu authority` called pure performed the effect all the same. The next one would too.
+
+**Decided.** A source run is held to `main`'s checked row, on the interpreter and on the WASM engine, in actors, in plugins,
+in a sandboxed guest and in `delulu test` (each test to its own row). Before an effect happens its name is looked up in the
+row; one that is not there does not happen, and the run stops with DL1101, which says that this is a bug in DeluluLang and
+asks for the program. A `.dwx` was held to its manifest so already (ARTIFACT-CLAIM-1, DL1202). It costs one set lookup an
+effect.
+
+**Shown, not argued.** With two of the closed holes put back in a copy of the tree, the prelude constructor's name and the
+lambda's `return`, `check` passed, `authority` said *provably pure*, and the run stopped at the effect.
+
+**What it does not do.** It bounds effects, not capabilities or secrets named: the operator's grants do that. It does not
+make the checker right: an honest program is still refused or accepted by the checker, and a wrong type is still wrong. The
+operator's grants, the Guard and the sandbox stand where they stood.
+
+**Rejected.** *Leaving it to `--assert-trace`*: it reports after the effect, and only when asked. *Holding each function to
+its own row*: `main`'s row bounds all of them, and it is the one the report shows.

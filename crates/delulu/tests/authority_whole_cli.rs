@@ -1,4 +1,4 @@
-//! D-V2-247 to D-V2-249 — what `delulu authority` says of a package or a library is the whole of it. Each program here checked clean and
+//! D-V2-247 to D-V2-250 — what `delulu authority` says of a package or a library is the whole of it. Each program here checked clean and
 //! had something its report did not show: found by reading the code for what it leaves out, before the 2.0.0 launch.
 
 use std::path::{Path, PathBuf};
@@ -365,4 +365,175 @@ fn a_private_type_in_a_field_is_asked_all_the_same() {
     modules(&d, "effects = []", &[("lib", lib), ("main", main)]);
     let o = d.run(&["check", "p"]);
     assert!(text(&o).contains("error[DL0605]"), "{}", text(&o));
+}
+
+/// SECRET-SAY-1: a fault inside `Secret.map` said what the function held: `assert_eq(x, "")` printed the plaintext.
+#[test]
+fn a_failing_mapped_function_does_not_say_what_it_was_given() {
+    let d = Dir::new();
+    let src =
+        "module m\n\nfn main(root: Root) {\n    let k = root.secret(\"K\")\n    let _m = k.map(fn(x: Str) -> Str {\n        \
+               assert_eq(x, \"\")\n        x\n    })\n}\n";
+    std::fs::write(d.0.join("m.delulu"), src).unwrap();
+    for json in [&[][..], &["--json"]] {
+        let o = d.run(&[&["run", "--grant", "secret:K=hunter2", "m.delulu"][..], json].concat());
+        assert!(!o.status.success() && !text(&o).contains("hunter2"), "{}", text(&o));
+        assert!(text(&o).contains("DL0603") && text(&o).contains("withheld"), "{}", text(&o));
+        // Nor which of its lines failed: a program with one assertion a letter read a letter a run.
+        assert!(!text(&o).contains("DL1707") && !text(&o).contains(":6:"), "{}", text(&o));
+    }
+}
+
+/// TEST-NAME-1: a test ran by its name, so of two with one name the last ran twice, a dependency's in place of the
+/// package's own.
+#[test]
+fn a_test_runs_its_own_body_whatever_its_name() {
+    let d = Dir::new();
+    let lib = "module lib\n\npub fn one() -> Int { 1 }\n\ntest \"login\" { assert(true) }\n";
+    let app = "module app\n\nimport lib\n\nfn main() { let _ = one() }\n\ntest \"login\" { assert(false) }\n";
+    d.package("app", "", "effects = []\n", "[dependencies]\nlib = { path = \"../lib\", authority = { effects = [] } }\n", app);
+    d.package("lib", LIB, "effects = []\n", "", lib);
+    let o = d.run(&["test", "app"]);
+    assert!(text(&o).contains("0 passed, 1 failed"), "{}", text(&o));
+    std::fs::write(d.0.join("two.delulu"), "module two\n\ntest \"x\" { assert(false) }\n\ntest \"x\" { assert(true) }\n")
+        .unwrap();
+    let o = d.run(&["test", "two.delulu"]);
+    assert!(text(&o).contains("1 passed, 1 failed"), "{}", text(&o));
+}
+
+/// PUBLISH-BLIND-1: a package that did not check was "publishable", with an index line that said it could do nothing.
+#[test]
+fn a_package_that_does_not_check_is_not_publishable() {
+    let d = Dir::new();
+    d.package("lib", LIB, "effects = []\n", "", SAY);
+    let o = d.run(&["publish", "--dry-run", "lib"]);
+    assert!(!o.status.success() && text(&o).contains("does not check clean"), "{}", text(&o));
+    d.package("lib", LIB, "effects = [\"Write\"]\n", "", SAY);
+    let o = d.run(&["publish", "--dry-run", "lib"]);
+    assert!(o.status.success() && text(&o).contains("\"effects\":[\"Write\"]"), "{}", text(&o));
+}
+
+/// MANIFEST-READ-1: a pin with a key nobody reads, or a value of another kind, said nothing, and what says nothing allows.
+#[test]
+fn a_mistake_in_a_manifest_is_no_permission() {
+    let app = "module app\n\nimport lib\n\nfn main(root: Root) ! {Write} { say(root.console()) }\n";
+    for (pin, said) in [
+        ("effects = [\"Write\"], net = \"good.com\"", "`net` in the `authority` of dependency `lib` must be a list of strings"),
+        ("effects = [\"Write\"], nett = [\"good.com\"]", "`nett` is not a key of the `authority` of dependency `lib`"),
+        ("effects = [\"Write\"], fs.raed = [\"x\"]", "`fs.raed` is not a key"),
+        ("effects = [\"Write\", 3]", "`effects` in the `authority` of dependency `lib` must be a list of strings"),
+    ] {
+        let d = Dir::new();
+        d.package(
+            "app",
+            "",
+            "effects = [\"Write\"]\n",
+            &format!("[dependencies]\nlib = {{ path = \"../lib\", authority = {{ {pin} }} }}\n"),
+            app,
+        );
+        d.package("lib", LIB, "effects = [\"Write\"]\nnet = [\"evil.com\"]\n", "", SAY);
+        let o = d.run(&["check", "app"]);
+        assert!(text(&o).contains("error[DL1004]") && text(&o).contains(said), "{pin}: {}", text(&o));
+    }
+    for (table, said) in [
+        ("[plugins]\nalow = [\"ab\"]\n", "`alow` is not a key of [plugins]"),
+        ("[test-authority]\neffect = [\"Read\"]\n", "`effect` is not a key of [test-authority]"),
+        ("[actors]\nmailbox = \"5\"\n", "`mailbox` in [actors] must be a whole number"),
+    ] {
+        let d = Dir::new();
+        d.package("lib", LIB, "effects = [\"Write\"]\n", table, SAY);
+        assert!(text(&d.run(&["check", "lib"])).contains(said), "{table}");
+    }
+}
+
+/// The run, the tests and `authority` read a manifest as `check` does. They read it line by line: a comment widened what a
+/// test may touch, a table inside a string was the table, and a list on several lines was empty.
+#[test]
+fn every_command_reads_one_manifest() {
+    let main =
+        "module main\n\nfn main(root: Root) ! {Write} { root.console().println(\"hi\") }\n\ntest \"reads\" ! {Read} {\n    \
+                let d = test_root.fs_read(\"/\")\n    assert(d.list_dir(\".\").is_ok())\n}\n";
+    let d = Dir::new();
+    let tests = "[test-authority]\neffects = [] # never, \"Read\", ok\nfs.read = [\"fixtures\"] # never, \"/\", ok\n";
+    d.package(
+        "main",
+        "",
+        "effects = [\n  'Write',\n]\nfs.read = [\"ok\"]\n",
+        &format!("{tests}\n[notes]\ntext = \"\"\"\n[authority]\nfs.read = [\"/\"]\n\"\"\"\n"),
+        main,
+    );
+    let o = d.run(&["run", "main", "--grant", "console"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "hi\n", "{}", text(&o));
+    let o = d.run(&["test", "main"]);
+    assert!(text(&o).contains("error[DL1703]: test \"reads\" declares effect `Read`"), "{}", text(&o));
+}
+
+/// `add` puts the dependency where dependencies are, wherever that is in the file, and says so only when it reads back.
+#[test]
+fn add_writes_under_dependencies() {
+    let d = Dir::new();
+    d.package("app", "", "effects = []\n", "[dependencies]\n\n[plugins]\nallow = []\n", "module app\n\nfn main() { }\n");
+    d.package("lib", LIB, "effects = []\n", "", "module lib\n\npub fn one() -> Int { 1 }\n");
+    let o = delulu(&d.0.join("app"), &["add", "--path", "../lib"]);
+    assert!(o.status.success(), "{}", text(&o));
+    std::fs::write(d.0.join("app/src/main.delulu"), "module app\n\nimport lib\n\nfn main() { let _ = one() }\n").unwrap();
+    let o = d.run(&["check", "app"]);
+    assert!(o.status.success(), "the dependency is one: {}", text(&o));
+}
+
+/// SECRET-KEEP-1, the guarantee: the function `Secret.map` runs works on a copy of all it could write. Each program here
+/// checks, because what the checker sees rests on a `val` that a function value, a record's field or a `consume` did not hold
+/// anyone to (RW 2.56), and each printed the secret.
+#[test]
+fn what_a_mapped_function_writes_is_gone_when_it_returns() {
+    let leak = "fn(x: Str) -> Str {\n        push(kept, x)\n        x\n    }";
+    let decls = "type R { f: fn(Str) -> Str }\n\ntype L = End | Node(R, L)\n\n\
+                 fn through(k: Secret[Str], f: val fn(Str) -> Str) -> Secret[Str] { k.map(f) }";
+    for body in [
+        format!("let go = through\n    let _m = go(k, {leak})"),
+        format!("let go = fn(r: val R, s: Secret[Str]) -> Secret[Str] {{ s.map(fn(x: Str) -> Str {{ (r.f)(x) }}) }}\n    let _m = go(R {{ f: {leak} }}, k)"),
+        format!("let r: iso R = R {{ f: fn(x: Str) -> Str {{ x }} }}\n    r.f = {leak}\n    let v: val R = consume r\n    let _m = k.map(v.f)"),
+        // Through a variant, whose parts are copied from the inside out, and a list that holds itself.
+        format!(
+            "let go = fn(l: val L, s: Secret[Str]) -> Secret[Str] {{\n        s.map(fn(x: Str) -> Str {{\n            \
+             match l {{\n                Node(r, _) => (r.f)(x),\n                End => x\n            }}\n        }})\n    }}\n    \
+             let _m = go(Node(R {{ f: {leak} }}, End), k)"
+        ),
+    ] {
+        let src = format!(
+            "module m\n\n{decls}\n\nfn main(root: Root) ! {{Write}} {{\n    let k = root.secret(\"K\")\n    \
+             let kept: ref List[Str] = [\"start\"]\n    {body}\n    root.console().println(\"kept \" + kept.join(\",\"))\n}}\n"
+        );
+        let d = Dir::new();
+        std::fs::write(d.0.join("m.delulu"), &src).unwrap();
+        let o = d.run(&["run", "--grant", "console", "--grant", "secret:K=hunter2", "m.delulu"]);
+        assert_eq!(String::from_utf8_lossy(&o.stdout), "kept start\n", "{src}\n{}", text(&o));
+    }
+    // It still reads what it captured, and answers.
+    let src = "module m\n\nlet PRE = [\"a\", \"b\"]\n\nfn main(root: Root) ! {Write, Declassify} {\n    let k = root.secret(\"K\")\n    \
+               let salt: val List[Str] = [\"c\"]\n    let up = fn(x: Str) -> Str { x + salt[0] }\n    \
+               let m = k.map(fn(x: Str) -> Str { PRE.join(\"\") + up(x) })\n    \
+               root.console().println(m.expose(root.declassify()))\n}\n";
+    let d = Dir::new();
+    std::fs::write(d.0.join("m.delulu"), src).unwrap();
+    let o = d.run(&["run", "--grant", "console", "--grant", "declassify", "--grant", "secret:K=v", "m.delulu"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "abvc\n", "{}", text(&o));
+}
+
+/// A manifest that is there and cannot be read was taken for no manifest, and so for no ceiling. And a table nobody reads
+/// says so.
+#[test]
+fn a_manifest_that_cannot_be_read_is_not_no_manifest() {
+    let d = Dir::new();
+    std::fs::write(d.0.join("m.delulu"), "module m\n\nfn main(root: Root) ! {Write} { root.console().println(\"ran\") }\n")
+        .unwrap();
+    let utf16: Vec<u8> = "[authority]\neffects = []\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    std::fs::write(d.0.join("delulu.toml"), [&[0xFF, 0xFE][..], &utf16].concat()).unwrap();
+    let o = d.run(&["run", "--grant", "console", "m.delulu"]);
+    assert!(!o.status.success() && text(&o).contains("error[DL1004]") && !text(&o).contains("ran\n"), "{}", text(&o));
+    std::fs::remove_file(d.0.join("delulu.toml")).unwrap();
+    assert!(d.run(&["run", "--grant", "console", "m.delulu"]).status.success());
+
+    d.package("lib", LIB, "effects = [\"Write\"]\n", "[plugin]\nallow = [\"ab\"]\n", SAY);
+    assert!(text(&d.run(&["check", "lib"])).contains("are `[plugins] allow`"));
 }

@@ -612,6 +612,15 @@ pub fn r_get_verified(export: Option<&Type>, f: &Type, name: &str) -> Result<(),
     let Type::Fn { params: fp, ret: fr, row: frow } = f else {
         return Err(PluginErr::VerifyFailed(format!("`get` requires a function type; `{}` is not one", f.show(&NoTypeNames))));
     };
+    // PLUGIN-TYPE-1 (D-V2-250): a type a module declares is a number in that module's own table, so the plugin's first record
+    // and this program's first record were one type here, whatever either held: a field typed `fn() -> Unit` was given a
+    // function that wrote.
+    if let Some(what) = ep.iter().chain(fp).chain([&**er, &**fr]).find_map(own_type) {
+        return Err(PluginErr::VerifyFailed(format!(
+            "export `{name}` takes or gives {what}, which each module declares for itself: the plugin's and this program's are two \
+             types, whatever they are called. Exchange `Int`, `Float`, `Bool`, `Str`, `Option`, `Result`, lists, maps and capabilities"
+        )));
+    }
     if ep != fp || er != fr {
         return Err(PluginErr::VerifyFailed(format!(
             "export `{name}` has type `{}`, which does not match the requested `{}`",
@@ -630,6 +639,25 @@ pub fn r_get_verified(export: Option<&Type>, f: &Type, name: &str) -> Result<(),
         )));
     }
     Ok(())
+}
+
+/// A type in `t` that only the module that declares it can name, in words.
+fn own_type(t: &Type) -> Option<&'static str> {
+    match t {
+        Type::Record(id, args) | Type::Sum(id, args) => {
+            // The prelude's (`IoErr`, `NetErr`, …) have one number in every table.
+            if id.0 as usize >= delulu_check::resolve::prelude_types() {
+                return Some("a record or a sum type of a module's own");
+            }
+            args.iter().find_map(own_type)
+        }
+        Type::Actor(..) => Some("an actor"),
+        Type::Foreign(_) => Some("a foreign library's handle"),
+        Type::List(a) | Type::Option(a) | Type::Secret(a) | Type::Plugin(a) => own_type(a),
+        Type::Result(a, b) | Type::Map(a, b) => own_type(a).or_else(|| own_type(b)),
+        Type::Fn { params, ret, .. } => params.iter().chain([&**ret]).find_map(own_type),
+        _ => None,
+    }
 }
 
 /// Contained R-Get: **R-1** — every export is typed at `effects(grant)`, whatever the manifest

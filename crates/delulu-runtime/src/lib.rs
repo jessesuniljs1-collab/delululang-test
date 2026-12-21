@@ -4,6 +4,7 @@
 
 pub mod actors;
 pub mod adapter;
+mod apart;
 pub mod beneath;
 pub mod broker;
 pub mod channel;
@@ -26,7 +27,7 @@ pub mod trace;
 pub mod value;
 pub mod verified_adapter;
 
-pub use broker::{parse_manifest, Grants, Manifest};
+pub use broker::{parse_manifest, read_manifest, Grants, Manifest};
 pub use custody::{Custody, CustodyDecision, CustodyDenial, EmbeddedCustody, Liveness, Op};
 pub use device::{
     Approval, AuthorityProbe, AuthorityState, ClockMode, DeviceBroker, DeviceEvent, FailState, Profile, RevokeCause,

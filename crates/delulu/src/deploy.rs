@@ -29,7 +29,7 @@
 //! devices, so a service that needs one is refused, by name.
 
 use delulu_diag::{render_human, Diagnostic, SourceMap};
-use delulu_runtime::{parse_manifest, Grants, Manifest};
+use delulu_runtime::{Grants, Manifest};
 use serde_json::{json, Value};
 
 /// The authority dimensions `deploy plan` compares against the environment profile, and what a profile cannot grant.
@@ -136,7 +136,14 @@ fn cmd_deploy_plan(rest: &[String], checked_package: impl Fn(&str) -> Option<cra
             return 2;
         }
     };
-    let profile = parse_manifest(&env_src);
+    let profile = match delulu_runtime::read_manifest(&env_src) {
+        Ok(p) => p,
+        // It permits nothing, so a service that does anything is refused (DL1909); why it permits nothing is said here.
+        Err(wrong) => {
+            eprintln!("note: environment profile {env_path} permits nothing, because it cannot be read: {wrong}");
+            Manifest::default()
+        }
+    };
     let ceiling = &profile.effects;
     let (boundary, boundary_lines) = match profile_boundary(&profile) {
         Ok(b) => b,

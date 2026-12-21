@@ -276,6 +276,8 @@ struct HostState {
     secrets: SecretGrants,
     /// ARTIFACT-CLAIM-1: a `.dwx`'s declared effects, the ceiling `custody_allows` enforces (`HostConfig::declared_effects`).
     declared_effects: Option<std::collections::BTreeSet<String>>,
+    /// Whether `declared_effects` is what the checker found of a program compiled here, not an artifact's claim (ROW-GATE-1).
+    row_checked_here: bool,
     /// `Some(ms)` fixes `Cap[Clock].now_ms()` for deterministic replay (spec §6.2); `None` = wall clock.
     fixed_clock_ms: Option<i64>,
     /// The xorshift64 PRNG state for `Cap[Rand]` — seeded identically to the interpreter's so seeded
@@ -349,6 +351,10 @@ impl HostState {
         let Some(declared) = &self.declared_effects else { return true };
         if declared.contains(effect) {
             return true;
+        }
+        if self.row_checked_here {
+            self.refused = Some(format!("DL1101: {}", delulu_runtime::interp::outside_the_row(effect, declared)));
+            return false;
         }
         self.refused = Some(format!(
             "DL1202: the artifact performed `{effect}`, an effect its `delulu:authority` manifest does not declare (it \
@@ -3062,6 +3068,7 @@ pub fn run_console_fn(wasm: &[u8], name: &str, cap_handles: &[usize]) -> Result<
         net_special: Vec::new(),
         secrets: SecretGrants::default(),
         declared_effects: None,
+        row_checked_here: false,
         fixed_clock_ms: None,
         rng: seed_rng(None),
         output: String::new(),
@@ -3107,6 +3114,7 @@ fn main_host_state(cfg: &HostConfig, actor_rt: ActorRuntime) -> HostState {
         net_special: cfg.net_special.clone(),
         secrets: cfg.secrets.clone(),
         declared_effects: cfg.declared_effects.clone(),
+        row_checked_here: cfg.row_checked_here,
         fixed_clock_ms: cfg.fixed_clock_ms,
         rng: seed_rng(cfg.rand_seed),
         output: String::new(),
@@ -3150,6 +3158,8 @@ pub struct HostConfig {
     /// ARTIFACT-CLAIM-1: for a `.dwx` run, the effects its manifest declares — a ceiling: an effect outside it is refused
     /// (DL1202) before the custody is asked. `None` for a program compiled here, whose row the checker computed.
     pub declared_effects: Option<std::collections::BTreeSet<String>>,
+    /// `declared_effects` is the checker's own row of a program compiled here, and a refusal says so (ROW-GATE-1).
+    pub row_checked_here: bool,
     /// `Some(ms)` fixes `Cap[Clock].now_ms()` for deterministic replay (spec §6.2); `None` = wall clock.
     pub fixed_clock_ms: Option<i64>,
     /// `Some(seed)` seeds `Cap[Rand]` deterministically (spec §6.2); `None` = a nondeterministic seed.

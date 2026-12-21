@@ -1716,7 +1716,7 @@ fn collect_delulu_files(p: &std::path::Path, out: &mut Vec<std::path::PathBuf>) 
 /// The two formatter laws, verified inline on EVERY run before any byte is written
 /// (spec §4): identity (fingerprint + comment sequence) and idempotence. A violation is
 /// DL1702 — compiler-bug class — and the file is NOT touched: fmt never corrupts code.
-fn fmt_laws_ok(src: &str, out: &str) -> Result<(), &'static str> {
+pub(crate) fn fmt_laws_ok(src: &str, out: &str) -> Result<(), &'static str> {
     use delulu_syntax::fmt::{ast_fingerprint, comment_sequence, format_source};
     let (m1, _) = delulu_syntax::parse_file(0, src);
     let (m2, d2) = delulu_syntax::parse_file(0, out);
@@ -2013,27 +2013,15 @@ fn test_ceiling_excess(row: &TestCeiling, ceiling: &TestCeiling) -> Option<Strin
 }
 
 fn test_ceiling(dir: &std::path::Path) -> TestCeiling {
-    let mut ceiling = TestCeiling { effects: Vec::new(), fs_read: Vec::new(), from_flag: false, no_package: false };
-    let Ok(text) = std::fs::read_to_string(dir.join("delulu.toml")) else { return ceiling };
-    let mut in_section = false;
-    for raw in text.lines() {
-        let line = raw.trim();
-        if let Some(name) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            in_section = name.trim() == "test-authority";
-            continue;
-        }
-        if !in_section {
-            continue;
-        }
-        let _ = test_authority_line(line, &mut ceiling);
-    }
-    ceiling
+    let read = std::fs::read_to_string(dir.join("delulu.toml")).ok();
+    // A manifest that cannot be read, or that says something else than it means, permits a test nothing. A comment used to
+    // widen this ceiling: it was read line by line, and split at each comma (MANIFEST-READ-1).
+    let tests = read.and_then(|t| delulu_check::manifest::read_declared(&t).ok()).map(|d| d.tests).unwrap_or_default();
+    TestCeiling { effects: tests.effects, fs_read: tests.fs_read, from_flag: false, no_package: false }
 }
 
 /// One `[test-authority]` line — `effects = ["Write"]` or `fs.read = ["./fixtures"]` — applied to
-/// `ceiling`. The manifest and `delulu test --test-authority` (D-NE-17) both read rows through this
-/// one function, so the flag's syntax is the manifest's by construction. `Err` names what was not
-/// understood; the manifest keeps ignoring such lines as it always has, the flag refuses them.
+/// `ceiling`, for `delulu test --test-authority` (D-NE-17). `Err` names what was not understood.
 fn test_authority_line(line: &str, ceiling: &mut TestCeiling) -> Result<(), String> {
     let Some((k, v)) = line.split_once('=') else {
         return Err(format!("`{line}` is not `effects = [..]` or `fs.read = [..]`"));
@@ -2133,27 +2121,34 @@ struct ReadyTests {
     /// A package runs flattened: where each of its ROOT package's tests is written — its name, file, id and span. A
     /// dependency's tests are not this run's, are not in the list, and are skipped. `None` for a loose file, whose
     /// every test is its own.
-    written: Option<Vec<(String, String, delulu_diag::FileId, delulu_diag::Span)>>,
+    ///
+    /// One entry for each test of the flattened program, in its order: two tests may share a name (TEST-NAME-1).
+    written: Option<Vec<Option<TestLocation>>>,
     label: String,
     id: delulu_diag::FileId,
 }
 
 impl ReadyTests {
     /// Where `t` is written, or `None` for a test that is not this run's to run.
-    fn locate(&self, t: &delulu_syntax::ast::TestDecl) -> Option<TestLocation> {
+    fn locate(&self, at: usize, t: &delulu_syntax::ast::TestDecl) -> Option<TestLocation> {
         match &self.written {
-            Some(written) => written.iter().find(|(n, ..)| *n == t.name).map(|(_, file, id, span)| (file.clone(), *id, *span)),
+            Some(written) => written.get(at).cloned().flatten(),
             None => Some((self.label.clone(), self.id, t.name_span)),
         }
     }
 
     /// The names of the tests this run would run from this program, before any filter.
     fn test_names(&self) -> impl Iterator<Item = &str> {
-        self.module.items.iter().filter_map(|item| match item {
-            delulu_syntax::ast::Item::Test(t) if self.locate(t).is_some() => Some(t.name.as_str()),
-            _ => None,
-        })
+        tests_of(&self.module).enumerate().filter(|(at, t)| self.locate(*at, t).is_some()).map(|(_, t)| t.name.as_str())
     }
+}
+
+/// A module's `test` blocks, in its order.
+fn tests_of(module: &delulu_syntax::ast::Module) -> impl Iterator<Item = &delulu_syntax::ast::TestDecl> {
+    module.items.iter().filter_map(|item| match item {
+        delulu_syntax::ast::Item::Test(t) => Some(t),
+        _ => None,
+    })
 }
 
 /// What one `delulu test` invocation accumulates across the programs it runs.
@@ -2175,16 +2170,15 @@ fn run_module_tests(
     map: &SourceMap,
     module: &delulu_syntax::ast::Module,
     ceiling: &TestCeiling,
-    locate: &dyn Fn(&delulu_syntax::ast::TestDecl) -> Option<TestLocation>,
+    locate: &dyn Fn(usize, &delulu_syntax::ast::TestDecl) -> Option<TestLocation>,
 ) {
-    for item in &module.items {
-        let delulu_syntax::ast::Item::Test(t) = item else { continue };
+    for (at, t) in tests_of(module).enumerate() {
         if !st.patterns.is_empty() && !st.patterns.iter().any(|p| t.name.contains(p.as_str())) {
             continue;
         }
         // Where the test is WRITTEN — its own file and span, even when it runs inside a flattened
         // package — or `None` for a test that is not this run's to run (a dependency's).
-        let Some((file, id, name_span)) = locate(t) else { continue };
+        let Some((file, id, name_span)) = locate(at, t) else { continue };
         let declared: Vec<String> =
             t.row.iter().flat_map(|r| r.effects.iter()).filter_map(|p| p.segs.last().map(|s| s.name.clone())).collect();
 
@@ -2256,10 +2250,11 @@ fn run_module_tests(
         }
 
         let sink = delulu_runtime::TraceSink::new();
-        let interp = Interp::new(module).with_trace(sink.clone());
+        let row = std::sync::Arc::new(declared.iter().cloned().collect());
+        let interp = Interp::new(module).with_trace(sink.clone()).with_row(row);
         delulu_runtime::set_capture(true);
         let t0 = std::time::Instant::now();
-        let outcome = interp.run_test(&t.name, Value::Root(std::rc::Rc::new(g.build_root())));
+        let outcome = interp.run_test_body(&t.body, Value::Root(std::rc::Rc::new(g.build_root())));
         let ms = t0.elapsed().as_millis() as u64;
         let output = delulu_runtime::take_capture().unwrap_or_default();
 
@@ -2538,17 +2533,12 @@ fn cmd_test(rest: &[String]) -> i32 {
         let entry = first.unit.name.clone();
         // Where each of the ROOT package's tests is written. A dependency's tests are not this
         // run's: they locate to nothing and are skipped.
-        let written: Vec<(String, String, delulu_diag::FileId, delulu_diag::Span)> = ws
+        let written: Vec<Option<TestLocation>> = ws
             .modules
             .iter()
-            .filter(|m| m.pkg == ws.root)
             .flat_map(|m| {
-                m.unit.module.items.iter().filter_map(move |it| match it {
-                    delulu_syntax::ast::Item::Test(t) => {
-                        Some((t.name.clone(), m.unit.path.display().to_string(), m.unit.file, t.name_span))
-                    }
-                    _ => None,
-                })
+                tests_of(&m.unit.module)
+                    .map(move |t| (m.pkg == ws.root).then(|| (m.unit.path.display().to_string(), m.unit.file, t.name_span)))
             })
             .collect();
         let modules: Vec<delulu_syntax::ast::Module> = ws.modules.iter().map(|m| m.unit.module.clone()).collect();
@@ -2692,7 +2682,7 @@ fn cmd_test(rest: &[String]) -> i32 {
             }
             TestUnit::Ready(ready) => {
                 let _node = attenuate(&ready.ceiling, ready.holder.clone());
-                run_module_tests(&mut st, &ready.map, &ready.module, &ready.ceiling, &|t| ready.locate(t));
+                run_module_tests(&mut st, &ready.map, &ready.module, &ready.ceiling, &|at, t| ready.locate(at, t));
             }
         }
     }

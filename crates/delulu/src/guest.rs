@@ -475,7 +475,7 @@ pub(crate) fn serve_as_guest<C: std::io::Read + std::io::Write + 'static>(
     delulu_runtime::prim::set_rand_seed(hello.seed);
     delulu_runtime::prim::set_fixed_clock_ms(hello.fixed_clock_ms);
 
-    let interp = Interp::new(&checked.module).with_effect_sink(sink.clone());
+    let interp = Interp::new(&checked.module).with_effect_sink(sink.clone()).with_row(crate::run_cmd::program_row(&checked));
     // The guest's root grants NOTHING. Every capability the program obtains is minted by the host,
     // over the channel, from the root the operator actually granted.
     let mut fault = None;

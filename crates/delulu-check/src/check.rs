@@ -3226,6 +3226,13 @@ impl<'a> Checker<'a> {
                                     .with_span(aspan, "this function is not pure"),
                             );
                         }
+                        // The run makes a `Secret[Str]` and nothing else; a function that gave an `Int` checked, and stopped.
+                        self.expect_type(
+                            &Type::Str,
+                            &ret,
+                            aspan,
+                            "`Secret.map` gives a `Secret[Str]`, so its function gives a `Str`",
+                        );
                         Some((Type::Secret(ret), None, None))
                     }
                     // A concrete non-function argument was the fail-open skip branch:

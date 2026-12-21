@@ -118,6 +118,7 @@ pub fn check_rcaps(
         capture_boundary: None,
         ret_dest: None,
         iso_moves: HashSet::new(),
+        assigned_at: usize::MAX,
     };
     for item in &module.items {
         match item {
@@ -131,8 +132,23 @@ pub fn check_rcaps(
                 pass.scopes.clear();
                 pass.push_scope();
                 pass.ret_dest = None;
-                pass.walk_expr(&c.value);
+                let k = pass.walk_expr(&c.value);
                 pass.pop_scope();
+                // CONST-KEEP-1 (D-V2-250): every function sees a constant, so one that holds a function with something of its own
+                // to write is a variable they all share, which a module may not have.
+                if node_types.get(&c.value.id()).is_some_and(|t| holds_fn(t, table)) && !proven_val(k) {
+                    pass.diags.push(
+                        Diagnostic::error(
+                            "DL0305",
+                            format!(
+                                "constant `{0}` holds a function that may keep something from one call to the next, or nothing here says \
+                                 that it does not: write it as a `fn`, or give the function that makes it a result type `val fn(…)`",
+                                c.name.name
+                            ),
+                        )
+                        .with_span(c.value.span(), "a constant is the same at every use"),
+                    );
+                }
             }
             _ => {}
         }
@@ -160,6 +176,9 @@ struct Pass<'a> {
     /// Send/spawn argument node ids that are statically-proven iso MOVES (phase 7i): the
     /// runtime's `--debug-rcaps` verifies each one's graph is unaliased at the boundary.
     iso_moves: HashSet<NodeId>,
+    /// The outermost scope a name was assigned in by the lambda being walked: one below the lambda's own is a name it
+    /// captured, so the closure writes and is no `val`.
+    assigned_at: usize,
 }
 
 /// How a binding is being referenced, for the centralized use path.
@@ -797,6 +816,9 @@ impl<'a> Pass<'a> {
     fn check_write(&mut self, target: &LValue, vk: K, span: Span) {
         match target {
             LValue::Var(name) => {
+                if let Some(at) = self.scopes.iter().rposition(|s| s.contains_key(&name.name)) {
+                    self.assigned_at = self.assigned_at.min(at);
+                }
                 let dest = self.lookup(&name.name).and_then(|b| b.rcap);
                 if let Some(d) = dest {
                     self.check_storable(vk, d, span, "assignment", false);
@@ -923,14 +945,17 @@ impl<'a> Pass<'a> {
             self.iso_moves.insert(arg.id());
         }
         let span = arg.span();
-        if matches!(self.node_types.get(&arg.id()), Some(Type::PyObj)) {
-            self.diags.push(
-                Diagnostic::error(
-                    "DL1601",
-                    "a PyObj can never cross an actor boundary — it is pinned to its creating actor (CPython affinity, invariant 36)",
-                )
-                .with_span(span, "PyObj is actor-pinned"),
-            );
+        // Alone or inside another value: an `Option[PyObj]` was let through, and stopped at the boundary as a checker's bug.
+        if let Some(what) = self.node_types.get(&arg.id()).and_then(pinned) {
+            let message = match what {
+                "PyObj" => {
+                    "a PyObj can never cross an actor boundary — it is pinned to its creating actor (CPython affinity, invariant 36)"
+                        .to_string()
+                }
+                what => format!("{what} can never cross an actor boundary: it belongs to the actor that made it"),
+            };
+            let label = if what == "PyObj" { "PyObj is actor-pinned" } else { "stays where it was made" };
+            self.diags.push(Diagnostic::error("DL1601", message).with_span(span, label));
             return;
         }
         let ok = match k {
@@ -1325,6 +1350,26 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
+                // SECRET-KEEP-1 (D-V2-250): the function is handed the PLAINTEXT, and an empty row says only that it performs no
+                // effect. One that writes to something it captured kept a copy: `k.map(fn(x: Str) -> Str { push(seen, x); x })`,
+                // and `seen` was printed by a program whose report named no `Declassify`. A `val` function writes nothing.
+                if matches!(recv_ty, Some(Type::Secret(_))) && name.name == "map" {
+                    let keeps = |k: &K| !matches!(k, K::Known(Rcap::Val) | K::Unaliased(Rcap::Val));
+                    if let (Some(a), Some(true)) = (args.first(), arg_ks.first().map(keeps)) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                "DL0603",
+                                "`Secret.map` hands its function the secret, and this one may keep it: it writes to something \
+                                 outside itself, or nothing here says that it does not",
+                            )
+                            .with_span(
+                                a.span(),
+                                "let it capture only what does not change (`let xs: val List[Int] = …`), assign no name from outside \
+                                 it, and write a parameter that is passed on as `val fn(Str) -> Str`",
+                            ),
+                        );
+                    }
+                }
                 // T-SyncMethod (7e): an actor's `fn` method is callable only from `self` —
                 // `self` is the ONLY `ref` to an actor; every outsider holds `tag`, and tag
                 // denies synchronous access. Messages are the only cross-actor interface.
@@ -1349,6 +1394,15 @@ impl<'a> Pass<'a> {
             Expr::Field { recv, name, span, .. } => {
                 let rk = self.walk_expr(recv);
                 let recv_ty = self.node_types.get(&recv.id()).cloned();
+                // An actor's fields are its own, read through `self`, its one `ref` (ACTOR-FIELD-1, D-V2-250): of a generic
+                // one, whose field's type is not known here, the read was let through and stopped as a compiler-bug fault.
+                if matches!(recv_ty, Some(Type::Actor(..))) && rk != K::Known(Rcap::Ref) {
+                    self.diags.push(
+                        Diagnostic::error("DL1604", "no field access through a `tag` receiver — tag is identity/send only")
+                            .with_span(*span, "field access refused"),
+                    );
+                    return K::Unknown;
+                }
                 match (rk, recv_ty.as_ref().and_then(|t| self.field_info(t, &name.name))) {
                     (K::Known(o) | K::Unaliased(o), Some((f, _))) => match viewpoint(o, f) {
                         Some(v) => K::Known(v),
@@ -1447,7 +1501,12 @@ impl<'a> Pass<'a> {
                         // sendability claim must not rest on a capture we cannot see, unless
                         // it is a known top-level item.
                         None => {
-                            if !(self.table.fns.contains_key(c) || self.table.consts.contains_key(c)) {
+                            // A builtin (`len`, `push`) and a constructor hold nothing either.
+                            let named = self.table.fns.contains_key(c)
+                                || self.table.consts.contains_key(c)
+                                || crate::check::PRELUDE_BUILTINS.contains(&c.as_str())
+                                || self.table.declares_ctor(c);
+                            if !named {
                                 all_immutable = false;
                             }
                         }
@@ -1459,7 +1518,9 @@ impl<'a> Pass<'a> {
                 // any number of times), while the enclosing recover boundary — if any —
                 // still applies to reads that reach past it.
                 let saved_cb = self.capture_boundary;
-                self.capture_boundary = Some(self.scopes.len());
+                let own = self.scopes.len();
+                self.capture_boundary = Some(own);
+                let assigned_outside = std::mem::replace(&mut self.assigned_at, usize::MAX);
                 self.push_scope();
                 let param_types = match self.node_types.get(&e.id()) {
                     Some(Type::Fn { params, .. }) => params.clone(),
@@ -1470,7 +1531,10 @@ impl<'a> Pass<'a> {
                     // about every such value). Any other parameter stays undetermined unless it says: a function value's
                     // type carries no capability, so no caller was held to one.
                     let plain = param_types.get(i).is_some_and(has_no_write_surface).then_some(Rcap::Val);
-                    let rcap = p.ty.written_rcap().or(plain);
+                    // Nor does `val` written for a FUNCTION say it here: no caller of a function value was held to it (RW 2.56),
+                    // and `val` is what vouches that a function keeps nothing of a secret (SECRET-KEEP-1).
+                    let vouched = !matches!(param_types.get(i), Some(Type::Fn { .. }));
+                    let rcap = p.ty.written_rcap().filter(|_| vouched).or(plain);
                     self.bind(
                         &p.name.name,
                         Binding { rcap, ty: None, fresh_lift: None, consumed: None, rcap_written: false, why_val: None },
@@ -1489,7 +1553,9 @@ impl<'a> Pass<'a> {
                 self.ret_dest = outer;
                 self.pop_scope();
                 self.capture_boundary = saved_cb;
-                K::Known(if all_immutable { Rcap::Val } else { Rcap::Ref })
+                let keeps_nothing = self.assigned_at >= own;
+                self.assigned_at = self.assigned_at.min(assigned_outside);
+                K::Known(if all_immutable && keeps_nothing { Rcap::Val } else { Rcap::Ref })
             }
             Expr::Try { inner, .. } => {
                 self.walk_expr(inner);
@@ -1507,8 +1573,13 @@ impl<'a> Pass<'a> {
             Expr::Recover { target, body, .. } => {
                 let saved = self.recover_boundary;
                 self.recover_boundary = Some(self.scopes.len());
-                self.walk_block_value(body);
+                let k = self.walk_block_value(body);
                 self.recover_boundary = saved;
+                // A function that writes what it captured writes it whatever it is called, and whatever holds it: nothing makes it
+                // `val`.
+                if self.node_types.get(&e.id()).is_some_and(|t| holds_fn(t, self.table)) && !proven_val(k) {
+                    return K::Unknown;
+                }
                 K::Unaliased(target.unwrap_or(Rcap::Iso))
             }
             // T-Spawn (7f): construction is a send to the new actor — constructor arguments
@@ -1736,6 +1807,55 @@ fn has_no_write_surface(t: &Type) -> bool {
             | Type::Verified
             | Type::Contained
     )
+}
+
+/// Is a value of this capability a `val` by what it is made of, not only by a name given to it?
+fn proven_val(k: K) -> bool {
+    matches!(k, K::Known(Rcap::Val) | K::Unaliased(Rcap::Val) | K::Fresh { lift_val: true, .. })
+}
+
+/// Does a value of type `t` hold a function, itself or in anything in it?
+fn holds_fn(t: &Type, table: &DeclTable) -> bool {
+    fn written(t: &TypeExpr, within: TypeDefId, table: &DeclTable, seen: &mut HashSet<TypeDefId>) -> bool {
+        match t {
+            TypeExpr::Fn { .. } => true,
+            TypeExpr::Rcap { inner, .. } => written(inner, within, table, seen),
+            TypeExpr::Named { path, args, .. } => {
+                let named = path.segs.last().and_then(|s| table.type_in(within, &s.name));
+                args.iter().any(|a| written(a, within, table, seen)) || named.is_some_and(|id| declared(id, table, seen))
+            }
+        }
+    }
+    fn declared(id: TypeDefId, table: &DeclTable, seen: &mut HashSet<TypeDefId>) -> bool {
+        seen.insert(id)
+            && match &table.type_def(id).kind {
+                TypeDefKind::Record(fields) => fields.iter().any(|(_, t)| written(t, id, table, seen)),
+                TypeDefKind::Sum(variants) => variants.iter().flat_map(|(_, ts)| ts).any(|t| written(t, id, table, seen)),
+                TypeDefKind::Alias(t) => written(t, id, table, seen),
+            }
+    }
+    match t {
+        Type::Fn { .. } => true,
+        Type::List(a) | Type::Option(a) | Type::Secret(a) | Type::Plugin(a) => holds_fn(a, table),
+        Type::Result(a, b) | Type::Map(a, b) => holds_fn(a, table) || holds_fn(b, table),
+        Type::Record(id, args) | Type::Sum(id, args) => {
+            args.iter().any(|a| holds_fn(a, table)) || declared(*id, table, &mut HashSet::new())
+        }
+        _ => false,
+    }
+}
+
+/// What in a value of type `t` belongs to the thread that made it, in words.
+fn pinned(t: &Type) -> Option<&'static str> {
+    match t {
+        Type::PyObj => Some("PyObj"),
+        Type::Plugin(_) => Some("a plugin's handle"),
+        Type::Foreign(_) | Type::ForeignPtr => Some("a foreign library's handle"),
+        Type::List(a) | Type::Option(a) | Type::Secret(a) => pinned(a),
+        Type::Result(a, b) | Type::Map(a, b) => pinned(a).or_else(|| pinned(b)),
+        Type::Record(_, args) | Type::Sum(_, args) | Type::Actor(_, args) => args.iter().find_map(pinned),
+        _ => None,
+    }
 }
 
 pub(crate) fn components_of(table: &DeclTable, id: TypeDefId) -> Option<Vec<Type>> {
