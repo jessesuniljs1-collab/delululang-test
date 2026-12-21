@@ -10369,3 +10369,21 @@ Survey and doctor: in the commit below.
 - Files: modified `crates/delulu-survey/src/lib.rs`, `crates/delulu-survey/tests/accounting.rs`, `.gitignore`,
   `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`. Added, deleted, renamed: nothing.
 - **Open / next:** checkpoint 33's.
+
+### 2026-12-21 — the laptop: checkpoint 35 — disk cleanup: 98 GiB freed, DeluluLang only
+- Session: `https://claude.ai/code/session_01Deh6W8ZwzxY8wThp1LuEvT`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `high`). No sub-agent.
+- **What:** at the owner's word, the DeluluLang-only disk cleanup recorded in `docs/maintenance/DISK-CLEANUP-2026-12-21.md`:
+  `cargo clean` in `D:\nelan\DeluluLang` (49.7 GiB) and in the worktree `D:\nelan\dl-fable-audit` (35.4 GiB; the
+  worktree kept); 2,272 empty test-scratch folders in Windows' Temp; WSL's `delulu-kvm-target`, `delulu-gnu-target`,
+  `fable-audit-s1/dl/target`, the spent clone `delulu-src-img` and 160 `/tmp` scratch entries (13.1 GB); `ext4.vhdx`
+  compacted 50.2 → 35.1 GiB. `D:` free 42.6 → 119.5 GiB, `C:` free 65.2 → 86.7 GiB. WSL folders that are
+  not DeluluLang's were left alone. Before the work could start, the PreToolUse gate
+  had to be restored: its script had lived in an emptied Temp scratchpad (`HANDOFF.md` §11.5).
+- **Survey and doctor:** at the start, `survey check` *ok: the Survey matches the tree (1807 nodes, 21817 edges)* and
+  `doctor --check` *ok: 29 check(s) passed*. After the last edit: `survey build` *1808 nodes, 21826 edges, 49
+  discrepancies (0 error, 11 warning)* — the 11 warnings the same as at the start; `check` *ok: the Survey matches the
+  tree*; `doctor --check` *ok: 29 check(s) passed*; `cargo test -p delulu --test repository_structure` 6 of 6 passed.
+- Files: added `docs/maintenance/DISK-CLEANUP-2026-12-21.md`. Modified `docs/REPOSITORY_STRUCTURE.md`, `HANDOFF.md`,
+  `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`. Deleted, renamed: nothing tracked.
+- **Open / next:** unchanged from checkpoint 33 (step 1 of D-V2-238's amended order; `launch/2.0.0` stays on hold).
+  The Linux caches were not rebuilt; the first WSL or KVM run rebuilds them.

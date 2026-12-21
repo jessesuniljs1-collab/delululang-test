@@ -2319,6 +2319,16 @@ Added in V2 (2026-09-17 → 2026-09-28):
   5. The crate's suite passed, so the number went unread — and `master`'s push run read 5.19 on macOS two runs later.
   When a change adds work to a timed path, run its timing witness alone, read the number it prints and record it; a
   ratio within a quarter of its bound is a red waiting for a busy runner. Cut the cost; never the bound.
+- **Nothing the laptop depends on lives under `AppData\Local\Temp`** (2026-12-21). The PreToolUse gate
+  (`agent_gate.py`) was configured in the untracked `.claude/settings.local.json` to run from a 2026-10-24 session's
+  scratchpad in Temp. When that folder was emptied, the hook failed and refused EVERY tool call of the main session,
+  `echo` included, so the session could do nothing until the owner restored it. It now runs from
+  `C:\Users\jesse\.claude\authority-gate\` (its source: `D:\nelan\dogfood-campaign\…\_head-chef\authority-public\`).
+  A hook, script or binary the laptop relies on goes somewhere durable; Temp is for what may vanish
+  (`docs/maintenance/DISK-CLEANUP-2026-12-21.md`).
+- **Clean a worktree's `target` when its work ends** (2026-12-21). The merged Fable audit worktree `dl-fable-audit`
+  kept a 35 GB cache for five weeks after its branch landed; with the main checkout's 50 GB it was the whole of the
+  86 GB the owner saw. `cargo clean` in the worktree keeps the worktree.
 
 ### 11.6 If you are an assistant with memory, keep it current
 
