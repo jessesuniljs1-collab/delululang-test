@@ -183,3 +183,13 @@ branch, toolchain, WSL folder or file outside DeluluLang was touched.
 
 **The lesson, sharpened:** the cache does not grow over weeks only — a single afternoon of workspace clippy and a few
 crates' tests rebuilt 24 GB. `cargo clean` after a verified, landed change is always safe here.
+
+**The WSL disk compacted again, at the owner's word** (*"Also compact the WSL disk"*). Both distributions were
+stopped and nothing of the owner's ran in Ubuntu once started (`ps`: only `/init`, `plan9` and the KVM `modprobe`).
+`fstrim -v /` as root: *974.4 GiB (1046192713728 bytes) trimmed* (from Git Bash the path needs `MSYS_NO_PATHCONV=1`,
+or `/sbin/fstrim` becomes a Windows path); `wsl --shutdown`; then, elevated, `diskpart /s` with
+`select vdisk file="…\ext4.vhdx"`, `attach vdisk readonly`, `compact vdisk`, `detach vdisk`: *"DiskPart successfully
+compacted the virtual disk file."* `ext4.vhdx` 37,691,064,320 → **37,690,015,744 bytes (1 MB less)** — as expected,
+since WSL had not changed since the morning's compaction (`df /` 32 GB used before and after). WSL started again with
+its files in place ( `fable-audit-s1/dl`, `microvm-image-a`, `delulu-linux2`,
+`.cache/delulu-microvm`).

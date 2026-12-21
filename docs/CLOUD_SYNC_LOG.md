@@ -10422,3 +10422,6 @@ Survey and doctor: in the commit below.
 - Files: modified `docs/maintenance/DISK-CLEANUP-2026-12-21.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added,
   deleted, renamed: nothing tracked.
 - **Open / next:** unchanged from checkpoint 37 (read the next daily scheduled run; `launch/2.0.0` on hold).
+- **Then, at the owner's word, the WSL disk compacted** (`fstrim` → `wsl --shutdown` → `diskpart compact vdisk`,
+  elevated): `ext4.vhdx` 37,691,064,320 → 37,690,015,744 bytes — nothing to reclaim, WSL unchanged since the morning's
+  compaction; WSL restarted with its files in place. Recorded in the same section of the cleanup record.
