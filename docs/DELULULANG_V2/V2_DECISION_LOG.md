@@ -7577,3 +7577,62 @@ He then approved the corrections, with these terms:
 - RW 7.33: a professional clearance of the final name before branding, and the unheld `delulu-lang` namespace in the
   package metadata. Nothing here says the name is cleared.
 - A question for counsel: how far the copyright line extends to code that AI models wrote at the owner's direction.
+
+## D-V2-240 — RW 2.50: `Option` and `Result` have methods, every one total and pure; nothing faults on `None` or `Err`, so there is no `unwrap` — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Context.** `o.unwrap_or(0)` was DL0405, so every use of an `Option` was a `match`, even for a default. Claude Fable 5.2
+built the methods on both engines on `claude/relaxed-brown-2l78i1` (`d5e647d`, 2026-11-13) and stopped at the owner's word
+before the conformance rows, the command-line tests, the mutants and this entry. The owner, 2026-12-22: *"Merge Fable
+Branches into main"*. The laptop (Claude Opus 5.6) finished the slice from that branch. Its code cited *D-V2-227*, a
+number `master` had since given to another decision; it cites this one now.
+
+**Decision.**
+1. **Fourteen methods, rows of the primitive table** (137 → 151; `PRIM_TABLE_VERSION` 12 → 13). `Option[T]`: `is_some`,
+   `is_none`, `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`. `Result[T, E]`: `is_ok`, `is_err`,
+   `unwrap_or(default)`, `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)`. No change to `DELULU_CORE.md`; no new code.
+2. **No `unwrap`, no `expect`.** A method that faults on `None` would bring back the null dereference the type exists to
+   remove. `o.unwrap()` stays DL0405 and says what is written instead.
+3. **An argument is an argument:** a default and an error are evaluated whichever variant the value is, after it. **A
+   function is called at most once,** for the one variant its method names.
+4. **Rule R-4 at each of the five that call a function:** its row joins the caller's whichever variant the value turns
+   out to be, because the checker cannot know. An undeclared effect is DL0501; a function whose row is not known is DL0401.
+5. **`and_then`'s function answers the container.** One that answers a plain value is refused naming `map`.
+6. **WASM-LAMBDA-RET-1, fixed with it.** A lambda whose body ends in a bare `Ok(…)`, `None`, `[]` or `Map()` was DL1201 on
+   the WASM engine, though it writes its result type: the inlined body was compiled with no type expected. It is compiled
+   against the written type now, as a function's own body is.
+
+**Not built (RW 3.37):** a function whose parameter is a `Unit` compiles nowhere on the WASM engine, so `map` and
+`and_then` over a `Result[Unit, E]`'s `Ok` are DL1201 there, in words. The interpreter runs both.
+
+**Rejected.** `unwrap_or_else(f)`: `match` says it, and the lazy default earns its own row only once a program needs it.
+Methods on `Option[Option[T]]` (`flatten`): `and_then(fn(o) { o })` says it.
+
+**Evidence.** `V2_LOG.md`, 2026-12-22.
+
+## D-V2-241 — A `main` that returns `Err` is a failed run: DL0909, exit 1, on both engines, for a `.dwx` and in the sandbox — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Context.** The roadmap's step 1 (D-V2-238, fifth amendment). `fn main(root: Root) -> Result[Unit, IoErr]` with a `?` on a
+missing file printed nothing and exited 0, on every route. A script, a CI job or an agent that reads the exit code read a
+failed job as done; `--signoff` wrote an approval for it. In the AI usability trial (`measurements/ai-usability/`) agents
+given a file task wrote exactly this `main`. D-V2-215 had recorded the behaviour as the interpreter's semantics
+(*"discards what `main` returns"*).
+
+**Decision.**
+1. **`Err` from `main` ends the run as DL0909,** *"`main` returned `Err`: …"*, exit 1. The interpreter raises it in
+   `run_main`, so everything that reads a run's end reads it with no case of its own: the exit code, the `--json` envelope,
+   the run report, a sandbox's host, the sign-off (withheld). On WASM, `main`'s wrapper tells the host
+   (`delulu:main.returned_err`), which uses the interpreter's own words. An actor program still drains to quiescence first.
+2. **A new code, DL0909,** rather than DL0907 (a compiler bug) or no code: a reader must tell *the program says it failed*
+   from *the program faulted* without parsing text. It has its own `explain`.
+3. **The error is shown as `str` shows it, unless its TYPE can hold a secret or a capability;** then the message says only
+   that there was one. The type decides, not the value, so both engines agree and nothing near a secret is printed. One
+   function decides for both (`delulu_check::main_error_shown`); a name it does not know counts as hidden.
+4. **Only a `Result` is read.** `Option`, `Int` and every other answer are ignored, as before: an `Int` from `main` is not
+   an exit status, because nothing in the type says so.
+5. **WASM-MAIN-DROPPED-1, found on the way.** A `main` whose result type is an alias was left out of the module, so a run
+   said *no exported function `main`* and `build` wrote a `.dwx` that could never run. It is DL1201 now, placed at `main`.
+
+**Compatibility: breaking, and taken in 2.0.0 for that reason.** `STABILITY.md` §1 holds a command's exit code for an
+outcome; a run whose `main` returned `Err` moves from 0 to 1. A program that relied on it returns `Ok`, or answers `Unit`.
+
+**Evidence.** `V2_LOG.md`, 2026-12-22.

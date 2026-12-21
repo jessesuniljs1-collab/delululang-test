@@ -3,6 +3,10 @@
 # never committed, mapped by the Survey, or packaged. The plugin writes its own `.remember/.gitignore`;
 # this line holds even if that file goes.
 /.remember/
+# The owner's laptop keeps DeluluLang's raw evidence here (since 2026-12-22): audit logs, agent transcripts, private
+# prompts, ref bundles. Machine-local: never committed, mapped by the Survey, or packaged. This repository is public and
+# those folders hold private text and binaries. `git clean -x` would delete them: never run it here.
+/local/
 # Rust build output anywhere (e.g. examples/<pkg>/target from `delulu build`,
 # and per-package target/ dirs holding interface.json).
 target/

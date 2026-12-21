@@ -12952,6 +12952,31 @@ literals on both engines; a debug build answered a probe of all of them as Pytho
   `scripts/check-other-os.sh` was not run: no operating system's `cfg` is touched, and CI builds and tests on macOS,
   Windows and Linux (the run is named in `docs/CLOUD_SYNC_LOG.md`'s entry of this date).
 
+## 2026-11-13 — on-demand routine run 25 (Fable 5.2): RW 2.50's `Option` and `Result` methods built on both engines, work in progress on `claude/relaxed-brown-2l78i1`
+
+**What.** RW 2.50: fourteen total, pure methods — `Option`: `is_some`, `is_none`, `unwrap_or`, `map`, `and_then`,
+`ok_or`; `Result`: `is_ok`, `is_err`, `unwrap_or`, `ok`, `err`, `map`, `map_err`, `and_then` — in the checker, the
+interpreter and the WASM engine (`d5e647d`). No `unwrap`: nothing faults on `None` or `Err`. **Not finished and not on
+`master`:** the owner stopped the run mid-slice (*"Wrap up and push everything"*).
+
+**Why.** RW 2.50 is the first of the two rows before methods on a program's own types (D-V2-220's order): every use of
+an `Option` was a `match`, even for a default.
+
+**Evidence.** Red first on `ac2a162`: DL0405 *type `Option[Int]` has no method `unwrap_or`* and eight more, both
+engines. On `d5e647d`: `scripts/clippy.sh -j 4` clean; `option_result_parity` 5 passed (both engines against answers
+worked by hand, the function's one call, the handed-on cell, both compile entries); `prim_table`'s 11 passed (count
+151, `PRIM_TABLE_VERSION` 13); `delulu-fuzz`'s 5 passed and a 20,000-program campaign with the five new call sites
+SOUND (12,102 executed, 0 unexpected rejections); 2,000 generated console programs agree on both engines. The row law
+(DL0501 for each of the five function-calling methods; DL0401 for a bare type parameter) and the refusals were probed
+by hand and are not yet tests.
+
+**Open.** `delulu-conform --coverage` has 14 gaps and the reference is not regenerated, so the branch is red there;
+the full suite, the mutants, the programs, the documentation and D-V2-227's own entry are not done. CI run
+`43389262361` (`everything`, at `d5e647d`) is queued and unread. The finishing list is `docs/CLOUD_SYNC_LOG.md`'s
+entry of this date, *Open / next* item 1.
+
+**CI read this run.** `master`'s push run `43302145758` on `ac2a162`: success.
+
 ## 2026-11-14 — the laptop (Fable 5.2): the report sinks (RW 6.77, RW 6.83; D-V2-227) — the first code slice of the continuation commission
 
 **The owner:** *"resume real engineering: fix verified critical defects … implement it, test it thoroughly, challenge the
@@ -13990,3 +14015,31 @@ verify its resolved `Cargo.lock` and rerun `supply-chain` against that day's adv
 delulu-diag, `miri-slow` on delulu-check, delulu-broker and delulu-syntax, `heavy-gates`). `master` fast-forwarded
 `e9ae3f5a..e3ff5a80`; its push run `50796087087` — **success**, 15 jobs green, `heavy-gates` and `miri-slow` skipped as
 on every push. The daily scheduled run is no longer expected red on `supply-chain` from these advisories.
+
+## 2026-12-22 — the laptop (Claude Opus 5.6): the owner's word to launch 2.0.0; Fable's branches merged — `Option` and `Result` methods finished (D-V2-240), `main`'s `Err` is a failed run (D-V2-241)
+
+**The owner's word**, 2026-12-22: *"Welcome New Head Chef Opus 5.6, Let's Launch 2.0.0. Merge Fable Branches into main.
+Merge Fable made files and other things kept outside the main delululang folder to the main delululang folder (Local
+Repo). Delete all other branches. Before deleting branches, Merge all branches to main. Keep autosave branch and if any
+other branches are absolutely needed, U can keep it. Record Everything. Double Verify and Check Before Deleting and Merging
+Anything. No Need to ask me any questions."* Then: *"Use survey and doctor always. Update all .md files"*. It answers the
+question open since 2026-11-02 (hold the launch for the language basics, or not).
+
+**Before anything was touched:** a bundle of every local and remote ref and both stashes, `git bundle verify` okay
+(`local/backups/DeluluLang-all-refs-2026-12-22.bundle`, 22,346,124 bytes, SHA-256 `d8cf0bd7…5a97`).
+
+**RW 2.50 (D-V2-240).** `claude/relaxed-brown-2l78i1` (Fable 5.2, 2026-11-13) merged and finished: its code unchanged but
+for the decision number it cites. Added: `35_option_result.delulu` and three rejecting programs, fourteen witness rows,
+`option_result_cli.rs` (5 tests: the row law at each of the five methods that call a function, C88's rule, `authority`, the
+refusals' words, both engines). WASM-LAMBDA-RET-1, which the branch had noted, fixed. `numbers.delulu` lost its `or_zero`.
+
+**DL0909 (D-V2-241).** Red first on a debug build of the merged tree: `Err("it went wrong")` from `main` printed nothing
+and exited 0 on the interpreter, on WASM and under `--sandbox`. `main_error_parity.rs` (6 tests) and `main_error_cli.rs`
+(4: the plain run, `--engine wasm`, `--sandbox` and a built `.dwx`, each with its control; the envelope and the report; the
+sign-off; hostile text in an error). WASM-MAIN-DROPPED-1 found by the first probe and fixed.
+
+**Evidence.** Coverage 426 of 426 anchors, the reference in sync. Mutants M1304 to M1315, twelve of twelve red, the
+control green: the interpreter's arm, the wrapper's tag test, the hidden-type rule, each host's end, the lambda's declared
+type, the function's one call, `unwrap_or`'s arms on each engine, both rows of `higher_order_callback_arg`, `is_none`.
+`core-invariance/SNAPSHOT.txt`: 253 lines added for the four new programs, none removed or changed. `clippy.sh` clean. The
+everyday probe is tracked now (`measurements/everyday/`): 35 of 53, with the next-step group at 2 of 18, up from 0.

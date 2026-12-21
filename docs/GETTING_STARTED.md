@@ -545,7 +545,8 @@ enforced, and easy to meet once you know it.
 | Symptom | Cause |
 |---|---|
 | `DL0201` on `type T { A, B(X) }` | Sums use `=` and `\|`, not braces. |
-| `DL0405` "has no method" on a list element | `List.get` returns `Option[T]`. Match it. |
+| `DL0405` "has no method" on a list element | `List.get` returns `Option[T]`. Give a default (`xs.get(0).unwrap_or(0)`), or match it. |
+| `DL0909` "`main` returned `Err`" | Your `main` said the run failed, often through `?`. The message shows the error; exit code 1. |
 | `DL0401` expected `List[Int]`, found `Unit` | `push` mutates and returns `Unit`; it is a statement. |
 | `DL1603` `ref` where `val` is required | A list you annotated `let xs: ref List[Int]` was passed to a parameter, and parameters default to `val`. Take `box List[Int]` if the function only reads it, or `ref List[Int]` if it writes. |
 | `DL1604` on a `push` or a field write, after a call | A `let`-bound literal you did not annotate becomes `val` when you pass it to a `val` parameter, because the callee may keep it, so a later write is refused. The error names that call. Take `box List[Int]` in a function that only reads, or write before the call. |

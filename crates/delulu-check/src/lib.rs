@@ -13,6 +13,7 @@ pub mod deprecation;
 #[doc(hidden)]
 pub mod fuzz;
 pub mod lockfile;
+pub mod main_outcome;
 pub mod manifest;
 pub mod package;
 pub mod plugin;
@@ -40,6 +41,7 @@ pub use dir::{deserialize as dir_deserialize, serialize as dir_serialize, verify
 pub use lockfile::{
     authority_widened, compute_entry, compute_lockfile, content_hash, enforce_semver_law, verify_locked, LockEntry, Lockfile,
 };
+pub use main_outcome::main_error_shown;
 pub use manifest::{AuthoritySpec, DepSource, Dependency, Manifest, PackageKind};
 pub use package::{
     canonical_file, load_package, load_package_into, load_package_overlaid, LoadedModules, ModuleUnit, Overlay, Package,

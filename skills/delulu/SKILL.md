@@ -74,8 +74,12 @@ parentheses anyway wherever one stands beside a different operator. `>>` copies 
 drops bits past the 64th (`1 << 63` is the smallest `Int`); a count outside 0 to 63 is DL0908, never taken modulo 64 —
 mask a count from data first (`1 << (n & 63)`). `&`, `|`, `^` on `Bool`s are refused naming `&&`, `||`, `!=`; `!` on an
 `Int` names `~`. A mutable binding is `var x = 0`, never `let mut`.
-There is no `unwrap` — `match` the `Option` or `Result`, or use `?` inside a function that returns
-`Result`. A match arm that does nothing is `None => {}`; one that assigns or `continue`s wraps it in
+**`Option` and `Result`:** nothing faults on `None` or `Err`, so there is no `unwrap`. Give a default
+(`parse_int(s).unwrap_or(0)`), ask (`is_some()`, `is_none()`, `is_ok()`, `is_err()`), change the value inside
+(`o.map(f)`, `r.map_err(f)`), chain a step that may itself be absent or fail (`o.and_then(f)`), cross over
+(`o.ok_or(err)`, `r.ok()`, `r.err()`), `match` both cases, or use `?` inside a function that returns `Result`.
+**`main` may return `Result[Unit, E]`**: `?` works there, and an `Err` ends the run as DL0909, exit 1, with the error
+printed — so let a failed read or write reach `main`. A match arm that does nothing is `None => {}`; one that assigns or `continue`s wraps it in
 braces: `Some(v) => { best = v }`, `_ => { continue }`.
 
 **`let` binds once; `var` is a variable.** `var total = 0`, then `total += x` (or `-=`, `*=`, `/=`,
@@ -159,7 +163,7 @@ opposite; say it deliberately.
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the program or its authority was rejected — diagnostics explain it |
+| 1 | the program or its authority was rejected, it faulted, or its `main` returned `Err` (DL0909) — diagnostics explain it |
 | 2 | the invocation was wrong, or a requirement was refused (bad flag, missing grant, unsupported surface) |
 | 3 | a trace escaped its row under `--assert-trace` (DL1101) — a soundness failure, not a usage error |
 

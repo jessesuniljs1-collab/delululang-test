@@ -69,6 +69,9 @@ pub const EXCLUDED_DIRS: &[(&str, &str)] = &[
     // An assistant plugin (`remember`, first seen 2026-11-27) keeps its session notes and logs here,
     // with its own `.gitignore`. Mapping it made the committed map depend on one machine's session.
     (".remember", "a local assistant plugin's session notes and logs — machine-local, never part of the repository"),
+    // The owner's raw evidence, moved into the checkout on 2026-12-22 from the folders beside it: audit logs, agent
+    // transcripts, whole copies of this repository at older commits, ref bundles. Gitignored; one laptop has it.
+    ("local", "the owner's raw evidence and backups — machine-local, gitignored, never part of the repository"),
 ];
 
 /// Files the Survey never reads, by extension, with the reason each is excluded.

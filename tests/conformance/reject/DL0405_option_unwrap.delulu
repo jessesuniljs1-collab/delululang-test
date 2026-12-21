@@ -1,0 +1,7 @@
+// anchors: ref.prim.option.unwrap_or
+module conf
+
+// No method faults on `None`: `unwrap` does not exist, and the refusal names what is written instead.
+fn f(o: Option[Int]) -> Int {
+  o.unwrap()
+}

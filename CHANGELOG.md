@@ -11,6 +11,24 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
+## Unreleased — a `main` that returns `Err` fails its run: DL0909, exit 1, 2026-12-22
+
+- **Breaking: a run whose `main` returns `Err` exits 1, and says why** (D-V2-241). It printed nothing and exited 0, so a
+  script, a CI job or an agent read a failed job as done. Now `error[DL0909]: `main` returned `Err`: NotFound`, on the
+  interpreter, with `--engine wasm`, for a built `.dwx` and under `--sandbox`; the `--json` envelope and the run report
+  carry the diagnostic, and a `--signoff` is withheld. What the program did before it returned stands. An error whose type
+  can hold a secret or a capability is reported without its contents. A program that relied on exit 0 returns `Ok`.
+- A `main` whose result type is an alias is refused by the WASM engine in words (DL1201). It was left out of the module,
+  and `delulu build --target wasm` wrote a `.dwx` that could never run.
+
+## Unreleased — `Option` and `Result` have methods, 2026-12-22
+
+- **`Option`**: `is_some`, `is_none`, `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`. **`Result`**: `is_ok`,
+  `is_err`, `unwrap_or(default)`, `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)` (RW 2.50, D-V2-240). All total and
+  pure, the same on both engines: nothing faults on `None` or `Err`, so there is no `unwrap`, and writing one says what to
+  write instead. A function handed to one brings its effects into the caller's row.
+- A lambda that writes its result type and ends in a bare `Ok(…)`, `None`, `[]` or `Map()` compiles on the WASM engine.
+
 ## Unreleased — ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories, 2026-12-21
 
 - **Security: `curve25519-dalek` 4.1.3 → 5.1.0, through `ed25519-dalek` 2.2.0 → 3.0.0** (RUSTSEC-2026-0620: on the

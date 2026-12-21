@@ -14,17 +14,9 @@ type Tally {
     plain: Int,
 }
 
-// An `Option[Int]`'s value, or 0 (an `Option` has no `unwrap_or` yet: RW 2.50).
-fn or_zero(o: Option[Int]) -> Int {
-    match o {
-        Some(v) => v
-        None => 0
-    }
-}
-
 // The largest `r` with `r * r <= n`: `sqrt` gives a start, and two loops put it right where a `Float` rounds.
 fn isqrt(n: Int) -> Int {
-    var r = or_zero(float(n).sqrt().floor().to_int())
+    var r = float(n).sqrt().floor().to_int().unwrap_or(0)
     while r * r > n {
         r -= 1
     }
@@ -205,7 +197,7 @@ fn pascal_row(n: Int) -> List[Int] {
 // `x` to `places` decimals, rounded half away from zero, every digit written.
 fn fixed(x: Float, places: Int) -> Str {
     let scale = 10.pow(places)
-    let scaled = or_zero((x * float(scale)).round().to_int())
+    let scaled = (x * float(scale)).round().to_int().unwrap_or(0)
     let sign = if scaled < 0 { "-" } else { "" }
     let whole = scaled.abs() / scale
     var frac = str(scaled.abs() % scale)

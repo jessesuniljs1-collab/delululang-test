@@ -1,0 +1,7 @@
+// anchors: ref.prim.option.and_then
+module conf
+
+// `and_then` chains a step that may itself be absent; a function that answers a plain value is `map`'s.
+fn f(o: Option[Int]) -> Option[Int] {
+  o.and_then(fn(x: Int) -> Int { x + 1 })
+}

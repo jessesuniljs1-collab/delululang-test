@@ -407,8 +407,13 @@ struct Descs {
 
 /// The address of `t`'s descriptor in the module's memory, laid out on first use.
 fn desc_ptr(cx: &Cx, t: Ty) -> Result<i32, CompileError> {
-    let text = type_desc(cx.env, t)?;
-    let mut d = cx.descs.borrow_mut();
+    desc_in(cx.env, cx.descs, t)
+}
+
+/// [`desc_ptr`] outside a function being compiled (`main`'s wrapper).
+fn desc_in(env: &EnumEnv, descs: &RefCell<Descs>, t: Ty) -> Result<i32, CompileError> {
+    let text = type_desc(env, t)?;
+    let mut d = descs.borrow_mut();
     if let Some(&at) = d.at.get(&text) {
         return Ok(at as i32);
     }
@@ -849,6 +854,9 @@ struct Imports {
     /// its words (`prim::shift_count_fault`), then the guest traps (RW 2.35). After `float_to_fixed`, so a module with
     /// no `<<` or `>>` is unchanged. `u32::MAX` when the module shifts nothing.
     shift_fault: u32,
+    /// `delulu:main.returned_err` — `main`'s wrapper tells the host that `main` returned `Err` (DL0909, D-V2-241).
+    /// `u32::MAX` unless `main` answers a `Result`.
+    returned_err: u32,
     /// Does the module `pop` a list? Then every walk that runs code per element (`for`, `map`, `filter`, `find`, `fold`)
     /// walks a private copy of the slots, taken when it begins: a `pop` and then a `push` reuse the popped slot, which a
     /// walk of the list's own slots could still reach, where the interpreter's walk — a copy — never sees the change.
@@ -1574,6 +1582,7 @@ fn compile_module_typed(
         str_find: u32::MAX,
         float_to_fixed: u32::MAX,
         shift_fault: u32::MAX,
+        returned_err: u32::MAX,
         pops_lists: false,
     };
     if needs_console {
@@ -1813,6 +1822,12 @@ fn compile_module_typed(
     let needs_shift = module_any(&env, module, &|e| matches!(e, Expr::Binary { op: BinOp::Shl | BinOp::Shr, .. }), false);
     if needs_shift {
         imp.shift_fault = n_imports;
+        n_imports += 1;
+    }
+    // D-V2-241: after every older import, so a module whose `main` answers no `Result` is unchanged.
+    let needs_returned_err = fns.iter().any(|f| f.name.name == "main" && matches!(ret_ty(&env, f), Some(Ty::Result(..))));
+    if needs_returned_err {
+        imp.returned_err = n_imports;
         n_imports += 1;
     }
     let arith_base = n_imports; // the 4 checked-arithmetic helpers occupy [n_imports, n_imports+4)
@@ -2147,6 +2162,12 @@ fn compile_module_typed(
         types.ty().function([ValType::I64, ValType::I32], []); // shift_fault(count, left): records DL0908, then the guest traps
         next_type += 1;
     }
+    let mut returned_err_ty = 0;
+    if needs_returned_err {
+        returned_err_ty = next_type;
+        types.ty().function([ValType::I32, ValType::I32], []); // returned_err(cell, desc): records DL0909
+        next_type += 1;
+    }
     let helper_type = next_type;
     types.ty().function([ValType::I64, ValType::I64], [ValType::I64]);
     next_type += 1;
@@ -2174,7 +2195,7 @@ fn compile_module_typed(
     // `main` that takes it and discards what `main` returns, so a `main` of any other shape it runs — `fn main()`, or one
     // that returns a value — is called through a wrapper exported as `main` in the host's shape, and its own export is
     // left out. One that takes something other than `root: Root` the host has nothing to pass to: refused (DL1201).
-    let main_wrapper = main_wrapper_plan(&env, &fns)?;
+    let main_wrapper = main_wrapper_plan(&env, &fns, module, &descs)?;
     let main_wrapper_type = next_type;
     if main_wrapper.is_some() {
         types.ty().function([ValType::I32], []);
@@ -2346,6 +2367,9 @@ fn compile_module_typed(
     if needs_shift {
         imports.import("delulu:math", "shift_fault", EntityType::Function(shift_fault_ty));
     }
+    if needs_returned_err {
+        imports.import("delulu:main", "returned_err", EntityType::Function(returned_err_ty));
+    }
 
     // Functions (in code order): the 4 arithmetic helpers, `__concat`, `__int_to_str`, `__alloc`, `__str_len`, users,
     // then the actor members (Stage 7 phase 7h).
@@ -2471,7 +2495,7 @@ fn compile_module_typed(
         code.function(&str_eq_fn());
     }
     if let Some(w) = &main_wrapper {
-        code.function(&main_wrapper_fn(w, user_base + w.main as u32));
+        code.function(&main_wrapper_fn(w, user_base + w.main as u32, imp.returned_err));
     }
 
     // The type descriptors the bodies named follow the literals, so the heap starts past both.
@@ -2659,6 +2683,9 @@ const HEAP_GLOBAL: u32 = 0;
 struct Callable {
     params: Vec<Param>,
     body: Block,
+    /// The result type a lambda writes (`fn(x: Int) -> Result[Float, Bad] { … }`), which its inlined body is compiled
+    /// against, as a function's own body is (WASM-LAMBDA-RET-1). `None` when it writes none, and for a named function.
+    ret: Option<TypeExpr>,
     /// Where it was defined (WASM-HYGIENE-1): the frames hidden there, and how many scope and callable frames there
     /// were. Inlined anywhere, its body sees those frames and no other — as the interpreter's closure sees its own.
     hidden: Vec<Hidden>,
@@ -2766,12 +2793,13 @@ impl<'a> Cx<'a> {
     }
     /// A function value defined here: it will see what this body sees (WASM-HYGIENE-1), and no binding made after it
     /// (LATE-LET-1).
-    fn callable(&self, params: &[Param], body: &Block) -> Callable {
+    fn callable(&self, params: &[Param], ret: Option<&TypeExpr>, body: &Block) -> Callable {
         let (scopes, callables) = self.held.get();
         self.held.set((scopes.max(self.scopes.len()), callables.max(self.callables.len())));
         Callable {
             params: params.to_vec(),
             body: body.clone(),
+            ret: ret.cloned(),
             hidden: self.hidden.clone(),
             scopes_at: self.scopes.len(),
             callables_at: self.callables.len(),
@@ -3084,8 +3112,8 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
     match stmt {
         Stmt::Let { name, ty, value, .. } => {
             // Binding a lambda binds a function VALUE (inlined at its call sites), not a runtime local.
-            if let Expr::Lambda { params, body, .. } = value {
-                let c = cx.callable(params, body);
+            if let Expr::Lambda { params, ret, body, .. } = value {
+                let c = cx.callable(params, ret.as_ref(), body);
                 // A `let` is not recursive: the function value does not see its own name (LATE-LET-1).
                 cx.bind_after();
                 cx.callables.last_mut().unwrap().insert(name.name.clone(), c);
@@ -4124,7 +4152,7 @@ fn named_value(f: &FnDecl) -> Callable {
     } else {
         f.body.clone()
     };
-    Callable { params: f.params.clone(), body, hidden: Vec::new(), scopes_at: 0, callables_at: 0 }
+    Callable { params: f.params.clone(), body, ret: None, hidden: Vec::new(), scopes_at: 0, callables_at: 0 }
 }
 
 /// Resolve a function-typed argument to the `Callable` we will inline: a lambda literal, a name already bound to a
@@ -4132,7 +4160,7 @@ fn named_value(f: &FnDecl) -> Callable {
 /// of a function type compiles.)
 fn resolve_callable(arg: &Expr, cx: &Cx) -> Result<Callable, CompileError> {
     match arg {
-        Expr::Lambda { params, body, .. } => Ok(cx.callable(params, body)),
+        Expr::Lambda { params, ret, body, .. } => Ok(cx.callable(params, ret.as_ref(), body)),
         Expr::Var { path, .. } if path.segs.len() == 1 => {
             let name = &path.segs[0].name;
             cx.lookup_callable(name)
@@ -4211,6 +4239,14 @@ fn inline_body(
     // Enter the inlined body with the parameters bound. It sees the names of where it was written and no others
     // (WASM-HYGIENE-1); its `break`/`continue` reach no loop of the caller's, and its assignments no variable of the
     // caller's (RW 3.4).
+    // A lambda that writes its result type has its body held to it: a bare `Ok(…)`, `None`, `[]` or `Map()` at its end
+    // says only half of its type, and the other half is what the lambda wrote (WASM-LAMBDA-RET-1). Only the containers
+    // need it; a type parameter of an enclosing generic is no type here, and such a body is synthesized as before.
+    let declared = match &lexical {
+        Lexical::Value(c) => c.ret.as_ref().and_then(|t| wasm_ty(cx.env, t)),
+        Lexical::Generic => None,
+    }
+    .filter(|t| matches!(t, Ty::Option(_) | Ty::Result(..) | Ty::List(_) | Ty::Map(..)));
     let here = Hidden { scopes: (0, cx.scopes.len()), callables: (0, cx.callables.len()) };
     let env = match lexical {
         Lexical::Generic => vec![here],
@@ -4226,7 +4262,10 @@ fn inline_body(
     let loops = std::mem::take(&mut cx.loops);
     cx.scopes.push(local_binds.into_iter().map(|(n, l, t)| (n, (l, t))).collect());
     cx.callables.push(fn_binds.into_iter().collect());
-    let r = compile_block(body, cx);
+    let r = match declared {
+        Some(t) => compile_block_as(body, cx, t).map(|()| t),
+        None => compile_block(body, cx),
+    };
     cx.scopes.pop();
     cx.callables.pop();
     cx.loops = loops;
@@ -4909,6 +4948,13 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             if let Ty::Map(k, v) = recv_ty {
                 return compile_map_method(k, v, &name.name, args, cx);
             }
+            // RW 2.50 (D-V2-240): the total methods of `Option` and `Result`, the receiver's cell on the stack.
+            if let Ty::Option(s) = recv_ty {
+                return compile_option_method(s, &name.name, args, cx);
+            }
+            if let Ty::Result(t, e) = recv_ty {
+                return compile_result_method(t, e, &name.name, args, cx);
+            }
             Err(CompileError::Unsupported(format!("the method `.{}`", name.name)))
         }
         Expr::Call { callee, args, .. } => {
@@ -5529,6 +5575,237 @@ fn compile_index(recv: &Expr, index: &Expr, cx: &mut Cx) -> Result<Ty, CompileEr
     emit_slot_addr(cx, data, i32ix);
     load_scalar(cx, s);
     Ok(s.to_ty())
+}
+
+/// The tag of constructor `ctor` of the variant type `ty` (RW 2.50).
+fn ctor_tag(cx: &Cx, ty: Ty, ctor: &str) -> Result<i32, CompileError> {
+    cx.env
+        .ctors_of(ty)
+        .and_then(|cs| cs.iter().position(|(n, _)| n == ctor))
+        .map(|at| at as i32)
+        .ok_or_else(|| CompileError::Unsupported(format!("`{ctor}` is not a constructor of {ty:?}")))
+}
+
+/// Push whether the variant cell at the i32 local `cell` holds the constructor tagged `tag`.
+fn emit_tag_is(cx: &mut Cx, cell: u32, tag: i32) {
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::I32Load(u32_at()));
+    cx.emit(Instruction::I32Const(tag));
+    cx.emit(Instruction::I32Eq);
+}
+
+/// Push the one payload, of scalar `s`, of the variant cell at the i32 local `cell`; a `Unit` occupies no slot.
+fn emit_payload(cx: &mut Cx, cell: u32, s: Scalar) {
+    if s != Scalar::Unit {
+        cx.emit(Instruction::LocalGet(cell));
+        cx.emit(Instruction::I32Const(field_offset(0)));
+        cx.emit(Instruction::I32Add);
+        load_scalar(cx, s);
+    }
+}
+
+/// A new cell of the variant type `ty` holding its constructor `ctor`, whose one payload of scalar `payload` is on the
+/// stack (nothing is, for a `Unit` or a constructor without one). Leaves the cell's pointer.
+fn emit_wrap(cx: &mut Cx, ty: Ty, ctor: &str, payload: Scalar) -> Result<(), CompileError> {
+    let tag = ctor_tag(cx, ty, ctor)?;
+    let ctors = cx.env.ctors_of(ty).expect("a type with a constructor has its constructors");
+    let held = match payload {
+        Scalar::Unit => None,
+        s => {
+            let l = cx.alloc_local(s.to_ty())?;
+            cx.emit(Instruction::LocalSet(l));
+            Some(l)
+        }
+    };
+    let rp = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::I32Const(variant_cell_size(&ctors)));
+    cx.emit(Instruction::Call(cx.alloc_fn));
+    cx.emit(Instruction::LocalSet(rp));
+    cx.emit(Instruction::LocalGet(rp));
+    cx.emit(Instruction::I32Const(tag));
+    cx.emit(Instruction::I32Store(u32_at()));
+    if let Some(l) = held {
+        cx.emit(Instruction::LocalGet(rp));
+        cx.emit(Instruction::I32Const(field_offset(0)));
+        cx.emit(Instruction::I32Add);
+        cx.emit(Instruction::LocalGet(l));
+        store_scalar(cx, payload);
+    }
+    cx.emit(Instruction::LocalGet(rp));
+    Ok(())
+}
+
+/// `unwrap_or(default)` (RW 2.50): the payload of the cell at `cell` when it holds the constructor tagged `tag`, else
+/// the default — which is computed first and whichever it is, as the interpreter computes an argument.
+fn emit_payload_or(cx: &mut Cx, cell: u32, tag: i32, s: Scalar, default: &Expr) -> Result<Ty, CompileError> {
+    let t = s.to_ty();
+    compile_expr_as(default, cx, t)?;
+    let Some(vt) = wasm_valtype(t) else { return Ok(Ty::Unit) };
+    let d = cx.alloc_local(t)?;
+    cx.emit(Instruction::LocalSet(d));
+    emit_tag_is(cx, cell, tag);
+    cx.emit(Instruction::If(BlockType::Result(vt)));
+    emit_payload(cx, cell, s);
+    cx.emit(Instruction::Else);
+    cx.emit(Instruction::LocalGet(d));
+    cx.emit(Instruction::End);
+    Ok(t)
+}
+
+/// `map`, `and_then` and `map_err` (RW 2.50): when the cell at `cell` holds the constructor tagged `tag`, the function
+/// value `c` inlined over its payload — `wrap` is handed the answer's type with the answer on the stack, leaves a
+/// pointer and says what type the whole call has — else the cell itself. A cell of another constructor is the same
+/// bytes at the call's type as at the receiver's (a tag, and a payload the call does not change), so it is handed on
+/// and not copied; the interpreter hands the same value on.
+fn emit_apply_or_same(
+    cx: &mut Cx,
+    cell: u32,
+    tag: i32,
+    s: Scalar,
+    c: &Callable,
+    wrap: &dyn Fn(&mut Cx, Ty) -> Result<Ty, CompileError>,
+) -> Result<Ty, CompileError> {
+    if s == Scalar::Unit {
+        return Err(CompileError::Unsupported("a function applied to a payload of Unit".into()));
+    }
+    emit_tag_is(cx, cell, tag);
+    cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+    let x = cx.alloc_local(s.to_ty())?;
+    emit_payload(cx, cell, s);
+    cx.emit(Instruction::LocalSet(x));
+    let made = inline_apply(c, x, s.to_ty(), cx)?;
+    let out = wrap(cx, made)?;
+    cx.emit(Instruction::Else);
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::End);
+    Ok(out)
+}
+
+/// The scalar a function's answer of type `t` is held as in a new cell (`map`'s `Some(f(x))`).
+fn mapped_scalar(t: Ty, method: &str) -> Result<Scalar, CompileError> {
+    ty_to_scalar(t).ok_or_else(|| CompileError::Unsupported(format!("`{method}` to a {t:?}")))
+}
+
+/// A method of an `Option[s]` whose cell pointer is on the stack (RW 2.50, D-V2-240). Compiled in the guest, with no
+/// import: a tag test, and the function of `map` and `and_then` inlined in the `Some` branch alone, so it runs at most
+/// once and only for `Some`, as the interpreter's does.
+fn compile_option_method(s: Scalar, method: &str, args: &[Expr], cx: &mut Cx) -> Result<Ty, CompileError> {
+    let opt = Ty::Option(s);
+    let some = ctor_tag(cx, opt, "Some")?;
+    let cell = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::LocalSet(cell));
+    match (method, args) {
+        ("is_some", []) => {
+            emit_tag_is(cx, cell, some);
+            Ok(Ty::I32)
+        }
+        ("is_none", []) => {
+            emit_tag_is(cx, cell, some);
+            cx.emit(Instruction::I32Eqz);
+            Ok(Ty::I32)
+        }
+        ("unwrap_or", [default]) => emit_payload_or(cx, cell, some, s, default),
+        ("map", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, some, s, &c, &|cx: &mut Cx, t| {
+                let made = Ty::Option(mapped_scalar(t, "map")?);
+                emit_wrap(cx, made, "Some", mapped_scalar(t, "map")?)?;
+                Ok(made)
+            })
+        }
+        ("and_then", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, some, s, &c, &|_, t| match t {
+                Ty::Option(_) => Ok(t),
+                other => Err(CompileError::Unsupported(format!("an `and_then` function that answers a {other:?}"))),
+            })
+        }
+        // `Some(x)` is `Ok(x)` and `None` is `Err(err)`; the error is computed first, whichever it is.
+        ("ok_or", [err]) => {
+            let et = compile_expr(err, cx)?;
+            let es = mapped_scalar(et, "ok_or")?;
+            let res = Ty::Result(s, es);
+            let e = match es {
+                Scalar::Unit => None,
+                _ => {
+                    let l = cx.alloc_local(et)?;
+                    cx.emit(Instruction::LocalSet(l));
+                    Some(l)
+                }
+            };
+            emit_tag_is(cx, cell, some);
+            cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+            emit_payload(cx, cell, s);
+            emit_wrap(cx, res, "Ok", s)?;
+            cx.emit(Instruction::Else);
+            if let Some(l) = e {
+                cx.emit(Instruction::LocalGet(l));
+            }
+            emit_wrap(cx, res, "Err", es)?;
+            cx.emit(Instruction::End);
+            Ok(res)
+        }
+        _ => Err(CompileError::Unsupported(format!("the Option method `.{method}`"))),
+    }
+}
+
+/// A method of a `Result[t, e]` whose cell pointer is on the stack (RW 2.50, D-V2-240), compiled as an `Option`'s are:
+/// `map` and `and_then` inline their function in the `Ok` branch alone, `map_err` in the `Err` branch alone.
+fn compile_result_method(t: Scalar, e: Scalar, method: &str, args: &[Expr], cx: &mut Cx) -> Result<Ty, CompileError> {
+    let res = Ty::Result(t, e);
+    let (ok, err) = (ctor_tag(cx, res, "Ok")?, ctor_tag(cx, res, "Err")?);
+    let cell = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::LocalSet(cell));
+    // `ok()` and `err()`: `Some` of the payload of the constructor asked for, `None` for the other.
+    let as_option = |cx: &mut Cx, tag: i32, s: Scalar| -> Result<Ty, CompileError> {
+        let opt = Ty::Option(s);
+        emit_tag_is(cx, cell, tag);
+        cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+        emit_payload(cx, cell, s);
+        emit_wrap(cx, opt, "Some", s)?;
+        cx.emit(Instruction::Else);
+        emit_wrap(cx, opt, "None", Scalar::Unit)?;
+        cx.emit(Instruction::End);
+        Ok(opt)
+    };
+    match (method, args) {
+        ("is_ok", []) => {
+            emit_tag_is(cx, cell, ok);
+            Ok(Ty::I32)
+        }
+        ("is_err", []) => {
+            emit_tag_is(cx, cell, err);
+            Ok(Ty::I32)
+        }
+        ("unwrap_or", [default]) => emit_payload_or(cx, cell, ok, t, default),
+        ("ok", []) => as_option(cx, ok, t),
+        ("err", []) => as_option(cx, err, e),
+        ("map", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, ok, t, &c, &|cx: &mut Cx, u| {
+                let made = Ty::Result(mapped_scalar(u, "map")?, e);
+                emit_wrap(cx, made, "Ok", mapped_scalar(u, "map")?)?;
+                Ok(made)
+            })
+        }
+        ("map_err", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, err, e, &c, &|cx: &mut Cx, u| {
+                let made = Ty::Result(t, mapped_scalar(u, "map_err")?);
+                emit_wrap(cx, made, "Err", mapped_scalar(u, "map_err")?)?;
+                Ok(made)
+            })
+        }
+        // The function's `Err` is this `Result`'s, as the checker holds it.
+        ("and_then", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, ok, t, &c, &|_, u| match u {
+                Ty::Result(_, e2) if e2 == e => Ok(u),
+                other => Err(CompileError::Unsupported(format!("an `and_then` function that answers a {other:?}"))),
+            })
+        }
+        _ => Err(CompileError::Unsupported(format!("the Result method `.{method}`"))),
+    }
 }
 
 /// A method of a `List[s]` whose header pointer is on the stack.
@@ -7118,15 +7395,37 @@ struct MainWrapper {
     main: usize,
     /// Whether it takes `root`, the one argument the host passes.
     takes_root: bool,
-    /// How many values it returns: each is dropped, as the interpreter discards what `main` returns.
+    /// How many values it returns: each is dropped, as the interpreter discards what `main` returns — but for an `Err`.
     results: usize,
+    /// When it answers a `Result` (D-V2-241): `Err`'s tag, and the descriptor its error is shown by, 0 for one whose type
+    /// may not be shown.
+    err: Option<(i32, i32)>,
 }
 
 /// The wrapper the module needs, if any: none without a compiled `main`, or with one already in the host's shape
 /// (`fn main(root: Root)` returning `Unit`). A `main` that takes anything but `root: Root` is refused (DL1201): the host
 /// has nothing else to pass, and the interpreter would bind `root` to it.
-fn main_wrapper_plan(env: &EnumEnv, fns: &[&FnDecl]) -> Result<Option<MainWrapper>, CompileError> {
-    let Some(main) = fns.iter().position(|f| f.name.name == "main") else { return Ok(None) };
+fn main_wrapper_plan(
+    env: &EnumEnv,
+    fns: &[&FnDecl],
+    module: &Module,
+    descs: &RefCell<Descs>,
+) -> Result<Option<MainWrapper>, CompileError> {
+    let Some(main) = fns.iter().position(|f| f.name.name == "main") else {
+        // A `main` whose signature this backend cannot hold (it answers a type alias, say) was left out like any other such
+        // function, and a run then said *no exported function `main`* — after `build` had written a `.dwx` that could never
+        // run (WASM-MAIN-DROPPED-1). It is refused here, in words.
+        return match module.items.iter().find_map(|it| match it {
+            Item::Fn(f) if f.name.name == "main" => Some(f),
+            _ => None,
+        }) {
+            Some(f) => Err(CompileError::Unsupported(
+                "a `main` whose parameter or result type has no WASM form (a type alias is one: write the type itself)".into(),
+            )
+            .at(f.name.span)),
+            None => Ok(None),
+        };
+    };
     let f = fns[main];
     let takes_root = match f.params.as_slice() {
         [] => false,
@@ -7138,17 +7437,44 @@ fn main_wrapper_plan(env: &EnumEnv, fns: &[&FnDecl]) -> Result<Option<MainWrappe
             .at(f.name.span))
         }
     };
-    let results = ret_ty(env, f).map_or(0, |t| result_valtypes(t).len());
-    Ok((!takes_root || results > 0).then_some(MainWrapper { main, takes_root, results }))
+    let ret = ret_ty(env, f);
+    let results = ret.map_or(0, |t| result_valtypes(t).len());
+    let err = match ret {
+        Some(t @ Ty::Result(_, e)) => {
+            let tag = env.ctors_of(t).and_then(|cs| cs.iter().position(|(c, _)| c == "Err"));
+            let tag = tag.ok_or_else(|| CompileError::Unsupported("a `Result` without its `Err`".into()))? as i32;
+            // `Unit` for the `Ok` side, which is never read here and may be a type that has no descriptor.
+            let desc = match delulu_check::main_error_shown(module) {
+                Some(true) => desc_in(env, descs, Ty::Result(Scalar::Unit, e))?,
+                _ => 0,
+            };
+            Some((tag, desc))
+        }
+        _ => None,
+    };
+    Ok((!takes_root || results > 0).then_some(MainWrapper { main, takes_root, results, err }))
 }
 
-/// The wrapper's body: pass the root on when `main` takes it, call it, drop what it returns.
-fn main_wrapper_fn(w: &MainWrapper, callee: u32) -> Function {
-    let mut f = Function::new([]);
+/// The wrapper's body: pass the root on when `main` takes it, call it, tell the host of an `Err` (D-V2-241), drop what it
+/// returns.
+fn main_wrapper_fn(w: &MainWrapper, callee: u32, returned_err: u32) -> Function {
+    let mut f = Function::new(w.err.map(|_| (1, ValType::I32)));
     if w.takes_root {
         f.instruction(&Instruction::LocalGet(0));
     }
     f.instruction(&Instruction::Call(callee));
+    if let Some((tag, desc)) = w.err {
+        f.instruction(&Instruction::LocalTee(1)); // the cell; the wrapper's one parameter is the root, local 0
+        f.instruction(&Instruction::I32Load(u32_at()));
+        f.instruction(&Instruction::I32Const(tag));
+        f.instruction(&Instruction::I32Eq);
+        f.instruction(&Instruction::If(BlockType::Empty));
+        f.instruction(&Instruction::LocalGet(1));
+        f.instruction(&Instruction::I32Const(desc));
+        f.instruction(&Instruction::Call(returned_err));
+        f.instruction(&Instruction::End);
+        f.instruction(&Instruction::LocalGet(1));
+    }
     for _ in 0..w.results {
         f.instruction(&Instruction::Drop);
     }

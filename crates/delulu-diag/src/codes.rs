@@ -252,6 +252,7 @@ registry! {
     // it. The number is never reused; if a panic construct ever lands by RFC, it gets a new code.
     "DL0907" => "an internal invariant the checker should have guaranteed was violated (compiler-bug class)",
     "DL0908" => "an argument outside what the operation accepts",
+    "DL0909" => "`main` returned an error: the program says it failed",
 }
 
 pub fn is_registered(code: &str) -> bool {
@@ -1145,6 +1146,14 @@ pub fn code_explain(code: &str) -> Option<String> {
              a grant. D-V2-190. `pow` and `clamp` joined it with the math methods, RW 2.38, \
              D-V2-223; ranges and `step_by` with RW 2.36, D-V2-224; the string methods with RW 2.37, \
              D-V2-225; the shifts with RW 2.35, D-V2-226.)",
+        "DL0909" => "`main` returned `Err`, so the run failed and exits 1. This is your program's own \
+             verdict, not a fault of the language: a `main` that answers `Result[T, E]` ends in \
+             `Ok` when its work is done and in `Err` when it is not, and `?` passes an `Err` up to \
+             it. The message shows the error as `str` does, unless its type can hold a secret or a \
+             capability, and then it says only that there was one. What the program did before \
+             it returned (what it printed and wrote) stands. To handle the failure instead, `match` \
+             on the `Result` before `main` returns it. Until 2.0.0 the error was dropped and the \
+             run exited 0. D-V2-241.",
 
         // ===== DL10xx — packages and provenance ============================
         "DL1001" => "A dependency's authority exceeds what the lockfile pinned for it. This is the \

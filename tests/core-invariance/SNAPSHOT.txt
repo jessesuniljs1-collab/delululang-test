@@ -3465,6 +3465,84 @@ exit 2
 --- stderr ---
 error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/34_bitwise.delulu`
 
+===== tests/conformance/accept/35_option_result.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/35_option_result.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/35_option_result.delulu checked clean
+
+===== tests/conformance/accept/35_option_result.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "describe",
+      "doubled",
+      "half",
+      "in_range",
+      "labelled",
+      "number",
+      "port",
+      "port_or_default",
+      "quarter",
+      "questions",
+      "sides"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/35_option_result.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     describe, doubled, half, in_range, labelled, number, port, port_or_default, quarter, questions, sides
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/35_option_result.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/35_option_result.delulu`
+
 ===== tests/conformance/accept/compound_assignment.delulu :: check --json =====
 exit 0
 --- stdout ---
@@ -6680,6 +6758,58 @@ error[DL0307]: `Bogus` is not a capability resource kind
 
 1 error(s)
 
+===== tests/conformance/reject/DL0401_and_then_plain_value.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`and_then` requires its function to return an `Option`, found `Int`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 233,
+            "col": 41,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0401_and_then_plain_value.delulu",
+          "label": "`and_then` chains a step that may itself be absent or fail; for a plain value use `map`",
+          "start": {
+            "byte": 206,
+            "col": 14,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_and_then_plain_value.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `and_then` requires its function to return an `Option`, found `Int`
+  --> tests/conformance/reject/DL0401_and_then_plain_value.delulu:6:14
+   |
+ 6 |   o.and_then(fn(x: Int) -> Int { x + 1 })
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `and_then` chains a step that may itself be absent or fail; for a plain value use `map`
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0401_bitwise_on_a_float.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -8582,6 +8712,58 @@ error[DL0405]: type `Int` has no method `sqrt`: `sqrt` is a `Float` method — c
 
 1 error(s)
 
+===== tests/conformance/reject/DL0405_option_unwrap.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0405",
+      "explanation_id": "E-DL0405",
+      "message": "type `Option[Int]` has no method `unwrap`: no method faults on `None` — give a default with `unwrap_or(default)`, `match` both cases, pass the failure up with `?`, or ask `is_some()` first",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 194,
+            "col": 11,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0405_option_unwrap.delulu",
+          "label": "unknown method",
+          "start": {
+            "byte": 188,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0405_option_unwrap.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0405]: type `Option[Int]` has no method `unwrap`: no method faults on `None` — give a default with `unwrap_or(default)`, `match` both cases, pass the failure up with `?`, or ask `is_some()` first
+  --> tests/conformance/reject/DL0405_option_unwrap.delulu:6:5
+   |
+ 6 |   o.unwrap()
+   |     ^^^^^^ unknown method
+  explain: delulu explain E-DL0405
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0405_str_index_write.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -9221,6 +9403,77 @@ error[DL0412]: `break` is only valid inside a `while` or `for` loop
  7 |     break
    |     ^^^^^ not inside a loop
   explain: delulu explain E-DL0412
+
+1 error(s)
+
+===== tests/conformance/reject/DL0501_effect_in_a_result_map.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0501",
+      "explanation_id": "E-DL0501",
+      "message": "function `f` performs effect `Write` not declared in its row",
+      "repairs": [
+        {
+          "authority_widening": true,
+          "confidence": "exact",
+          "edits": [
+            {
+              "file": "tests/conformance/reject/DL0501_effect_in_a_result_map.delulu",
+              "insert": "! {Write} ",
+              "range": {
+                "end_byte": 217,
+                "start_byte": 217
+              }
+            }
+          ],
+          "id": "add_effect_to_row",
+          "reason": null,
+          "requires_human": false
+        }
+      ],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 156,
+            "col": 5,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0501_effect_in_a_result_map.delulu",
+          "label": "declared row is here",
+          "start": {
+            "byte": 155,
+            "col": 4,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0501_effect_in_a_result_map.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0501]: function `f` performs effect `Write` not declared in its row
+  --> tests/conformance/reject/DL0501_effect_in_a_result_map.delulu:5:4
+   |
+ 5 | fn f(out: Cap[Console], r: Result[Int, Str]) -> Result[Int, Str] {
+   |    ^ declared row is here
+  repair: add_effect_to_row (exact)  [widens authority — review before applying]
+  explain: delulu explain E-DL0501
 
 1 error(s)
 

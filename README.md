@@ -298,9 +298,10 @@ Six more things worth knowing before you evaluate it:
   default engine, walks the program's tree and finds each variable by name, so it is about 100× slower than
   `--engine wasm` on computation: use the WASM engine for heavy work ([`REMAINING_WORK.md`](docs/REMAINING_WORK.md)
   3.24).
-- **The everyday language is still narrow.** There are no methods on your own types or interfaces, no
-  bitwise operators, no string interpolation, no math library, no tuples or sets, and no access to the command line
-  ([`REMAINING_WORK.md`](docs/REMAINING_WORK.md) 2.33–2.40). The security model is complete well ahead of these.
+- **The everyday language is still narrow.** There are no methods on your own types or interfaces, no tuples or
+  sets, no sort by a key, no JSON, and no access to the command line's arguments or the environment
+  ([`REMAINING_WORK.md`](docs/REMAINING_WORK.md) 2.33, 2.39–2.41). [`measurements/everyday/`](measurements/everyday/RECORD.md)
+  runs 53 everyday programs and says which of them work. The security model is complete well ahead of these.
 - **Foreign code is outside the proof.** A `ForeignCall` is a hole in the guarantee. It is
   *enumerated* in the authority report rather than hidden, which is the honest version, not a fix.
 - **The network client is new, and deliberately narrow.** Since V2 phase PS-B (2026-09-25)

@@ -1,0 +1,9 @@
+module job
+fn main(root: Root) ! {Clock, Write} {
+    let c = root.clock()
+    var n = 0
+    for i in 0..10000 {
+        if c.now_ms() > 0 { n += 1 }
+    }
+    root.console().println(str(n))
+}

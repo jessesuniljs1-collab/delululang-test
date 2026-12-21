@@ -290,6 +290,10 @@ struct HostState {
     refused: Option<String>,
     /// Where the guest was when `refused` was recorded (B5): its frames, as [`WasmError::Trap`] carries them.
     refused_at: Vec<(u32, u32)>,
+    /// DL0909 (D-V2-241): the words for the `Err` that `main` returned, told by its wrapper (`delulu:main.returned_err`).
+    /// Kept apart from `refused` because the run is not over: an actor program still drains to quiescence first, as on
+    /// the interpreter.
+    main_error: Option<String>,
     // ----- Stage 4 phase 4g: C FFI + effect tracing --------------------------------------------
     /// Whether `root.foreign_load()` may mint a `Cap[ForeignLoad]` (i.e. some `foreign.c` lib or
     /// `foreign.python` pattern is granted — mirrors the interpreter's `RootVal.foreign_load`).
@@ -2698,6 +2702,24 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
             caller.refuse_first(|| format!("DL0908: {}", delulu_runtime::prim::shift_count_fault(left != 0, count)));
         })
         .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // D-V2-241: `main` returned `Err`. Its wrapper passes the cell and the descriptor of `Result[Unit, E]` (an `Err`'s
+    // payload stands where any constructor's does), or 0 for an error whose type may not be shown. The words are the
+    // interpreter's own (`prim::main_error_words`).
+    linker
+        .func_wrap("delulu:main", "returned_err", |mut caller: Caller<'_, HostState>, cell: i32, desc: i32| {
+            let words = if desc == 0 {
+                delulu_runtime::prim::main_error_words(None)
+            } else {
+                match reify_values(&mut caller, desc, &[cell]).as_deref() {
+                    Some([Value::Variant { fields, .. }]) => {
+                        delulu_runtime::prim::main_error_words(Some(fields.first().unwrap_or(&Value::Unit)))
+                    }
+                    _ => return, // `reify_values` recorded why the cell could not be read, and that ends the run
+                }
+            };
+            caller.data_mut().main_error = Some(words);
+        })
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
     // ----- RW 2.38 (D-V2-223): the `delulu:math` host interface (pure: neither traced nor gated) ---------------------
     // An `Int` or `Float` method (`codegen.rs`'s `INT_METHODS` and `FLOAT_METHODS`) run by the interpreter's own
     // `call_int_method` or `call_float_method`, so the WASM engine answers — and faults — exactly as the interpreter
@@ -2942,6 +2964,11 @@ fn refusal(state: &HostState) -> Option<WasmError> {
     state.refused.clone().map(|why| WasmError::Trap(why, state.refused_at.clone()))
 }
 
+/// The `Err` that `main` returned, as the run's end (DL0909, D-V2-241): asked after every refusal, which happened first.
+fn main_error(state: &HostState) -> Option<WasmError> {
+    state.main_error.as_ref().map(|why| WasmError::Trap(format!("DL0909: {why}"), Vec::new()))
+}
+
 /// A backtrace's frames, innermost first: each wasm function's index and the offset in its body of the instruction it is
 /// at. A frame that called on is read at its call (wasmtime looks a caller's return address up one byte back).
 fn guest_frames(bt: &WasmBacktrace) -> Vec<(u32, u32)> {
@@ -3012,8 +3039,8 @@ fn finish(mut store: Store<HostState>, func: wasmtime::Func, params: &[Val]) -> 
     let mut results: [Val; 0] = [];
     func.call(&mut store, params, &mut results).map_err(|e| trap_or_refusal(&store, &e))?;
     let state = store.into_data();
-    if let Some(refused) = refusal(&state) {
-        return Err(refused);
+    if let Some(ended) = refusal(&state).or_else(|| main_error(&state)) {
+        return Err(ended);
     }
     Ok(state.output)
 }
@@ -3041,6 +3068,7 @@ pub fn run_console_fn(wasm: &[u8], name: &str, cap_handles: &[usize]) -> Result<
         stream_console: false,
         refused: None,
         refused_at: Vec::new(),
+        main_error: None,
         foreign_load_granted: false,
         foreign_grants: HashMap::new(),
         foreign_sigs: HashMap::new(),
@@ -3085,6 +3113,7 @@ fn main_host_state(cfg: &HostConfig, actor_rt: ActorRuntime) -> HostState {
         stream_console: cfg.stream_console,
         refused: None,
         refused_at: Vec::new(),
+        main_error: None,
         foreign_load_granted: cfg.foreign_load,
         foreign_grants: cfg.foreign_grants.clone(),
         foreign_sigs: cfg.foreign_sigs.clone(),
@@ -3211,8 +3240,8 @@ fn run_actors_in(mut store: Store<HostState>, instance: Instance) -> Result<(Str
     // empty AND no turn is running — trivially true single-threaded once the queue drains).
     drain_actors(&mut store, &instance)?;
     let data = store.into_data();
-    if let Some(refused) = refusal(&data) {
-        return Err(refused);
+    if let Some(ended) = refusal(&data).or_else(|| main_error(&data)) {
+        return Err(ended);
     }
     Ok((data.output, data.actor_rt.report()))
 }

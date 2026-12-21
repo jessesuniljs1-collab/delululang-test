@@ -8,7 +8,7 @@ Every primitive operation, by receiver. **Arity is normative**: the checker refu
 
 Capability operations are the only source of primitive effects (T-CapOp), which is why this table is the checker's single source of truth rather than prose.
 
-> **Coverage (invariant 42):** 137 of 137 anchors in this chapter have both an accepting and a rejecting conformance witness (100.0%). Items marked otherwise are **not stable** until witnessed — see `STAGE9_BUILD_ORDER.md` D10.
+> **Coverage (invariant 42):** 151 of 151 anchors in this chapter have both an accepting and a rejecting conformance witness (100.0%). Items marked otherwise are **not stable** until witnessed — see `STAGE9_BUILD_ORDER.md` D10.
 
 
 ## `root`
@@ -252,3 +252,27 @@ Capability operations are the only source of primitive effects (T-CapOp), which 
 | `remove` | 1 | `ref.prim.map.remove` | covered |
 | `keys` | 0 | `ref.prim.map.keys` | covered |
 | `values` | 0 | `ref.prim.map.values` | covered |
+
+## `option`
+
+| Method | Arity | Anchor | Coverage |
+|---|---|---|---|
+| `is_some` | 0 | `ref.prim.option.is_some` | covered |
+| `is_none` | 0 | `ref.prim.option.is_none` | covered |
+| `unwrap_or` | 1 | `ref.prim.option.unwrap_or` | covered |
+| `map` | 1 | `ref.prim.option.map` | covered |
+| `and_then` | 1 | `ref.prim.option.and_then` | covered |
+| `ok_or` | 1 | `ref.prim.option.ok_or` | covered |
+
+## `result`
+
+| Method | Arity | Anchor | Coverage |
+|---|---|---|---|
+| `is_ok` | 0 | `ref.prim.result.is_ok` | covered |
+| `is_err` | 0 | `ref.prim.result.is_err` | covered |
+| `unwrap_or` | 1 | `ref.prim.result.unwrap_or` | covered |
+| `ok` | 0 | `ref.prim.result.ok` | covered |
+| `err` | 0 | `ref.prim.result.err` | covered |
+| `map` | 1 | `ref.prim.result.map` | covered |
+| `map_err` | 1 | `ref.prim.result.map_err` | covered |
+| `and_then` | 1 | `ref.prim.result.and_then` | covered |

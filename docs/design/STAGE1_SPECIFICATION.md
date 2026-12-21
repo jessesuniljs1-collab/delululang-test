@@ -661,6 +661,14 @@ broker + WASM containment; the grant model and manifest format do not change.
 | `Secret[T]` | `Secret.verify(a, b)` | `-> Bool` | — (constant-time) | — |
 | `Secret[T]` | `expose(d: Cap[Declassify])` | `-> T` | `Declassify` | secret's origin ∈ granted declassify names |
 
+**`Option[T]` and `Result[T, E]`** (RW 2.50, D-V2-240), every method total and pure: `Option`: `is_some()`, `is_none()`,
+`unwrap_or(default: T) -> T`, `map(f: fn(T) -> U ! e) -> Option[U] ! e`, `and_then(f: fn(T) -> Option[U] ! e) -> Option[U] ! e`,
+`ok_or(err: E) -> Result[T, E]`; `Result`: `is_ok()`, `is_err()`, `unwrap_or(default: T) -> T`, `ok() -> Option[T]`,
+`err() -> Option[E]`, `map(f)`, `map_err(f)`, `and_then(f)`. None faults on `None` or `Err`, so there is no `unwrap`.
+
+**What `main` returns.** `Err(e)` ends the run as DL0909 with exit code 1 (D-V2-241), the error shown as `str` shows it
+unless its type can hold an opaque value. Every other value is ignored.
+
 Root methods **fail at startup**, not mid-run: `Root` is constructed with only granted slices, so
 a `root.http(...)` call without a net grant is a startup-time refusal with DL0703 naming the span.
 Attenuation (`narrow`, and `Root` constructors) is pure: deriving weaker authority is not an

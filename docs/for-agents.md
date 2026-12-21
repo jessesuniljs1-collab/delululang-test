@@ -158,11 +158,18 @@ disagrees with itself — worth reading before you trust a number you found in p
 | Code | Meaning |
 |---|---|
 | `0` | Success. The command did what was asked. |
-| `1` | Diagnostics or a failed verification. The program is wrong, or the check did not pass. |
+| `1` | Diagnostics or a failed verification. The program is wrong, or the check did not pass — or, for `run`, it stopped at a fault or its `main` returned `Err`. |
 | `2` | Usage error. Your invocation was wrong; the program was never examined. |
 
 **`1` and `2` mean genuinely different things.** `2` means fix your command line; `1` means fix the
 code. Never collapse them.
+
+**A `main` that returns `Err` is a failed run** (DL0909, since 2.0.0, D-V2-241). `fn main(root: Root) -> Result[Unit, E]`
+ends in `Ok` when its work is done; an `Err`, returned or passed up by `?`, exits `1` with *"`main` returned `Err`: …"* on
+standard error, as a DL0909 diagnostic under `--json` and in the run report (`outcome: {ran: true, exit: 1}`), on both
+engines, for a `.dwx` and under `--sandbox`; a `--signoff` is withheld. What the program did first stands. An error whose
+type can hold a secret or a capability is reported without its contents. Before 2.0.0 the `Err` was dropped and the run
+exited `0`, so a harness that read that exit code read a failed job as done. Any other answer from `main` is ignored.
 
 ## [agents.json-envelope] The JSON envelope
 
@@ -938,6 +945,14 @@ overstate it downstream:
     above with the operator*). Pure, on both engines. No unsigned shift (`>>>`), no wrapping arithmetic, no bit counts
     and no `Int` text in another base yet (RW 2.52): mask instead (`(x >> n) & ~(-1 << (64 - n))` is a logical shift
     for `n` from 1 to 63 — `(1 << (64 - n)) - 1` would overflow at `n` = 1), and write the loops.
+  - **`Option` and `Result` have methods** (RW 2.50, D-V2-240), every one total and pure: `Option`: `is_some`, `is_none`,
+    `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`; `Result`: `is_ok`, `is_err`, `unwrap_or(default)`,
+    `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)`. There is no `unwrap` and no `expect`: nothing faults on `None`
+    or `Err`, and DL0405 says what is written instead. A default and an error are ordinary arguments, evaluated whichever
+    variant the value is; a function is called at most once, for the one variant its method names, and its effects are
+    the caller's either way (DL0501 when undeclared). `and_then`'s function answers an `Option` or a `Result` itself
+    (DL0401 names `map` for a plain value). Both engines agree. `DL1201` on `--target wasm`: `map` or `and_then` over a
+    `Unit` payload, and a function whose parameter is a `Unit` (RW 3.37).
   - **Math is written as methods** (RW 2.38, D-V2-223), so a program's own `fn abs` or `fn max` keeps its meaning.
     `Int`: `abs`, `min`, `max`, `clamp(lo, hi)`, `pow(e)`, and the checked forms `checked_add`, `checked_sub`,
     `checked_mul`, `checked_div`, `checked_rem`. `Float`: `abs`, `min`, `max`, `clamp`, `sqrt`, `floor`, `ceil`,

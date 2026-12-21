@@ -943,3 +943,41 @@ from a program. `PRIM_TABLE_VERSION` moves from 11 to 12 by its own rule.
    With them and `33_strings.delulu`: *PASS: 100% anchor coverage*, 411 of 411.
 2. Mutants M1246–M1273 turn the new tests red (`V2_LOG.md`); `--reference` regenerated the reference (137 of 137 in the
    primitives chapter) and `--check-reference` reads it in sync.
+
+## 2026-12-22 — `tests/conformance/witnesses.toml` and `crates/delulu-conform/src/rules.rs`: the methods of `Option` and `Result`, and DL0909
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `tests/conformance/witnesses.toml`: fourteen `[[witness]]` rows, the rejecting witnesses for the new anchors `ref.prim.option.*` (6) and `ref.prim.result.*` (8), after `ref.prim.float.to_fixed`'s; and two for `ref.diag.DL0909`, each after DL0908's. `crates/delulu-conform/src/rules.rs`: the rule `ref.rule.runtime.faults-are-diagnostics` names *"an `Err` returned by `main`"* in its statement and `DL0909` in its `enforced_by`. No other row or rule changes. |
+| Entrenched by | `.github/CODEOWNERS:32` and `:33` → `@jessesuniljs1-collab` |
+| Campaign | `REMAINING_WORK.md` 2.50 and the roadmap's step 1; decisions D-V2-240 and D-V2-241 |
+| Approved by | **the head chef, 2026-12-22, under the owner's delegation of 2026-10-17** (his commission, `docs/design/DeluluLang_Autonomous_Development_Prompt.md`): *"You do not need to wait for my review or approval for any outstanding project decisions"*, a new `DL` code where a refusal needs one among them |
+
+**Why**
+
+The coverage law (invariant 42) demands an accepting and a rejecting witness for every anchor. For the fourteen
+primitives the accepting one is `tests/conformance/accept/35_option_result.delulu` and the rejecting one the table's own
+`arity_column_matches_the_checker_gate`. For DL0909 they are `main_error_parity.rs`'s
+`an_err_from_main_is_dl0909_on_both_engines` and `an_ok_and_any_other_answer_from_main_end_the_run_well`. The rule lists
+the ways a run ends as a diagnostic with a code, and this is one.
+
+**Why this is not an RFC**
+
+The primitives are additive (`STABILITY.md` §1). DL0909 is a new code (§5: minor). The exit code of a run whose `main`
+returned `Err` moves from 0 to 1: a breaking change, made in the major release 2.0.0 and listed there. No authority or
+effect rule changes meaning.
+
+**Verified before the change**
+
+1. `delulu-conform --coverage` without the rows: fourteen gaps. With them: *PASS: 100% anchor coverage*, 426 of 426.
+   `--reference` regenerated the reference and `--check-reference` reads it in sync.
+2. Mutants M1304 to M1315 turn the new tests red, the control green (`V2_LOG.md`).
+
+**How to revert**
+
+```
+git checkout <this-commit>^ -- crates/delulu-conform/src/rules.rs tests/conformance/witnesses.toml
+```
+— together with the two decisions' code, or the coverage gate fails on unwitnessed anchors.
