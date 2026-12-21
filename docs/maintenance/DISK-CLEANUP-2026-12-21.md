@@ -130,3 +130,56 @@ between the two readings.
 building). `cargo clean` is always safe in this repository and in its worktrees; a worktree that is merged and kept
 only for reference needs its `target` cleaned when its work ends. And a hook, script or tool the laptop depends on
 must never live under `AppData\Local\Temp` — Windows and cleanups empty it.
+
+## Second pass, the same evening
+
+The owner asked again (a new session, `https://claude.ai/code/session_01Deh6WAUNBzyR3svbNKHeiY`): *"Disk cleanup
+again. Delete whatever things not needed by delululang. Record whatever deleted. Check in WSL. Delete only things
+related to delululang. Refer earlier disk cleanup files and logs"*. Between the two passes the day's advisory patch
+(`e3ff5a80`, `V2_LOG.md` of this date) had run clippy over the workspace and the tests of `delulu-runtime`,
+`delulu-wasm`, `delulu-registry` and ten `delulu` CLI targets on Windows — **one afternoon of tests regrew the cache
+from 4.17 GB to 28.4 GB.**
+
+**Before anything was deleted.** `git fetch origin`: `master` = `origin/master` = `64ca9a97`, the tree clean, two
+stashes (kept), the same three worktrees. `survey check`: *ok: the Survey matches the tree (1809 nodes, 21840 edges)*;
+`doctor --check`: *ok: 29 check(s) passed*. No `cargo`, `rustc`, `delulu` or `rust-analyzer` process running.
+Measured with robocopy in list mode: `D:\nelan` 29,510,672,674 bytes, of which `DeluluLang\target` 28,382,506,629;
+the `dl-fable-audit` and `dl-launch` worktrees have no `target` at all.
+
+**Checked, the same method as above.**
+- `DeluluLang\target` holds cargo's `CACHEDIR.TAG` (`Signature: 8a477f597d28d172789f06886806bc55`) and **no `.md`**.
+- The Windows Temp held 147 `delulu*` folders (no file at the top level), all written 2026-12-21 15:46 → 15:53 by the
+  afternoon's tests: 458 files, 311,240 bytes. Every name stem traced to its source: `delulu-registry`
+  (`delulu-registry/src/tests.rs`, 19), `delulu-pld` (`plugin_load_cli.rs`, 11), `delulu_plugin` (`plugin_cli.rs`,
+  11), `delulu-c5` (`delulu-registry/tests/criterion5_e2e.rs`, 5), `delulu-egress-` (`egress_cli.rs`,
+  `delulu-runtime/src/egress.rs`), `delulu-teststate-` (`egress_cli.rs`), `delulu_sign_` (`signing_cli.rs`),
+  `delulu_locplug_` (`locale_plugin_cli.rs`), `delulu_json_contract` (`json_contract.rs`), `delulu-pkgrun-`
+  (`package_run.rs`), `delulu-guest` (`guest_cli.rs`, `delulu/src/guest.rs`), `delulu_prov` (`provenance.rs`).
+  **Three `.md`**, each `README.md` in a `delulu-pkgrun-*-23488` folder, all git blob `95705627e965…` — byte-identical
+  to the tracked `tests/corpus/tier4-multimodule/README.md`, which `package_run.rs` copies.
+- **WSL: nothing to delete.** `df /` 32 GB used, as after the morning; no `CACHEDIR.TAG` anywhere under the home
+  folder's first four levels nor in any DeluluLang folder (`delulu-f1`, `delulu-linux2`, `delulu-dist`,
+  `dl-mac-harden`, `dl-psa-arch`, `dl_lab`, `fable-audit-s1`, `agent-lab`…`3`, `psc`, `vg`); nothing in them changed
+  since 06:00 except `fable-audit-s1/dl` (the morning's own deletion of its `target`); `/tmp` holds only the eleven
+  root-owned entries kept deliberately above. Nothing that is not DeluluLang's was opened.
+
+**Deleted.**
+
+| Where | Path | Size | How |
+|---|---|---:|---|
+| `D:` | `D:\nelan\DeluluLang\target` | 26.4 GiB, 19,813 files (cargo's count) | `cargo clean` (5 s) |
+| `C:` | `%USERPROFILE%\AppData\Local\Temp\delulu*` (the twelve stems above) | 147 folders, 458 files, 311,240 bytes | a script that refused any other stem, anything written in the last 15 minutes and any `.md` but the verified README: 147 deleted, 0 failed, 0 refused, 0 left |
+
+**Afterwards.** `cargo build -p delulu -p delulu-survey` (119 s; `target` 4,898,932,190 bytes, 4,672 files).
+
+| | Before | After the deletion | After the rebuild |
+|---|---:|---:|---:|
+| `D:\nelan` | 29,510,672,674 bytes | 1,128,166,045 bytes | **6,027,098,235 bytes** (29,959 files) |
+| `D:` free | 105,076,129,792 bytes (97.9 GiB) | 132,444,536,832 bytes (123.3 GiB) | **128,264,421,376 bytes (119.5 GiB)** |
+| `C:` free | 93,778,538,496 bytes | 93,734,748,160 bytes | 93,775,028,224 bytes (unchanged: the Temp scratch was 0.3 MB) |
+
+**21.6 GiB more free on `D:`** after the rebuild (25.5 GiB before it). Nothing tracked by git, no worktree, stash,
+branch, toolchain, WSL folder or file outside DeluluLang was touched.
+
+**The lesson, sharpened:** the cache does not grow over weeks only — a single afternoon of workspace clippy and a few
+crates' tests rebuilt 24 GB. `cargo clean` after a verified, landed change is always safe here.

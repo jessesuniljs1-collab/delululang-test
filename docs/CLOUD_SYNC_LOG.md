@@ -10409,3 +10409,16 @@ Survey and doctor: in the commit below.
 - **Open / next:** read the next daily scheduled run on `master` (it should pass `supply-chain`). `launch/2.0.0` (on
   hold by the owner's word) still locks the old versions: at its next authorized sync, verify its `Cargo.lock` and
   rerun `supply-chain`. The branch `laptop/rustsec-2026-12-21` is merged and can stay as history.
+
+### 2026-12-21 — the laptop: checkpoint 38 — disk cleanup, second pass (26.4 GiB cache, 147 Temp folders)
+- Session: `https://claude.ai/code/session_01Deh6WAUNBzyR3svbNKHeiY`. Model: Claude Opus 5.5. No sub-agent.
+- **What:** at the owner's word (*"Disk cleanup again … Delete only things related to delululang"*), the section
+  *Second pass, the same evening* of `docs/maintenance/DISK-CLEANUP-2026-12-21.md`. `cargo clean` removed the Windows
+  `target` the afternoon's patch tests had regrown (26.4 GiB, 19,813 files; tagged, no `.md`); a guarded script removed
+  147 spent test-scratch folders from Temp (311,240 bytes; every stem traced; three `.md`, each the tracked tier-4
+  README's blob). WSL: nothing DeluluLang's to delete (no cache, no user-owned `/tmp` scratch). Rebuilt `delulu` and
+  the Survey. `D:\nelan` 29.5 → 6.0 GB; `D:` free 97.9 → 119.5 GiB.
+- Session start: `survey check` ok (1809 nodes, 21840 edges); `doctor --check` 29 passed.
+- Files: modified `docs/maintenance/DISK-CLEANUP-2026-12-21.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added,
+  deleted, renamed: nothing tracked.
+- **Open / next:** unchanged from checkpoint 37 (read the next daily scheduled run; `launch/2.0.0` on hold).
