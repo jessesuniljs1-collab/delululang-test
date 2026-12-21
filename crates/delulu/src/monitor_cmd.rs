@@ -46,6 +46,159 @@ use serde_json::json;
 
 use crate::broker_ipc::{ReqBody, Response};
 
+/// One beat this monitor sent (RW 4.98's timing): when, in time since its dead-man was armed; who sent it (the watch, or the
+/// beater that beats while the watch waits on the broker); and, once its answer came back, how long that took and whether
+/// it was kept. Noted when it is SENT, before its request can block, so a beat still waiting is named too (the independent
+/// review's finding 4).
+#[derive(Clone, Debug)]
+struct SentBeat {
+    seq: u64,
+    sent: Duration,
+    by_beater: bool,
+    answer: Option<(Duration, bool)>,
+}
+
+/// How many of its last beats a monitor names when its watch ends on an error.
+const SENT_BEATS_NAMED: usize = 6;
+
+/// The beats a monitor has sent, the last [`SENT_BEATS_NAMED`] of them.
+#[derive(Debug, Default)]
+struct SentBeats {
+    next: u64,
+    beats: VecDeque<SentBeat>,
+}
+
+/// Note a beat as it is sent; returns its number, for [`answered_beat`].
+fn sending_beat(beats: &std::sync::Mutex<SentBeats>, sent: Duration, by_beater: bool) -> u64 {
+    let mut b = beats.lock().unwrap_or_else(|p| p.into_inner());
+    let seq = b.next;
+    b.next += 1;
+    if b.beats.len() == SENT_BEATS_NAMED {
+        b.beats.pop_front();
+    }
+    b.beats.push_back(SentBeat { seq, sent, by_beater, answer: None });
+    seq
+}
+
+/// Note a sent beat's answer: how long it took, and whether the beat was kept. A beat no longer among the last ones named
+/// is left alone.
+fn answered_beat(beats: &std::sync::Mutex<SentBeats>, seq: u64, answered_in: Duration, kept: bool) {
+    let mut b = beats.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(beat) = b.beats.iter_mut().find(|beat| beat.seq == seq) {
+        beat.answer = Some((answered_in, kept));
+    }
+}
+
+/// The end of a watch, in its order (the independent review's finding 4): say how far it got FIRST, then stop the beater
+/// and join it. The beater may be inside a request that waits out the broker's whole deadline (15 s), longer than whoever
+/// reads the monitor waits, so its progress must not wait behind that join.
+fn end_the_watch(
+    say_progress: impl FnOnce(),
+    beater_stop: &std::sync::atomic::AtomicBool,
+    beater: Option<std::thread::JoinHandle<()>>,
+) {
+    say_progress();
+    beater_stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Some(b) = beater {
+        let _ = b.join();
+    }
+}
+
+/// RW 7.25's timing: one pass of the watch's loop, step by step — each step's time from the mark before it — so the longest
+/// pass names the step that held it. Its sleep is not a step: a sleep that overran is measured apart.
+#[derive(Clone, Debug)]
+struct Turn {
+    last: Instant,
+    steps: Vec<(&'static str, Duration)>,
+}
+
+impl Turn {
+    fn begin() -> Turn {
+        Turn { last: Instant::now(), steps: Vec::new() }
+    }
+
+    /// The step just done, timed from the previous mark (or the turn's beginning).
+    fn mark(&mut self, step: &'static str) {
+        self.mark_at(step, Instant::now());
+    }
+
+    fn mark_at(&mut self, step: &'static str, now: Instant) {
+        self.steps.push((step, now.saturating_duration_since(self.last)));
+        self.last = now;
+    }
+
+    fn took(&self) -> Duration {
+        self.steps.iter().map(|(_, took)| *took).sum()
+    }
+}
+
+/// The watch's own progress (RW 4.98, RW 7.25): its longest whole turn with its steps; its last turn, the one that ended
+/// it, apart — a refused beat reads the whole chain to learn why, and that read must not hide the turn that held the watch
+/// before it; and its longest sleep between turns, which a host that did not run the monitor overran.
+#[derive(Debug, Default)]
+struct Progress {
+    longest_turn: Option<Turn>,
+    last_turn: Option<Turn>,
+    longest_sleep: Duration,
+}
+
+impl Progress {
+    fn turn_done(&mut self, turn: &Turn) {
+        if self.longest_turn.as_ref().is_none_or(|longest| turn.took() > longest.took()) {
+            self.longest_turn = Some(turn.clone());
+        }
+    }
+}
+
+/// A turn as the progress line names it: how long, then each step.
+fn turn_line(turn: Option<&Turn>) -> String {
+    turn.map_or_else(
+        || "none".to_string(),
+        |turn| {
+            let steps = turn.steps.iter().map(|(step, took)| format!("{step} {} ms", took.as_millis())).collect::<Vec<_>>();
+            format!("{} ms ({})", turn.took().as_millis(), steps.join(", "))
+        },
+    )
+}
+
+/// The line a monitor whose watch ended on an error writes about its own progress: its last beats, answered or still
+/// waiting, on a time line that starts when its dead-man was armed (`armed_unix_ms`, that moment on the wall clock, which
+/// the daemon's line names for its own start too — RW 7.25); its longest turn of the watch, step by step; and its longest
+/// sleep between turns against the `poll` it asked for. With the daemon's own line about the same dead-man, it says
+/// whether the beats were sent and when — the half of RW 7.25's evidence a daemon cannot see.
+fn progress_line(beats: &SentBeats, armed_unix_ms: Option<u128>, progress: &Progress, poll: Duration) -> String {
+    let named = if beats.beats.is_empty() {
+        "none".to_string()
+    } else {
+        beats
+            .beats
+            .iter()
+            .map(|b| {
+                let by = if b.by_beater { "beater" } else { "watch" };
+                match b.answer {
+                    Some((took, kept)) => format!(
+                        "sent +{} by the {by} (answered in {} ms, {})",
+                        b.sent.as_millis(),
+                        took.as_millis(),
+                        if kept { "kept" } else { "refused or unanswered" }
+                    ),
+                    None => format!("sent +{} by the {by} (no answer yet)", b.sent.as_millis()),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let armed = armed_unix_ms.map_or_else(String::new, |ms| format!(" (unix time {ms} ms)"));
+    format!(
+        "monitor: its last beats, in ms since its dead-man was armed{armed}: {named}; its longest whole turn took {}; its last \
+         turn, which ended the watch, took {}; its longest sleep between turns took {} ms of the {} ms asked (RW 4.98, RW 7.25)",
+        turn_line(progress.longest_turn.as_ref()),
+        turn_line(progress.last_turn.as_ref()),
+        progress.longest_sleep.as_millis(),
+        poll.as_millis()
+    )
+}
+
 /// One declarative rule.
 #[derive(Clone, Debug, PartialEq)]
 enum Rule {
@@ -311,6 +464,11 @@ fn cmd_watch(rest: &[String]) -> i32 {
     // P8-04 step 5: the dead-man, armed BEFORE the watch begins, so a monitor killed the moment it says
     // "watching" is already one whose death quarantines.
     let mut deadman: Option<(String, u64, Duration)> = None; // (key, armed_seq, period)
+                                                             // RW 4.98's timing: when the dead-man was armed, and the beats sent since (the watch's and the beater's).
+    let mut armed_at: Option<Instant> = None;
+    // RW 7.25: that moment on the wall clock, so the daemon's line, which names its own start there too, can be put beside.
+    let mut armed_unix_ms: Option<u128> = None;
+    let sent_beats = std::sync::Arc::new(std::sync::Mutex::new(SentBeats::default()));
     if o.on_death == OnDeath::Quarantine {
         // D-V2-106 item 2: the key that lets a beat through is about to live in this process's memory, so no
         // other process of the same user may read it — non-dumpable, as a serving host is (HOST-DUMPABLE-1):
@@ -334,6 +492,9 @@ fn cmd_watch(rest: &[String]) -> i32 {
                     delulu_diag::terminal_line(&o.node)
                 );
                 deadman = Some((key, seq, period));
+                let armed = crate::brokerd::Moment::now();
+                armed_at = Some(armed.instant);
+                armed_unix_ms = Some(armed.unix_ms);
             }
             Ok(Response::Error { code, message, .. }) => {
                 eprintln!("error[{code}]: the broker refused the monitor's dead-man: {}", delulu_diag::terminal_line(&message));
@@ -347,14 +508,16 @@ fn cmd_watch(rest: &[String]) -> i32 {
     // the node was revoked by someone else (the operator's way to end a watch).
     let beat = || -> Result<(), (bool, String)> {
         let Some((key, _, period)) = &deadman else { return Ok(()) };
-        match ask(ReqBody::Beat { node: o.node.clone(), key: key.clone() }) {
+        let sent = Instant::now();
+        let seq = sending_beat(&sent_beats, sent.saturating_duration_since(armed_at.unwrap_or(sent)), false);
+        let answer = ask(ReqBody::Beat { node: o.node.clone(), key: key.clone() });
+        answered_beat(&sent_beats, seq, sent.elapsed(), matches!(answer, Ok(Response::Ok)));
+        match answer {
             Ok(Response::Ok) => Ok(()),
             // Revoked or expired: whose doing it was is read from the chain, below — never from the words.
             Ok(Response::Error { code, .. }) if code == "DL1403" || code == "DL1402" => {
-                Err(match read_chain().ok().and_then(|recs| deadman_fired_at(&recs, &o.node)) {
-                    Some(seq) => (true, dead_man_fired(&o.node, seq, *period)),
-                    None => (false, format!("`{}` was revoked — nothing left to watch", o.node)),
-                })
+                let armed = deadman.as_ref().map(|(_, seq, period)| (*seq, *period));
+                Err(ending_of_a_node_gone(read_chain(), &o.node, armed, "was revoked", code == "DL1402"))
             }
             Ok(Response::Error { code, message, .. }) => Err((
                 true,
@@ -380,13 +543,16 @@ fn cmd_watch(rest: &[String]) -> i32 {
     let beater_stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let beater = deadman.as_ref().map(|(key, _, period)| {
         let (state_dir, node, key) = (state_dir.clone(), o.node.clone(), key.clone());
-        let (waiting, stop) = (waiting.clone(), beater_stop.clone());
+        let (waiting, stop, sent_beats) = (waiting.clone(), beater_stop.clone(), sent_beats.clone());
         let every = (*period / 4).max(Duration::from_millis(10));
         std::thread::spawn(move || {
             while !stop.load(std::sync::atomic::Ordering::SeqCst) {
                 std::thread::sleep(every);
                 if waiting.load(std::sync::atomic::Ordering::SeqCst) && !stop.load(std::sync::atomic::Ordering::SeqCst) {
-                    let _ = crate::brokerd::request(&state_dir, ReqBody::Beat { node: node.clone(), key: key.clone() });
+                    let sent = Instant::now();
+                    let seq = sending_beat(&sent_beats, sent.saturating_duration_since(armed_at.unwrap_or(sent)), true);
+                    let answer = crate::brokerd::request(&state_dir, ReqBody::Beat { node: node.clone(), key: key.clone() });
+                    answered_beat(&sent_beats, seq, sent.elapsed(), matches!(answer, Ok(Response::Ok)));
                 }
             }
         })
@@ -409,8 +575,15 @@ fn cmd_watch(rest: &[String]) -> i32 {
     // Whether the watch ended as it was asked to (`--for`, or its node revoked by someone else) — a clean
     // end, after which the dead-man is disarmed or already gone — rather than on an error.
     let mut clean_end = false;
+    // RW 4.98's and RW 7.25's timing: each pass of the loop below, step by step, and each sleep between — the watch's own
+    // progress.
+    let mut progress = Progress::default();
+    let mut turn: Turn;
     loop {
-        let state = match state_of_node() {
+        turn = Turn::begin();
+        let state = state_of_node();
+        turn.mark("its node's state");
+        let state = match state {
             Ok(s) => s,
             Err(e) => {
                 refused_any = true;
@@ -422,17 +595,12 @@ fn cmd_watch(rest: &[String]) -> i32 {
             Some(s) if s != "live" => {
                 // Its own dead-man, or someone else (the operator ending the watch)? The chain says which: a
                 // monitor too slow to beat must not end as if it had been asked to.
-                let fired = deadman.as_ref().and(read_chain().ok()).and_then(|recs| deadman_fired_at(&recs, &o.node));
-                match (fired, &deadman) {
-                    (Some(seq), Some((_, _, period))) => {
-                        refused_any = true;
-                        ended = dead_man_fired(&o.node, seq, *period);
-                    }
-                    _ => {
-                        ended = format!("`{}` is {s} — nothing left to watch", o.node);
-                        clean_end = true;
-                    }
-                }
+                let armed = deadman.as_ref().map(|(_, seq, period)| (*seq, *period));
+                let read = if armed.is_some() { read_chain() } else { Ok(Vec::new()) };
+                let (fatal, why) = ending_of_a_node_gone(read, &o.node, armed, &format!("is {s}"), s == "expired");
+                refused_any |= fatal;
+                clean_end = !fatal;
+                ended = why;
                 break;
             }
             Some(_) => {}
@@ -442,13 +610,17 @@ fn cmd_watch(rest: &[String]) -> i32 {
                 break;
             }
         }
-        if let Err((fatal, why)) = beat() {
+        let beaten = beat();
+        turn.mark("a beat");
+        if let Err((fatal, why)) = beaten {
             refused_any |= fatal;
             clean_end = !fatal;
             ended = why;
             break;
         }
-        let got = match follower.read_new() {
+        let got = follower.read_new();
+        turn.mark("reading what was appended");
+        let got = match got {
             Ok(got) => got,
             Err(e) => {
                 refused_any = true;
@@ -457,7 +629,9 @@ fn cmd_watch(rest: &[String]) -> i32 {
             }
         };
         // A large append is a slow read: beat again once it is read, so the period covers one read, not two.
-        if let Err((fatal, why)) = beat() {
+        let beaten = beat();
+        turn.mark("a beat");
+        if let Err((fatal, why)) = beaten {
             refused_any |= fatal;
             clean_end = !fatal;
             ended = why;
@@ -467,16 +641,14 @@ fn cmd_watch(rest: &[String]) -> i32 {
         // and before its records were read is in the tree when it is asked after (ids are never reused, nodes never leave).
         let actors: Vec<String> =
             got.records.iter().filter_map(|r| r.actor_node.clone()).collect::<HashSet<_>>().into_iter().collect();
-        let runs = if actors.is_empty() {
-            HashMap::new()
-        } else {
-            match runs_under(actors) {
-                Ok((_, runs)) => runs,
-                Err(e) => {
-                    refused_any = true;
-                    ended = e;
-                    break;
-                }
+        let asked = if actors.is_empty() { Ok(HashMap::new()) } else { runs_under(actors).map(|(_, runs)| runs) };
+        turn.mark("asking whose runs they are");
+        let runs = match asked {
+            Ok(runs) => runs,
+            Err(e) => {
+                refused_any = true;
+                ended = e;
+                break;
             }
         };
         if got.rewritten {
@@ -600,6 +772,7 @@ fn cmd_watch(rest: &[String]) -> i32 {
             }
             reports.push(report);
         }
+        turn.mark("judging and quarantining");
         if let Some(f) = o.for_ms {
             if started.elapsed() >= Duration::from_millis(f) {
                 ended = format!("watched for {f} ms");
@@ -607,13 +780,25 @@ fn cmd_watch(rest: &[String]) -> i32 {
                 break;
             }
         }
+        progress.turn_done(&turn);
+        let sleeping = Instant::now();
         std::thread::sleep(o.poll);
+        progress.longest_sleep = progress.longest_sleep.max(sleeping.elapsed());
     }
+    // The turn that ended the watch, to its end: a refused beat's reading of the chain is in its step.
+    turn.mark("ending");
+    progress.last_turn = Some(turn);
     eprintln!("monitor: ended — {}", delulu_diag::terminal_line(&ended));
-    beater_stop.store(true, std::sync::atomic::Ordering::SeqCst);
-    if let Some(b) = beater {
-        let _ = b.join();
-    }
+    end_the_watch(
+        || {
+            if deadman.is_some() && !clean_end {
+                let beats = sent_beats.lock().unwrap_or_else(|p| p.into_inner());
+                eprintln!("{}", progress_line(&beats, armed_unix_ms, &progress, o.poll));
+            }
+        },
+        &beater_stop,
+        beater,
+    );
     // The dead-man: disarmed on a clean end while the node lives (its revocation already ended it otherwise);
     // left armed on an error — this monitor has stopped watching, and the operator asked for that to quarantine.
     let mut disarmed_seq: Option<u64> = None;
@@ -684,6 +869,47 @@ fn deadman_fired_at(recs: &[delulu_broker::audit::AuditRecord], node: &str) -> O
         .map(|r| r.seq)
 }
 
+/// How a watch whose node is no longer live ends (RW 7.29): `(fatal, why)`. `read` is the chain as this monitor could read
+/// it; `armed`, its dead-man's arming seq and period, when one is armed; `gone`, how the node's end is said ("was revoked",
+/// "is expired"); `expired`, whether its TTL ended it rather than a revocation.
+fn ending_of_a_node_gone(
+    read: Result<Vec<delulu_broker::audit::AuditRecord>, String>,
+    node: &str,
+    armed: Option<(u64, Duration)>,
+    gone: &str,
+    expired: bool,
+) -> (bool, String) {
+    let clean = || (false, format!("`{node}` {gone} — nothing left to watch"));
+    // No dead-man armed: nothing of this monitor's own can have ended the watch.
+    let Some((armed_seq, period)) = armed else { return clean() };
+    let cannot_tell = |why: String| {
+        (
+            true,
+            format!(
+                "`{node}` {gone}, and this monitor cannot tell by whom: {why} — so it does not end as if it had been asked \
+                 to; its dead-man may have fired (`delulu audit verify` and `broker.log` say)"
+            ),
+        )
+    };
+    let recs = match read {
+        Ok(recs) => recs,
+        Err(e) => return cannot_tell(e),
+    };
+    if let Some(seq) = deadman_fired_at(&recs, node) {
+        return (true, dead_man_fired(node, seq, period));
+    }
+    // A TTL's end is no revocation, and has no record to find.
+    if expired {
+        return clean();
+    }
+    // Someone else's revocation is a record: one made since the dead-man was armed. A record names a subtree's root, so an
+    // ancestor's revocation counts — and a chain that names none cannot say anyone else ended it (RW 7.29).
+    if recs.iter().any(|r| r.action == "revoke" && r.decision == "allow" && r.seq > armed_seq) {
+        return clean();
+    }
+    cannot_tell(format!("the chain it read names no revocation since its dead-man was armed (seq {armed_seq})"))
+}
+
 fn dead_man_fired(node: &str, seq: u64, period: Duration) -> String {
     format!(
         "the broker's dead-man revoked `{node}` and every run under it (seq {seq}): this monitor sent no beat within {} ms",
@@ -697,7 +923,137 @@ fn now_millis() -> i64 {
 
 #[cfg(test)]
 mod tests {
+    /// **RW 7.29: a watch whose node is gone ends clean only on a revocation the chain names.** On Windows (`42148230468`) a
+    /// monitor whose own dead-man the test had made fire ended *"was revoked — nothing left to watch"*, exit 0: the end it
+    /// keeps for an operator's revocation. The chain it read held no dead-man record, and "none found" was taken for
+    /// *someone else*. A chain it cannot read, or one that names no revocation since the dead-man was armed, cannot say
+    /// that, and must not end the watch as if it had been asked to. Its own dead-man, someone else's recorded revocation, a
+    /// TTL's end and a watch with no dead-man keep their endings.
+    #[test]
+    fn a_gone_node_ends_the_watch_clean_only_on_a_revocation_the_chain_names() {
+        use delulu_broker::audit::AuditRecord;
+        let rec = |seq: u64, action: &str, target: &str, why: Option<&str>| AuditRecord {
+            seq,
+            ts: 0,
+            prev_hash: String::new(),
+            hash: String::new(),
+            actor_node: None,
+            action: action.to_string(),
+            target: Some(target.to_string()),
+            authority: why.map(|w| serde_json::json!({ "why": w })),
+            span: None,
+            decision: "allow".to_string(),
+        };
+        let (node, armed) = ("g_m", Some((5, Duration::from_millis(200))));
+        let ends = |read: Result<Vec<AuditRecord>, String>, armed: Option<(u64, Duration)>, expired: bool| {
+            ending_of_a_node_gone(read, node, armed, "was revoked", expired)
+        };
+
+        let (fatal, why) = ends(Ok(vec![rec(6, "revoke", node, Some("dead-man: the holder sent no beat"))]), armed, false);
+        assert!(fatal && why.contains("dead-man revoked") && why.contains("seq 6"), "its own dead-man: {why}");
+        let (fatal, why) = ends(Ok(vec![rec(7, "revoke", "g_parent", Some("the operator ended it"))]), armed, false);
+        assert!(!fatal && why.contains("nothing left to watch"), "someone else's revocation since arming: {why}");
+
+        let (fatal, why) = ends(Err("the audit chain at `x` cannot be read: denied".to_string()), armed, false);
+        assert!(fatal, "a chain it could not read is no evidence of anyone else: {why}");
+        assert!(why.contains("cannot tell") && why.contains("denied"), "and it says why: {why}");
+        let only_before = vec![rec(3, "revoke", "g_other", None), rec(6, "delegate", "g_run", None)];
+        let (fatal, why) = ends(Ok(only_before), armed, false);
+        assert!(fatal && why.contains("cannot tell"), "no revocation recorded since the dead-man was armed: {why}");
+
+        let (fatal, why) = ends(Ok(Vec::new()), armed, true);
+        assert!(!fatal, "a TTL's end needs no record: {why}");
+        let (fatal, why) = ends(Err("unreadable".to_string()), None, false);
+        assert!(!fatal, "with no dead-man armed, nothing of its own can have ended it: {why}");
+    }
+
     use super::*;
+
+    /// **The independent review's finding 4: a watch says how far it got before it waits for its beater.** Here the beater
+    /// is a thread blocked as one inside a 15 s request is; the progress must be said while it still blocks, and the end
+    /// then waits for it.
+    #[test]
+    fn a_watch_says_its_progress_before_it_waits_for_a_stuck_beater() {
+        let (release, blocked) = std::sync::mpsc::channel::<()>();
+        let beater = std::thread::spawn(move || {
+            let _ = blocked.recv();
+        });
+        let (said_tx, said) = std::sync::mpsc::channel::<()>();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ending = {
+            let stop = stop.clone();
+            std::thread::spawn(move || end_the_watch(move || said_tx.send(()).unwrap(), &stop, Some(beater)))
+        };
+        let said_in_time = said.recv_timeout(Duration::from_secs(5)).is_ok();
+        let ended_early = ending.is_finished();
+        release.send(()).unwrap();
+        ending.join().unwrap();
+        assert!(said_in_time, "the progress waited behind a beater that was still blocked");
+        assert!(!ended_early, "the end did not wait for the beater");
+        assert!(stop.load(std::sync::atomic::Ordering::SeqCst), "the beater was told to stop");
+    }
+
+    /// RW 4.98's timing, the monitor's half: it keeps its last beats in order, names who sent each and how it was
+    /// answered, and its turns. A beat is noted when it is sent, so one whose answer has not come is named as waiting (the
+    /// independent review's finding 4), and an answer for a beat no longer named changes nothing. RW 7.25's additions: the
+    /// beats' time line starts at a moment the wall clock names; the longest whole turn and the turn that ended the watch
+    /// are named apart, step by step; and the longest sleep between turns is named against the poll asked for.
+    #[test]
+    fn a_monitor_names_its_last_beats_and_its_longest_turn() {
+        let ms = Duration::from_millis;
+        let none = progress_line(&SentBeats::default(), None, &Progress::default(), ms(25));
+        assert!(none.contains("last beats, in ms since its dead-man was armed: none"), "{none}");
+        assert!(none.contains("its longest whole turn took none; its last turn, which ended the watch, took none"), "{none}");
+        let beats = std::sync::Mutex::new(SentBeats::default());
+        let first = sending_beat(&beats, ms(0), false);
+        for i in 1..8u64 {
+            let seq = sending_beat(&beats, ms(25 * i), i == 6);
+            if i != 5 {
+                answered_beat(&beats, seq, ms(2), i != 7);
+            }
+        }
+        answered_beat(&beats, first, ms(1), true);
+        let beats = beats.into_inner().unwrap();
+        assert_eq!(beats.beats.len(), SENT_BEATS_NAMED, "the last six only");
+        // Turns: each step timed from the mark before it, not from the turn's beginning.
+        let begun = Instant::now();
+        let turn = |steps: &[(&'static str, u64)]| {
+            let mut turn = Turn { last: begun, steps: Vec::new() };
+            let mut at = begun;
+            for (step, took) in steps {
+                at += ms(*took);
+                turn.mark_at(step, at);
+            }
+            turn
+        };
+        let mut progress = Progress::default();
+        progress.turn_done(&turn(&[("its node's state", 2), ("a beat", 1), ("reading what was appended", 3)]));
+        progress.turn_done(&turn(&[("its node's state", 1), ("a beat", 1), ("reading what was appended", 700), ("a beat", 38)]));
+        progress.turn_done(&turn(&[("its node's state", 5)]));
+        progress.last_turn = Some(turn(&[("its node's state", 1), ("a beat", 1300), ("ending", 0)]));
+        progress.longest_sleep = ms(612);
+        let line = progress_line(&beats, Some(1_762_000_000_123), &progress, ms(25));
+        assert!(line.contains("in ms since its dead-man was armed (unix time 1762000000123 ms): "), "{line}");
+        assert!(!line.contains("sent +25 ") && line.contains("sent +50 by the watch (answered in 2 ms, kept)"), "{line}");
+        assert!(line.contains("sent +125 by the watch (no answer yet)"), "a beat still waiting is named: {line}");
+        assert!(line.contains("sent +150 by the beater (answered in 2 ms, kept)"), "{line}");
+        assert!(line.contains("sent +175 by the watch (answered in 2 ms, refused or unanswered)"), "{line}");
+        assert!(!line.contains("sent +0 "), "a beat no longer named is not brought back by its answer: {line}");
+        assert!(
+            line.contains(
+                "its longest whole turn took 740 ms (its node's state 1 ms, a beat 1 ms, reading what was appended 700 ms, \
+                 a beat 38 ms)"
+            ),
+            "the longest whole turn, step by step: {line}"
+        );
+        assert!(
+            line.contains(
+                "its last turn, which ended the watch, took 1301 ms (its node's state 1 ms, a beat 1300 ms, ending 0 ms)"
+            ),
+            "the turn that ended the watch, apart from the longest whole one: {line}"
+        );
+        assert!(line.contains("its longest sleep between turns took 612 ms of the 25 ms asked (RW 4.98, RW 7.25)"), "{line}");
+    }
 
     /// D-V2-113: `special-use` fires on a special-use refusal by the egress client and on nothing else — not on its
     /// other refusals (a userinfo URL), not on an envelope's, not on an `allow`'s action, not on a record whose words

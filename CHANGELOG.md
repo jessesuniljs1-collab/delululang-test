@@ -45,13 +45,445 @@ spelled like a constructor of the matched type is refused, DL0302, where 1.x bou
 later arms dead (RW 2.26, D-V2-203); the index in `xs[e] = v` is checked as one that is read, so an index that performs
 an effect its function's row does not declare (DL0501), names an unknown name (DL0301), is not an `Int` (DL0401), uses
 a binding a `consume` there ended (DL1602), or indexes a value that is no list (DL0405) is refused, where 1.x checked
-it. Each broke a rule 1.x's reference already stated (INDEX-TARGET-1, D-V2-205).
+it. Each broke a rule 1.x's reference already stated (INDEX-TARGET-1, D-V2-205); **a run whose `main` returns `Err`
+exits 1 as DL0909, where 1.x said nothing and exited 0** (D-V2-241); only a `var` is assigned: assigning a `let`, a
+parameter, a `for` loop's variable or a pattern's binding is DL0207, where 1.x allowed it, and `delulu fix` rewrites the
+`let` (RW 2.46, D-V2-222); `p.get` refuses a plugin's export at a type narrower than its own, `VerifyFailed`, where 1.x
+handed it out (D-V2-210), and a Verified plugin whose tree the parser could not have made is refused, DL1504 (D-V2-234,
+D-V2-236); a `.dpx` built by 1.x is rebuilt, its primitive table being version 13; `delulu test` refuses a path or a name
+that matches nothing, exit 2, where 1.x passed (D-V2-232); `delulu fix` exits 1 while an error is left (D-V2-232); an
+unwritable `--report-out` or `--trace-out` is refused before the program runs (D-V2-227); `keygen`, `sign`, `verify-sig`,
+`publish`, `add` and `login` refuse an option they do not document, exit 2 (D-V2-212); and an `edit` whose package would
+not check, or whose id names another package, is refused (D-V2-214).
 
-**History.** 2.0.0 is the first release from the public repository, which starts with a fresh history. Commit hashes
-and CI run ids cited below, and in every record dated before 2.0.0, refer to the development repository,
-`jessesuniljs1-collab/delululang-test`, kept as its archive (D-V2-153).
+**Known limits of this release.** The everyday language is narrow: no methods on your own types, interfaces, tuples,
+sets, JSON or command-line arguments (35 of 53 everyday programs run, `measurements/everyday/`). The interpreter, the
+default, is slow on computation: use `--engine wasm`. An internal fault and a closed output pipe both exit 2, the usage
+code (`REMAINING_WORK.md` 6.58). A broker that adopts certificates needs `--holder-key` (4.102). The decisions D-V2-227 to
+D-V2-243 have had no reader but the AI models that wrote and tested them. The name "DeluluLang" has had no professional
+clearance (7.33). `docs/REMAINING_WORK.md` has every open item.
+
+**History.** 2.0.0 is the first release from the public repository, `jessesuniljs1-collab/DeluluLang`, whose history
+starts here. Commit hashes and CI run ids cited below, and in every record, refer to the development repository,
+`jessesuniljs1-collab/delululang-test` (D-V2-153, D-V2-243).
 
 The sections below are V2's development record, newest first, exactly as each was written when its change landed.
+
+### a `main` that returns `Err` fails its run: DL0909, exit 1, 2026-12-22
+
+- **Breaking: a run whose `main` returns `Err` exits 1, and says why** (D-V2-241). It printed nothing and exited 0, so a
+  script, a CI job or an agent read a failed job as done. Now `error[DL0909]: `main` returned `Err`: NotFound`, on the
+  interpreter, with `--engine wasm`, for a built `.dwx` and under `--sandbox`; the `--json` envelope and the run report
+  carry the diagnostic, and a `--signoff` is withheld. What the program did before it returned stands. An error whose type
+  can hold a secret or a capability is reported without its contents. A program that relied on exit 0 returns `Ok`.
+- A `main` whose result type is an alias is refused by the WASM engine in words (DL1201). It was left out of the module,
+  and `delulu build --target wasm` wrote a `.dwx` that could never run.
+
+### `Option` and `Result` have methods, 2026-12-22
+
+- **`Option`**: `is_some`, `is_none`, `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`. **`Result`**: `is_ok`,
+  `is_err`, `unwrap_or(default)`, `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)` (RW 2.50, D-V2-240). All total and
+  pure, the same on both engines: nothing faults on `None` or `Err`, so there is no `unwrap`, and writing one says what to
+  write instead. A function handed to one brings its effects into the caller's row.
+- A lambda that writes its result type and ends in a bare `Ok(…)`, `None`, `[]` or `Map()` compiles on the WASM engine.
+
+### ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories, 2026-12-21
+
+- **Security: `curve25519-dalek` 4.1.3 → 5.1.0, through `ed25519-dalek` 2.2.0 → 3.0.0** (RUSTSEC-2026-0620: on the
+  AVX-512 backend, a scalar multiplication with an attacker-chosen point can be computed wrongly; every 4.x is in range
+  and `ed25519-dalek` 2 cannot take 5.x). Release builds were not on that backend: `curve25519-dalek` 4.1.3 selects it
+  only when compiled with a nightly compiler, and DeluluLang is built with the pinned stable 1.96.1. No source change:
+  the signing API the project uses is the same in version 3. **Every signature stays byte-identical:** a new test,
+  `crates/delulu-runtime/tests/ed25519_kat.rs`, checks the RFC 8032 Ed25519 vectors through the project's own
+  `sign_detached`, `verify_detached` and `public_key_hex`, on version 2 before the upgrade and on version 3 after.
+- **Security: `serde_json` 1.0.150 → 1.0.157** (RUSTSEC-2026-0649, -0650, -0659) and **`wasmtime` 48.0.9 → 48.0.12**,
+  with Cranelift 0.135.9 → 0.135.12 and Pulley 48.0.9 → 48.0.12 (RUSTSEC-2026-0633 to -0643, -0646 to -0648 and
+  -0691 to -0693): patch releases, `delulu-wasm`'s Wasmtime feature selection unchanged. **`pin-project-lite` 0.2.17 →
+  0.2.19**: 0.2.17 was yanked.
+- `cargo deny check` (advisories, bans, licenses, sources) is clean on the updated lockfile.
+
+### unsupported trademark statements removed; `NOTICE` is attribution only, 2026-11-27
+
+- **Licensing (D-V2-239, the owner's word).** "DeluluLang" is not a registered trademark, and no application has been
+  filed. The project files no longer make trademark statements that are not established.
+  - `TRADEMARK.md` is removed; git history keeps it.
+  - `NOTICE` keeps the copyright line and names Jesse Sunil as DeluluLang's original creator. It no longer calls the
+    name a trademark, sets a naming rule for derivatives, or says the attribution may never change. Apache-2.0 §4(d)
+    makes `NOTICE` informational: it does not modify the licence.
+  - `README.md`, `GOVERNANCE.md` and `Cargo.toml` no longer call the name a trademark. `GOVERNANCE.md` says the owner
+    holds the copyright in his own work and each contributor keeps the rights in theirs. The packaged archive no
+    longer carries `TRADEMARK.md`.
+  - **Unchanged:** the code's licence is still Apache-2.0, and `LICENSE` is unchanged. Use, modification,
+    redistribution, sale and forking stay as Apache-2.0 allows. Its §6 still grants no permission to use the
+    licensor's names or marks beyond describing where the work came from.
+
+### wasmtime 48.0.9 and url 2.5.9, for RUSTSEC-2026-0566 to -0573 and -0592, 2026-11-22
+
+- **Security: wasmtime 48.0.8 → 48.0.9** (with Cranelift 0.135.8 → 0.135.9 and Pulley 48.0.8 → 48.0.9) **and url 2.5.8 →
+  2.5.9** (with form_urlencoded 1.2.2 → 1.2.3): 29 packages, patch releases only, nothing added or removed, and
+  `delulu-wasm`'s Wasmtime feature selection unchanged. Eight Wasmtime advisories were published on 2026-11-16
+  (RUSTSEC-2026-0566 to -0573) and one `url` advisory on 2026-11-20 (RUSTSEC-2026-0592, a stack overflow in
+  `Url::origin()` on nested `blob:` URLs). `cargo deny check advisories` clears all nine on the updated lockfile. For
+  the build before it, no exposure was identified in the paths reviewed; `docs/DELULULANG_V2/V2_LOG.md` of this date
+  lists them, one advisory at a time.
+
+### a certificate is for its holder, 2026-11-17
+
+- **Federation (D-V2-237, FABLE-022).** `delulu broker start --require-anchored-roots <ANCHOR> --holder-key <FILE>`:
+  the broker adopts a certificate only if it was issued to the key in that file, which it reads again at every start.
+  A certificate issued to another key is refused (DL1415), naming both keys; if the key file is gone or changed, every
+  adoption is refused until it is restored. Without `--holder-key` nothing changes: a certificate is a bearer
+  credential, as before. `doctor` reports the pin in strict mode.
+
+### a Verified artifact must be a program the parser could have made, 2026-11-17
+
+- **Verified plugins (D-V2-236).** When an artifact is decoded its tree is printed as text and parsed again; it is
+  refused (DL1504) unless the text parses and gives the same tree. A reserved word as a name, a `+=` whose value is
+  not its own sum, and a literal no source can spell are refused. Decoding a 13 KB program takes
+  about 2.3 ms in a release build, where it took 2.1 ms before.
+- **`delulu fmt` (FMT-ESCAPE-RAW-1).** A string or f-string that holds a bidirectional control or a line-break
+  look-alike by its escape is printed with the escape. Before, the file was refused with DL1702.
+
+### a Verified artifact is held to what the parser guarantees, 2026-11-17
+
+- **A Verified plugin whose tree the compiler could never have built is refused where it is read** (DL1504): two
+  nodes under one id, parser placeholders, or a name the lexer does not read as one word (another script, a
+  bidirectional control, a space, a dot). Before, such a tree could verify, and one reference-capability rule
+  (DL1604) could be skipped that way. An artifact built by `delulu plugin build` is unaffected. (D-V2-234; RW 4.93,
+  RW 4.94 in part.)
+- **`delulu why <effect> <plugin.dpx>` verifies the artifact before it answers**, and refuses what `plugin verify`
+  refuses. It used to answer from stored facts it had not checked. (RW 6.67.)
+
+### a command that did nothing no longer says it passed, 2026-11-17
+
+- **Changed (RW 6.51, D-V2-232): `delulu test` refuses what it was given and cannot find — exit 2, nothing run.** A
+  path that does not exist (an argument with a `/` or `\` in it, or ending `.delulu` or `.solulu`) used to be read as
+  a filter on test names, match nothing and exit 0 with `0 passed, 0 failed`. So did a filter that matched no test,
+  and an option with one dash (`test -v`). Each is now refused in words that name it, before any test runs. A
+  package or file with no tests, asked for nothing in particular, is still exit 0. **If a script of yours passes
+  `delulu test` a name that matches no test, it now fails where it used to pass.**
+- **Changed (RW 6.55, D-V2-232): `delulu fix` exits 1 while the program still has an error.** It exited 0 whatever
+  was left. Its `--json` envelope's `diagnostics` and `summary` now describe the program after the repairs (with
+  `--dry-run`, the program they would leave), not the one before; `fix.errors_before` and `fix.errors_after` are as
+  they were.
+- **Fixed (RW 6.79, D-V2-232): `delulu schema validate` counts what it finds.** A document that does not conform
+  gets `summary.errors` equal to the number of problems and an `error` object (`kind: "failed"`); it said
+  `summary.errors: 0` beside `validate.valid: false`. The exit code was already 1.
+- **Fixed (RW 6.78, part): `delulu authority` refuses a `--broker`, `--isolation` or `--foreign-isolation` value that
+  `delulu run` refuses**, in the same words, exit 2. It used to print a report labelled with a mode that does not
+  exist.
+- **Fixed (D-V2-231, amended): on macOS, a command under `--broker daemon` could fail with *"broker unreachable:
+  Invalid argument"* after the broker had answered it.** This was in the change of 2026-11-16 only, on the
+  development branch, and was found by that change's own CI run before it reached `master`: the client asked for
+  its read deadline after sending its request, and macOS refuses that once the broker has closed the connection.
+  The deadline is now asked for first.
+
+### a busy broker says so, 2026-11-16
+
+- **Fixed (FABLE-039, RW 4.100, D-V2-231): past 64 requests at once, a command is served instead of being told to
+  start a broker that is running.** The daemon reads 64 connections at once. It used to drop the next one unanswered;
+  `delulu broker status` then said *"broker not running … start it with `delulu broker start`"* and a run under
+  `--broker daemon` failed with DL1401 and the same advice, after whatever it had already done — 101 of 128 runs
+  started together succeeded. The daemon now answers such a connection *busy* without reading its request, so
+  nothing was decided and nothing recorded, and the command asks again by itself, after a short and partly random
+  wait, inside the time it would have waited anyway. 128 of 128 and 256 of 256 now succeed.
+- **Changed: three failures that are not a missing broker say what they are.** A broker busy for a command's whole
+  wait: *"the broker is running but busy … nothing was done, so ask again"*. A broker that took the connection and
+  closed it with no answer: *"whether it acted on the request is not known"*. Only a broker that could not be
+  connected to at all is called not running.
+- **Wire: `Response::Busy`, additive on `broker/1`.** An older client that meets it reads an answer it does not know
+  and fails closed, as it did when the connection was dropped. The daemon's log counts what it turned away, at most
+  one line a second.
+- **Known limit (RW 4.101):** with the broker saturated — 384 runs started together on one laptop — 20 runs were
+  refused by their own dead-man (DL1403). Fail-closed and recorded, but a ceiling.
+
+### the repository map knows the commands, 2026-11-15
+
+- **Added (D-V2-229): `delulu-survey` maps every `delulu` command.** `query verb:run` names the module that handles
+  a command and the test suites that drive it; `impact mod:<path> --depth 2` now reaches a module's commands and
+  their suites instead of every test in the crate. `docs/survey/SURVEY.md` has a generated *commands* table.
+- **Added: an edge says whether it was read or inferred.** `--json` answers (and `delulu mcp`'s `survey_query` and
+  `survey_impact`) carry `via.confidence`, `source-derived` or `inferred`; the human rendering prints *(inferred)*
+  beside the one kind that is — *a test suite drives a command*. Additive: nothing that was there moved.
+
+### the broker under many clients, 2026-11-15
+
+- **Fixed (FABLE-038, RW 4.99, D-V2-228): a broker whose standard error nobody reads no longer stops.** A foreground
+  daemon (`delulu broker start --foreground`) started by a supervisor that keeps its standard error as a pipe and does
+  not read it stopped answering every client once the pipe filled — after about 19 lines on Windows — and each client
+  then failed closed with DL1401 after 15 s. The daemon now hands its lines to a writer thread and waits at most 50 ms
+  for one; when nobody is reading it keeps serving, drops the lines it cannot say, and says how many once it is read
+  again. The audit chain was never affected and is still the record. A detached daemon (`broker start`), whose
+  standard error is `broker.log`, was not affected.
+- **Known (FABLE-039, RW 4.100, open): more than 64 simultaneous requests are shed.** The daemon drops a connection
+  past that bound at once, by design; the run that sent it fails with DL1401 — in words that say to start a broker
+  that is running — after whatever it had already done. Measured on one Windows laptop: 64 runs at once all succeed;
+  at 128 at once 112 did. Keep a fleet of agents under one broker below that until it is fixed.
+
+### the run's own record, 2026-11-14
+
+- **Fixed (RW 6.77, D-V2-227): a report that cannot be written no longer costs a second run.** `run --report-out F`
+  and `--trace-out F` are proved writable before the program starts: a path that is a directory, lies in a directory
+  that does not exist, or cannot be opened for writing is refused with exit 2, and nothing ran. Before, the program ran
+  first, its effects stood, and the command then exited 2 — the code that says the program was never examined.
+- **Changed: a report or trace lost after the program ran is exit 1, never 2 or 0.** Standard error says *the program
+  ran*, and a program's own failing code is kept. On the sandboxed route a clean run that lost its report used to exit
+  0; it exits 1.
+- **Fixed (RW 6.83): a refused run's report says why.** A program the checker refuses, a manifest's `DL0701` and
+  `--preflight`'s `DL0703` are in the report's `diagnostics`, with `summary` counting them; before, the report said
+  `diagnostics: []`. A sandboxed run refused before its guest starts now writes a report (`outcome.ran: false`,
+  `sandbox.backend: none`); it wrote none.
+- **Hardened:** the sandboxed route writes its report without following a symbolic link at the path's last component,
+  as the ordinary route always has (D-V2-21).
+- **Words:** a `--report-out` in a directory that does not exist is refused by naming the directory, where it said
+  *"a dangling link on the way?"*.
+
+### bitwise operators, 2026-11-12
+
+- **Added (RW 2.35, D-V2-226):** bitwise operators, on both engines.
+  - `&`, `|`, `^` and `~` work on an `Int`'s 64 bits in two's complement, and `<<` and `>>` move them; each binary one
+    has its compound form (`flags |= 1 << 3`, `m &= ~mask`, `x >>= 2`).
+  - An `Int` literal may be written in octal (`0o755`) and binary (`0b1010`) as well as hexadecimal, any of them grouped
+    by `_` (`0b1111_0000`).
+  - Precedence is Python's and Rust's: looser than arithmetic, tighter than a comparison, `&` before `^` before `|` — so
+    `x & 1 == 0` asks whether `x` is even. `>>` copies the sign in (`-8 >> 1` is `-4`); `<<` drops the bits it moves past
+    the 64th (`1 << 63` is the smallest `Int`).
+  - A shift count outside 0 to 63 stops the program with DL0908, the same words on both engines — never a count quietly
+    taken modulo 64, as the hardware takes it.
+- **Refusals that name what was meant**, each once: `&`, `|` or `^` on two `Bool`s (naming `&&`, `||`, `!=`), a
+  `Float` under a bitwise operator (naming `int(x)`), `!` on an `Int` (naming `~`), `~` on a `Bool` (naming `!`), a
+  line beginning with `|` (*end the line above with the operator*), a digit a base lacks (`0b102`), and a literal past
+  `Int`'s largest in any base (naming `1 << 63` and `~`).
+- **`delulu fmt`** keeps an `Int` literal as written — its base, digits and grouping, the base's letter lowered — where
+  it printed the value in decimal (`0xFF00` became `65280`); and it parenthesizes a bitwise or shift operator that
+  stands beside a different binary operator (`(x & 1) == 0`, `(a & b) | c`, `1 << (n - 1)`), because C, Java and
+  JavaScript bind `&` below `==` and a reader from them would read the other grouping.
+
+### strings, 2026-11-10
+
+- **Added (RW 2.37, D-V2-225):** strings, on both engines.
+  - `f"hello {name}, {n + 1} items"` is an f-string: each `{…}` hole is any expression, turned into text as `str(…)`
+    turns it (a secret, a capability or `Root` in a hole is DL0604, as in `str`), and `{{`/`}}` write a brace. A plain
+    string is never interpolated, so every existing program means the same. An effect or a capability used in a hole is
+    in its function's row and in `delulu authority` like any other call. `delulu fmt` keeps an f-string as written.
+  - `s[i]` is the `i`th character, a one-character `Str` (DL0903 past either end).
+  - `Str`: `find` and `rfind` (`Option[Int]`), `count`, `ends_with`, `repeat(n)`, `pad_left(width, fill)`,
+    `pad_right(width, fill)`, `trim_start`, `trim_end` and `is_empty` — every position a character's, not a byte's.
+  - `Float.to_fixed(digits)`: `3.14159.to_fixed(2)` is `"3.14"`, rounded as Python's `f"{x:.2f}"`.
+  - On `--engine wasm`, a `match` on a `Str`, an `Int` or a `Bool` with literal arms compiles (it was DL1201).
+- **Changed — an answer moves (`STABILITY.md` §1):** `str` of a `Float` of magnitude 1e16 or more, or below 1e-4 (not
+  zero), prints with an exponent, as its literal is spelled: `str(100.0.exp())` is `2.6881171418161356e43` (it printed
+  all 44 digits), `str(1.0e-6)` is `1.0e-6` (it was `0.000001`). Every other `Float` prints as before, and every printed
+  `Float` reads back as the same number.
+- **Refusals that say how it is written:** Python's `{x:.2f}`, `{x!r}` and `{x=}` in a hole are DL0201 naming
+  `{x.to_fixed(2)}` and `{s.pad_left(8, " ")}`; `{}` is DL0202; a lone `}` in an f-string is DL0101; `s[i] = …` is
+  DL0405, once (a string does not change in place). RW 2.48: `1e300` is DL0104 *"a Float literal needs a fraction
+  before its exponent: write `1.0e300`"*, once — it was DL0201 about a missing `)` and DL0301 about a name `e300`.
+- A `repeat` or a pad that would build more than 2^28 bytes is DL0908 before anything is allocated; `to_fixed` takes 0
+  to 100 digits (DL0908 past that); a pad's fill is one character (DL0908 otherwise).
+
+### ranges, 2026-11-10
+
+- **Added (RW 2.36, D-V2-224):** ranges, on both engines.
+  - `lo..hi` is the `Int`s from `lo` up to but not including `hi`, and `lo..=hi` up to and including `hi`: the
+    prelude's `range(lo, hi)` written as operators, each a `List[Int]`. A range binds looser than arithmetic and tighter
+    than comparison (`0..n + 1`, `xs == 0..3`) and does not chain.
+  - A `for` over a range counts without building a list, so `for i in 0..1000000000000` runs and `1..=n` reaches
+    `Int`'s largest value. `for _ in 0..n` repeats a body.
+  - `List.step_by(k)`: every `k`th element from the first (`(0..10).step_by(3)` is `[0, 3, 6, 9]`).
+  - On `--engine wasm`, `range(lo, hi)` (it was DL1201), the free `len(x)` and `push(xs, v)`, and `Cap[Console].print`
+    (it was DL1201) now compile.
+- **Changed — refused where it ran (`STABILITY.md` §1):** every free builtin reads its arguments. `str(1, 2)`,
+  `Some()`, `Ok(1, 2)`, `range(1)` and `range(0, 3, 9)` are DL0403; `range(1.5, "x")`, `len(5)`, `parse_int(5)` and
+  `push(5, 3)` are DL0401. Each checked clean before and printed a wrong or meaningless answer. A `Float` bound's
+  refusal says how to step by a fraction, and a third `range` argument's names `step_by`. `a..b..c` is DL0201 and
+  `...` is DL0101, each naming both spellings.
+- **Fixed:** `range(0, 1000000000000)` aborted the interpreter (`memory allocation … failed`, SIGABRT) and
+  `range(-9223372036854775807, 9223372036854775807)` panicked (`capacity overflow`). A range used as a list holds at
+  most 268,435,456 values; a longer one is DL0908, in the same words on both engines. `len(m)` of a `Map` was 0; it
+  counts the map's pairs.
+
+### math and the checked forms, 2026-11-09
+
+- **Added (RW 2.38, D-V2-223):** math, written as methods, pure, on both engines.
+  - `Int`: `abs`, `min`, `max`, `clamp(lo, hi)`, `pow(e)`, and the checked forms `checked_add`, `checked_sub`,
+    `checked_mul`, `checked_div` and `checked_rem`. Each is an `Option[Int]` that is `None` exactly where the operator
+    would stop the program (DL0901 overflow, DL0902 a zero divisor).
+  - `Float`: `abs`, `min`, `max`, `clamp`, `sqrt`, `floor`, `ceil`, `round` (half away from zero), `trunc`, `pow`, `sin`,
+    `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `ln`, `log10`, `is_nan`, `is_finite`, and `to_int`, the checked
+    way to an `Int` (`None` for a NaN, an infinity or a value past the range; `int(x)` still saturates).
+  - The transcendental functions are the `libm` crate's, so every OS prints the same digits. They are not always the
+    correctly rounded digits: `1.0.exp()` is one ulp above e.
+  - `abs` of `Int`'s minimum and a `pow` past the range are DL0901. A negative `Int` exponent, and `clamp` with
+    `lo > hi` or a NaN bound, are DL0908. A `Float` never faults: a NaN or an infinity is its answer.
+  - Methods, not functions, so a program's own `fn abs` or `fn max` keeps its meaning. `abs(x)` is DL0301, and its
+    message says to write `x.abs()`; `n.sqrt()` on an `Int` is DL0405, and its message says `float(n).sqrt()`.
+- **Fixed:** the WASM engine refused every math method in a module compiled without the checker's types, as a
+  Verified plugin is recompiled from its DIR.
+- **Fixed (`delulu fmt`, FMT-MATCH-ARM-1):** a `match` that is another `match` arm's value was printed on one line,
+  its block arms and their statements joined by `;`. It is laid out on its own lines now, so `fmt` reformats a file
+  holding one; five in the repository were.
+- **Fixed (`delulu fmt`, FMT-FLOAT-EXP-1):** a `Float` literal below 1e-4 or from 1e16 up is printed with an exponent
+  (`1.0e-300`), not with every digit. Its value is unchanged.
+
+### only a `var` is reassigned, 2026-11-08
+
+- **Changed (RW 2.46, D-V2-222) — breaking for a program that reassigned a `let`:** assigning a `let` binding, a
+  parameter, a `for` loop's variable or a pattern's binding (`x = …`, `x += …`) is now DL0207, naming which it is. Only
+  a `var` is a variable, as DL0207's explanation always said. The checker never read the difference.
+  - **To migrate:** `delulu fix <file>` applies the new exact repair `let-to-var`, which rewrites `let x` to `var x`
+    and nothing else, so the program runs as it did. For a parameter or a loop's variable, bind a `var` from it.
+  - A field or an index written through any binding (`p.x = 1`, `xs[0] = 1`, `out.push(x)` on a `let out = []`) is
+    unchanged: the value's reference capability decides that write, not the binding.
+  - No program in the repository's corpus, examples or Book did this. Two programs models wrote in the AI usability
+    pilot did, and its record is re-scored (`measurements/ai-usability/METHODOLOGY.md`). The Agent Skill now says it.
+- **Fixed (RW 2.47):** a name bound by a pattern to plain data could not be stored in a record's field:
+  `Some(v) => { p.x = v }` was DL1603 *"undetermined capability"*. An `Int`, `Str`, `Bool`, `Float` or handle bound by
+  `Some`, `Ok`, `Err` or a program's own variant is now `val`. A record or a list taken out of a pattern is still
+  refused there (RW 2.45).
+- **CI (RW 7.31):** the `formal` job's TLA+ checker is pinned (v1.7.4) and checked by SHA-256, and its downloads are
+  cached, so an outage of GitHub's release downloads no longer turns a push red.
+
+### compound assignment, `x += 1`, 2026-11-08
+
+- **Added (RW 2.34, D-V2-221):** compound assignment, `+=`, `-=`, `*=`, `/=` and `%=`, on a local, a record's field and
+  a list's index (`total += n`, `a.n *= 2`, `counts[i] += 1`).
+  - `t op= e` means `t = t op e`: the same types, refusals and faults as the long form, on both engines. An index write
+    runs on the interpreter only (RW 3.32).
+  - The place written is found once, before the right side runs. A right side that changes a name the target reads
+    still writes the place that was read.
+  - A target holding a call (`xs[xs.len() - 1] += 1`) is refused with DL0207: bind the index first.
+  - `delulu fmt` prints it as written.
+- **Fixed (RW 3.31):** on `--engine wasm`, comparing `None` with an `Option` of a record (`find(xs, id) == None`) was
+  DL1201. It compiles and answers as the interpreter does.
+
+### a sandboxed run's fault is in its envelope and its report, 2026-11-06
+
+- **Fixed (RW 6.75, D-V2-219):** under `--sandbox` a fault the program ended at (DL0902, DL0905, …) reached the
+  `--json` envelope and the `--report-out` report as `diagnostics: []`, and the code appeared only on the guest's
+  stderr. Both now carry it, as an unsandboxed run's do: its code, its words, and its call, labelled as the guest's
+  report. A refusal made by the host is reported as the host's own, with `missing_grants` (RW 6.73). The sandbox
+  channel's goodbye gains an optional field; its protocol version is unchanged, and older guests still work.
+
+### the MCP server runs calls side by side, honours a cancel, and declares each tool's output, 2026-11-06
+
+- **Fixed (RW 6.74, D-V2-218):** `delulu mcp` answered one request at a time, so a `ping` sent behind a slow call waited
+  for it, and `notifications/cancelled` was ignored: a cancelled call still ran to its end and answered. Now:
+  - up to four tool calls run at once, and `ping`, `initialize` and `tools/list` are answered at once;
+  - a cancelled call is stopped, its child process killed, and not answered, as the protocol asks;
+  - replies may arrive in a different order from the requests, so match them by `id`.
+- **Added (RW 6.74, D-V2-218):** every tool that answers with the CLI's envelope declares `outputSchema`: the
+  `delulu schema envelope` document, naming the command's own payload where a closed schema describes it.
+- **Fixed:** `delulu schema chain` did not describe `capabilities[].requested_computed`, which `atlas chain --json`
+  writes, so `schema validate chain` refused the chain of any program holding a capability. It is described now.
+
+### a refusal for one grant names every grant the run lacks; `run --preflight`, 2026-11-06
+
+- **Added (RW 6.73, D-V2-217):** when `run` stops for a grant (DL0703), the refusal names every grant the program's
+  text asks for that this run does not hold, so an agent pays one run, not one per grant. The list appears:
+  - as `missing_grants` on the `--json` envelope and in the `--report-out` report;
+  - as a pointer at each other call;
+  - as one line of `--grant` flags after the message.
+
+  The list is what `delulu authority FILE --within <the run's grants>` would say. On `--engine wasm` the run report now
+  records the fault, as the interpreter's report did.
+- **Added (RW 6.73, D-V2-217):** `run --preflight` checks the program's text against the run's grants before `main`
+  starts, on an ordinary run and under `--sandbox`. A grant the run lacks is DL0703 naming every one; nothing runs and
+  no partial file is left. Without the flag a run is still decided at each use, as before. A scope the program computes
+  is still decided at its call. A `.dwx` refuses the flag by name.
+
+### a deep recursion is DL0905 under a capped address space and under `hostile-agent`, 2026-11-06
+
+- **Fixed (RW 3.29, D-V2-216):** a recursion deep enough for DL0905 aborted the process instead, with *"has overflowed
+  its stack"*, no diagnostic and no `--report-out` report. This happened under a `ulimit -v` below about 940,000 KiB,
+  and inside a sandbox guest under `--sandbox-profile hostile-agent` or `--limits mem` up to 768 MiB. The guest's case
+  was reported as `{exit 1, ran: true}`. The CLI now runs on the largest stack the host grants, and each interpreter
+  takes the depth bound that fits that stack. A sandbox guest also keeps its stack within half the memory ceiling the
+  OS enforces on it. So the program stops with DL0905, exit 1, and a report. When the host's stack lowered the bound
+  below 10,000, the fault says so: *"recursion depth exceeded (the bound is N here: …)"*. With the full stack granted,
+  nothing changes.
+
+### every `main` the checker accepts runs on WASM and as a `.dwx`, 2026-11-06
+
+- **Fixed (RW 3.28, D-V2-215):** `build --target wasm` exited 0 for `fn main()`, or a `main` that returns a value, and
+  wrote a `.dwx` whose every run stopped with DL0904 (*"expected 0 arguments, got 1"*, *"expected 1 results, got 0"*):
+  the WASM host calls `main` with the root and takes no result. Such a `main` is now called through a wrapper in the
+  host's shape — the root passed on only when `main` takes it, and what it returns discarded — exactly as the
+  interpreter runs it, so `run --engine wasm` and the built `.dwx` print what the interpreter prints and exit 0.
+
+### the language server and `edit` check a module as its package, 2026-11-06
+
+- **Fixed (RW 6.72):** `delulu lsp` checks a file that is a module of a package (under the `src/` of the nearest
+  `delulu.toml` above it) as that package: the check `delulu check <package-dir>` runs, with every open buffer in place
+  of its file on disk, and every open module of the package is republished from that one check. The shipped
+  `examples/greeter/src/main.delulu` showed `DL0301 unknown name salutation` and `shout_count` while the package checked
+  clean; it shows nothing now. An effect the manifest does not allow shows its `DL1009` at the top of each open module,
+  saying where in `delulu.toml` it lies, as does an error in a module no editor has open. A code action applies only a
+  repair that edits the document it is asked in. A loose file is checked alone, as before.
+- **Fixed (RW 6.69, D-V2-214):** `delulu edit` on a module of a package checks the package with the edited text in
+  place — its manifest ceiling included — and reports the package's authority before and after, so `--if-checks`
+  writes only an edit the whole package accepts, and `widened` names what the edit adds. A body adding `Net` to the
+  greeter's `main` used to answer `before: null`, `widened: null` and 0 errors, and was written under `--if-checks`;
+  it is refused with `DL1009` now. **An id must name the file's own package**: `fn:BOGUSPKG/greeter.main` was accepted
+  and edited `greeter.main`; it is refused now, as is an id with no package part (`fn:greeter.main`).
+
+### a monitor ends clean only when the chain says someone else ended it, 2026-11-06
+
+- **Fixed (RW 7.29, D-V2-213):** `delulu monitor watch` with a dead-man armed ended *"was revoked — nothing left to watch"*,
+  exit 0, whenever it found no record of its own dead-man firing — even when it could not read the chain, or the chain did
+  not hold the revocation. It now ends clean only on someone else's revocation recorded since its dead-man was armed, or
+  its node's TTL; otherwise it ends as a failure that says it cannot tell by whom (its dead-man may have fired).
+
+### a plugin's export is handed out only at a type that covers it; signing commands refuse unknown options, 2026-11-06
+
+- **Fixed (security, RW 4.95, D-V2-210):** `p.get` checks the export against the function type the program asks for
+  (rule R-Get): exact parameter and return types, and the export's effect row inside the requested one. A narrower row
+  or other types are refused as `VerifyFailed` before the export can run. Until now only the name was checked, so a
+  program could take a `! {Write}` export as `! {}` and write a file from a function `check` and `delulu authority`
+  called pure, past a package's ceiling. The check holds inside a plugin's export too, at the plugin's own `get` of a
+  plugin it is handed. **A program that typed an export narrower than it is is refused now**: type it as the export is
+  (`delulu plugin inspect FILE.dpx --json`, `exports`).
+- **Fixed (RW 4.96, D-V2-211):** a `load` whose program asks for `Plugin[Contained]` is refused as one (`NotGranted`,
+  before a byte is read): a program loads only Verified plugins in this build. Such a request used to run a Verified
+  plugin under the other class's rules, or refuse a Contained one saying the program had asked for `Plugin[verified]`.
+- **Fixed (RW 4.97, D-V2-212):** `keygen`, `sign`, `verify-sig`, `publish`, `add` and `login` refuse an option their
+  usage does not document (exit 2, nothing done). `verify-sig art.dwx --kye KEY` used to drop the key pin and say
+  *valid*. Their usage now names the options they already read — `sign --key-name`, `publish --registry`, `keygen
+  --dangerously-allow-insecure-perms` — and `toolchain --json` lists them; `verify-sig` no longer lists `--hybrid`,
+  which it never read.
+
+### a fired dead-man's two timing lines on one clock, 2026-11-06
+
+- **Changed, in `broker.log` and in `delulu monitor watch`'s standard error (RW 7.25):** the daemon's line about a fired
+  dead-man names when it began serving on the wall clock (milliseconds since the Unix epoch), and the monitor's line
+  names when its dead-man was armed, so a beat can be followed from its sending to its stamping. The monitor's line also
+  names its longest whole turn step by step, the turn that ended the watch apart from it, and its longest sleep between
+  turns against the poll it asked for. Nothing a program or a grant sees changes.
+- **Added, to the hand-run `witness.yml`:** `repeat` runs a selection many times in one job and counts every run, and
+  `stress` runs busy loops beside it, one CPU each.
+
+### a beat that arrived in time keeps its dead-man however late its hand-over, 2026-11-05
+
+- **Fixed (RW 4.98, D-V2-209): the broker daemon could revoke a monitor that had beaten in time.** It stamps each request
+  as its reader finishes reading it, then hands it to the loop that judges dead-men. A beat stamped before a judgment
+  and handed over after it was not counted, so a starved reader thread could fire a healthy monitor's dead-man and revoke
+  every run under it. Now a beat read whole is noted, under the lock the judgment is made under, and counted from when it
+  was heard. Only a beat of this protocol version whose key proves it counts, and it buys one period, as a handled beat
+  does. Incomplete connections, wrong keys, beats of another version (refused DL1406) and other traffic still cannot hold
+  a silent monitor's dead-man off: each is tested.
+
+### a fired dead-man names its last beats, and a monitor its own, 2026-11-05
+
+- **Added, to `broker.log` (RW 4.98, RW 7.25): when a dead-man fires, the daemon names its last four beats.** For each:
+  when its reader stamped it, when the serve loop took it, when it was handled, and when its answer was written (or that
+  it was not, and why), each in milliseconds since the daemon began serving. It also says how many requests were waiting
+  and how many connections a reader still held. Only armed dead-men's beats are kept, for at most 256 nodes. A reader that
+  takes 100 ms or more after its connection was accepted to stamp a request, or that holds a stamped request that long
+  before handing it to the serve loop, is named too. Nothing a program or a grant sees changes.
+- **Added, to `delulu monitor watch`'s standard error:** a watch that ends on an error, with a dead-man armed, names its
+  last six beats (when each was sent, by the watch or the beater, how long its answer took and whether it was kept, or
+  that it is still waiting for one), and its longest turn of the watch. It says so before it waits for its beater. The two lines together say whether a revoked monitor's beats were sent, and when the
+  daemon saw them.
 
 ### PUT, PATCH and DELETE requests, each judged by its method, 2026-11-02
 

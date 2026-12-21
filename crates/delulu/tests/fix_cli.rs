@@ -426,6 +426,11 @@ fn repair_corpus() -> Vec<(&'static str, &'static str)> {
             "binding_like_ctor.delulu",
             "module bindinglikector\n\ntype T = foo | bar\n\nfn f(t: T) -> Int {\n    match t {\n        foo => 1,\n        _ => 2,\n    }\n}\n",
         ),
+        // DL0207 `let-to-var` (RW 2.46, D-V2-222) — exact, with one edit (the keyword), applied by `delulu fix`.
+        (
+            "let_reassigned.delulu",
+            "module letreassigned\n\nfn f() -> Int {\n    let n = 0\n    n = 5\n    n\n}\n",
+        ),
     ]
 }
 
@@ -609,4 +614,108 @@ fn a_repair_with_no_edits_says_a_human_must_decide_and_why() {
          Add a case to `repair_corpus`, or an entry to REPAIRS_NOT_REACHABLE_FROM_ONE_FILE with the reason."
     );
     assert!(bad.is_empty(), "the repair channels must agree:\n  {}", bad.join("\n  "));
+}
+
+/// **RW 2.46 (D-V2-222).** A `let` was reassignable until DL0207 refused it, so a program written then must migrate with
+/// one command. `delulu fix` applies `let-to-var` (exact): the file becomes the program with `var` for each `let` it
+/// reassigns and nothing else changed, it checks clean, and it prints what the program printed before the refusal
+/// (computed by hand here: `sum: 12`, `3 2 1`). A parameter assigned has no keyword to change, so its DL0207 stands.
+#[test]
+fn let_to_var_migrates_a_program_that_reassigned_a_let() {
+    let dir = scratch("let-to-var");
+    let cases: &[(&str, &str)] = &[
+        (
+            "module m\n\nfn main(root: Root) ! {Write} {\n    let out = root.console()\n    let total = 0\n    let label = \"sum\"\n    for v in [3, 4, 5] {\n        total += v\n    }\n    label = label + \":\"\n    out.println(label + \" \" + str(total))\n}\n",
+            "sum: 12\n",
+        ),
+        (
+            "module m\n\nfn main(root: Root) ! {Write} {\n    let out = root.console()\n    let n = 3\n    let line = \"\"\n    while n > 0 {\n        line = line + str(n)\n        n -= 1\n        if n > 0 {\n            line += \" \"\n        }\n    }\n    out.println(line)\n}\n",
+            "3 2 1\n",
+        ),
+    ];
+    for (i, (src, printed)) in cases.iter().enumerate() {
+        let f = dir.join(format!("p{i}.delulu"));
+        write(&f, src);
+        let path = f.to_str().unwrap();
+        let before = delulu(&["check", path]);
+        assert!(!before.status.success(), "program {i}: reassigning a `let` is refused");
+        assert!(stderr(&before).contains("cannot assign to") && stderr(&before).contains("let-to-var"), "{}", stderr(&before));
+        let fix = delulu(&["fix", path]);
+        assert!(fix.status.success(), "program {i}: `delulu fix` applies the exact repairs: {}", stderr(&fix));
+        let fixed = read(&f);
+        let reassigned = ["total", "label", "n", "line"];
+        let expected =
+            reassigned.iter().fold(src.to_string(), |s, name| s.replace(&format!("let {name} = "), &format!("var {name} = ")));
+        assert_eq!(fixed, expected, "program {i}: each reassigned `let` became a `var`, nothing else moved");
+        assert!(delulu(&["check", path]).status.success(), "program {i}: the migrated program checks clean");
+        let run = delulu(&["run", "--grant", "console", path]);
+        assert!(run.status.success(), "program {i} runs: {}", stderr(&run));
+        assert_eq!(String::from_utf8_lossy(&run.stdout).replace("\r\n", "\n"), *printed, "program {i}: the same output");
+    }
+
+    let f = dir.join("param.delulu");
+    let src = "module m\n\nfn f(n: Int) -> Int {\n    let m = n\n    n = n + 1\n    m = m + n\n    m\n}\n";
+    write(&f, src);
+    let path = f.to_str().unwrap();
+    let _ = delulu(&["fix", path]);
+    assert_eq!(read(&f), src.replace("let m = n", "var m = n"), "only the `let` is rewritten");
+    let after = delulu(&["check", path]);
+    assert!(!after.status.success() && stderr(&after).contains("cannot assign to `n`: it is a parameter"), "{}", stderr(&after));
+}
+
+/// RW 6.55: **`fix` exits 1 while errors remain, and its envelope describes the program after the fix.**
+///
+/// With its one repair skipped — it would widen authority — `fix --json` said `fix.errors_after: 1` and exited 0;
+/// and after a repair that left the file clean, `summary.errors` still said 1, the count from before. A caller that
+/// reads the exit code was told a broken file was fine, and one that reads `summary.errors` was told a fixed file
+/// was broken. The exit code and the summary are now both the RESULT's: what the file holds after the repairs this
+/// run applied, or would hold under `--dry-run`.
+#[test]
+fn fix_exits_1_while_errors_remain_and_its_summary_is_the_result() {
+    let d = scratch("left");
+    let f = d.join("m.delulu");
+    let path = f.to_str().unwrap();
+    let envelope = |o: &Output| -> serde_json::Value {
+        serde_json::from_slice(&o.stdout).unwrap_or_else(|e| panic!("one envelope: {e}\n{}{}", stdout(o), stderr(o)))
+    };
+
+    // The repair is skipped: one error before, one after. Exit 1, and the summary says one.
+    write(&f, WIDENS);
+    let o = delulu(&["fix", path, "--json"]);
+    let v = envelope(&o);
+    assert_eq!((&v["fix"]["errors_before"], &v["fix"]["errors_after"]), (&serde_json::json!(1), &serde_json::json!(1)), "{v}");
+    assert_eq!(o.status.code(), Some(1), "an error is left, so this is not a success:\n{v}");
+    assert_eq!(v["summary"]["errors"], 1, "{v}");
+    let o = delulu(&["fix", path]);
+    assert_eq!(o.status.code(), Some(1), "the same without --json:\n{}", stderr(&o));
+    assert!(stderr(&o).contains("1 error(s) remain"), "{}", stderr(&o));
+    assert_eq!(read(&f), WIDENS, "and nothing was written");
+
+    // A dry run answers for its result too: the repair named, nothing written, and the result would be clean.
+    let o = delulu(&["fix", path, "--dry-run", "--accept-widening", "add_effect_to_row", "--json"]);
+    let v = envelope(&o);
+    assert_eq!(
+        (o.status.code(), &v["fix"]["errors_after"], &v["summary"]["errors"]),
+        (Some(0), &serde_json::json!(0), &serde_json::json!(0)),
+        "{v}"
+    );
+    assert_eq!(read(&f), WIDENS, "a dry run writes nothing");
+
+    // Named for real: one error before, none after. Exit 0, and the summary describes the file as it now is.
+    let o = delulu(&["fix", path, "--accept-widening", "add_effect_to_row", "--json"]);
+    let v = envelope(&o);
+    assert_eq!((&v["fix"]["errors_before"], &v["fix"]["errors_after"]), (&serde_json::json!(1), &serde_json::json!(0)), "{v}");
+    assert_eq!(o.status.code(), Some(0), "{v}");
+    assert_eq!(v["summary"]["errors"], 0, "the summary is the result's, not the count from before:\n{v}");
+    let errors_listed = v["diagnostics"].as_array().unwrap().iter().filter(|d| d["severity"] == "error").count();
+    assert_eq!(errors_listed, 0, "and so are the diagnostics:\n{v}");
+    assert_eq!(delulu(&["check", path]).status.code(), Some(0), "the file on disk agrees");
+
+    // An error no repair addresses is left, and says so the same way.
+    let g = d.join("n.delulu");
+    write(&g, "module n\nfn f() -> Int {\n  nope\n}\n");
+    let o = delulu(&["fix", g.to_str().unwrap(), "--json"]);
+    let v = envelope(&o);
+    assert_eq!((o.status.code(), &v["fix"]["applied"]), (Some(1), &serde_json::json!(0)), "{v}");
+    assert!(v["summary"]["errors"].as_u64().unwrap() >= 1, "{v}");
 }

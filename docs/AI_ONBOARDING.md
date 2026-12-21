@@ -20,8 +20,9 @@ digest. The full texts are in the files each line names, and the head chef's who
   your chat, your tool's private memory, your scratch files, or an uncommitted tree.
 - **The scheduled routine is an AI too.** It is `trig_01HFG6usfzmDAPQigiDu9DLq`: Claude Opus 5.5, cron `25 */4 * * *`
   UTC, which is 01:55, 05:55, 09:55, 13:55, 17:55 and 21:55 IST (set 2026-11-01). It is **paused**, by the owner's word of
-  2026-11-01: *"Let routine be paused, I will resume it whenever I want."* Only the owner switches it on or off. It works
-  on `master` directly and follows [`CLOUD_ROUTINE.md`](CLOUD_ROUTINE.md): one milestone per run, then a clean stop.
+  2026-11-01: *"Let routine be paused, I will resume it whenever I want."* Only the owner switches it on or off. He may also
+  start one run by hand while it stays paused, as he did three times on 2026-11-02 (runs 17 to 19), so read the
+  newest commits on `origin/master` before you work. It works on `master` directly and follows [`CLOUD_ROUTINE.md`](CLOUD_ROUTINE.md): one milestone per run, then a clean stop.
 - **If someone else's commit lands while you work**, stop editing. That means a new commit on `origin/master`, or on your
   branch, that you did not make. Tell the owner, and re-sync before going on. Two AIs at once is exactly the mess he
   asked to avoid.
@@ -78,9 +79,9 @@ digest. The full texts are in the files each line names, and the head chef's who
 | Claim what did not run, or invent a result, contact, key or compliance claim. | "Prepared", "dispatched" and "green" are different words. A CI run counts only once its result is READ and recorded. Failed runs are recorded, not tidied away. |
 | Change what Authority and the Guard *mean*. | Harden, never redefine: closing a hole is welcome, redefining is the owner's. |
 | Edit an entrenched file casually. | Entrenched files: `docs/design/` CONSTITUTION, DELULU_CORE, STABILITY, SOUNDNESS_AUDIT; `SECURITY.md`; `rfcs/`; `docs/security/`; `crates/delulu-check/tests/laundering.rs`; `crates/delulu-conform/`; `tests/conformance/witnesses.toml`; CODEOWNERS "entrenched"; the licence. Each change needs a `D-V2-nn` decision plus an `ENTRENCHED_CHANGE_RECORD.md` entry. Ask `cargo run -p delulu-survey -- query doc:<path>` before editing under `docs/design/`. |
-| Add a new `DL` diagnostic code casually. | There are 156. A new one needs a `D-V2-nn`, and several documents quote the count. |
+| Add a new `DL` diagnostic code casually. | There are 157. A new one needs a `D-V2-nn`, and several documents quote the count. |
 | Commit or ship a built Linux kernel or microVM image. | D-NE-27: GPL obligations first. |
-| Change the licence (Apache-2.0 + `NOTICE` + `TRADEMARK.md`, ruling D27). | The owner's intent of 2026-07-24 is the evidence any change must serve. |
+| Change the licence (Apache-2.0 + `NOTICE`, ruling D27; the name policy withdrawn 2026-11-27, D-V2-239). | The owner's intent of 2026-07-24, as he narrowed it on 2026-11-27, is the evidence any change must serve. |
 
 **Decisions.** The owner's commission of 2026-10-17 ([`design/DeluluLang_Autonomous_Development_Prompt.md`](design/DeluluLang_Autonomous_Development_Prompt.md))
 delegates every outstanding DeluluLang decision to the working AI, owner-reserved ones included. Each is written in
@@ -96,7 +97,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
    `mod:crates/delulu/src/guest.rs`, `test:crates/delulu/tests/guest_cli.rs`, `doc:README.md` and `code:DL0501`.
 2. **Witness the defect failing before you fix it.** Stash the fix and watch the new test go red. Then **falsify the test
    with mutants**: reintroduce the defect, or break the fix, and watch it go red. Mutants are numbered (`M<n>`) in the
-   records; the last one used is **M1017**, so continue from M1018. Run one cargo test target at a time when you do this.
+   records; the last one used is **M1075**, so continue from M1076. Run one cargo test target at a time when you do this.
 3. **Lint after the LAST `.rs` edit**, tests included: `cargo fmt --all`, then `bash scripts/clippy.sh -j 4`. That is
    fmt check plus `clippy --workspace --all-targets -D warnings`, and it writes a stamp the pre-commit hook demands.
 4. **Test.** `cargo test --workspace --no-fail-fast -j 4`, or `scripts/suite.sh`. Freeze the tree while it runs, and read
@@ -105,13 +106,13 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
      2026-10-19). Push the branch, dispatch `ci.yml` with `-f jobs=everything`, read the run to its end, and land only
      on green.
 5. **Regenerate the map LAST**: `cargo run -p delulu-survey -- build`, then `-- check` and `-- findings`, which must show
-   0 errors. A warning is for you to judge: on 2026-11-01 there were 7, each a path some prose names that is not in the
-   tree, or an old log entry's count. Dated records (the archive, the memory notes) are not held to today's counts.
+   0 errors. A warning is for you to judge: on 2026-11-02 there were 6, each a path some prose names that is not in the
+   tree. Dated records (the archive, the memory notes) are not held to today's counts.
    Then `cargo run -p delulu -- doctor --check`.
 6. **Record:**
    - a `V2_LOG.md` entry (what, why, evidence);
    - `CHANGELOG.md` for anything a user sees;
-   - a `D-V2-nn` for a decision (the last is **D-V2-204**);
+   - a `D-V2-nn` for a decision (the last is **D-V2-238**);
    - the row in `REMAINING_WORK.md`. A table row is **one line**: never wrap it, a gate checks;
    - `V2_PHASE_STATUS.md`;
    - the sync-log entry;
@@ -133,6 +134,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 | Interpreter profile | `scripts/interp-profile.sh [--base REF] [--profile NAME]` (RW 3.24's harness) |
 | The launch branch | `launch/2.0.0` lives in the worktree `D:\nelan\dl-launch`. Bring it current with `git merge --no-ff --no-commit origin/master`, then `git checkout --theirs docs/survey/`, `python3 -I scripts/launch-changelog.py`, `python3 -I scripts/launch-criterion-2.py '<who>'` and `bash scripts/launch-gates.sh` (it must print `LAUNCH-GATES=ok`) |
 | Other OSes | `scripts/check-other-os.sh` lints macOS and Windows code from Linux. `witness.yml` runs it for real. |
+| The owner's installed toolchain | `which delulu` and its date. On 2026-11-02 the laptop's `delulu` on `PATH` and its VS Code extension were from 2026-08-07, three months behind (RW 6.53). Reinstall only on the owner's word. |
 | WSL | Ubuntu with `/dev/kvm`. The microVM toolchain is at `~/microvm-image-a` and `~/bin/firecracker`. Builds there can be killed for lack of memory, so don't restart a killed job on your own. |
 
 ## 7. Traps that cost real time
@@ -148,7 +150,8 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
   lengthening sleeps, and give the test a control measured on the same machine. On Windows, `sleep(ZERO)` yields a time
   slice.
 - **Miri is about 100× slower.** Shrink a test under `cfg!(miri)` only where its size is not the witness. The broker's Miri
-  job takes about 3 h 05 min, against a 4 h cap.
+  job took 3 h 11 min until on-demand routine run 19's fix (`04db8fb`); since then 2 h 01 min (`41416143488`),
+  against a 4 h cap.
 - **macOS:** unix-socket paths are limited to 104 bytes; a socket answers `EOPNOTSUPP`, not `ENXIO`; and the clock is
   microsecond-grained. **Windows:** 8.3 short names and junctions are other spellings of a path.
 - **A security decision on an unnormalized spelling is walked past by another spelling.** That covers a relative path,
@@ -159,6 +162,19 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 ## 8. The memory, digested (the full files are in `docs/assistant-memory/`)
 
 **Owner instructions in force** (newest first):
+- **2026-11-12:** *"I will be using different models as Head Chef or Sous Chef or Agents for building delululang."* The
+  model and the effort are his choice. The repository pins neither (`.claude/settings.json` sets no effort since that
+  day). A routine run's effort is the `CLAUDE_CODE_EFFORT_LEVEL` line in its cloud environment
+  (`docs/CLOUD_ROUTINE.md`, *Models and effort*). Read your own model and effort from the run, record them, and sign
+  your commits with that model.
+- **2026-11-05:** *"I allow u to suggest any changes that is against current constitution.md, license or any other .md
+  file rules and regulations"*. A recommendation may cross any rule; it names the rule and its cost, and stays a
+  suggestion. Entrenched files change only by the recorded route (`HANDOFF.md` §11.1).
+- **2026-11-02:**
+  - *"Still cannot write complete program like in java or python"*: "ready" is judged against an ordinary program too,
+    not only against gates (RW 1.15, 2.33–2.40). Whether the launch waits for the language basics is his choice,
+    asked and not yet answered.
+  - The autosave task renewed for seven days, to 2026-11-09.
 - **2026-11-01:**
   - One AI at a time, handed over through git (§1).
   - The routine is set to every 4 hours but paused until he resumes it.
@@ -187,11 +203,16 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 - **2026-09-17:**
   - Push every verified commit to the test repository at once, without asking.
   - The banned word.
-  - Sous-chef agents only where they add real value, one at a time preferred. Claude's are Sonnet 5.5 or Haiku 5.5.
+  - Sous-chef agents only where they add real value, one at a time preferred. Claude's are the model the owner names, else Sonnet 5.5 or
+    Haiku 5.5 (2026-11-12).
     Judge an agent by its logs, never its summary, and re-run every claim against the current binary.
-- **2026-07-24:** Apache-2.0 + `NOTICE` + `TRADEMARK.md` (D27).
+- **2026-07-24:** Apache-2.0 + `NOTICE` + `TRADEMARK.md` (D27). **2026-11-27:** the name policy is withdrawn and
+  deleted; `NOTICE` is attribution only; no file states trademark rights that are not established (D-V2-239).
 
 **What the project has paid to learn** (each is a memory file; search its name):
+- *"Ready" includes an ordinary program* (2026-11-02): write the programs users will write before calling anything
+  ready, and separate *deliberate by design* from *simply not built* when explaining a gap.
+- *What the owner runs is not what CI runs* (2026-11-02): his installed `delulu` can be months behind the tree.
 - *Discovery over checklist:* a green checklist is not proof. Keep asking which assumption has not been attacked yet.
 - *Two engines that agree prove only that they agree:* LATE-LET-1, LOCAL-CALLEE-1 and CTOR-SHADOW-1 were runtime name
   lookups that differed from the checker, and they made effect rows escapable. Mirror the checker's lookup order (local,
@@ -261,9 +282,15 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 - `docs/REPOSITORY_STRUCTURE.md` lists every file and what it is for.
 - `docs/for-agents.md` is different: it is for agents that *use* DeluluLang, not for developers of it.
 
-## 10. Where the project stands (2026-11-02) — the newest sync-log entry supersedes this
+## 10. Where the project stands (2026-11-05) — the newest sync-log entry supersedes this
 
-- `master` holds #119 to #122 and on-demand routine runs 17 and 18's milestones, each landed on a green run:
+**Since 2026-11-17 the current account is [`DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](DELULULANG_AI_FIRST_RECOVERY_PLAN.md),
+Part I** — status by area, the open issues that matter, the build queue with files and tests, and exact next
+actions. It is on `master` since 2026-11-17 (D-V2-235).
+Read it before the list below, which is the state of 2026-11-05.
+
+- `master` holds #119 to #123 and on-demand routine runs 17 to 19's milestones, each landed on a green run (the reviews
+  below are #124 to #128, also each landed on a green run):
   - INDEX-TARGET-1 (D-V2-205, RW 2.29): every walk of an assignment skipped its index, so a function the checker called
     pure printed through `xs[noisy(c)] = 9`;
   - DL0414 (D-V2-206, RW 2.30): a new warning for a `let` or `var` binding never read;
@@ -275,19 +302,133 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
   - `http.put`, `http.patch` and `http.delete` and their `_with_secret` forms (D-V2-208, RW 2.12 closed, P9-05 complete,
     on-demand routine run 18): each judged by its method wherever a POST is, on both engines and in a guest; redirects by
     the Fetch standard's rule, and a method other than GET never sent to another origin.
-- `launch/2.0.0` is at `1487163`, **prepared, not launched**, with `LAUNCH-GATES=ok`. It holds `master` through `0d17bca`
-  (D-V2-207 is additive). CHECKLIST-2.0 cites `e361f0b`'s runs, read green. `1487163`'s release dry run `41383382785` is
-  read green; its `everything` run `41383380395` was still running (17 of 18 jobs success) when on-demand routine run 18
-  closed. D-V2-208 is not yet in `launch/2.0.0`. The launch itself (a
-  fresh history in the public repository, the tag, the release) waits for the owner's word.
-- **Open / next, in order:** as the newest `docs/CLOUD_SYNC_LOG.md` entry says. In short: read `41383380395` to its end
-  and cite it and `41383382785` in CHECKLIST-2.0 criteria 1, 3, 4 and 8; bring `launch/2.0.0` current with D-V2-208; then
-  RW 3.24, a compiled form, designed first; watch the broker's Miri time; the launch, only on the owner's word.
+  - the broker's Miri back under its cap (on-demand routine run 19): `miri-slow (delulu-broker)` ran 3 h 11 min of its
+    240 on `41383380395`, 8,119 s of it in one test; path canonicalization's tests now do their work once, over the same
+    inputs and laws.
+  - #123, records: the everyday-program probe (RW 1.15, 2.33–2.40) and what touring every surface found (RW 6.50–6.53).
+- `launch/2.0.0` is at `728a582`, **prepared, not launched**, with `LAUNCH-GATES=ok`. It holds `master` through `04db8fb`
+  (D-V2-208 is additive). CHECKLIST-2.0 cites `1487163`'s runs, read green. `728a582`'s `everything` `41416143488` and
+  release dry run `41416147296` were read green by on-demand routine run 19 (18 of 18; the broker's Miri 2 h 01 min). The
+  launch itself (a fresh history in the public repository, the tag, the release) waits for the owner's word.
+  **At its next authorized sync (handoff, 2026-11-22):** it still locks wasmtime 48.0.8 and url 2.5.8, which `master`
+  replaced for RUSTSEC-2026-0566 to -0573 and -0592. Verify the merged tree's resolved `Cargo.lock` (wasmtime 48.0.9 or
+  later in the 48 line, url 2.5.9 or later), then rerun `supply-chain` — `cargo deny check advisories`, then `bans
+  licenses sources` — against the advisories current that day.
+- **2.0's readiness is in question (the owner, 2026-11-02):** *"Still cannot write complete program like in java or
+  python."* A probe of 39 everyday constructs: 14 ran, 25 were refused (RW 1.15; the gaps are RW 2.33–2.40). The head
+  chef recommended holding the launch until the language basics land; **the owner's answer is pending.**
+- **Two independent reviews (2026-11-04/05)**, both in `docs/review/`. Both are research only, and neither took a
+  decision:
+  - **Codex's** (#124), committed as received.
+  - **Claude's**, from a Claude Code cloud session on `master` `0670e0b`. It audited Codex's review and re-ran all 102
+    of its commands on Linux; every one reproduces. It found no containment or authority escape, and recommends:
+    - CLI-first;
+    - the compiler, LSP and VS Code client kept as they are;
+    - OpenShell as an **optional backend**, with the microVM (PS-C) frozen;
+    - the 2.0 launch held behind an *ordinary agent utility* bar.
+  - Its findings are `REMAINING_WORK.md` rows 2.41–2.44, 3.25, 4.88–4.92, 6.54–6.66, 7.27 and 7.28, and RW §8 item 8
+    gives its order. The OpenShell part is `V2_OPENSHELL_STUDY.md` §8.
+  - Its owner decisions (the review's §13) are open: hold 2.0 for that bar; adopt the OpenShell verdict; whether a
+    scope refusal is catchable (RW 2.42); the exit-code mapping; and RFCs or a recorded unfreeze for the core changes.
+- **The AI-first compiler and execution-pipeline audit (2026-11-05)**, the same cloud session, in `docs/review/`:
+  - **Measured each pipeline stage.** Parsing is a sixth of the front end. The existing machine form (DIR) is 28×
+    larger than text. The real costs are Cranelift on every WASM run and `libpython` on every command.
+  - **Recommends:** text stays canonical, with package-aware node edits; `--engine auto`; an authenticated precompiled
+    cache, off by default; Python out of the main binary. It rejects AI-emitted machine code, a graph store and a new
+    backend.
+  - **Found seven defects,** each re-run before it was recorded: RW 4.93, 4.94, 5.7, 6.67–6.70, the first three in the
+    DIR path. The cause of RW 6.58 was found too.
+  - Its §14 holds suggestions that cross current rules, under the owner's permission above. None was acted on.
+- **A third verification pass (2026-11-05)**, the same cloud session, with no sub-agents:
+  - it replayed the audit's 71 probes (all identical) and re-witnessed every defect;
+  - it read the PR's and `master`'s CI (both green, nothing to fix);
+  - it found **RW 4.95 (HIGH)**: `p.get` never checks a plugin export's type against the one the host asks for, so a
+    `! {Load, Read}` program wrote a file through a `! {Write}` export. `check`, `authority` and a package's DL1009
+    ceiling all passed. The grant still bounded the write;
+  - it also found RW 4.96 (programs load only Verified plugins) and RW 6.71 (`plugin verify` miscounts exports).
+- **The hidden-complexity audit (2026-11-05)**, the same cloud session, no sub-agents, in `docs/review/`:
+  - it followed an AI's whole task path, from discovery to outcome, on the same binary;
+  - it disproved several suspected costs: pure tasks open no keys, plugins or audit files; nothing waits on a prompt
+    without a terminal; an incremental query engine is not needed; MCP's process per call is cheap;
+  - it found five new rows, each witnessed:
+    - RW 6.72: the LSP is package-blind (false DL0301 on the shipped greeter);
+    - RW 6.73: grants are refused after earlier effects;
+    - RW 3.28: an unrunnable `.dwx` for `fn main()`;
+    - RW 3.29: DL0905 becomes SIGABRT under an address-space cap;
+    - RW 6.74: MCP ignores cancellation;
+  - it amended RW 3.26, 6.60, 6.62 and 6.69. RW 4.95 still holds.
+  - **its second pass the same day**, with three Sonnet 5.5 sub-agents whose every finding the head chef re-ran:
+    - corrected its own sandbox claim: the `hostile-agent` profile triggers RW 3.29;
+    - corrected its peak-memory figures;
+    - found RW 6.75: a sandboxed fault reaches neither the envelope nor the report;
+    - found fourteen code-review defects, grouped as RW 4.97 (`verify-sig --kye` fails open) and 6.76–6.81;
+    - read `master`'s red Windows run: RW 7.25's flaky monitor test. Its reading there (narrowed to a 1.9 s broker
+      queue) was corrected on the laptop the same evening: the evidence excludes no cause, and neither red's cause is
+      established (RW 7.25);
+    - updated README and the editor, getting-started and questions pages for RW 4.95 and 6.72.
+    - landed as #128, `master` at `be40a92`, on a green run (`42020534572`, 14 of 14). `master`'s Windows job was
+      re-run once and passed, and the scheduled run `42009076387` was 18 of 18 green, its three `miri-slow` jobs included.
+- **Open / next, in order:** as the newest `docs/CLOUD_SYNC_LOG.md` entry says. In short:
+  - the owner's answers (the language basics, and the reviews' decisions above);
+  - cite `41416143488` and `41416147296` in CHECKLIST-2.0 at the next merge;
+  - ~~RW 4.95 with 4.96 and 4.97~~ **closed 2026-11-06 by on-demand routine run 20** (D-V2-210 to D-V2-212): `p.get` checks
+    the export against the type the program asks for (R-Get), in the host and inside a plugin; a `Plugin[Contained]`
+    request is refused at `load` as one; the six commands that read their own options refuse one they do not know;
+  - **RW 7.29 first** (found the same run, reading RW 7.25's repeat runs): `a_watch_held_outside_the_daemon_lets_its_dead_man_fire`
+    red in two shapes; shape 1's fail-open (a chain it could not read taken for *someone else revoked it*) closed the same
+    day (D-V2-213), and the test now prints `broker.log` at each failure — read the next red's before naming a cause;
+  - RW 4.98 is closed (D-V2-209, amended after an independent review): a beat of this version read whole and stamped
+    before a judgment counts, by its key, for the period it bought; counter-tests for incomplete connections, wrong keys,
+    another protocol version and other traffic; the broker's Miri green on it (`42093191962`). RW 7.25's cause is
+    still not known. The six green runs of 2026-11-05 ran the test alone; since 2026-11-06 it is re-run as the push
+    run runs it, the whole `monitor_cli` target many times (`witness.yml` `repeat` and `stress`), and both sides' beat
+    timing is on one wall clock, with the monitor's turns step by step, so one red names its path;
+  - ~~the package-blind fast paths, RW 6.72 with 6.69 (one cause)~~ — closed 2026-11-06 by the laptop (D-V2-214): the
+    language server and `edit` check a module of a package as the package (`check_package_overlaid`); the other LSP
+    providers' half is RW 6.82. ~~RW 3.28~~ closed the same day (D-V2-215: a wrapper calls any `main` the checker
+    accepts in the WASM host's shape), and ~~RW 3.29~~ too (D-V2-216: the interpreter's stack walks a ladder and its
+    depth bound follows the stack it got, or half a sandbox guest's memory ceiling), and ~~RW 6.73~~ (D-V2-217: a
+    refusal names every grant the run lacks, `missing_grants`; `run --preflight` refuses before anything runs), and
+    ~~RW 6.74~~ (D-V2-218: MCP calls on a pool of four, a cancel kills the call and sends nothing, `outputSchema`
+    from `delulu schema`), and ~~RW 6.75~~ (D-V2-219: a sandboxed guest's fault reaches the envelope and the report,
+    carried in its goodbye as the guest's word; its abnormal-end half is RW 6.84). The audit's §7 P1 items are done
+    except P1-6's answer bound (RW 6.62) and the rest of P1-7 (RW 6.60, 6.68);
+  - **Since 2026-11-18 the order of work is the roadmap at the top of `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` §5
+    (D-V2-238):** M1 the everyday language — the basics order below is M1's — then M2 fast by default, M3 truthful
+    outcomes, M4 one file to download, M5 agents first, M6 the public preview. Nothing outside it before the preview.
+    **Amended 2026-11-22 (the fifth amendment):** the work runs in six steps — (1) `main`'s `Err`, directly or through
+    `?`, exits 1 with a diagnostic, and the probe and the orders starter prove it; (2) the first fresh-agent trial at
+    once; (3) the M1 items it names; (4) M2, with the order report's target (`measurements/order-report/`); (5) one GPU
+    experiment on the RTX 4050, capped at 2–3 sessions; (6) the rest of M1, then M3–M6. **Next: step 1.**
+  - **NOW, at the owner's word (2026-11-06, D-V2-220): the language basics first.** *"Build basics first for DeluluLang
+    … After each build, write and run programs and softwares of varying complexities and test and verify and fix it."*
+    - The order: ~~compound assignment (2.34)~~ (done 2026-11-08 by on-demand routine run 21, D-V2-221; its programs
+      found RW 2.45, 2.46 and 3.32, and RW 3.31, fixed) → ~~RW 2.46~~ (done 2026-11-08 by the laptop, D-V2-222, with
+      RW 2.47) → ~~math and the checked forms (2.38)~~ (done 2026-11-09 by on-demand routine run 22, D-V2-223; its
+      programs found two formatter defects, fixed, and RW 2.48 and 2.49) → ~~ranges (2.36)~~ (done 2026-11-10 by on-demand
+      routine run 23, D-V2-224, with every free builtin's arguments read; its programs found WASM's missing `print`,
+      `len(x)` and `push`, fixed, and RW 2.50, 2.51 and 6.85) → ~~strings (2.37)~~ (done 2026-11-10 by on-demand routine
+      run 24, D-V2-225: f-strings, `s[i]`, the everyday `Str` table and `to_fixed`, with RW 2.48; its programs found
+      WASM's missing `match` on a `Str`, fixed, and RW 6.86) →
+      ~~bitwise (2.35)~~ (done 2026-11-12, D-V2-226: begun by a cloud session on Fable 5.2 on
+      `claude/eloquent-brown-7i7fhs`, finished by the laptop; its programs found RW 2.52, 2.53 and 3.33) →
+      methods on a program's own types (2.33, with RW 2.50 and 2.51 first; **RW 2.50 is half-built on
+      `claude/relaxed-brown-2l78i1`, `d5e647d`, 2026-11-13 — finish it from there**, the newest sync-log entry lists what is left) → tuples, sets, keyed sorting, comprehensions (2.39) →
+      argv, environment, exit code, sleep (2.40) → JSON (2.41) → interfaces (2.33, 2.9) → RW 3.24.
+    - Each is built as surface syntax and prelude over the core, so no RFC period applies; one that would change
+      `DELULU_CORE.md` gets its own decision.
+    - After each: programs of varying size, run on both engines, and what they find fixed;
+  - then the outcome contracts: RW 6.83, 6.77, 6.84, 6.76 and 6.78–6.81 (the audit's §11.7);
+  - ~~the DIR and review-surface defects (RW 4.93, 4.94, 5.7, 6.67)~~ — done 2026-11-17 (D-V2-234, D-V2-236) but for RW 4.94's
+    terminal-safe rendering of string data; then RW 6.68;
+  - the answer contracts: RW 6.50–6.52, 6.54–6.60 and 4.88, each witnessed red first;
+  - the OpenShell pin bump (RW 7.28);
+  - the launch, only on the owner's word.
 - **Counters:**
-  - the last decision is D-V2-208;
-  - the last mutant is M1071;
-  - there are 157 DL codes and 366 reference anchors;
-  - pull requests are numbered on GitHub, and #122 was the last opened.
+  - the last decision is D-V2-238 (the next is D-V2-239);
+  - the last mutant is M1303, so continue from M1304;
+  - there are 157 DL codes and 411 reference anchors;
+  - pull requests are numbered on GitHub, and #145 was the last merged (by fast-forward, on the owner's instruction, 2026-11-17, D-V2-235).
 
 ## 11. Keep this file true
 

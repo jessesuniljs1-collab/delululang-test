@@ -63,15 +63,24 @@ Source is UTF-8. Identifiers are ASCII in v0.1 (revisit post-1.0).
 
 ```
 IDENT     = [A-Za-z_][A-Za-z0-9_]*        (minus keywords)
-INT       = [0-9][0-9_]* | 0x[0-9a-fA-F_]+
+INT       = [0-9][0-9_]* | 0[xX][0-9a-fA-F_]+ | 0[oO][0-7_]+ | 0[bB][01_]+      (0o, 0b: RW 2.35, D-V2-226)
+            (a whole word is one literal: a digit its base lacks is DL0104 naming it, `0b102`; a value past
+             Int's largest is DL0104 in every base — a literal is a value, never a bit pattern read as negative)
 FLOAT     = [0-9][0-9_]* "." [0-9][0-9_]* ( ("e"|"E") ("+"|"-")? [0-9]+ )?
+            (RW 2.48: an INT followed at once by an exponent, `1e300`, is one malformed literal — DL0104,
+             naming `1.0e300` — never INT then IDENT)
 STRING    = '"' ( char | escape )* '"'
             escape = \n \t \r \\ \" \0 \u{1-6 hex}
+FSTRING   = 'f"' ( char | escape | "{{" | "}}" | "{" hole "}" )* '"'      (RW 2.37, D-V2-225)
+            hole = the tokens of one expr, lexed as code, its braces counted; on one line (DL0102)
+            a lone "}" in the text is DL0101; "f" begins an FSTRING only at a token's start
 COMMENT   = "//" to end of line | "/*" ... "*/" (nesting allowed) | "///" doc comment (attached)
 ```
 
 Punctuation/operators (each a distinct token):
-`( ) { } [ ] , . : ; -> => ! ? | = == != < <= > >= + - * / % && || _ @`
+`( ) { } [ ] , . : ; -> => ! ? | = == != < <= > >= + - * / % += -= *= /= %= && || _ @` (the five compound-assignment
+tokens since 2026-11-08, RW 2.34), and `& ^ ~ << >> &= |= ^= <<= >>=` (since 2026-11-12, RW 2.35, D-V2-226; the
+longest token wins, so `<<=` is one token and `a<<-1` is `a << -1`)
 
 **Source hygiene (normative, hardening D26).** Identifiers are ASCII by construction (the `IDENT`
 production above), which forecloses homoglyph and invisible-character attacks on names. In addition,
@@ -184,7 +193,8 @@ block         = "{" , { stmt } , "}" ;
 stmt          = let_stmt | var_stmt | assign_stmt | while_stmt | for_stmt | break_stmt | continue_stmt | return_stmt | expr_stmt ;
 let_stmt      = "let" , IDENT , [ ":" , type ] , "=" , expr , term ;
 var_stmt      = "var" , IDENT , [ ":" , type ] , "=" , expr , term ;
-assign_stmt   = lvalue , "=" , expr , term ;
+assign_stmt   = lvalue , ( "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ) , expr , term ;
+                 (* RW 2.34, D-V2-221: `t op= e` is `t = t op e`, the place of t found once, before e runs; a call in t is DL0207 *)
 lvalue        = IDENT , { "." , IDENT | "[" , expr , "]" } ;
 while_stmt    = "while" , expr , block ;
 for_stmt      = "for" , IDENT , "in" , expr , block ;      (* Tier 1: expr must have type List[T]; IDENT binds T in the body *)
@@ -200,10 +210,18 @@ expr          = or_expr ;
 or_expr       = and_expr , { "||" , and_expr } ;
 and_expr      = eq_expr , { "&&" , eq_expr } ;
 eq_expr       = cmp_expr , [ ( "==" | "!=" ) , cmp_expr ] ;
-cmp_expr      = add_expr , [ ( "<" | "<=" | ">" | ">=" ) , add_expr ] ;
+cmp_expr      = range_expr , [ ( "<" | "<=" | ">" | ">=" ) , range_expr ] ;
+range_expr    = bitor_expr , [ ( ".." | "..=" ) , bitor_expr ] ;   (* RW 2.36: `lo..hi` is `range(lo, hi)`,
+                     `lo..=hi` includes `hi`; a `List[Int]` of two `Int` bounds; never chained (DL0201) *)
+bitor_expr    = bitxor_expr , { "|" , bitxor_expr } ;      (* RW 2.35, D-V2-226: the bitwise levels, each of two
+bitxor_expr   = bitand_expr , { "^" , bitand_expr } ;         `Int`s on their 64 bits in two's complement, between a
+bitand_expr   = shift_expr , { "&" , shift_expr } ;           range and arithmetic — Python's and Rust's order, never
+shift_expr    = add_expr , { ( "<<" | ">>" ) , add_expr } ;   C's: `x & 1 == 0` is `(x & 1) == 0`. A shift's count is
+                                                               0 to 63 (DL0908 otherwise, never taken modulo 64); `<<`
+                                                               drops bits past the 64th, `>>` copies the sign in. *)
 add_expr      = mul_expr , { ( "+" | "-" ) , mul_expr } ;
 mul_expr      = unary , { ( "*" | "/" | "%" ) , unary } ;
-unary         = ( "-" | "!" ) , unary | postfix ;
+unary         = ( "-" | "!" | "~" ) , unary | postfix ;          (* `~n`: an `Int`'s bits flipped, RW 2.35 *)
 postfix       = primary , { call | method | field_access | index | try } ;
 call          = "(" , [ expr , { "," , expr } ] , ")" ;
 method        = "." , IDENT , "(" , [ expr , { "," , expr } ] , ")" ;
@@ -211,7 +229,10 @@ field_access  = "." , IDENT ;
 index         = "[" , expr , "]" ;
 try           = "?" ;                                       (* Result propagation *)
 
-primary       = INT | FLOAT | STRING | "true" | "false"
+primary       = INT | FLOAT | STRING | FSTRING | "true" | "false"
+                     (* RW 2.37: an FSTRING with no hole is the STRING it spells; otherwise each hole is
+                        `str(hole)` and the text joins in order — `BinOp::Interp` folded from the left. A hole is
+                        one expr: `{x:.2f}`, `{x!r}`, `{x=}` are DL0201, `{}` is DL0202. *)
               | path                                        (* var, or variant like Some *)
               | path , "{" , [ field_init , { "," , field_init } , [ "," ] ] , "}"   (* record literal.
                      Restriction (implementation-forced): record literals are NOT parsed in
@@ -640,6 +661,14 @@ broker + WASM containment; the grant model and manifest format do not change.
 | `Secret[T]` | `Secret.verify(a, b)` | `-> Bool` | — (constant-time) | — |
 | `Secret[T]` | `expose(d: Cap[Declassify])` | `-> T` | `Declassify` | secret's origin ∈ granted declassify names |
 
+**`Option[T]` and `Result[T, E]`** (RW 2.50, D-V2-240), every method total and pure: `Option`: `is_some()`, `is_none()`,
+`unwrap_or(default: T) -> T`, `map(f: fn(T) -> U ! e) -> Option[U] ! e`, `and_then(f: fn(T) -> Option[U] ! e) -> Option[U] ! e`,
+`ok_or(err: E) -> Result[T, E]`; `Result`: `is_ok()`, `is_err()`, `unwrap_or(default: T) -> T`, `ok() -> Option[T]`,
+`err() -> Option[E]`, `map(f)`, `map_err(f)`, `and_then(f)`. None faults on `None` or `Err`, so there is no `unwrap`.
+
+**What `main` returns.** `Err(e)` ends the run as DL0909 with exit code 1 (D-V2-241), the error shown as `str` shows it
+unless its type can hold an opaque value. Every other value is ignored.
+
 Root methods **fail at startup**, not mid-run: `Root` is constructed with only granted slices, so
 a `root.http(...)` call without a net grant is a startup-time refusal with DL0703 naming the span.
 Attenuation (`narrow`, and `Root` constructors) is pure: deriving weaker authority is not an
@@ -653,7 +682,10 @@ pattern; refusing it here only made authors invent a name and wonder whether it 
 
 Builtin free functions (prelude, all pure): `str(x)`, `len(x)`, `int(f)`, `float(i)`,
 `parse_int(s) -> Option[Int]`, `parse_float(s) -> Option[Float]`, `push(list, x)`,
-`range(lo, hi) -> List[Int]`.
+`range(lo, hi) -> List[Int]`. Each takes exactly the arguments written here (DL0403 otherwise, RW 2.36);
+`len` counts a `Str`'s characters, a `List`'s elements or a `Map`'s pairs, and `range(lo, hi)` is
+`lo..hi` — at most 2^28 values as a list (DL0908 past it), unbounded as a `for` loop's iterable, which
+counts without building one. A `for` loop's variable may be `_`, as `let`'s may.
 
 **Numeric literals, and `parse_float`, obey one rule: the value written is the value used.** A
 literal that names a magnitude the type cannot hold is **DL0104**, in both columns — an integer too

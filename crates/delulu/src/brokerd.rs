@@ -24,8 +24,16 @@ use delulu_broker::{
 };
 use delulu_check::Effect;
 
-use crate::broker_ipc::{read_frame, write_frame, AuthoritySpec, NodeInfo, ReqBody, Request, Response, WIRE_VERSION};
+use crate::broker_ipc::{read_frame, send_frame, write_frame, AuthoritySpec, NodeInfo, ReqBody, Request, Response, WIRE_VERSION};
 use crate::broker_transport::{self, Connection, Listener};
+
+/// `eprintln!` for the daemon: the same line, through [`log_line`], so a standard error nobody reads never stops a
+/// thread that serves (FABLE-038; the reason is on [`DaemonLog`]). Every line the daemon says after it starts uses it.
+macro_rules! blog {
+    ($($arg:tt)*) => {
+        log_line(format!($($arg)*))
+    };
+}
 
 // ----- state-dir + file paths (the only place ~/.delulu is resolved) -----------------------------
 
@@ -98,7 +106,7 @@ fn load_guard_policy(state: &Path) -> (delulu_broker::GuardPolicy, bool) {
 fn persist_guard_policy(state: &Path, policy: &delulu_broker::GuardPolicy) {
     let text = serde_json::to_string_pretty(&policy.to_json()).unwrap_or_default();
     if let Err(e) = std::fs::write(guard_policy_path(state), text) {
-        eprintln!("delulu broker: could not persist guard policy (edit stands in memory, audited): {e}");
+        blog!("delulu broker: could not persist guard policy (edit stands in memory, audited): {e}");
     }
 }
 
@@ -403,7 +411,7 @@ fn persist_adoption_revocations(broker: &Broker, state_dir: &Path) {
     let fps = broker.revoked_adoption_fps_snapshot();
     if !fps.is_empty() {
         if let Err(e) = persist_revoked_certs(state_dir, &fps) {
-            eprintln!(
+            blog!(
                 "delulu broker: WARNING (ADOPT-REPLAY-1) — a certificate revocation is \
                  effective now but could NOT be persisted to `{}` ({e}); it may not \
                  survive a daemon restart. Fix the state directory and re-run the revoke.",
@@ -558,7 +566,7 @@ impl HearingClock {
             let mut state = inner.state.lock().unwrap_or_else(|p| p.into_inner());
             if let Some(gap) = state.look_at(inner.start.elapsed()) {
                 if gap >= HEARING_LOGGED {
-                    eprintln!(
+                    blog!(
                         "delulu broker: this daemon did not run for {} ms (stopped, or not scheduled) — its dead-men do not \
                          count that time as their holders' silence (DEADMAN-DEAF-1)",
                         gap.as_millis()
@@ -688,14 +696,14 @@ mod hearing_tests {
 }
 
 /// P8-04 step 5: fire every dead-man past its deadline — each revokes its node as itself, the cause in the
-/// record — then free the chain, as a request does (RW 4.48), and say so in `broker.log`.
+/// record — then free the chain, as a request does (RW 4.48), and say so in `broker.log`. Returns the nodes it fired.
 fn fire_deadmen(
     broker: &mut Broker,
     state_dir: &Path,
     audit_lock: &RefCell<ChainLock>,
     failed: &Rc<Cell<bool>>,
     as_of: std::time::Instant,
-) {
+) -> Vec<String> {
     failed.set(false);
     let fired = broker.fire_expired_deadmen(as_of);
     if !fired.is_empty() {
@@ -707,9 +715,261 @@ fn fire_deadmen(
     }
     // RW 4.58: the revocations are in force either way; the log says when the chain does not hold them.
     if !fired.is_empty() && failed.get() {
-        eprintln!(
-            "delulu broker: WARNING (RW 4.58) — a dead-man's revocation is in force but its audit record could not be written"
-        );
+        blog!("delulu broker: WARNING (RW 4.58) — a dead-man's revocation is in force but its audit record could not be written");
+    }
+    fired.iter().map(|f| f.node.as_str().to_string()).collect()
+}
+
+/// RW 4.98 (D-V2-209): the beats readers have read whole and stamped since the serve loop last judged — node, key and the
+/// time on the hearing clock — behind the one lock both the stamping and the judgment take. What is noted proves nothing
+/// by being noted: the loop counts a note only through [`Broker::deadman_heard`], which checks its key and that it arrived in
+/// time. Bounded: past [`HEARD_NOTED`] notes a beat goes un-noted, and is judged when it is handled, as before.
+#[derive(Clone, Default)]
+struct HeardBeats(std::sync::Arc<std::sync::Mutex<Vec<(String, String, std::time::Instant)>>>);
+
+/// The most beats noted between two judgments. A flood of beats with wrong keys can fill it; it cannot hold a dead-man off.
+const HEARD_NOTED: usize = 1024;
+
+/// Stamp a beat that was read whole, and note it, under [`HeardBeats`]'s lock: its wall-clock stamp (for the timing
+/// lines) and its time on the hearing clock (what it is judged by).
+fn note_beat(heard: &HeardBeats, node: &str, key: &str, clock: &HearingClock) -> (std::time::Instant, std::time::Instant) {
+    let mut noted = heard.0.lock().unwrap_or_else(|p| p.into_inner());
+    let stamp = (std::time::Instant::now(), clock.now());
+    if noted.len() < HEARD_NOTED {
+        noted.push((node.to_string(), key.to_string(), stamp.1));
+    }
+    stamp
+}
+
+/// A reader's own delay worth naming: the shortest dead-man period, so a delay that could have cost a beat its dead-man is
+/// in `broker.log` (RW 4.98).
+const READER_NOTED: std::time::Duration = delulu_broker::deadman::MIN_PERIOD;
+
+/// RW 4.98's timing, from a reader: how long a request took to be stamped after its connection was accepted (its read),
+/// and how long its reader then held it before the handler could see it (its hand-over). A beat is judged by its stamp, and
+/// a stamped beat the handler cannot yet see does not count, so each delay is named once it reaches [`READER_NOTED`].
+/// Neither covers a connection's wait to be accepted: the monitor's own beat times say when it sent.
+fn reader_delays(kind: &str, read: std::time::Duration, hand_over: std::time::Duration) -> Option<String> {
+    let (read_ms, hand_ms) = (read.as_millis(), hand_over.as_millis());
+    match (read >= READER_NOTED, hand_over >= READER_NOTED) {
+        (false, false) => None,
+        (true, false) => Some(format!(
+            "delulu broker: a {kind} request was stamped {read_ms} ms after its connection was accepted (RW 4.98)"
+        )),
+        (false, true) => Some(format!(
+            "delulu broker: a {kind} request's reader held it {hand_ms} ms between stamping it and handing it to the handler (RW 4.98)"
+        )),
+        (true, true) => Some(format!(
+            "delulu broker: a {kind} request was stamped {read_ms} ms after its connection was accepted, and its reader held it \
+             {hand_ms} ms more before handing it to the handler (RW 4.98)"
+        )),
+    }
+}
+
+/// RW 7.25's timing: one moment on both of this host's clocks — the monotonic one every interval here is measured on, and
+/// the wall clock as milliseconds since the Unix epoch. The daemon times its beats from when it began serving and a monitor
+/// times its own from when its dead-man was armed; each names its moment's wall-clock time, so the two lines can be put on
+/// one time line and a beat followed from its sending to its stamping.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moment {
+    pub(crate) instant: std::time::Instant,
+    pub(crate) unix_ms: u128,
+}
+
+impl Moment {
+    pub(crate) fn now() -> Moment {
+        let unix_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_millis());
+        Moment { instant: std::time::Instant::now(), unix_ms }
+    }
+}
+
+/// One beat as the serve loop saw it: stamped by its reader, taken by the loop, handled, and its answer written (or not,
+/// with why), refused (with its code) or kept. Handling and writing are apart because a reply can be slow or fail after the
+/// handler is done (the independent review's finding 3).
+#[derive(Clone, Debug)]
+struct BeatTime {
+    stamped: std::time::Instant,
+    taken: std::time::Instant,
+    handled: std::time::Instant,
+    written: Result<std::time::Instant, String>,
+    refused: Option<String>,
+}
+
+/// How many of a node's beats a firing names.
+const BEATS_NAMED: usize = 4;
+
+/// How many nodes' beats the loop keeps at most. Only armed dead-men's beats are kept, so this is a bound, not a working
+/// size: past it a new node's beat is not kept (the independent review's finding 1).
+const BEAT_NODES_KEPT: usize = 256;
+
+/// RW 4.98's timing, from the serve loop: the last [`BEATS_NAMED`] beats of each node with an armed dead-man. Named in
+/// `broker.log` when its dead-man fires, with what was waiting then, and forgotten when it fires, is armed again or is
+/// disarmed. Bounded: a beat is kept only for a node whose dead-man is armed (or that the beat itself fired), the nodes
+/// no longer armed are dropped whenever a new one is kept, and never more than [`BEAT_NODES_KEPT`] nodes.
+#[derive(Clone, Default)]
+struct BeatTimes(std::collections::HashMap<String, std::collections::VecDeque<BeatTime>>);
+
+impl BeatTimes {
+    /// Keep `beat` for `node`, which the caller has found armed (or fired by this beat). `armed` says, for any other node
+    /// kept, whether its dead-man is still armed: a new node's first beat drops every one that is not.
+    fn record(&mut self, node: &str, beat: BeatTime, armed: impl Fn(&str) -> bool) {
+        if !self.0.contains_key(node) {
+            self.0.retain(|kept, _| armed(kept));
+            if self.0.len() >= BEAT_NODES_KEPT {
+                return;
+            }
+        }
+        let beats = self.0.entry(node.to_string()).or_default();
+        if beats.len() == BEATS_NAMED {
+            beats.pop_front();
+        }
+        beats.push_back(beat);
+    }
+
+    fn forget(&mut self, node: &str) {
+        self.0.remove(node);
+    }
+
+    /// The line naming a fired dead-man's last beats, every time in milliseconds since `serving` (when the loop began, named
+    /// on the wall clock too — RW 7.25), and what was waiting at `judged`: requests already handed over to the loop, and
+    /// connections a reader still held — being read, or read and not yet handed over. Forgets the node's beats.
+    fn judged(&mut self, node: &str, serving: Moment, judged: std::time::Instant, handed_over: usize, readers: usize) -> String {
+        let at = |t: std::time::Instant| t.saturating_duration_since(serving.instant).as_millis();
+        let beats = self.0.remove(node).unwrap_or_default();
+        let named = if beats.is_empty() {
+            "none since it was armed".to_string()
+        } else {
+            beats
+                .iter()
+                .map(|b| {
+                    let outcome = b.refused.as_deref().map_or_else(|| "kept".to_string(), |code| format!("refused {code}"));
+                    let written = match &b.written {
+                        Ok(t) => format!("written +{}", at(*t)),
+                        Err(why) => format!("not written: {}", delulu_diag::terminal_line(why)),
+                    };
+                    format!(
+                        "stamped +{}, taken +{}, handled +{}, {written} ({outcome})",
+                        at(b.stamped),
+                        at(b.taken),
+                        at(b.handled)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        };
+        format!(
+            "delulu broker: the dead-man on `{}` was judged at +{} ms; its last beats, in ms since this daemon began serving \
+             (unix time {} ms): {named}; then {handed_over} request(s) were handed over and waiting, and {readers} \
+             connection(s) were being read or handed over (RW 4.98, RW 7.25)",
+            delulu_diag::terminal_line(node),
+            at(judged),
+            serving.unix_ms
+        )
+    }
+}
+
+/// The independent review's findings 1 and 3: a copy of the serve loop's [`BeatTimes`] after each beat it records, per state
+/// directory, so a test can read what the loop keeps — how many nodes, and each node's last beats. Test builds only.
+#[cfg(test)]
+mod beat_times_seam {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, OnceLock};
+
+    /// Per state directory: the table after the loop's last recorded beat, and every node it ever kept.
+    type View = (super::BeatTimes, std::collections::BTreeSet<String>);
+
+    fn views() -> &'static Mutex<HashMap<PathBuf, View>> {
+        static VIEWS: OnceLock<Mutex<HashMap<PathBuf, View>>> = OnceLock::new();
+        VIEWS.get_or_init(Default::default)
+    }
+
+    pub(super) fn observe(state: &Path, times: &super::BeatTimes) {
+        let mut views = views().lock().unwrap();
+        let view = views.entry(state.to_path_buf()).or_default();
+        view.1.extend(times.0.keys().cloned());
+        view.0 = times.clone();
+    }
+
+    /// The loop's table as it stood after its last recorded beat, and every node it ever kept, if it recorded any.
+    pub(super) fn view(state: &Path) -> Option<View> {
+        views().lock().unwrap().get(state).cloned()
+    }
+}
+
+/// The independent review's finding 3: delay the answer to the next beat, before it is written, for one state directory —
+/// so a test can tell a beat's write time from its handling time. Test builds only.
+#[cfg(test)]
+mod answer_seam {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Duration;
+
+    fn holds() -> &'static Mutex<HashMap<PathBuf, Duration>> {
+        static HOLDS: OnceLock<Mutex<HashMap<PathBuf, Duration>>> = OnceLock::new();
+        HOLDS.get_or_init(Default::default)
+    }
+
+    /// Delay the answer to the next beat the daemon on `state` handles by `by`.
+    pub(super) fn hold_next_beat_answer(state: &Path, by: Duration) {
+        holds().lock().unwrap().insert(state.to_path_buf(), by);
+    }
+
+    /// Called by the serve loop before it writes an answer to a request of `kind`.
+    pub(super) fn before_write(state: &Path, kind: &str) {
+        if kind != "Beat" {
+            return;
+        }
+        let hold = holds().lock().unwrap().remove(state);
+        if let Some(by) = hold {
+            std::thread::sleep(by);
+        }
+    }
+}
+
+/// RW 4.98's witness: hold a beat between its reader's stamp and its hand-over to the serve loop — the window in which a
+/// beat that arrived in time is not yet counted. For one state directory at a time, so tests running beside it are not
+/// held. Test builds only: the daemon a user runs has no such hook.
+#[cfg(test)]
+mod handover_seam {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::mpsc::{Receiver, Sender};
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
+
+    struct Hold {
+        stamped: Sender<Instant>,
+        release: Receiver<()>,
+    }
+
+    fn holds() -> &'static Mutex<HashMap<PathBuf, Hold>> {
+        static HOLDS: OnceLock<Mutex<HashMap<PathBuf, Hold>>> = OnceLock::new();
+        HOLDS.get_or_init(Default::default)
+    }
+
+    /// Hold the next beat the daemon on `state` reads: the first channel hears when its reader has stamped it, and is
+    /// told the stamp itself — the reader's, not the moment the listener was next given the processor (RW 7.30: a
+    /// runner held a listener 646 ms, and the listener's own clock read that as the beat's lateness). Sending on the
+    /// second lets the reader hand it over.
+    pub(super) fn hold_next_beat(state: &Path) -> (Receiver<Instant>, Sender<()>) {
+        let (stamped_tx, stamped_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        holds().lock().unwrap().insert(state.to_path_buf(), Hold { stamped: stamped_tx, release: release_rx });
+        (stamped_rx, release_tx)
+    }
+
+    /// Called by a reader after it stamped `req` at `stamped` and before it hands it over.
+    pub(super) fn before_hand_over(state: &Path, req: &super::Request, stamped: Instant) {
+        if !matches!(req.body, super::ReqBody::Beat { .. }) {
+            return;
+        }
+        let hold = holds().lock().unwrap().remove(state);
+        if let Some(hold) = hold {
+            let _ = hold.stamped.send(stamped);
+            let _ = hold.release.recv();
+        }
     }
 }
 
@@ -731,7 +991,7 @@ fn deadman_refused(node: &GrantId, r: &delulu_broker::DeadmanRefusal) -> Respons
 
 /// One line in `broker.log` for each dead-man that fired — the chain holds the record; the log says it happened.
 fn log_fired(f: &delulu_broker::Fired) {
-    eprintln!(
+    blog!(
         "delulu broker: the dead-man on `{}` fired — no beat within {} ms (armed at seq {}, {} beat(s)); revoked {} node(s) by audit seq {}",
         delulu_diag::terminal_line(f.node.as_str()),
         f.period.as_millis(),
@@ -1631,11 +1891,126 @@ fn guard_policy_edited(
 /// the child's serve does NOT reprint it (so `<state>/broker.log` never contains it — criterion 9).
 const OWNER_ENV: &str = "DELULU_BROKER_OWNER_CODE_INTERNAL";
 
+// ----- the daemon's own words: never a reason to stop serving (FABLE-038) ------------------------
+
+/// How long one line may hold the thread that says it. A file, a terminal and a pipe that is being read take a line in
+/// microseconds, and the thread waits for exactly that — so the log is in order and complete before the next step,
+/// as it always was. A reader that has stopped reading costs one such wait, once; after it the daemon does not wait.
+const LOG_WAIT: std::time::Duration = std::time::Duration::from_millis(50);
+/// Lines kept for a reader that has fallen behind; past this they are counted and dropped, never waited for.
+const LOG_KEPT: usize = 256;
+
+/// The daemon's standard error, written by a thread of its own.
+///
+/// FABLE-038 (2026-11-14): every line the daemon said was a blocking `eprintln!` on the thread that said it — the
+/// serve loop, the accept loop, a reader. A foreground daemon whose standard error is a pipe nobody reads (a
+/// supervisor, an agent's harness, a script that starts the broker and ignores its output) therefore stopped for good
+/// the moment the pipe filled: on Windows after 4 KB, about 19 of the lines it writes when it is busy. Witnessed with
+/// 64 runs at once: 3 of 64 and 31 of 64 succeeded, `broker status` got no answer, `broker stop` hung, and every
+/// client failed closed with DL1401 after 15 s — an e-stop's revocation among the requests it would never read. With
+/// the same daemon's standard error in a file: 64 of 64, twice. Being busy is exactly when it writes most, so the
+/// load itself pulled the trigger.
+///
+/// Now a line is handed to one writer thread and waited for at most [`LOG_WAIT`]. When the writer does not finish in
+/// that time the log is *behind*: lines queue up to [`LOG_KEPT`] and are then counted and dropped, and no thread
+/// waits for them. When the reader returns, the writer says how many lines were lost and carries on. Custody never
+/// depended on this log — every decision is in the audit chain, whose append is the fail-stop (invariant 26) — so a
+/// lost line loses a diagnostic, never a record.
+struct DaemonLog {
+    lines: std::sync::mpsc::SyncSender<(u64, String)>,
+    /// The sequence of the last line handed over; held while handing one over, so the queue is in sequence order.
+    handed: std::sync::Mutex<u64>,
+    /// The sequence of the last line the writer finished.
+    written: std::sync::Mutex<u64>,
+    wrote: std::sync::Condvar,
+    behind: std::sync::atomic::AtomicBool,
+    dropped: std::sync::atomic::AtomicU64,
+    /// No writer thread could be started: every line is printed by the thread that says it, as before.
+    direct: std::sync::atomic::AtomicBool,
+}
+
+static DAEMON_LOG: std::sync::OnceLock<DaemonLog> = std::sync::OnceLock::new();
+
+/// Start the writer. Called once, by the daemon ([`serve`]); every other process that runs code in this file — the
+/// `broker` commands, a unit test driving [`serve_inner`] — has no writer, and [`log_line`] prints directly.
+fn install_daemon_log() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let (lines, queue) = std::sync::mpsc::sync_channel::<(u64, String)>(LOG_KEPT);
+    let log = DaemonLog {
+        lines,
+        handed: std::sync::Mutex::new(0),
+        written: std::sync::Mutex::new(0),
+        wrote: std::sync::Condvar::new(),
+        behind: std::sync::atomic::AtomicBool::new(false),
+        dropped: std::sync::atomic::AtomicU64::new(0),
+        direct: std::sync::atomic::AtomicBool::new(false),
+    };
+    if DAEMON_LOG.set(log).is_err() {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("delulu-broker-log".into()).spawn(move || {
+        let Some(log) = DAEMON_LOG.get() else { return };
+        for (seq, line) in queue {
+            let lost = log.dropped.swap(0, SeqCst);
+            if lost > 0 {
+                eprintln!(
+                    "delulu broker: {lost} line(s) of this log were dropped — standard error was not being read, and the \
+                     broker does not stop serving to wait for it (the audit chain is complete; `delulu audit verify`)"
+                );
+            }
+            eprintln!("{line}");
+            *log.written.lock().unwrap_or_else(|e| e.into_inner()) = seq;
+            log.behind.store(false, SeqCst);
+            log.wrote.notify_all();
+        }
+    });
+    // No writer thread: say so the old way, once, and let every later line print directly — never silently nowhere.
+    if spawned.is_err() {
+        eprintln!("delulu broker: could not start the log writer; lines are written by the thread that says them");
+        if let Some(log) = DAEMON_LOG.get() {
+            log.direct.store(true, SeqCst);
+        }
+    }
+}
+
+/// Say one line on the daemon's standard error without ever stopping for it ([`DaemonLog`]).
+pub(crate) fn log_line(line: String) {
+    use std::sync::atomic::Ordering::SeqCst;
+    let Some(log) = DAEMON_LOG.get().filter(|l| !l.direct.load(SeqCst)) else {
+        eprintln!("{line}");
+        return;
+    };
+    let seq = {
+        let mut handed = log.handed.lock().unwrap_or_else(|e| e.into_inner());
+        match log.lines.try_send((*handed + 1, line)) {
+            Ok(()) => {
+                *handed += 1;
+                *handed
+            }
+            // The queue is full (the reader is far behind) or the writer is gone: counted, never waited for.
+            Err(_) => {
+                log.dropped.fetch_add(1, SeqCst);
+                return;
+            }
+        }
+    };
+    if log.behind.load(SeqCst) {
+        return;
+    }
+    let written = log.written.lock().unwrap_or_else(|e| e.into_inner());
+    let (_written, waited) = log.wrote.wait_timeout_while(written, LOG_WAIT, |w| *w < seq).unwrap_or_else(|e| e.into_inner());
+    if waited.timed_out() {
+        log.behind.store(true, SeqCst);
+    }
+}
+
 // ----- the serve loop ----------------------------------------------------------------------------
 
 /// Run the broker daemon serve loop. Resolves the guard owner code (inherited from a detached parent
 /// via [`OWNER_ENV`], or generated + printed here for a foreground/direct start), then serves.
 pub fn serve(state_dir: &Path, bypass: bool) -> io::Result<()> {
+    // FABLE-038: from here on the daemon's lines never hold a thread that serves.
+    install_daemon_log();
     let (owner, print_owner) = match std::env::var(OWNER_ENV) {
         Ok(c) => (c, false), // the parent already minted + printed it (detached child)
         Err(_) => (delulu_broker::generate_owner_code(), true),
@@ -1680,7 +2055,8 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     // that verifies against this pinned anchor; unsigned `Issue` (and thus `grants delegate` auto-root
     // and `run --grant` against this daemon) is refused DL1421. Reported at start so the mode — and any
     // silent downgrade from config tampering — is visible.
-    let (strict, root_policy_poisoned) = load_root_policy(state_dir);
+    let policy = read_root_policy(state_dir);
+    let (strict, root_policy_poisoned) = (policy.anchor.clone(), policy.poisoned);
     if let Some(anchor) = &strict {
         broker.require_anchored_roots(anchor.clone());
     } else if root_policy_poisoned {
@@ -1690,6 +2066,24 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
         broker.require_anchored_roots(UNREADABLE_ROOT_POLICY_ANCHOR.to_string());
         broker.poison_adoptions();
     }
+    // FABLE-022 (D-V2-237): the holder pin. The key file is read again at every start and must still hold the key the
+    // policy was written for, so this broker holds the private half of whom it adopts for. A file gone, unreadable or
+    // swapped refuses every adoption (fail closed) rather than dropping the pin.
+    let holder_state: Option<Result<String, String>> = policy.holder.as_ref().map(|h| match holder_key_of(&h.file) {
+        Ok(now) if now.public.eq_ignore_ascii_case(&h.public) => Ok(now.public),
+        Ok(now) => Err(format!(
+            "the key file `{}` now holds the key `{}`, not the `{}` this policy was written for",
+            h.file.display(),
+            now.public,
+            h.public
+        )),
+        Err(e) => Err(e),
+    });
+    match &holder_state {
+        Some(Ok(public)) => broker.require_holder(public.clone()),
+        Some(Err(why)) => broker.holder_unavailable(why.clone()),
+        None => {}
+    }
     // ADOPT-REPLAY-1: reload the revoked-certificate denylist so a revocation made in a PREVIOUS
     // daemon lifetime still refuses re-adoption. The rest of the tree is intentionally ephemeral (a
     // restart fails bearer tokens closed); this denylist is the one exception, because a certificate
@@ -1698,9 +2092,13 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     // Category-7 detection: write the effective mode into the hash-chained log, so a same-uid
     // downgrade leaves evidence rather than only a banner. See `Broker::record_root_policy_mode`.
     match (&strict, root_policy_poisoned) {
-        (Some(a), _) => broker.record_root_policy_mode("strict", Some(a)),
-        (None, true) => broker.record_root_policy_mode("unreadable-policy", None),
-        (None, false) => broker.record_root_policy_mode("legacy", None),
+        (Some(a), _) => broker.record_root_policy_mode(
+            "strict",
+            Some(a),
+            holder_state.as_ref().map(|h| h.as_deref().unwrap_or("unavailable")),
+        ),
+        (None, true) => broker.record_root_policy_mode("unreadable-policy", None, None),
+        (None, false) => broker.record_root_policy_mode("legacy", None, None),
     }
     // RW 4.48: the startup record held the chain's append lock; no request holds it yet.
     release_audit_lock(&audit_lock);
@@ -1714,19 +2112,19 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     let listener = Listener::bind(state_dir)?;
     let pid = std::process::id();
     std::fs::write(pid_path(state_dir), pid.to_string())?;
-    eprintln!("delulu broker: serving on `{}` (pid {pid}, state `{}`)", listener.address(), state_dir.display());
+    blog!("delulu broker: serving on `{}` (pid {pid}, state `{}`)", listener.address(), state_dir.display());
     // The guard digest (mode + rules) goes to broker.log always; the owner code prints ONLY when
     // this process is the one the user is watching (foreground/direct start) — never in the detached
     // child (the parent printed it; broker.log must not contain it — criterion 9).
-    eprintln!("delulu guard: {}", guard_digest(&broker));
+    blog!("delulu guard: {}", guard_digest(&broker));
     if adopt_poisoned {
-        eprintln!(
+        blog!(
             "delulu broker: revoked-certificate memory `{}` is UNREADABLE — adoptions are refused \
              (fail closed) until it is repaired or removed (ADOPT-REPLAY-1).",
             revoked_certs_path(state_dir).display()
         );
     } else if revoked_count > 0 {
-        eprintln!(
+        blog!(
             "delulu broker: {revoked_count} revoked certificate fingerprint(s) reloaded — re-adoption \
              of a revoked credential stays refused across this restart (ADOPT-REPLAY-1)."
         );
@@ -1737,32 +2135,47 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     // absence of a line is not a report, least of all in a detached start whose operator reads
     // `broker.log`. A downgrade is exactly the event worth seeing, so it now says so out loud.
     if let Some(anchor) = &strict {
-        eprintln!(
+        blog!(
             "delulu broker: STRICT root-issuance mode ON (DISC-1) — roots require an anchored \
              certificate verifying against `{anchor}`; unsigned issuance is refused DL1421. Residual: \
              protect the anchor PRIVATE key and `{}` from same-uid access (category 7).",
             root_policy_path(state_dir).display()
         );
+        match &holder_state {
+            Some(Ok(public)) => blog!(
+                "delulu broker: adoption pinned to the holder `{public}` (FABLE-022, D-V2-237) — a certificate \
+                 issued to any other key is refused; the key file is read again at every start."
+            ),
+            Some(Err(why)) => blog!(
+                "delulu broker: the pinned holder key could not be established ({why}) — EVERY adoption is \
+                 refused until it is restored (FABLE-022, fail closed)."
+            ),
+            None => blog!(
+                "delulu broker: no holder pinned — a certificate is a bearer credential here: any broker pinned \
+                 to this anchor that obtains the file can adopt it (FABLE-022). Pin this broker's holder with \
+                 `broker start --require-anchored-roots <anchor> --holder-key <file>`."
+            ),
+        }
     } else if root_policy_poisoned {
-        eprintln!(
+        blog!(
             "delulu broker: root policy `{}` EXISTS but is UNREADABLE — refusing to create root \
              authority by ANY path (unsigned issuance DL1421, adoptions poisoned) until it is \
              repaired or removed. A policy that cannot be read is not a missing policy (ROOTPOLICY-1).",
             root_policy_path(state_dir).display()
         );
     } else {
-        eprintln!(
+        blog!(
             "delulu broker: root-issuance mode LEGACY — unsigned `Issue` may create root authority \
              (DISC-1). Turn on the gate with `broker start --require-anchored-roots <anchor-pubkey>`."
         );
     }
     if print_owner {
-        eprintln!("delulu guard owner code (admin verbs need it; printed once, never written to disk): {owner_code}");
+        blog!("delulu guard owner code (admin verbs need it; printed once, never written to disk): {owner_code}");
     }
     // Enabling bypass ALWAYS prints the banner (addendum §2.6). Foreground: the user's terminal.
     // Detached: this lands in broker.log AND the parent prints it to the terminal (`start_detached`).
     if bypass {
-        eprintln!("{}", delulu_diag::GUARD_BYPASS_BANNER);
+        blog!("{}", delulu_diag::GUARD_BYPASS_BANNER);
     }
 
     // The serve loop never propagates an error via `?` (transient accept/frame errors `continue`;
@@ -1792,8 +2205,23 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     // delayed every client behind them — the e-stop's revoke among them — by about 5·N s (red: six held a
     // `Status` 30.6 s). Each reader still owes its request within `SERVE_READ_TIMEOUT`; at most
     // `MAX_READERS` are reading or waiting to hand a request over at once, and a connection past that is
-    // dropped at once, so a flood costs threads it cannot grow without bound.
+    // turned away at once, so a flood costs threads it cannot grow without bound.
     const MAX_READERS: usize = 64;
+    // RW 4.100 (D-V2-231): a connection turned away at that bound is told so. Its request was never read, so nothing
+    // was decided or recorded, and `Response::Busy` says exactly that: its sender asks again (`request_timed`). Until
+    // this, such a connection was dropped unanswered, and the run that sent it failed with *"start it with `delulu
+    // broker start`"* while the broker was running (FABLE-039: 101 of 128 runs at once succeeded). One thread tells
+    // them. It writes the answer at once and waits on nobody: each connection told is kept until its sender has taken
+    // the answer — a disconnect discards what is unread on a Windows pipe — or for `SHED_WITHIN`, all of them at once,
+    // looked at every `SHED_TICK`. At most `SHED_LINE` are kept and `SHED_LINE` more wait to be told; past that a
+    // connection is dropped unanswered, as every one was before. So the flood's bound holds — one more thread and
+    // twice `SHED_LINE` connections, whatever arrives — and the thread that accepts neither writes nor logs.
+    const SHED_LINE: usize = 64;
+    const SHED_WITHIN: std::time::Duration = std::time::Duration::from_millis(250);
+    const SHED_TICK: std::time::Duration = std::time::Duration::from_millis(2);
+    // What was turned away is said in `broker.log` once a second at most, with its count: one line each was 3,835
+    // lines in twelve seconds under 256 runs at once.
+    const SHED_SAID_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
     // DEADMAN-BUSY-1 (D-V2-127): each whole request carries the instant it arrived — read on its own thread, which the
     // handler being held on one request does not delay — by the wall clock, for `broker.log`, and by the hearing clock,
     // which every dead-man is judged by: it stands still while the whole daemon was not running (DEADMAN-DEAF-1).
@@ -1808,9 +2236,71 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     let (whole, requests) = std::sync::mpsc::sync_channel::<Option<Whole>>(MAX_READERS);
     let (revocation, revocations) = std::sync::mpsc::sync_channel::<Whole>(MAX_READERS);
     let stopping = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    // The readers reading or handing over a request: the loop names how many when a dead-man fires (RW 4.98).
+    let reading = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    // RW 4.98 (D-V2-209): the beats read whole and stamped since the loop last judged, for it to count.
+    let heard_beats = HeardBeats::default();
+    #[cfg(test)]
+    let seam_dir = state_dir.to_path_buf();
+    // RW 4.100: the one thread that answers the connections turned away at the bound. It ends when the accepting
+    // thread does (the line's only sender is there).
+    let (shed, shed_line) = std::sync::mpsc::sync_channel::<broker_transport::Connection>(SHED_LINE);
+    // The connections dropped unanswered because that line was full, for the same thread to say.
+    let unanswered = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    {
+        let unanswered = unanswered.clone();
+        std::thread::spawn(move || {
+            use std::sync::mpsc::RecvTimeoutError;
+            let busy = Response::Busy { reading: MAX_READERS as u32 };
+            // Told, and not yet seen to have taken it: each with the moment it is left whatever it has taken.
+            let mut told: Vec<(broker_transport::Connection, std::time::Instant)> = Vec::new();
+            // Turned away since the last line about it.
+            let (mut counted, mut said) = (0usize, std::time::Instant::now());
+            loop {
+                let next = if told.is_empty() && counted == 0 {
+                    match shed_line.recv() {
+                        Ok(conn) => Some(conn),
+                        Err(_) => break,
+                    }
+                } else if told.len() >= SHED_LINE {
+                    std::thread::sleep(SHED_TICK);
+                    None
+                } else {
+                    match shed_line.recv_timeout(SHED_TICK) {
+                        Ok(conn) => Some(conn),
+                        Err(RecvTimeoutError::Timeout) => None,
+                        Err(RecvTimeoutError::Disconnected) => break,
+                    }
+                };
+                if let Some(mut conn) = next {
+                    counted += 1;
+                    // Written at once — the answer is smaller than any pipe's or socket's buffer — and not flushed:
+                    // a flush would wait for this one sender, and the others with it.
+                    if conn.set_write_timeout(Some(SHED_TICK)).is_ok() && send_frame(&mut conn, &busy).is_ok() {
+                        told.push((conn, std::time::Instant::now() + SHED_WITHIN));
+                    }
+                }
+                let now = std::time::Instant::now();
+                told.retain(|(conn, until)| !conn.reply_taken() && now < *until);
+                if counted > 0 && said.elapsed() >= SHED_SAID_EVERY {
+                    let dropped = unanswered.swap(0, std::sync::atomic::Ordering::SeqCst);
+                    let and_dropped = match dropped {
+                        0 => String::new(),
+                        n => format!("; {n} more dropped unanswered, with {SHED_LINE} already waiting to be told"),
+                    };
+                    blog!(
+                        "delulu broker: {MAX_READERS} connections already reading: {counted} more turned away unread and \
+                         told to ask again{and_dropped}"
+                    );
+                    (counted, said) = (0, std::time::Instant::now());
+                }
+            }
+        });
+    }
     {
         let stopping = stopping.clone();
-        let reading = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let reading = reading.clone();
+        let heard_beats = heard_beats.clone();
         let clock = clock.clone();
         std::thread::spawn(move || loop {
             let mut conn = match listener.accept() {
@@ -1820,19 +2310,27 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
                         return;
                     }
                     // A transient accept error (e.g. a peer that vanished) should not kill the daemon.
-                    eprintln!("delulu broker: accept error (continuing): {e}");
+                    blog!("delulu broker: accept error (continuing): {e}");
                     continue;
                 }
             };
+            let accepted = std::time::Instant::now();
             if stopping.load(std::sync::atomic::Ordering::SeqCst) {
                 return;
             }
             if reading.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= MAX_READERS {
                 reading.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-                eprintln!("delulu broker: {MAX_READERS} connections already reading (dropping this one)");
+                // RW 4.100: not a byte of it is read here or anywhere, so `Busy` can promise that. Said by the thread
+                // that tells it, not here.
+                if shed.try_send(conn).is_err() {
+                    unanswered.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                }
                 continue;
             }
             let (whole, revocation, reading, clock) = (whole.clone(), revocation.clone(), reading.clone(), clock.clone());
+            let heard_beats = heard_beats.clone();
+            #[cfg(test)]
+            let seam_dir = seam_dir.clone();
             std::thread::spawn(move || {
                 let read: Result<Request, String> = (|| {
                     // If a bound cannot be set, drop the connection rather than risk an unbounded read.
@@ -1847,13 +2345,38 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
                     // ESTOP-QUEUE-1: into its own line, then a wake for a handler waiting on an empty one. A full line
                     // needs no wake — the handler is not waiting, and reads the revocation before its next request.
                     Ok(req) if req.body.is_revocation() => {
-                        if revocation.send((conn, req, std::time::Instant::now(), clock.now())).is_ok() {
+                        let kind = req.body.kind();
+                        let stamped = std::time::Instant::now();
+                        if revocation.send((conn, req, stamped, clock.now())).is_ok() {
                             let _ = whole.try_send(None);
+                        }
+                        if let Some(line) = reader_delays(kind, stamped.saturating_duration_since(accepted), stamped.elapsed()) {
+                            blog!("{line}");
                         }
                     }
                     // The handler gone (the daemon stopping) drops the connection: the client fails closed.
-                    Ok(req) => drop(whole.send(Some((conn, req, std::time::Instant::now(), clock.now())))),
-                    Err(why) => eprintln!("delulu broker: {why} (dropping connection)"),
+                    Ok(req) => {
+                        let kind = req.body.kind();
+                        // RW 4.98 (D-V2-209): a beat read whole is stamped and noted under one lock, the one the loop
+                        // judges under, so a beat stamped before a judgment is counted by it however late its hand-over.
+                        // Only a beat the handler will act on: one of another protocol version is refused DL1406
+                        // and acts on nothing, so it is never noted either (the independent review's finding 2).
+                        let (stamped, heard) = match &req.body {
+                            ReqBody::Beat { node, key } if req.version == WIRE_VERSION => {
+                                note_beat(&heard_beats, node, key, &clock)
+                            }
+                            _ => (std::time::Instant::now(), clock.now()),
+                        };
+                        let stamped_request = (conn, req, stamped, heard);
+                        // RW 4.98's witness holds a beat here, stamped and not yet handed over. Test builds only.
+                        #[cfg(test)]
+                        handover_seam::before_hand_over(&seam_dir, &stamped_request.1, stamped_request.2);
+                        drop(whole.send(Some(stamped_request)));
+                        if let Some(line) = reader_delays(kind, stamped.saturating_duration_since(accepted), stamped.elapsed()) {
+                            blog!("{line}");
+                        }
+                    }
+                    Err(why) => blog!("delulu broker: {why} (dropping connection)"),
                 }
                 // Counted until its request is handed over, not only while it reads: a reader waiting on a busy
                 // handler is a thread too, and a flood of whole requests grew one per connection (240 threads
@@ -1867,6 +2390,10 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
     // ESTOP-QUEUE-1: the requests already handed over, in the order they were, so that the dead-men are judged as of the
     // earliest of them while a revocation goes first. Bounded as the line is: what does not fit waits in `requests`.
     let mut waiting: std::collections::VecDeque<Whole> = std::collections::VecDeque::new();
+    // RW 4.98's timing: each dead-man's last beats as this loop saw them, named in `broker.log` when it fires, on one time
+    // line — milliseconds since the daemon began serving, a moment named on the wall clock too (RW 7.25).
+    let mut beat_times = BeatTimes::default();
+    let serving = Moment::now();
     loop {
         // P8-04 step 5 (D-V2-106): wait for the next whole request — or, while a dead-man is armed, no longer
         // than its deadline. Dead-men are fired BEFORE the next request is handled, whichever woke the loop, so
@@ -1902,14 +2429,50 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
         // lose its dead-man to the e-stop's place in the line. An unbeaten dead-man still fires at the first request that
         // arrived after its deadline, so a stream of requests cannot hold one off. All on the hearing clock: a daemon woken
         // from a stop judges nothing by the time it was stopped (DEADMAN-DEAF-1).
-        let as_of = urgent.iter().chain(waiting.iter()).map(|(_, _, _, heard)| *heard).min().unwrap_or_else(|| clock.now());
-        fire_deadmen(&mut broker, state_dir, &audit_lock, &failed, as_of);
+        // RW 4.98 (D-V2-209): the judgment's time is fixed under the lock readers note beats under, and the beats noted
+        // by then are counted before it: one stamped earlier is counted however late its hand-over, and one stamped
+        // later was stamped at or after `as_of`, so it is late to this judgment by its own stamp. Each counts only if
+        // its key proves it and it arrived in time (`Broker::deadman_heard`).
+        let (as_of, heard) = {
+            let mut noted = heard_beats.0.lock().unwrap_or_else(|p| p.into_inner());
+            let as_of = urgent.iter().chain(waiting.iter()).map(|(_, _, _, heard)| *heard).min().unwrap_or_else(|| clock.now());
+            (as_of, std::mem::take(&mut *noted))
+        };
+        for (node, key, at) in heard {
+            broker.deadman_heard(&GrantId::from_trusted(node), &key, at);
+        }
+        for node in fire_deadmen(&mut broker, state_dir, &audit_lock, &failed, as_of) {
+            let handed_over = waiting.len() + usize::from(urgent.is_some());
+            let readers = reading.load(std::sync::atomic::Ordering::SeqCst);
+            blog!("{}", beat_times.judged(&node, serving, taken, handed_over, readers));
+        }
         let Some((mut conn, req, arrived, heard)) = urgent.or_else(|| waiting.pop_front()) else { continue };
         let kind = req.body.kind();
+        let beat_of = match &req.body {
+            ReqBody::Beat { node, .. } => Some(node.clone()),
+            ReqBody::DisarmDeadman { node, .. } | ReqBody::ArmDeadman { node, .. } => {
+                beat_times.forget(node);
+                None
+            }
+            _ => None,
+        };
         let (resp, stop) = handle(&mut broker, &secrets, &failed, pid, state_dir, req, heard, &clock);
+        let handled = std::time::Instant::now();
+        // A beat's outcome, for its timing below, once its answer has been written.
+        let beat_outcome = beat_of.map(|node| {
+            let (refused, fired_it) = match &resp {
+                Response::Ok => (None, false),
+                Response::Error { code, message, .. } => (Some(code.clone()), message.contains("fired: no beat within")),
+                other => (Some(format!("{other:?}")), false),
+            };
+            (node, refused, fired_it)
+        });
         // RW 4.48: the request's seqs are written; the chain is free BEFORE the reply goes out, so a client
         // that reads its answer slowly never holds another writer's record.
         release_audit_lock(&audit_lock);
+        // A test may hold a beat's answer here, so that a write timed before the write shows. Test builds only.
+        #[cfg(test)]
+        answer_seam::before_write(state_dir, kind);
         let written = write_frame(&mut delulu_runtime::channel::Within::from_now(&mut conn, SERVE_WRITE_WITHIN), &resp);
         if let Err(e) = &written {
             match e.get_ref().and_then(|i| i.downcast_ref::<crate::broker_ipc::FrameTooLarge>()) {
@@ -1928,17 +2491,38 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
                     if let Err(e) =
                         write_frame(&mut delulu_runtime::channel::Within::from_now(&mut conn, SERVE_WRITE_WITHIN), &refusal)
                     {
-                        eprintln!("delulu broker: response write failed (dropping connection): {e}");
+                        blog!("delulu broker: response write failed (dropping connection): {e}");
                     }
                 }
-                None => eprintln!("delulu broker: response write failed (dropping connection): {e}"),
+                None => blog!("delulu broker: response write failed (dropping connection): {e}"),
             }
         }
         drop(conn);
+        // RW 4.98's timing, kept only for a node whose dead-man is armed, or that this beat fired (the independent review's
+        // finding 1): a beat naming any other node leaves nothing behind. Its answer's writing is timed apart from its
+        // handling, and a reply that failed says so (finding 3).
+        if let Some((node, refused, fired_it)) = beat_outcome {
+            let id = GrantId::from_trusted(node.clone());
+            if fired_it || broker.deadman_armed(&id) {
+                let written = match &written {
+                    Ok(()) => Ok(std::time::Instant::now()),
+                    Err(e) => Err(e.to_string()),
+                };
+                let beat = BeatTime { stamped: arrived, taken, handled, written, refused };
+                beat_times.record(&node, beat, |kept| broker.deadman_armed(&GrantId::from_trusted(kept.to_string())));
+                #[cfg(test)]
+                beat_times_seam::observe(state_dir, &beat_times);
+                // A beat that came after its deadline fired the dead-man itself: name the beats before it as well.
+                if fired_it {
+                    let readers = reading.load(std::sync::atomic::Ordering::SeqCst);
+                    blog!("{}", beat_times.judged(&node, serving, taken, waiting.len(), readers));
+                }
+            }
+        }
         // An answer that was not written already has its line above.
         let late = arrived.elapsed();
         if written.is_ok() && late >= SLOW_ANSWER {
-            eprintln!(
+            blog!(
                 "delulu broker: a {kind} request was answered {} ms after it arrived: {} ms waiting for the requests ahead of \
                  it, {} ms handling and answering it (a device's authority probe waits 1000 ms)",
                 late.as_millis(),
@@ -1964,10 +2548,11 @@ pub(crate) fn serve_inner(state_dir: &Path, owner_code: String, print_owner: boo
 
 /// ESTOP-QUEUE-1: a broker that accepted a request and did not answer it in time is RUNNING — busy, or stuck — and is said
 /// so, never "not running": an operator told that starts a second broker, or believes there is nothing left to stop.
-/// `absent` is what the command says when no broker answered at all.
+/// `absent` is what the command says when no broker answered at all. RW 4.100: one that turned the request away at
+/// its bound, or took the connection and closed it without an answer, was there too.
 fn not_answered(state_dir: &Path, e: &io::Error, absent: String) -> String {
     let detail = crate::cli::broker_unreachable_detail(e);
-    if !crate::cli::broker_accepted_and_was_silent(&detail) {
+    if !crate::cli::broker_was_there(&detail) {
         return absent;
     }
     format!(
@@ -2055,19 +2640,152 @@ pub fn list_all(state_dir: &Path) -> io::Result<Response> {
 /// disabling the heartbeat dead-man for every device — a safety fail-open. On Windows the connect
 /// already bounded this; the timeout makes both platforms fail closed at the same bound.
 pub fn request_timed(state_dir: &Path, body: ReqBody, read_timeout: std::time::Duration) -> io::Result<Response> {
-    let mut conn = broker_transport::connect(state_dir)?;
-    conn.set_read_timeout(Some(read_timeout))?;
-    write_frame(&mut conn, &Request::new(body))?;
-    // The WHOLE answer within the bound, not each read of it (the red-team pass on FRAME-DRIP-1, F1):
-    // whatever answers on the socket, one byte at a time inside the bound, kept the dead-man's probe
-    // waiting — and the arm moving after an e-stop that said "revoked".
-    read_frame(&mut delulu_runtime::channel::Within::from_now(&mut conn, read_timeout)).map_err(|e| match e.kind() {
-        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => io::Error::new(
-            io::ErrorKind::TimedOut,
-            format!("the broker accepted the request but did not answer within {read_timeout:?}"),
-        ),
-        _ => e,
-    })
+    request_counting(state_dir, body, read_timeout).map(|(resp, _)| resp)
+}
+
+/// RW 4.100: how long a client waits before it asks again. The `n`th wait doubles from `BUSY_FIRST` up to
+/// `BUSY_MOST`; half of it is fixed and half drawn at random (`random`), so the requests a full daemon turned away
+/// together do not all come back together and be turned away together again.
+const BUSY_FIRST: std::time::Duration = std::time::Duration::from_millis(16);
+const BUSY_MOST: std::time::Duration = std::time::Duration::from_millis(400);
+
+fn busy_wait(n: u32, random: u64) -> std::time::Duration {
+    let whole = BUSY_FIRST.saturating_mul(1 << n.saturating_sub(1).min(16)).min(BUSY_MOST);
+    let half = whole / 2;
+    half + std::time::Duration::from_nanos(random % (half.as_nanos() as u64 + 1))
+}
+
+/// Whether a request turned away for the `n`th time, `elapsed` into an exchange the caller bounded at `bound`, is
+/// asked again — and after how long. `None` once the wait would end at or past the bound: the caller's bound is on the
+/// whole exchange, every asking-again included, so a device's authority probe still fails closed inside its second.
+fn ask_again_after(n: u32, elapsed: std::time::Duration, bound: std::time::Duration, random: u64) -> Option<std::time::Duration> {
+    let wait = busy_wait(n, random);
+    (elapsed + wait < bound).then_some(wait)
+}
+
+/// How long a client whose request could not be written still listens for what the daemon said before it closed
+/// (RW 4.100): a daemon that turned the connection away wrote its `Busy` before closing, so it is there or it is not.
+/// Also the least an attempt is given for its answer, however little of the caller's bound a slow connect left.
+const BUSY_HEARD_WITHIN: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// [`request_timed`], and how many times the daemon turned the request away unread before answering it.
+///
+/// **RW 4.100 (D-V2-231): a request the daemon did not read is asked again.** The daemon reads at most 64 connections
+/// at once and, past that, answers `Busy` without reading a byte (`serve_inner`). `Busy` therefore promises that
+/// nothing was decided and nothing recorded, and the request is sent again — any request, an `Issue` or a `Revoke`
+/// as well as a `Status` — after a wait that grows and is partly random. Three things count as turned away:
+/// - the daemon answered `Busy`;
+/// - the daemon closed the connection **before the request could be sent**, and left no word. No whole request
+///   reached it, and it acts on nothing less than a whole one;
+/// - the connection could not be given its read deadline, which is asked for **before anything is sent** (on macOS:
+///   the daemon had already closed it). Nothing was sent, and nothing is read without a bound.
+///
+/// A connection that closes with no answer **after** the request was sent is NOT asked again: the daemon may have
+/// read it and acted on it, and the error says the outcome is not known. A daemon that turns the request away for
+/// the caller's whole bound is an error that says it is running and that nothing was done.
+fn request_counting(state_dir: &Path, body: ReqBody, read_timeout: std::time::Duration) -> io::Result<(Response, u32)> {
+    use std::hash::{BuildHasher, Hasher};
+    let request = Request::new(body);
+    let began = std::time::Instant::now();
+    let mut turned_away = 0u32;
+    // The bound the daemon named when it last said `Busy`, for the error's words.
+    let mut named: Option<u32> = None;
+    // The last connection that could not be given a read deadline before anything was sent on it, and why.
+    let mut no_deadline: Option<io::Error> = None;
+    let busy = |turned_away: u32, named: Option<u32>, began: std::time::Instant, no_deadline: Option<&io::Error>| {
+        let reading = named.map(|r| format!(" ({r} connections already being read)")).unwrap_or_default();
+        let unbounded = no_deadline
+            .map(|e| format!("; the last connection could not be given a deadline before anything was sent on it ({e})"))
+            .unwrap_or_default();
+        io::Error::new(
+            io::ErrorKind::ResourceBusy,
+            format!(
+                "the broker is running but busy: it turned this request away unread {turned_away} time(s) in {} \
+                 ms{reading}{unbounded}",
+                began.elapsed().as_millis()
+            ),
+        )
+    };
+    loop {
+        // A wait that overran (a machine that did not run this thread) may have used up the bound: nothing is sent late.
+        if turned_away > 0 && began.elapsed() >= read_timeout {
+            return Err(busy(turned_away, named, began, no_deadline.as_ref()));
+        }
+        let mut conn = broker_transport::connect(state_dir)?;
+        let left = read_timeout.saturating_sub(began.elapsed()).max(BUSY_HEARD_WITHIN);
+        // **The read's deadline is set before a byte is sent.** macOS refuses to set one on a socket whose other end
+        // has closed (`EINVAL`), and a daemon that has answered has closed it. This function first set it AFTER the
+        // send, so on macOS a request the daemon had read, decided and answered came back as *"broker unreachable:
+        // Invalid argument"* — a run's own beats among them, and the run revoked for it (CI run 43788300598: five
+        // tests red on macOS, none on Linux or Windows, where the call cannot fail that way).
+        //
+        // A connection that cannot be given a deadline HERE has had nothing sent on it, so nothing was decided: on
+        // macOS it is one the daemon closed at its bound before this client reached this line. It is never read
+        // without a bound; it is asked again, and the reason is kept for the error if the bound runs out.
+        if let Err(e) = conn.set_read_timeout(Some(left)) {
+            no_deadline = Some(e);
+        } else {
+            // Sent without a flush: this client stays to read, and a flush would wait for a daemon that turns the
+            // connection away to read what it never reads (`send_frame`).
+            let sent = send_frame(&mut conn, &request);
+            // A request that could not be sent because the daemon had already closed may have been turned away: what
+            // the daemon wrote before closing is read at once or not at all. Any other failure to send is the answer.
+            let within = match &sent {
+                Ok(()) => left,
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        io::ErrorKind::BrokenPipe
+                            | io::ErrorKind::ConnectionReset
+                            | io::ErrorKind::ConnectionAborted
+                            | io::ErrorKind::NotConnected
+                            | io::ErrorKind::UnexpectedEof
+                            | io::ErrorKind::WriteZero
+                    ) =>
+                {
+                    // The shorter wait is asked of the socket too, and not insisted on: the other end has closed, so
+                    // a read returns at once whatever the socket's own deadline is, and `Within` holds the bound.
+                    let _ = conn.set_read_timeout(Some(BUSY_HEARD_WITHIN));
+                    BUSY_HEARD_WITHIN
+                }
+                Err(_) => return Err(sent.unwrap_err()),
+            };
+            // The WHOLE answer within the bound, not each read of it (the red-team pass on FRAME-DRIP-1, F1):
+            // whatever answers on the socket, one byte at a time inside the bound, kept the dead-man's probe
+            // waiting — and the arm moving after an e-stop that said "revoked".
+            let answer: io::Result<Response> = read_frame(&mut delulu_runtime::channel::Within::from_now(&mut conn, within));
+            drop(conn);
+            match (sent, answer) {
+                (_, Ok(Response::Busy { reading })) => named = Some(reading),
+                (Ok(()), Ok(resp)) => return Ok((resp, turned_away)),
+                (Ok(()), Err(e)) => {
+                    return Err(match e.kind() {
+                        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            format!("the broker accepted the request but did not answer within {read_timeout:?}"),
+                        ),
+                        // The request was sent, and the connection then closed with no answer on it. Not asked again:
+                        // the daemon may have read the request and acted on it before it went.
+                        io::ErrorKind::UnexpectedEof
+                        | io::ErrorKind::BrokenPipe
+                        | io::ErrorKind::ConnectionReset
+                        | io::ErrorKind::ConnectionAborted => {
+                            io::Error::new(e.kind(), "the broker accepted the connection and closed it without an answer")
+                        }
+                        _ => e,
+                    });
+                }
+                // Closed before the request could be sent, and no word left behind: turned away, unread.
+                (Err(_), _) => {}
+            }
+        }
+        turned_away += 1;
+        let random = std::collections::hash_map::RandomState::new().build_hasher().finish();
+        match ask_again_after(turned_away, began.elapsed(), read_timeout, random) {
+            Some(wait) => std::thread::sleep(wait),
+            None => return Err(busy(turned_away, named, began, no_deadline.as_ref())),
+        }
+    }
 }
 
 fn parse_state_dir(rest: &[String]) -> Option<String> {
@@ -2139,7 +2857,7 @@ fn seed_guard_policy(state_dir: &Path, file: &str) -> Result<(), i32> {
 /// `docs/design/ROOT_ISSUANCE_TRUST_BOUNDARY.md`). The startup banner reports the mode so a downgrade
 /// is at least visible. The anchor is not validated here (it is the operator's trust decision); a
 /// bogus anchor simply means no chain ever verifies (fail closed).
-fn seed_root_policy(state_dir: &Path, anchor: &str) -> Result<(), i32> {
+fn seed_root_policy(state_dir: &Path, anchor: &str, holder: Option<&HolderKey>) -> Result<(), i32> {
     if anchor.trim().is_empty() {
         eprintln!("error: --require-anchored-roots needs an anchor public key (hex)");
         return Err(2);
@@ -2148,7 +2866,11 @@ fn seed_root_policy(state_dir: &Path, anchor: &str) -> Result<(), i32> {
         eprintln!("error: cannot create state dir: {e}");
         return Err(2);
     }
-    let doc = serde_json::json!({ "version": 1, "require_anchored_roots": true, "anchor": anchor });
+    let mut doc = serde_json::json!({ "version": 1, "require_anchored_roots": true, "anchor": anchor });
+    if let Some(h) = holder {
+        // FABLE-022 (D-V2-237): where the holder key is and what its public half is — never the private half.
+        doc["holder"] = serde_json::json!({ "key_file": h.file.to_string_lossy(), "public": h.public });
+    }
     // **ROOTPOLICY-1**: written atomically (temp + rename), exactly as the revoked-certificate
     // denylist is. A crash or a full disk part-way through a plain `write` used to be able to leave a
     // truncated file — and a truncated root policy is not a broken feature, it is a SILENTLY WEAKER
@@ -2183,22 +2905,66 @@ fn seed_root_policy(state_dir: &Path, anchor: &str) -> Result<(), i32> {
 /// into exactly that shape is not a legacy marker — it is a policy we cannot read, and the safe
 /// reading of "the operator created this file" is that strict mode was intended. It poisons.
 pub(crate) fn load_root_policy(state_dir: &Path) -> (Option<String>, bool) {
+    let p = read_root_policy(state_dir);
+    (p.anchor, p.poisoned)
+}
+
+/// What `<state>/root_policy.json` says, whole: the pinned anchor, the pinned holder (FABLE-022, D-V2-237), and
+/// whether the file exists but cannot be read. [`load_root_policy`] is its first and last parts.
+pub(crate) struct RootPolicy {
+    pub(crate) anchor: Option<String>,
+    pub(crate) holder: Option<HolderKey>,
+    pub(crate) poisoned: bool,
+}
+
+/// The holder named by `broker start --holder-key FILE`, as the policy keeps it: the key file's absolute path and the
+/// public half it held when the policy was written. Only the PUBLIC half is ever written down. The file is read again
+/// at every start ([`holder_key_of`]), so a broker pinned this way holds the private half of the key every certificate
+/// it adopts must name — the binding the audit's option (A) asked for, without making the broker's own token key an
+/// identity that `rotate-key` would change.
+pub(crate) struct HolderKey {
+    pub(crate) file: PathBuf,
+    pub(crate) public: String,
+}
+
+/// Read a holder key file and derive its public half. Never creates a key: a key made here would pin a holder that no
+/// certificate names, and would write a private key the operator never asked for.
+pub(crate) fn holder_key_of(file: &Path) -> Result<HolderKey, String> {
+    let file = std::path::absolute(file).map_err(|e| format!("cannot resolve `{}`: {e}", file.display()))?;
+    let seed = crate::cli::read_ed25519_seed(&file.to_string_lossy())?;
+    Ok(HolderKey { public: crate::cert_crypto::public_key_hex(&seed), file })
+}
+
+pub(crate) fn read_root_policy(state_dir: &Path) -> RootPolicy {
+    let poisoned = || RootPolicy { anchor: None, holder: None, poisoned: true };
     let path = root_policy_path(state_dir);
     let Ok(text) = std::fs::read_to_string(&path) else {
         // Truly absent → legacy. Present but unreadable (permissions, IO error) → cannot tell, so
         // distinguish the two rather than treating both as "no policy".
-        return if path.exists() { (None, true) } else { (None, false) };
+        return if path.exists() { poisoned() } else { RootPolicy { anchor: None, holder: None, poisoned: false } };
     };
     let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return (None, true);
+        return poisoned();
     };
     if v.get("require_anchored_roots").and_then(serde_json::Value::as_bool) != Some(true) {
-        return (None, true);
+        return poisoned();
     }
-    match v.get("anchor").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty()) {
-        Some(a) => (Some(a.to_string()), false),
-        None => (None, true),
-    }
+    let Some(anchor) = v.get("anchor").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty()) else {
+        return poisoned();
+    };
+    // FABLE-022 (D-V2-237): absent is no pin. Present, it must be whole — a pin that cannot be read is not "no pin",
+    // for the same reason the policy itself poisons (ROOTPOLICY-1): uncertainty must not become authority.
+    let holder = match v.get("holder") {
+        None => None,
+        Some(h) => {
+            let field = |k: &str| h.get(k).and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
+            match (field("key_file"), field("public")) {
+                (Some(f), Some(p)) => Some(HolderKey { file: PathBuf::from(f), public: p.to_string() }),
+                _ => return poisoned(),
+            }
+        }
+    };
+    RootPolicy { anchor: Some(anchor.to_string()), holder, poisoned: false }
 }
 
 /// The anchor pinned when a root policy is unreadable (ROOTPOLICY-1). It is not a key and can never
@@ -2240,8 +3006,28 @@ pub fn cmd_broker(rest: &[String]) -> i32 {
             // daemon (or its detached child) loads it. Sticky once set: a later `broker start` without
             // the flag keeps it, because the persisted file governs. To return to legacy, remove
             // `<state>/root_policy.json` (an owner action — see the residual note on the function).
-            if let Some(anchor) = flag_value(args, "--require-anchored-roots") {
-                if let Err(code) = seed_root_policy(&state_dir, &anchor) {
+            // FABLE-022 (D-V2-237): `--holder-key FILE` pins whom this broker adopts for. It is written with the anchor
+            // or not at all — a holder pin means something only where roots need an anchored certificate — and the
+            // flags of a start write the whole policy, so a start that names the anchor and no holder unpins (and says
+            // so in its banner and in the audit log).
+            let holder_key = flag_value(args, "--holder-key");
+            let anchor = flag_value(args, "--require-anchored-roots");
+            if holder_key.is_some() && anchor.is_none() {
+                eprintln!(
+                    "error: `--holder-key` pins whose certificates this broker adopts, which means something only \
+                     beside a pinned anchor: pass it with `--require-anchored-roots <anchor-pubkey>` (FABLE-022)"
+                );
+                return 2;
+            }
+            if let Some(anchor) = anchor {
+                let holder = match holder_key.as_deref().map(|f| holder_key_of(Path::new(f))).transpose() {
+                    Ok(h) => h,
+                    Err(e) => {
+                        eprintln!("error: --holder-key: {e}");
+                        return 2;
+                    }
+                };
+                if let Err(code) = seed_root_policy(&state_dir, &anchor, holder.as_ref()) {
                     return code;
                 }
             }
@@ -2921,6 +3707,193 @@ mod tests {
         eprintln!("measured: {served} listings of a 2,001-node tree answered ({past} after the deadline), and the dead-man fired among them");
     }
 
+    /// Polls the chain for `node`'s dead-man revocation while `traffic` runs, for `span`: when it fired, if it did, and
+    /// whether the traffic was still running then.
+    fn fired_during(
+        state: &Path,
+        node: &str,
+        span: std::time::Duration,
+        mut traffic: impl FnMut(),
+    ) -> Option<std::time::Duration> {
+        let start = std::time::Instant::now();
+        let mut fired = None;
+        while start.elapsed() < span {
+            traffic();
+            if fired.is_none() && !deadman_revocations(state, node).is_empty() {
+                fired = Some(start.elapsed());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        fired
+    }
+
+    /// **RW 4.98's counter-test: connections that never finish a request cannot hold a silent dead-man off.** D-V2-209
+    /// counts a beat only once its reader has read it whole and its key proves it, never "while any reader is active":
+    /// that rule would let overlapping connections, each sending part of a frame and nothing more, hold a dead-man off for
+    /// as long as they keep coming (each reader waits out its 5 s read bound). Here a new one opens every 100 ms for 2 s,
+    /// so several readers are always mid-read, and the dead-man (300 ms) must fire while they are.
+    #[test]
+    fn incomplete_connections_do_not_hold_a_silent_dead_man_off() {
+        let state = temp_state("dmhalf");
+        let handle = start_daemon(&state);
+        let node = issue(&state);
+        let _key = arm(&state, &node, 300);
+        let mut held = Vec::new();
+        let mut opened = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        let fired = fired_during(&state, &node, std::time::Duration::from_millis(2000), || {
+            if opened.elapsed() >= std::time::Duration::from_millis(100) {
+                if let Ok(mut c) = broker_transport::connect(&state) {
+                    // Two bytes of a four-byte length: the reader waits for the rest.
+                    let _ = std::io::Write::write_all(&mut c, &[7, 0]);
+                    held.push(c);
+                }
+                opened = std::time::Instant::now();
+            }
+        });
+        let opened_count = held.len();
+        drop(held);
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+        assert!(opened_count >= 10, "the baseline — connections were opened and held: {opened_count}");
+        let at = fired.unwrap_or_else(|| {
+            panic!("{opened_count} incomplete connections held a 300 ms dead-man off for 2 s: it never fired while they came")
+        });
+        assert!(at < std::time::Duration::from_millis(1500), "it fired only {at:?} in, with connections still coming");
+    }
+
+    /// **RW 4.98's counter-test: beats with a wrong key cannot hold a silent dead-man off.** D-V2-209 notes every beat read
+    /// whole, so these are noted too — and counted by none: `deadman_heard` checks the key. Each is refused DL1401, and the
+    /// dead-man (300 ms) fires while they keep coming.
+    #[test]
+    fn beats_with_a_wrong_key_do_not_hold_a_silent_dead_man_off() {
+        let state = temp_state("dmwrong");
+        let handle = start_daemon(&state);
+        let node = issue(&state);
+        let _key = arm(&state, &node, 300);
+        let mut codes = Vec::new();
+        let fired = fired_during(&state, &node, std::time::Duration::from_millis(2000), || {
+            let wrong = ReqBody::Beat { node: node.clone(), key: "0".repeat(32) };
+            if let Ok(Response::Error { code, .. }) = request(&state, wrong) {
+                codes.push(code);
+            }
+        });
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+        assert!(codes.iter().any(|c| c == "DL1401"), "the baseline — wrong-key beats were sent and refused: {codes:?}");
+        let at = fired.unwrap_or_else(|| panic!("{} wrong-key beats held a 300 ms dead-man off for 2 s", codes.len()));
+        assert!(at < std::time::Duration::from_millis(1500), "it fired only {at:?} in, with wrong-key beats still coming");
+    }
+
+    /// **The independent review's third finding: a beat's answer is timed when it is written, not when it was handled.**
+    /// The test-only seam holds the answer 300 ms between handling and writing it; what the loop keeps of the beat must
+    /// show that gap. A write time taken before the write would show none.
+    #[test]
+    fn a_beats_answer_is_timed_when_it_is_written() {
+        let state = temp_state("dmwrite");
+        let handle = start_daemon(&state);
+        let node = issue(&state);
+        let key = arm(&state, &node, 60_000);
+        answer_seam::hold_next_beat_answer(&state, std::time::Duration::from_millis(300));
+        assert!(matches!(request(&state, ReqBody::Beat { node: node.clone(), key }), Ok(Response::Ok)));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let view = loop {
+            match beat_times_seam::view(&state) {
+                Some(v) if v.0 .0.contains_key(&node) => break Some(v),
+                _ if std::time::Instant::now() > deadline => break None,
+                _ => std::thread::sleep(std::time::Duration::from_millis(10)),
+            }
+        };
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+        let (table, _) = view.expect("the loop recorded the beat");
+        let beat = table.0[&node].back().expect("its beat").clone();
+        let written = *beat.written.as_ref().expect("the answer was written");
+        let gap = written.saturating_duration_since(beat.handled);
+        assert!(
+            gap >= std::time::Duration::from_millis(250),
+            "handled and written {gap:?} apart, where the answer was held 300 ms"
+        );
+    }
+
+    /// **The independent review's first finding: beats naming no armed dead-man leave no timing behind.** The serve loop
+    /// keeps each dead-man's last beats for `broker.log`, and kept them for every node a beat named, real or not: a peer that
+    /// can reach the socket, with no key, grew that table by one node per beat for as long as the daemon ran. Here 300 beats
+    /// name nodes that do not exist, and one more beats a real dead-man: the table holds that one node, and what it holds of
+    /// its beat says when the answer was written (the review's third finding).
+    #[test]
+    fn beats_naming_no_armed_dead_man_leave_no_timing_behind() {
+        let state = temp_state("dmtable");
+        let handle = start_daemon(&state);
+        let node = issue(&state);
+        let key = arm(&state, &node, 60_000);
+        for i in 0..300 {
+            let made_up = ReqBody::Beat { node: format!("g_made_up_{i:04}"), key: format!("{i:032}") };
+            assert!(matches!(request(&state, made_up), Ok(Response::Error { .. })), "a beat naming no node is refused");
+        }
+        assert!(matches!(request(&state, ReqBody::Beat { node: node.clone(), key }), Ok(Response::Ok)));
+        // The loop records a beat once its answer is written, so the client can read the answer first: wait for it.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let view = loop {
+            match beat_times_seam::view(&state) {
+                Some(v) if v.0 .0.contains_key(&node) => break Some(v),
+                _ if std::time::Instant::now() > deadline => break beat_times_seam::view(&state),
+                _ => std::thread::sleep(std::time::Duration::from_millis(10)),
+            }
+        };
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+        let (table, ever) = view.expect("the loop recorded the real beat");
+        let nodes: Vec<&String> = table.0.keys().collect();
+        assert_eq!(nodes, vec![&node], "the loop kept timing for {} node(s), not only the armed one", table.0.len());
+        assert_eq!(ever.len(), 1, "the loop kept timing, for a while, for {} node(s) that have no dead-man", ever.len() - 1);
+        let beat = table.0[&node].back().expect("its beat").clone();
+        let written = beat.written.as_ref().expect("the answer was written");
+        assert!(*written >= beat.handled && beat.handled >= beat.taken, "handled, then written: {beat:?}");
+    }
+
+    /// **RW 4.98's counter-test (the independent review's second finding): a beat in another protocol version cannot hold a
+    /// silent dead-man off, even with the right key.** The handler refuses such a request DL1406 and acts on nothing in it
+    /// (spec §8); a reader that noted it before that gate let the refused beat extend the dead-man. These carry the arming
+    /// key under `broker/0`, are each answered DL1406, and the dead-man (300 ms) fires while they keep coming.
+    #[test]
+    fn beats_of_another_protocol_version_do_not_hold_a_silent_dead_man_off() {
+        let state = temp_state("dmversion");
+        let handle = start_daemon(&state);
+        let node = issue(&state);
+        let key = arm(&state, &node, 300);
+        let mut codes = Vec::new();
+        let fired = fired_during(&state, &node, std::time::Duration::from_millis(2000), || {
+            let Ok(mut conn) = broker_transport::connect(&state) else { return };
+            let beat = Request { version: "broker/0".to_string(), body: ReqBody::Beat { node: node.clone(), key: key.clone() } };
+            if write_frame(&mut conn, &beat).is_ok() {
+                if let Ok(Response::Error { code, .. }) = read_frame::<_, Response>(&mut conn) {
+                    codes.push(code);
+                }
+            }
+        });
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+        assert!(codes.iter().any(|c| c == "DL1406"), "the baseline — beats of another version were sent and refused: {codes:?}");
+        let at = fired.unwrap_or_else(|| {
+            panic!("{} beats refused DL1406, each with the arming key, held a 300 ms dead-man off for 2 s", codes.len())
+        });
+        assert!(at < std::time::Duration::from_millis(1500), "it fired only {at:?} in, with refused beats still coming");
+    }
+
+    /// RW 4.98 (D-V2-209): the notes between two judgments are bounded; past the bound a beat goes un-noted (and is judged
+    /// when it is handled, as before), and its stamp is still taken.
+    #[test]
+    fn the_beats_noted_between_judgments_are_bounded() {
+        let (heard, clock) = (HeardBeats::default(), HearingClock::start());
+        for i in 0..HEARD_NOTED + 5 {
+            let (stamped, _) = note_beat(&heard, &format!("g_{i}"), "k", &clock);
+            assert!(stamped <= std::time::Instant::now());
+        }
+        let noted = heard.0.lock().unwrap();
+        assert_eq!(noted.len(), HEARD_NOTED);
+        assert_eq!(noted[0].0, "g_0", "the first are kept; the overflow is not noted");
+    }
+
     /// **A beat is a proof of possession, over the wire.** A beat or a disarm with another key, and a second
     /// arming, are each refused DL1401 and change nothing: the dead-man fires on time. And the next beat is
     /// told why it is too late — DL1403, its node revoked.
@@ -3101,6 +4074,226 @@ mod tests {
         assert!(matches!(beat, Ok(Response::Ok)), "the beat kept it: {beat:?}");
         assert!(matches!(&after, Ok(Response::NodeState { state, .. }) if state == "live"), "{after:?}");
         let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// What one attempt at RW 4.98's shape measured: when the beat was stamped, the dead-man's revocations as the chain
+    /// held them when it was read, and the beat's answer.
+    type BeatLate = (std::time::Duration, Vec<delulu_broker::audit::AuditRecord>, io::Result<Response>);
+
+    /// Whether one attempt held RW 4.98's shape, by its own measurements — or why not. `stamped` is the reader's stamp,
+    /// counted from just before the test asked for the dead-man to be armed: the daemon armed no earlier, so a beat
+    /// stamped under 1.9 s was in time wherever inside that request the arming fell. `read` is when the test had the
+    /// chain in hand, counted from the stamp: the beat set a new deadline 2 s after it, and a chain read that late shows
+    /// that deadline's firing as well as the first one's.
+    fn shape_held(stamped: std::time::Duration, read: std::time::Duration) -> Result<(), String> {
+        let ms = std::time::Duration::from_millis;
+        if !(ms(1300)..ms(1900)).contains(&stamped) {
+            return Err(format!("the beat was stamped {stamped:?} into its 2 s period, outside 1.3 s to 1.9 s"));
+        }
+        if read >= ms(1900) {
+            return Err(format!("the chain was read {read:?} after the beat's stamp, at or past the deadline the beat set"));
+        }
+        Ok(())
+    }
+
+    /// RW 4.98's shape, shared by its witness and its twin. A dead-man armed with a 2 s period is beaten once, about 1.5 s in:
+    /// a beat that extends it to about 3.5 s. Its reader is held (`hold`) or not past the first deadline, 2 s, and the chain is
+    /// read at 2.4 s — after that deadline, before the one the beat set. Returns when the beat was stamped, the dead-man's
+    /// revocations read at 2.4 s, and the beat's answer.
+    ///
+    /// **Measured again when the runner, not the daemon, broke the shape** (RW 7.30). `master`'s scheduled run
+    /// `43582084749` failed here on a Windows runner that left two threads without the processor for over half a second:
+    /// one beat really was late, and the other was stamped on time and timed late, because the test read its own clock
+    /// when it heard of the stamp. So the stamp is the reader's own, and an attempt counts only if `shape_held` says its
+    /// measurements show the shape. **An attempt that counts is the verdict, red or green, and is never measured again**;
+    /// one that does not is named and measured again, up to `ATTEMPTS` in all; if none counts the test fails and says
+    /// so. Nothing here can turn a daemon that fires early into a pass: only a counted attempt returns.
+    fn beat_late_in_its_period(name: &str, hold: bool) -> BeatLate {
+        const ATTEMPTS: usize = 3;
+        let mut not_counted = Vec::new();
+        for attempt in 1..=ATTEMPTS {
+            match beat_late_in_its_period_once(&format!("{name}{attempt}"), hold) {
+                Ok(measured) => return measured,
+                Err(why) => {
+                    eprintln!("attempt {attempt} of {ATTEMPTS} did not hold the shape and is not counted: {why}");
+                    not_counted.push(format!("attempt {attempt}: {why}"));
+                }
+            }
+        }
+        panic!("inconclusive, not red: in {ATTEMPTS} attempts this runner never held the shape — {}", not_counted.join("; "));
+    }
+
+    /// One attempt: its measurements if they show the shape, or why they do not.
+    fn beat_late_in_its_period_once(name: &str, hold: bool) -> Result<BeatLate, String> {
+        let ms = std::time::Duration::from_millis;
+        let state = temp_state(name);
+        let handle = start_daemon(&state);
+        let watched = issue(&state);
+        // The daemon arms somewhere inside this request: no earlier than `asked`, no later than `armed`.
+        let asked = std::time::Instant::now();
+        let key = arm(&state, &watched, 2000);
+        let armed = std::time::Instant::now();
+        std::thread::sleep((asked + ms(1500)).saturating_duration_since(std::time::Instant::now()));
+        let (stamped, release) = handover_seam::hold_next_beat(&state);
+        let beat = {
+            let (state, node) = (state.clone(), watched.clone());
+            std::thread::spawn(move || request(&state, ReqBody::Beat { node, key }))
+        };
+        let stamp = stamped.recv_timeout(std::time::Duration::from_secs(10)).expect("the beat's reader stamped it");
+        if !hold {
+            release.send(()).expect("the reader waits to be let go");
+        }
+        // After the first deadline wherever the arming fell: 400 ms past the latest it can be.
+        std::thread::sleep((armed + ms(2400)).saturating_duration_since(std::time::Instant::now()));
+        let fired = deadman_revocations(&state, &watched);
+        let read = stamp.elapsed();
+        if hold {
+            release.send(()).expect("the reader still waits");
+        }
+        let beat = beat.join().unwrap();
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+        let stamped_at = stamp.saturating_duration_since(asked);
+        shape_held(stamped_at, read).map(|()| (stamped_at, fired, beat))
+    }
+
+    /// The shape's own judge, on the numbers of the run that found the old one wanting (`master`'s scheduled run
+    /// `43582084749`, Windows). The witness's beat was stamped 2.2995 s in: late, and that attempt does not count. The
+    /// twin's reader stamped about 1.5 s in and the test heard of it 646 ms later: timed at the stamp, that attempt
+    /// counts. And a chain read at or past the deadline the beat set does not count, whatever it shows.
+    #[test]
+    fn an_attempt_counts_only_when_its_own_measurements_show_the_shape() {
+        let ms = std::time::Duration::from_millis;
+        assert!(shape_held(ms(1501), ms(900)).is_ok(), "stamped late in its period and in time, read before the next deadline");
+        assert!(shape_held(ms(1300), ms(1899)).is_ok(), "both edges count");
+        let late = shape_held(ms(2299), ms(100)).unwrap_err();
+        assert!(late.contains("2.299s") && late.contains("outside 1.3 s to 1.9 s"), "{late}");
+        assert!(shape_held(ms(1900), ms(100)).is_err(), "within 100 ms of the first deadline is not surely in time");
+        assert!(shape_held(ms(1299), ms(100)).is_err(), "not late in its period");
+        let read_late = shape_held(ms(1501), ms(1900)).unwrap_err();
+        assert!(read_late.contains("1.9s") && read_late.contains("the deadline the beat set"), "{read_late}");
+    }
+
+    /// **RW 4.98 (D-V2-209): a beat stamped in time and handed over late keeps its dead-man.** A reader stamps a beat and
+    /// then hands it to the serve loop, and the loop judges each dead-man as of the earliest request already handed over,
+    /// or as of now. The beat here is stamped about 1.5 s into a 2 s period, and its reader is held (by the test-only seam)
+    /// past the first deadline. Before D-V2-209 the loop, seeing nothing handed over, judged as of now and fired, and the
+    /// beat that arrived in time was answered with the revocation (DL1403): red 10 of 10. Now a beat read whole is stamped
+    /// and noted under the lock the loop judges under, and counted. Its twin below, the same beat handed over at once, keeps
+    /// the dead-man the same way, so the hold is the only difference. A runner that starves one reader thread did the same
+    /// without a seam; whether RW 7.25's flaky monitor test was that is not known.
+    #[test]
+    fn a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man() {
+        let (stamped_at, fired_while_held, beat) = beat_late_in_its_period("handover", true);
+        assert!(
+            fired_while_held.is_empty(),
+            "the dead-man fired while a beat its reader had stamped {stamped_at:?} into a 2 s period waited to be handed over: \
+             {fired_while_held:?}\nthe beat: {beat:?}"
+        );
+        assert!(matches!(beat, Ok(Response::Ok)), "a beat stamped in time keeps its dead-man: {beat:?}");
+    }
+
+    /// **RW 4.98's twin, green today: the same beat, handed over at once, keeps its dead-man past the first deadline.** It
+    /// proves the witness asks only what a beat handed over in time already gets — so the witness can pass, and its red is
+    /// the hold's doing, not its timing's.
+    #[test]
+    fn a_beat_late_in_its_period_handed_over_at_once_keeps_its_dead_man_past_the_first_deadline() {
+        let (stamped_at, fired, beat) = beat_late_in_its_period("handtwin", false);
+        assert!(
+            fired.is_empty(),
+            "a beat stamped {stamped_at:?} in and handed over at once lost its dead-man: {fired:?}\n{beat:?}"
+        );
+        assert!(matches!(beat, Ok(Response::Ok)), "{beat:?}");
+    }
+
+    /// The witness's control: the seam holds only a beat, only on its own daemon's state directory, and only once — a
+    /// beat it does not hold is answered at once, and the dead-man it beat stays live.
+    #[test]
+    fn the_hand_over_seam_holds_one_beat_of_one_daemon() {
+        let (state, other) = (temp_state("seamone"), temp_state("seamother"));
+        let handle = start_daemon(&state);
+        let watched = issue(&state);
+        let key = arm(&state, &watched, 2000);
+        // A hold registered for another daemon's state directory holds nothing here.
+        let (other_stamped, _other_release) = handover_seam::hold_next_beat(&other);
+        let beat = request(&state, ReqBody::Beat { node: watched.clone(), key: key.clone() });
+        assert!(matches!(beat, Ok(Response::Ok)), "{beat:?}");
+        assert!(other_stamped.try_recv().is_err(), "another daemon's hold caught this daemon's beat");
+        // A held beat, released at once, is kept; the next is not held.
+        let (stamped, release) = handover_seam::hold_next_beat(&state);
+        let held = {
+            let (state, node, key) = (state.clone(), watched.clone(), key.clone());
+            std::thread::spawn(move || request(&state, ReqBody::Beat { node, key }))
+        };
+        stamped.recv_timeout(std::time::Duration::from_secs(10)).expect("held");
+        release.send(()).unwrap();
+        assert!(matches!(held.join().unwrap(), Ok(Response::Ok)));
+        assert!(matches!(request(&state, ReqBody::Beat { node: watched.clone(), key }), Ok(Response::Ok)));
+        assert!(deadman_revocations(&state, &watched).is_empty());
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// RW 4.98's timing lines: a reader's delays are named from the shortest dead-man period up, each on its own or both
+    /// together, and a firing names the node's last beats on one time line with what was waiting.
+    #[test]
+    fn a_readers_delays_and_a_firings_beats_are_named() {
+        let ms = std::time::Duration::from_millis;
+        assert_eq!(reader_delays("Beat", ms(99), ms(99)), None, "below the shortest period: ordinary scheduling");
+        let read = reader_delays("Beat", ms(100), ms(0)).unwrap();
+        assert!(read.contains("stamped 100 ms after its connection was accepted") && read.contains("RW 4.98"), "{read}");
+        let held = reader_delays("Beat", ms(0), ms(640)).unwrap();
+        assert!(held.contains("held it 640 ms between stamping it and handing it to the handler"), "{held}");
+        let both = reader_delays("Revoke", ms(150), ms(300)).unwrap();
+        assert!(both.contains("a Revoke request was stamped 150 ms") && both.contains("held it 300 ms more"), "{both}");
+
+        let serving = Moment { instant: std::time::Instant::now(), unix_ms: 1_762_000_000_000 };
+        let at = |n: u64| serving.instant + ms(n);
+        let mut times = BeatTimes::default();
+        let all = |_: &str| true;
+        let beat = |s: u64, t: u64, h: u64, w: Result<u64, &str>, refused: Option<&str>| BeatTime {
+            stamped: at(s),
+            taken: at(t),
+            handled: at(h),
+            written: w.map(at).map_err(str::to_string),
+            refused: refused.map(str::to_string),
+        };
+        assert!(times.judged("g_none", serving, at(500), 0, 0).contains("none since it was armed"));
+        for i in 0..6u64 {
+            times.record("g_m", beat(10 * i, 10 * i + 1, 10 * i + 2, Ok(10 * i + 3), None), all);
+        }
+        times.record("g_m", beat(70, 900, 901, Err("Broken pipe (os error 32)"), Some("DL1403")), all);
+        let line = times.judged("g_m", serving, at(905), 2, 3);
+        assert!(line.contains("judged at +905 ms"), "{line}");
+        // RW 7.25: the time line's start on the wall clock, so a monitor's beats can be put on it.
+        assert!(line.contains("since this daemon began serving (unix time 1762000000000 ms): "), "{line}");
+        assert!(
+            !line.contains("stamped +20,") && line.contains("stamped +30, taken +31, handled +32, written +33 (kept)"),
+            "the last four only, handled and written apart: {line}"
+        );
+        assert!(
+            line.contains("stamped +70, taken +900, handled +901, not written: Broken pipe (os error 32) (refused DL1403)"),
+            "a reply that failed says so: {line}"
+        );
+        assert!(line.contains("2 request(s) were handed over and waiting, and 3 connection(s)"), "{line}");
+        assert!(times.judged("g_m", serving, at(906), 0, 0).contains("none since it was armed"), "a firing forgets its beats");
+        times.record("g_x", beat(1, 1, 1, Ok(1), None), all);
+        times.forget("g_x");
+        assert!(times.judged("g_x", serving, at(2), 0, 0).contains("none since it was armed"), "an arming or disarming forgets");
+
+        // The independent review's finding 1: bounded. A new node's first beat drops every node no longer armed...
+        let mut times = BeatTimes::default();
+        times.record("g_gone", beat(1, 1, 1, Ok(1), None), all);
+        times.record("g_live", beat(2, 2, 2, Ok(2), None), |kept| kept != "g_gone");
+        assert_eq!(times.0.len(), 1, "a node no longer armed is dropped when another is kept");
+        assert!(times.0.contains_key("g_live"));
+        // ...and never more than BEAT_NODES_KEPT nodes, even all armed; an armed node already kept still records.
+        for i in 0..BEAT_NODES_KEPT * 2 {
+            times.record(&format!("g_{i:04}"), beat(3, 3, 3, Ok(3), None), all);
+        }
+        assert_eq!(times.0.len(), BEAT_NODES_KEPT, "bounded");
+        times.record("g_live", beat(9, 9, 9, Ok(9), None), all);
+        assert_eq!(times.0["g_live"].len(), 2, "a node already kept still records at the bound");
     }
 
     /// RW 4.58's rest: a device command the run's envelope refused is recorded as a `deny` citing the `allow` it overrides
@@ -3390,6 +4583,15 @@ mod tests {
         // Kill the daemon mid-run: the next effectful op is DL1401 — fast, never a hang, and there
         // is no embedded path to fall back to.
         stop_daemon(&state, handle);
+        // "Dead" is this test's premise, and in a test the daemon is a thread of this process: its accepting thread
+        // can outlive `serve_inner` by one connection, which it takes and drops. Since D-V2-231 a connection taken and
+        // dropped is said to be exactly that — truthfully, and without the start command — so the premise is waited
+        // for: no connection is taken any more (CI run 44012764481, macOS, was red here on that one connection).
+        let gone = std::time::Instant::now();
+        while broker_transport::connect(&state).is_ok() {
+            assert!(gone.elapsed() < std::time::Duration::from_secs(5), "the stopped daemon still takes connections");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let started = std::time::Instant::now();
         match custody.check(Op::FsWrite, Some("./out/a.txt")) {
             CustodyDecision::Deny(d) => {
@@ -5083,7 +6285,7 @@ mod tests {
     fn strict_mode_refuses_unsigned_issue_over_the_wire() {
         let state = temp_state("strict_issue");
         // Persist strict mode BEFORE the daemon loads it (serve_inner reads root_policy.json at start).
-        seed_root_policy(&state, "an_anchor_pubkey_that_no_chain_here_matches").unwrap();
+        seed_root_policy(&state, "an_anchor_pubkey_that_no_chain_here_matches", None).unwrap();
         let handle = start_daemon(&state);
 
         // The DISC-1 hole — an unsigned root issuance — is refused DL1421, not served.
@@ -5242,6 +6444,47 @@ mod tests {
     /// one of the poisoning cases to the same `None` the missing file produces — which the caller
     /// reads as *legacy: unsigned roots allowed* — so a truncated or tampered file silently turned the
     /// DISC-1 gate off. Each case below returned `(None, false)` before the fix.
+    /// FABLE-022 (D-V2-237): the holder pin in the root policy. Written whole, it reads back whole; present and not
+    /// whole, it poisons like any other policy that cannot be read — it is never read as "no pin".
+    #[test]
+    fn a_holder_pin_reads_back_whole_or_poisons() {
+        let state = temp_state("holder_policy");
+        let key = state.join("holder.key");
+        std::fs::write(&key, [7u8; 32]).unwrap();
+        let h = holder_key_of(&key).unwrap();
+        assert_eq!(h.public, crate::cert_crypto::public_key_hex(&[7u8; 32]), "the public half of the file's key");
+        assert!(h.file.is_absolute());
+        assert!(holder_key_of(&state.join("absent.key")).is_err(), "a missing key is refused, never created");
+        assert!(!state.join("absent.key").exists());
+
+        seed_root_policy(&state, "abc123", Some(&h)).unwrap();
+        let text = std::fs::read_to_string(root_policy_path(&state)).unwrap();
+        assert!(!text.contains(&"07".repeat(32)), "the private half is never written: {text}");
+        let p = read_root_policy(&state);
+        assert_eq!((p.anchor.as_deref(), p.poisoned), (Some("abc123"), false));
+        let got = p.holder.expect("the pin reads back");
+        assert_eq!((got.file, got.public), (h.file.clone(), h.public.clone()));
+
+        // Without `--holder-key` the same anchor is written with no pin.
+        seed_root_policy(&state, "abc123", None).unwrap();
+        assert!(read_root_policy(&state).holder.is_none());
+
+        for (tag, holder) in [
+            ("null", "null"),
+            ("a string", "\"abc\""),
+            ("no key file", "{\"public\":\"ab\"}"),
+            ("no public half", "{\"key_file\":\"/k\"}"),
+            ("an empty public half", "{\"key_file\":\"/k\",\"public\":\"\"}"),
+        ] {
+            let body = format!("{{\"version\":1,\"require_anchored_roots\":true,\"anchor\":\"abc123\",\"holder\":{holder}}}");
+            std::fs::write(root_policy_path(&state), body).unwrap();
+            let p = read_root_policy(&state);
+            assert!(p.poisoned && p.anchor.is_none() && p.holder.is_none(), "a holder pin that is `{tag}` must poison");
+            assert_eq!(load_root_policy(&state), (None, true), "`{tag}`");
+        }
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
     #[test]
     fn a_root_policy_that_cannot_be_read_poisons_rather_than_reading_as_legacy() {
         let state = temp_state("rootpolicy_class");
@@ -5251,7 +6494,7 @@ mod tests {
         assert_eq!(load_root_policy(&state), (None, false), "a missing policy is the legacy default");
 
         // The real shape, written by `seed_root_policy` → strict with that anchor.
-        seed_root_policy(&state, "abc123").unwrap();
+        seed_root_policy(&state, "abc123", None).unwrap();
         assert_eq!(load_root_policy(&state), (Some("abc123".to_string()), false));
 
         // Every unreadable shape must poison. Truncation is the one a crash or a full disk produces
@@ -5309,5 +6552,283 @@ mod tests {
 
         stop_daemon(&state, handle);
         let _ = std::fs::remove_dir_all(&state);
+    }
+
+    // ----- RW 4.100 (D-V2-231): a connection turned away at the bound is told so, and its sender asks again -----
+
+    /// One request on one connection, never asked again: what every client did before RW 4.100.
+    ///
+    /// **The answer is read whatever became of the send.** A connection past the bound is answered without being
+    /// read, and on a Unix socket it is closed as soon as the answer is written — so a client the scheduler held for
+    /// a moment after connecting finds its write refused (`EPIPE`) with the answer already there to read. Returning
+    /// the write's error made this helper report a daemon that had answered as one that had not: CI runs
+    /// `43965132089` (macOS) and `43966124449` (Ubuntu, ARM64), and 1 of 60 on Linux beside six busy loops. With no
+    /// answer to read, the error is the send's if it failed, else the read's.
+    fn ask_once(state: &Path, body: ReqBody) -> io::Result<Response> {
+        let within = std::time::Duration::from_secs(5);
+        let mut conn = broker_transport::connect(state)?;
+        conn.set_read_timeout(Some(within))?;
+        let sent = send_frame(&mut conn, &Request::new(body));
+        match read_frame(&mut delulu_runtime::channel::Within::from_now(&mut conn, within)) {
+            Ok(answer) => Ok(answer),
+            Err(unread) => Err(sent.err().unwrap_or(unread)),
+        }
+    }
+
+    /// [`ask_once`] for a connection that is expected to be turned away. macOS will not give a read deadline to a
+    /// connection the other end has already closed (`EINVAL`: D-V2-231's amendment), and such a try read nothing and
+    /// sent nothing; it is made again. Every try is one more connection past the bound.
+    fn ask_past_the_bound(state: &Path, body: impl Fn() -> ReqBody) -> io::Result<Response> {
+        let mut answer = ask_once(state, body());
+        for _ in 0..16 {
+            match &answer {
+                Err(e) if e.kind() == io::ErrorKind::InvalidInput => answer = ask_once(state, body()),
+                _ => break,
+            }
+        }
+        answer
+    }
+
+    /// Whether the daemon has answered or closed this silent connection — turned it away — rather than holding it.
+    /// One it holds has nothing to read, so the read waits out its few milliseconds; one it turned away has a `Busy`
+    /// to read, or is closed.
+    fn was_turned_away(conn: &mut broker_transport::Connection) -> bool {
+        use std::io::Read as _;
+        if conn.set_read_timeout(Some(std::time::Duration::from_millis(5))).is_err() {
+            return true; // macOS: no deadline for a connection the other end has closed
+        }
+        let mut byte = [0u8; 1];
+        !matches!(conn.read(&mut byte), Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut))
+    }
+
+    /// Sixty-four connections that say nothing, **each one seen to be held** — so the daemon is reading as many as it
+    /// reads at once and every one of its readers is one of these. Each holds its reader until it is dropped, or
+    /// until the daemon's own five seconds for a request run out. Returns them and the bound the daemon named.
+    ///
+    /// Until 2026-11-17 this opened connections until one more was answered `Busy`, and took that for the bound being
+    /// held. It was not always: the reader of a request served a moment earlier (this helper's own probe, or a
+    /// test's `Status`) still counts until its thread ends, so `Busy` could mean sixty-three silent connections and
+    /// one reader about to leave — and the next connection was then read and served (1 of 60 on Linux beside six
+    /// busy loops: an `Issue` meant to be turned away came back `Issued`). Now each connection is looked at: the
+    /// daemon takes connections in the order they arrive and one thread answers those it turns away, in that order,
+    /// so once a later connection has been answered `Busy` every earlier one has either been answered too — it was
+    /// turned away, and has that to read — or is held.
+    fn hold_the_bound(state: &Path) -> (Vec<broker_transport::Connection>, u32) {
+        let mut held: Vec<broker_transport::Connection> = Vec::new();
+        let mut unseen: Vec<broker_transport::Connection> = Vec::new();
+        let began = std::time::Instant::now();
+        // The first of them is held for five seconds; what is built on this needs some of that left.
+        while began.elapsed() < std::time::Duration::from_millis(2_500) {
+            while held.len() + unseen.len() < 64 {
+                match broker_transport::connect(state) {
+                    Ok(c) => unseen.push(c),
+                    Err(_) => std::thread::sleep(std::time::Duration::from_millis(2)),
+                }
+            }
+            let answer = ask_once(state, ReqBody::Status);
+            if !matches!(answer, Ok(Response::Busy { .. })) {
+                // Served, or cut off: a reader was free. Those turned away so far may not have been told yet; give
+                // the thread that tells them a moment, and the next `Busy` settles it.
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            for mut conn in std::mem::take(&mut unseen) {
+                if !was_turned_away(&mut conn) {
+                    match answer {
+                        Ok(Response::Busy { .. }) => held.push(conn),
+                        _ => unseen.push(conn),
+                    }
+                }
+            }
+            if let (Ok(Response::Busy { reading }), 64) = (&answer, held.len()) {
+                return (held, *reading);
+            }
+        }
+        panic!(
+            "this machine did not hold the daemon's bound within 2.5 s ({} connections seen held, {} not yet seen): the \
+             test measured nothing about the daemon",
+            held.len(),
+            unseen.len()
+        );
+    }
+
+    /// The tree's nodes and the chain's `issue` records: what an `Issue` that was read leaves behind.
+    fn nodes_and_issues(state: &Path) -> (usize, usize) {
+        let nodes = match request(state, ReqBody::Status) {
+            Ok(Response::Status { nodes, .. }) => nodes,
+            other => panic!("status: {other:?}"),
+        };
+        let issues = delulu_broker::audit::query(audit_dir(state), &delulu_broker::audit::QueryFilter::default())
+            .unwrap()
+            .iter()
+            .filter(|r| r.action == "issue")
+            .count();
+        (nodes, issues)
+    }
+
+    /// **RW 4.100: a connection past the bound is told so, and its request is not read.** Sixty-four connections that
+    /// say nothing hold every reader. One more, carrying an `Issue`, was dropped unanswered until D-V2-231: its sender
+    /// saw a closed connection and was told to start a broker that was running (FABLE-039). Now it is answered `Busy`,
+    /// and `Busy` keeps its promise — no node was issued and the chain holds no record of one.
+    #[test]
+    fn a_connection_past_the_bound_is_told_so_and_its_request_is_not_read() {
+        let state = temp_state("busytold");
+        let handle = start_daemon(&state);
+        let before = nodes_and_issues(&state);
+        let (held, reading) = hold_the_bound(&state);
+        assert_eq!(reading, 64, "the bound the daemon names");
+        let turned_away = ask_past_the_bound(&state, || ReqBody::Issue(spec(&["Write"])));
+        assert!(
+            matches!(turned_away, Ok(Response::Busy { reading: 64 })),
+            "a connection past the bound is answered, and the answer is `Busy`: {turned_away:?}"
+        );
+        drop(held);
+        assert_eq!(nodes_and_issues(&state), before, "a request answered `Busy` was not read: nothing issued or recorded");
+        // The same request from the client that asks again is done, once.
+        let issued = request(&state, ReqBody::Issue(spec(&["Write"])));
+        assert!(matches!(issued, Ok(Response::Issued { .. })), "{issued:?}");
+        assert_eq!(nodes_and_issues(&state), (before.0 + 1, before.1 + 1));
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// **A request turned away is asked again, and done once.** Twenty-four clients each ask for a node while every
+    /// reader is held. Each is turned away, waits, and asks again; when the readers are free every one is answered.
+    /// The tree and the chain then hold exactly twenty-four more, each client's node its own, and the chain
+    /// verifies: a request that was turned away and sent again was not done twice, and none was lost. The number of
+    /// turnings-away is the test's own baseline — with none it would pass while checking nothing.
+    #[test]
+    fn a_request_turned_away_is_asked_again_and_done_once() {
+        let state = temp_state("busyonce");
+        let handle = start_daemon(&state);
+        let before = nodes_and_issues(&state);
+        let (held, _) = hold_the_bound(&state);
+        let clients: Vec<_> = (0..24)
+            .map(|_| {
+                let state = state.clone();
+                std::thread::spawn(move || request_counting(&state, ReqBody::Issue(spec(&["Write"])), REQUEST_DEADLINE))
+            })
+            .collect();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(held);
+        let (mut nodes, mut turned_away) = (std::collections::BTreeSet::new(), 0u32);
+        for client in clients {
+            match client.join().unwrap() {
+                Ok((Response::Issued { node }, times)) => {
+                    nodes.insert(node);
+                    turned_away += times;
+                }
+                other => panic!("a client turned away at the bound was not answered in the end: {other:?}"),
+            }
+        }
+        assert!(turned_away >= 1, "no client was turned away: the bound was not held when they asked");
+        assert_eq!(nodes.len(), 24, "each client's node is its own");
+        assert_eq!(
+            nodes_and_issues(&state),
+            (before.0 + 24, before.1 + 24),
+            "24 requests, turned away {turned_away} times between them, issued exactly 24 nodes"
+        );
+        stop_daemon(&state, handle);
+        let verified = delulu_broker::audit::verify(audit_dir(&state));
+        assert!(verified.is_ok(), "the chain after the storm: {verified:?}");
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// **A broker that turns a request away for the caller's whole bound is said to be running and busy — and the
+    /// bound holds.** The readers are held for five seconds; the caller allows 700 ms. A client that ignored its bound
+    /// would ask until the readers were free and be answered, so an error here is the bound holding; and it asked
+    /// again first (a wait is at most 400 ms, so giving up means 300 ms had passed). The words never send the
+    /// operator to start a broker that is running, and say that nothing was done.
+    #[test]
+    fn a_broker_busy_for_the_whole_bound_is_said_to_be_running_and_the_bound_holds() {
+        let state = temp_state("busywords");
+        let handle = start_daemon(&state);
+        let (held, _) = hold_the_bound(&state);
+        let began = std::time::Instant::now();
+        let e = request_timed(&state, ReqBody::Status, std::time::Duration::from_millis(700))
+            .expect_err("turned away for its whole bound, the request is an error — not an answer after the bound");
+        let took = began.elapsed();
+        assert!(took >= std::time::Duration::from_millis(300), "it asked again before giving up: {took:?}");
+        assert_eq!(e.kind(), io::ErrorKind::ResourceBusy, "{e}");
+        let detail = crate::cli::broker_unreachable_detail(&e);
+        assert!(
+            detail.contains("running but busy")
+                && detail.contains("turned this request away unread")
+                && detail.contains("64 connections already being read"),
+            "{detail}"
+        );
+        let advice = crate::cli::broker_unreachable_advice(&detail);
+        assert!(advice.contains("nothing was done") && advice.contains("ask again") && !advice.contains("start"), "{advice}");
+        let verb = not_answered(&state, &e, "broker not running (nothing to stop)".to_string());
+        assert!(verb.starts_with("broker did not answer") && !verb.contains("not running"), "{verb}");
+        drop(held);
+        stop_daemon(&state, handle);
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// **A connection that closes with no answer after the request was sent is not asked again, and is not called a
+    /// missing broker.** Something here takes a connection, reads the request whole, and closes it without a word —
+    /// a daemon that died after reading, for all the client can tell. Asking again could do the request twice, so the
+    /// request is sent once; and the words say the outcome is not known, never *"nothing was done"* and never
+    /// *"start it"*.
+    #[test]
+    fn a_connection_closed_without_an_answer_is_not_asked_again_and_is_not_a_missing_broker() {
+        let state = temp_state("closedwords");
+        let listener = broker_transport::Listener::bind(&state).expect("the stand-in binds");
+        let (heard, hearing) = std::sync::mpsc::channel();
+        let stand_in = std::thread::spawn(move || {
+            // Two connections at most: the client's, and the one this test makes to let the thread end.
+            for _ in 0..2 {
+                let Ok(mut conn) = listener.accept() else { return };
+                let _ = conn.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+                let whole: io::Result<Request> = read_frame(&mut conn);
+                let _ = heard.send(whole.is_ok());
+            }
+        });
+        let e = request_timed(&state, ReqBody::Issue(spec(&["Write"])), std::time::Duration::from_secs(3))
+            .expect_err("no answer came");
+        // Let the stand-in's second `accept` return (a connection that says nothing), and count the whole requests it
+        // read. If that connection cannot be made the thread is left waiting rather than joined.
+        if broker_transport::connect(&state).is_ok() {
+            let _ = stand_in.join();
+        }
+        let whole_requests = hearing.try_iter().filter(|whole| *whole).count();
+        assert_eq!(whole_requests, 1, "a request that may have been read is sent once");
+        let detail = crate::cli::broker_unreachable_detail(&e);
+        assert!(crate::cli::broker_closed_without_answer(&detail), "{detail}");
+        assert!(!detail.contains("os error") && !detail.contains("win32") && !detail.contains("failed to fill"), "{detail}");
+        let advice = crate::cli::broker_unreachable_advice(&detail);
+        assert!(
+            advice.contains("not known") && !advice.contains("nothing was done") && !advice.contains("broker start"),
+            "{advice}"
+        );
+        let verb = not_answered(&state, &e, "broker not running (nothing to stop)".to_string());
+        assert!(verb.starts_with("broker did not answer") && !verb.contains("not running"), "{verb}");
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// The waits between askings: they grow, they stay under their most, at least half of each is fixed (so a wait is
+    /// never nothing), and the caller's bound ends the asking — whatever the random half drew.
+    #[test]
+    fn the_wait_before_asking_again_grows_is_bounded_and_ends_at_the_callers_bound() {
+        let ms = std::time::Duration::from_millis;
+        for random in [0, 1, 12_345_678_901, u64::MAX] {
+            let mut last_least = ms(0);
+            for n in 1..=40 {
+                let wait = busy_wait(n, random);
+                let whole = BUSY_FIRST.saturating_mul(1 << (n - 1).min(16)).min(BUSY_MOST);
+                assert!(wait >= whole / 2 && wait <= whole, "the {n}th wait is {wait:?}, outside {:?} to {whole:?}", whole / 2);
+                assert!(whole / 2 >= last_least, "the least a wait can be never shrinks");
+                last_least = whole / 2;
+            }
+            assert_eq!(busy_wait(1, random).max(ms(8)).min(ms(16)), busy_wait(1, random), "the first: 8 to 16 ms");
+            assert!(busy_wait(40, random) >= ms(200) && busy_wait(40, random) <= BUSY_MOST, "the most: 200 to 400 ms");
+            // Inside the bound it is asked again; a wait that would end at or past the bound is not begun.
+            assert!(ask_again_after(1, ms(0), ms(700), random).is_some());
+            assert!(ask_again_after(9, ms(299), ms(700), random).is_some(), "299 ms + at most 400 ms is inside 700 ms");
+            assert!(ask_again_after(9, ms(500), ms(700), random).is_none(), "500 ms + at least 200 ms is not");
+            assert!(ask_again_after(1, ms(700), ms(700), random).is_none());
+        }
+        // The random half is used: two draws differ somewhere.
+        assert_ne!(busy_wait(9, 3), busy_wait(9, 100_000_007));
     }
 }

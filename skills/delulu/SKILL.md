@@ -54,9 +54,39 @@ and nothing more, and the checker refuses any other signature.
 discovering it — `measurements/ai-usability/`). `str(x)` turns a value into `Str`; `parse_int(s)`
 returns `Option[Int]`; a list has `len()`, `push(x)` and `get(i)`, which returns `Option[T]`; a
 `Str` has `split(sep)`, `trim()`, `len()`, `contains(s)`; `for x in xs { … }` iterates a list.
-There is no `unwrap` — `match` the `Option` or `Result`, or use `?` inside a function that returns
-`Result`. A match arm that does nothing is `None => {}`; one that assigns or `continue`s wraps it in
+**Ranges:** `0..n` is `0` up to but not including `n`, `1..=n` includes `n` — each a `List[Int]`, so
+`for i in 0..n { … }` counts (building no list, so any `n` is fine), and `(0..10).step_by(2)`,
+`(0..n).reverse()` and `(1..=n).map(f)` work as on any list. There is no three-argument `range`:
+write `(lo..hi).step_by(k)`. `for _ in 0..n` repeats a body `n` times.
+**Strings:** `f"hello {name}, {n + 1} items"` is an f-string — each `{…}` hole is `str(…)` of any
+expression, `{{` and `}}` are braces, and a plain `"…{x}…"` stays literal text. A hole holds an expression, never a
+Python format spec: `{x:.2f}` is refused — write `{x.to_fixed(2)}` (decimals) or `{s.pad_left(8, " ")}` (a width,
+`pad_right` to the other side; the fill is one character, `"0"` pads a number). `s[i]` is the `i`th character (a
+one-character `Str`, DL0903 past the end; a string never changes in place). Every position counts characters:
+`s.find(sub)` and `s.rfind(sub)` give `Option[Int]`, `s.count(sub)`, `s.slice(lo, hi)`, `len(s)`. Also
+`ends_with`, `starts_with`, `repeat(n)`, `trim_start`, `trim_end`, `is_empty`, `replace`, `to_upper`, `to_lower`,
+`split`, `chars`. A Float literal needs its fraction: `1.0e-9`, never `1e-9`; `str` prints a very large or small
+`Float` with an exponent (`1.0e300`). A `match` on a `Str` with literal arms works on both engines.
+**Bits:** `&`, `|`, `^`, `~` (bits flipped), `<<` and `>>` work on an `Int`'s 64 bits, with `&=`, `|=`, `^=`, `<<=`,
+`>>=`; literals may be `0xFF`, `0o755` or `0b1010`, grouped by `_`. They bind as in Python and Rust: tighter than a
+comparison (`x & 1 == 0` is `(x & 1) == 0`), looser than arithmetic, `&` before `^` before `|`; `fmt` prints the
+parentheses anyway wherever one stands beside a different operator. `>>` copies the sign in (`-8 >> 1` is `-4`); `<<`
+drops bits past the 64th (`1 << 63` is the smallest `Int`); a count outside 0 to 63 is DL0908, never taken modulo 64 —
+mask a count from data first (`1 << (n & 63)`). `&`, `|`, `^` on `Bool`s are refused naming `&&`, `||`, `!=`; `!` on an
+`Int` names `~`. A mutable binding is `var x = 0`, never `let mut`.
+**`Option` and `Result`:** nothing faults on `None` or `Err`, so there is no `unwrap`. Give a default
+(`parse_int(s).unwrap_or(0)`), ask (`is_some()`, `is_none()`, `is_ok()`, `is_err()`), change the value inside
+(`o.map(f)`, `r.map_err(f)`), chain a step that may itself be absent or fail (`o.and_then(f)`), cross over
+(`o.ok_or(err)`, `r.ok()`, `r.err()`), `match` both cases, or use `?` inside a function that returns `Result`.
+**`main` may return `Result[Unit, E]`**: `?` works there, and an `Err` ends the run as DL0909, exit 1, with the error
+printed — so let a failed read or write reach `main`. A match arm that does nothing is `None => {}`; one that assigns or `continue`s wraps it in
 braces: `Some(v) => { best = v }`, `_ => { continue }`.
+
+**`let` binds once; `var` is a variable.** `var total = 0`, then `total += x` (or `-=`, `*=`, `/=`,
+`%=`, or `total = total + x`). Assigning a `let`, a parameter, a `for` loop's variable or a pattern's
+binding is DL0207, and for a `let` it carries the exact repair `let-to-var` (measured: agents given
+only this file reassigned a `let` — `measurements/ai-usability/`). A field or an index is written
+through any binding the value allows: `let out = []` can still `push`, `p.x = 1` is a write to `p`.
 
 **Capability-relative paths.** `root.fs_read("./data")` mints a capability rooted at `./data`; every
 path used through it is relative to THAT root, not to the working directory. `w.write_text("out.txt", …)`
@@ -133,7 +163,7 @@ opposite; say it deliberately.
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | the program or its authority was rejected — diagnostics explain it |
+| 1 | the program or its authority was rejected, it faulted, or its `main` returned `Err` (DL0909) — diagnostics explain it |
 | 2 | the invocation was wrong, or a requirement was refused (bad flag, missing grant, unsupported surface) |
 | 3 | a trace escaped its row under `--assert-trace` (DL1101) — a soundness failure, not a usage error |
 
@@ -159,8 +189,16 @@ Every `--json` command emits exactly one object: `command`, `schema`, `delulu_ve
   `contains` on secrets or capabilities (`DL0605`, same as `==` — use `Secret.verify`), and a `Map`
   key that is not `Str`/`Int`/`Bool`. **`to_upper`/`to_lower` are not a security normalization** —
   never case-fold to compare a path, a host name or a capability.
-- None of the collection methods compile to WebAssembly. `--target wasm` answers `DL1201`; run those
-  programs on the interpreter.
+- **Math is methods, not functions** (RW 2.38): `n.abs()`, `a.max(b)`, `n.clamp(lo, hi)`, `n.pow(e)` on `Int`;
+  `x.sqrt()`, `x.floor()`, `x.round()` (half away from zero), `x.pow(y)`, `x.sin()` … `y.atan2(x)`, `x.exp()`,
+  `x.ln()`, `x.log10()`, `x.is_nan()` on `Float`. `abs(x)` is DL0301 and its message says `x.abs()`. An `Int`
+  overflow or a zero divisor stops the program (DL0901, DL0902); **ask first** with `n.checked_add(m)` (and `_sub`,
+  `_mul`, `_div`, `_rem`), each an `Option[Int]` that is `None` exactly where the operator would stop. `int(x)`
+  saturates (a NaN is `0`); `x.to_int()` is the checked form. Every one runs on both engines with the same digits on
+  every OS.
+- Most of the collection methods compile to WebAssembly too (RW 3.4, `docs/for-agents.md`). A construct the WASM
+  backend does not support is refused by `--engine wasm` with DL1201 before the program runs; omit the flag and the
+  interpreter runs it.
 
 ## References
 

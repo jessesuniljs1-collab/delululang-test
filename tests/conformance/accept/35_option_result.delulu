@@ -1,0 +1,53 @@
+// anchors: ref.prim.option.is_some ref.prim.option.is_none ref.prim.option.unwrap_or ref.prim.option.map ref.prim.option.and_then ref.prim.option.ok_or ref.prim.result.is_ok ref.prim.result.is_err ref.prim.result.unwrap_or ref.prim.result.ok ref.prim.result.err ref.prim.result.map ref.prim.result.map_err ref.prim.result.and_then
+// RW 2.50 (D-V2-240): the methods of `Option` and `Result`. Every one is total and pure: none faults on `None` or
+// `Err`, so there is no `unwrap`. The five that call a function call it at most once, for the one variant they name.
+module conf
+
+type Bad = NotANumber | OutOfRange(Int)
+
+fn half(n: Int) -> Option[Int] {
+    if n % 2 == 0 { Some(n / 2) } else { None }
+}
+
+fn number(text: Str) -> Result[Int, Bad] {
+    parse_int(text).ok_or(NotANumber)
+}
+
+fn in_range(n: Int) -> Result[Int, Bad] {
+    if n < 1 || n > 65535 { Err(OutOfRange(n)) } else { Ok(n) }
+}
+
+fn port(text: Str) -> Result[Int, Bad] {
+    number(text).and_then(in_range)
+}
+
+fn port_or_default(text: Str) -> Int {
+    port(text).unwrap_or(8080)
+}
+
+fn describe(b: Bad) -> Str {
+    match b {
+        NotANumber => "not a number",
+        OutOfRange(n) => f"{n} is out of range",
+    }
+}
+
+fn labelled(text: Str) -> Result[Str, Str] {
+    port(text).map(fn(n: Int) -> Str { f"port {n}" }).map_err(describe)
+}
+
+fn quarter(n: Int) -> Int {
+    half(n).and_then(half).unwrap_or(0)
+}
+
+fn doubled(n: Int) -> Option[Int] {
+    half(n).map(fn(x: Int) -> Int { x * 4 })
+}
+
+fn questions(n: Int, text: Str) -> List[Bool] {
+    [half(n).is_some(), half(n).is_none(), port(text).is_ok(), port(text).is_err()]
+}
+
+fn sides(text: Str) -> Bool {
+    port(text).ok().is_none() || port(text).err().is_none()
+}

@@ -35,12 +35,72 @@ const INDENT: &str = "    ";
 /// refuses to touch.
 pub fn format_source(file: FileId, src: &str) -> Result<String, Vec<Diagnostic>> {
     let (tokens, mut diags, comments) = lex_with_comments(file, src);
+    let tokens_of_ints: Vec<delulu_diag::Span> =
+        tokens.iter().filter(|t| matches!(t.kind, crate::token::TokenKind::Int(_))).map(|t| t.span).collect();
     let (module, pdiags) = crate::parser::parse(file, tokens);
     diags.extend(pdiags);
     if diags.iter().any(|d| d.is_error()) {
         return Err(diags);
     }
+    let _spellings = IntSpellings::enter(src, &tokens_of_ints);
     Ok(Printer::new(src, comments).module(&module))
+}
+
+/// Print a tree that has no source text beside it — one decoded from an artifact — in the same canonical form.
+///
+/// Nothing a tree does not hold is printed: no comment, and every `Int` in decimal. What the printer writes is read
+/// from the tree alone, so for a tree the parser made, parsing the result gives that tree again
+/// ([`ast_fingerprint`]-equal) — the identity law, without the source. A caller holding a tree it did not parse uses
+/// exactly that to ask whether the parser could have made it (`delulu-check`'s `dir.rs`).
+pub fn print_module(module: &Module) -> String {
+    let _no_spellings = IntSpellings::enter("", &[]);
+    Printer::new("", Vec::new()).module(module)
+}
+
+thread_local! {
+    /// FMT-INT-BASE-1: the spelling of each `Int` literal of the source being formatted that is not plain decimal
+    /// digits, by the offset it starts at. The AST holds a literal's VALUE (`LitKind::Int(i64)`, and DIR's bytes with
+    /// it), so the base it was written in reaches the printer beside the tree, as comments do — and by a literal's
+    /// span, since the flat printers below are free functions that take a node and nothing else. Set for the length
+    /// of one `format_source` call on the thread that makes it; empty at any other time, when an `Int` prints as its
+    /// decimal digits.
+    static INT_SPELLINGS: std::cell::RefCell<std::collections::HashMap<u32, String>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// Holds [`INT_SPELLINGS`] for one `format_source` call, and puts back what was there when it ends.
+struct IntSpellings(std::collections::HashMap<u32, String>);
+
+impl IntSpellings {
+    /// `ints` are the spans of the source's `Int` tokens. One written in plain decimal digits is left out: its
+    /// value's digits are its spelling. Any other is kept as written — its digits and their `_` grouping — with the
+    /// base's letter in lower case (`0XFF` is `0xFF`).
+    fn enter(src: &str, ints: &[delulu_diag::Span]) -> IntSpellings {
+        let mut map = std::collections::HashMap::new();
+        for span in ints {
+            let Some(text) = src.get(span.start as usize..span.end as usize) else { continue };
+            if text.bytes().all(|b| b.is_ascii_digit()) {
+                continue;
+            }
+            let mut spelled = text.to_string();
+            if let Some(base) = spelled.get(1..2).filter(|b| matches!(*b, "X" | "O" | "B")).map(str::to_ascii_lowercase) {
+                spelled.replace_range(1..2, &base);
+            }
+            map.insert(span.start, spelled);
+        }
+        IntSpellings(INT_SPELLINGS.with(|m| m.replace(map)))
+    }
+}
+
+impl Drop for IntSpellings {
+    fn drop(&mut self) {
+        INT_SPELLINGS.with(|m| *m.borrow_mut() = std::mem::take(&mut self.0));
+    }
+}
+
+/// The spelling the source gave the `Int` literal at `span`, when it was not plain decimal digits.
+fn int_spelling(span: delulu_diag::Span) -> Option<String> {
+    INT_SPELLINGS.with(|m| m.borrow().get(&span.start).cloned())
 }
 
 /// The identity-law projection: the AST serialized with every `span`/`id` field stripped,
@@ -108,6 +168,352 @@ fn normalize_sets(v: &mut serde_json::Value, key: &str) {
             }
         }
         _ => {}
+    }
+}
+
+// ===== the identity law's equality, streamed (D-V2-236, second amendment) =====
+
+/// Whether two trees are the same tree, positions and node numbers aside: the equality of their [`ast_fingerprint`]s,
+/// computed without building either tree as JSON.
+///
+/// Decoding an artifact asks this once per load (`delulu-check`'s `dir.rs`, `parser_could_have_made`). Two JSON
+/// fingerprints cost about three times what checking the same program from text does, and pushed `verify` past the
+/// bound its timing witness holds it to (`verify_is_comfortably_fast_for_per_load_use`, red on macOS in `master`'s push
+/// run `44063570521`). Here each tree is written once into a flat byte string. Every `Span` and `NodeId` is skipped by
+/// its TYPE's name, the way the decode walk finds ids, so no field is listed, and `imports` and `effects` are compared
+/// as the sets they are. `a_tree_compared_by_bytes_agrees_with_its_fingerprint` and every formatter law hold the two
+/// to the same answers. A map in a tree, which no node has today, is refused rather than compared in an order a
+/// `HashMap` would not keep.
+pub fn same_tree(a: &Module, b: &Module) -> bool {
+    match (shape_bytes(a), shape_bytes(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => false,
+    }
+}
+
+fn shape_bytes<T: serde::Serialize + ?Sized>(v: &T) -> Result<Vec<u8>, ShapeError> {
+    let mut s = Shape::default();
+    v.serialize(&mut s)?;
+    Ok(s.out)
+}
+
+#[derive(Default)]
+struct Shape {
+    out: Vec<u8>,
+    /// The next sequence is a set (`imports`, `effects`): its elements are compared in no order.
+    set_next: bool,
+}
+
+impl Shape {
+    fn tag(&mut self, t: u8) {
+        self.set_next = false;
+        self.out.push(t);
+    }
+    fn index(&mut self, t: u8, i: u32) {
+        self.tag(t);
+        self.out.extend_from_slice(&i.to_le_bytes());
+    }
+    fn int(&mut self, v: i128) {
+        self.tag(b'i');
+        self.out.extend_from_slice(&v.to_le_bytes());
+    }
+    fn text(&mut self, t: u8, s: &[u8]) {
+        self.tag(t);
+        self.out.extend_from_slice(&(s.len() as u64).to_le_bytes());
+        self.out.extend_from_slice(s);
+    }
+}
+
+#[derive(Debug)]
+struct ShapeError(String);
+
+impl std::fmt::Display for ShapeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ShapeError {}
+
+impl serde::ser::Error for ShapeError {
+    fn custom<T: std::fmt::Display>(msg: T) -> Self {
+        ShapeError(msg.to_string())
+    }
+}
+
+/// A sequence, tuple or variant payload being written; `set` collects a set's elements to sort them.
+struct Items<'a> {
+    s: &'a mut Shape,
+    set: Option<Vec<Vec<u8>>>,
+}
+
+impl Items<'_> {
+    fn item<T: serde::Serialize + ?Sized>(&mut self, v: &T) -> Result<(), ShapeError> {
+        match &mut self.set {
+            Some(items) => items.push(shape_bytes(v)?),
+            None => {
+                self.s.tag(b',');
+                v.serialize(&mut *self.s)?;
+            }
+        }
+        Ok(())
+    }
+    fn close(self) -> Result<(), ShapeError> {
+        if let Some(mut items) = self.set {
+            items.sort_unstable();
+            for it in &items {
+                self.s.text(b',', it);
+            }
+        }
+        self.s.tag(b']');
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeSeq for Items<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_element<T: serde::Serialize + ?Sized>(&mut self, v: &T) -> Result<(), ShapeError> {
+        self.item(v)
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        self.close()
+    }
+}
+
+impl serde::ser::SerializeTuple for Items<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_element<T: serde::Serialize + ?Sized>(&mut self, v: &T) -> Result<(), ShapeError> {
+        self.item(v)
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        self.close()
+    }
+}
+
+impl serde::ser::SerializeTupleStruct for Items<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_field<T: serde::Serialize + ?Sized>(&mut self, v: &T) -> Result<(), ShapeError> {
+        self.item(v)
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        self.close()
+    }
+}
+
+impl serde::ser::SerializeTupleVariant for Items<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_field<T: serde::Serialize + ?Sized>(&mut self, v: &T) -> Result<(), ShapeError> {
+        self.item(v)
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        self.close()
+    }
+}
+
+impl serde::ser::SerializeMap for Items<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_key<T: serde::Serialize + ?Sized>(&mut self, _: &T) -> Result<(), ShapeError> {
+        Err(ShapeError("a map in a syntax tree".into()))
+    }
+    fn serialize_value<T: serde::Serialize + ?Sized>(&mut self, _: &T) -> Result<(), ShapeError> {
+        Err(ShapeError("a map in a syntax tree".into()))
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        Err(ShapeError("a map in a syntax tree".into()))
+    }
+}
+
+/// The fields of one struct or struct variant being written; a `Span`'s are skipped.
+struct Fields<'a> {
+    s: &'a mut Shape,
+    skip: bool,
+}
+
+impl Fields<'_> {
+    fn field<T: serde::Serialize + ?Sized>(&mut self, key: &'static str, v: &T) -> Result<(), ShapeError> {
+        if self.skip {
+            return Ok(());
+        }
+        self.s.text(b'k', key.as_bytes());
+        // `ast_fingerprint` sorts the arrays under these two keys (`normalize_sets`); so does this.
+        self.s.set_next = key == "imports" || key == "effects";
+        let r = v.serialize(&mut *self.s);
+        self.s.set_next = false;
+        r
+    }
+    fn close(self) -> Result<(), ShapeError> {
+        if !self.skip {
+            self.s.tag(b'}');
+        }
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeStruct for Fields<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_field<T: serde::Serialize + ?Sized>(&mut self, key: &'static str, v: &T) -> Result<(), ShapeError> {
+        self.field(key, v)
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        self.close()
+    }
+}
+
+impl serde::ser::SerializeStructVariant for Fields<'_> {
+    type Ok = ();
+    type Error = ShapeError;
+    fn serialize_field<T: serde::Serialize + ?Sized>(&mut self, key: &'static str, v: &T) -> Result<(), ShapeError> {
+        self.field(key, v)
+    }
+    fn end(self) -> Result<(), ShapeError> {
+        self.close()
+    }
+}
+
+impl<'a> serde::Serializer for &'a mut Shape {
+    type Ok = ();
+    type Error = ShapeError;
+    type SerializeSeq = Items<'a>;
+    type SerializeTuple = Items<'a>;
+    type SerializeTupleStruct = Items<'a>;
+    type SerializeTupleVariant = Items<'a>;
+    type SerializeMap = Items<'a>;
+    type SerializeStruct = Fields<'a>;
+    type SerializeStructVariant = Fields<'a>;
+
+    // A position or a node number: present, and never compared.
+    fn serialize_newtype_struct<T: serde::Serialize + ?Sized>(self, name: &'static str, v: &T) -> Result<(), ShapeError> {
+        if name == "NodeId" {
+            self.tag(b'N');
+            return Ok(());
+        }
+        v.serialize(self)
+    }
+    fn serialize_struct(self, name: &'static str, _: usize) -> Result<Fields<'a>, ShapeError> {
+        let skip = name == "Span";
+        self.tag(if skip { b'P' } else { b'{' });
+        Ok(Fields { s: self, skip })
+    }
+
+    fn serialize_struct_variant(self, _: &'static str, i: u32, _: &'static str, _: usize) -> Result<Fields<'a>, ShapeError> {
+        self.index(b'W', i);
+        Ok(Fields { s: self, skip: false })
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Items<'a>, ShapeError> {
+        let set = std::mem::take(&mut self.set_next);
+        self.tag(b'[');
+        Ok(Items { s: self, set: set.then(Vec::new) })
+    }
+    fn serialize_tuple(self, _: usize) -> Result<Items<'a>, ShapeError> {
+        self.tag(b'(');
+        Ok(Items { s: self, set: None })
+    }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Items<'a>, ShapeError> {
+        self.tag(b'(');
+        Ok(Items { s: self, set: None })
+    }
+    fn serialize_tuple_variant(self, _: &'static str, i: u32, _: &'static str, _: usize) -> Result<Items<'a>, ShapeError> {
+        self.index(b'T', i);
+        Ok(Items { s: self, set: None })
+    }
+    fn serialize_map(self, _: Option<usize>) -> Result<Items<'a>, ShapeError> {
+        Err(ShapeError("a map in a syntax tree".into()))
+    }
+    fn serialize_newtype_variant<T: serde::Serialize + ?Sized>(
+        self,
+        _: &'static str,
+        i: u32,
+        _: &'static str,
+        v: &T,
+    ) -> Result<(), ShapeError> {
+        self.index(b'V', i);
+        v.serialize(self)
+    }
+    fn serialize_unit_variant(self, _: &'static str, i: u32, _: &'static str) -> Result<(), ShapeError> {
+        self.index(b'U', i);
+        Ok(())
+    }
+    // `Some` leaves a pending set in force, as JSON writes `Some(x)` as `x`.
+    fn serialize_some<T: serde::Serialize + ?Sized>(self, v: &T) -> Result<(), ShapeError> {
+        let set = self.set_next;
+        self.tag(b'y');
+        self.set_next = set;
+        v.serialize(self)
+    }
+    fn serialize_none(self) -> Result<(), ShapeError> {
+        self.tag(b'n');
+        Ok(())
+    }
+    fn serialize_unit(self) -> Result<(), ShapeError> {
+        self.tag(b'u');
+        Ok(())
+    }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<(), ShapeError> {
+        self.tag(b'u');
+        Ok(())
+    }
+    fn serialize_bool(self, v: bool) -> Result<(), ShapeError> {
+        self.tag(if v { b't' } else { b'F' });
+        Ok(())
+    }
+    fn serialize_i8(self, v: i8) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_i16(self, v: i16) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_i32(self, v: i32) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_i64(self, v: i64) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_u8(self, v: u8) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_u16(self, v: u16) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_u32(self, v: u32) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    fn serialize_u64(self, v: u64) -> Result<(), ShapeError> {
+        self.int(v.into());
+        Ok(())
+    }
+    // Bit for bit: stricter than JSON, which writes NaN and the infinities as one `null`. No source spells them.
+    fn serialize_f32(self, v: f32) -> Result<(), ShapeError> {
+        self.serialize_f64(v.into())
+    }
+    fn serialize_f64(self, v: f64) -> Result<(), ShapeError> {
+        self.tag(b'f');
+        self.out.extend_from_slice(&v.to_bits().to_le_bytes());
+        Ok(())
+    }
+    fn serialize_char(self, v: char) -> Result<(), ShapeError> {
+        self.text(b'c', v.encode_utf8(&mut [0; 4]).as_bytes());
+        Ok(())
+    }
+    fn serialize_str(self, v: &str) -> Result<(), ShapeError> {
+        self.text(b's', v.as_bytes());
+        Ok(())
+    }
+    fn serialize_bytes(self, v: &[u8]) -> Result<(), ShapeError> {
+        self.text(b'x', v);
+        Ok(())
     }
 }
 
@@ -516,10 +922,17 @@ impl<'a> Printer<'a> {
                 head.push_str(" = ");
                 self.value_line(head, value, span.end);
             }
-            Stmt::Assign { target, value, span } => {
-                let head = format!("{} = ", lvalue_text(target));
-                self.value_line(head, value, span.end);
-            }
+            Stmt::Assign { target, value, span, compound } => match (compound, value) {
+                // RW 2.34: printed as written, `target op= rhs` — the parser's rewrite is the value's left side.
+                (Some(op), Expr::Binary { rhs, .. }) => {
+                    let head = format!("{} {}= ", lvalue_text(target), bin_text(*op));
+                    self.value_line(head, rhs, span.end);
+                }
+                _ => {
+                    let head = format!("{} = ", lvalue_text(target));
+                    self.value_line(head, value, span.end);
+                }
+            },
             Stmt::While { cond, body, span } => {
                 let c = expr_flat(cond, 0, true);
                 self.line(&format!("while {c} {{"));
@@ -597,9 +1010,14 @@ impl<'a> Printer<'a> {
                             self.block_body(b);
                             self.line("}");
                         }
+                        // FMT-MATCH-ARM-1: an arm whose value is block-shaped (an inner `match`, an `if` that does not
+                        // fit flat) is laid out as any block-shaped value is, not squashed onto the arm's line.
                         e => {
-                            let body = expr_flat(e, 0, false);
-                            self.line(&format!("{pat} => {body}"));
+                            let head = format!("{pat} => ");
+                            if self.try_block_value(&head, e).is_none() {
+                                let body = expr_flat(e, 0, false);
+                                self.line(&format!("{head}{body}"));
+                            }
                         }
                     }
                     self.attach_same_line(arm.span.end);
@@ -689,14 +1107,14 @@ impl<'a> Printer<'a> {
     fn try_break_outermost(&mut self, head: &str, value: &Expr) -> Option<()> {
         match value {
             Expr::Call { callee, args, .. } if !args.is_empty() => {
-                let c = expr_flat(callee, 7, false);
+                let c = expr_flat(callee, P_POSTFIX, false);
                 self.line(&format!("{head}{c}("));
                 self.break_args(args);
                 self.line(")");
                 Some(())
             }
             Expr::Method { recv, name, args, .. } if !args.is_empty() => {
-                let r = expr_flat(recv, 7, false);
+                let r = expr_flat(recv, P_POSTFIX, false);
                 self.line(&format!("{head}{r}.{}(", name.name));
                 self.break_args(args);
                 self.line(")");
@@ -833,7 +1251,7 @@ fn lvalue_text(lv: &LValue) -> String {
 fn pattern_text(p: &Pattern) -> String {
     match p {
         Pattern::Wildcard(_) => "_".to_string(),
-        Pattern::Lit(k, _) => lit_text(k),
+        Pattern::Lit(k, span) => lit_text(k, *span),
         Pattern::Bind(i) => i.name.clone(),
         Pattern::Variant { path, fields, .. } => {
             if fields.is_empty() {
@@ -856,21 +1274,67 @@ fn pattern_text(p: &Pattern) -> String {
     }
 }
 
-fn lit_text(k: &LitKind) -> String {
+fn lit_text(k: &LitKind, span: delulu_diag::Span) -> String {
     match k {
-        LitKind::Int(v) => v.to_string(),
-        LitKind::Float(v) => {
-            let s = format!("{v}");
-            // A float literal must stay a float literal when reparsed.
-            if s.contains('.') || s.contains('e') || s.contains('E') {
-                s
-            } else {
-                format!("{s}.0")
-            }
-        }
+        // FMT-INT-BASE-1 (RW 2.35): an `Int` written in another base, or with its digits grouped, is printed as it was
+        // written (`int_spelling`), where `{}` printed its value in decimal — `0xFF00` became `65280`, a mask nobody
+        // can read. Any other `Int` is its decimal digits, as before.
+        LitKind::Int(v) => int_spelling(span).unwrap_or_else(|| v.to_string()),
+        // FMT-FLOAT-EXP-1: the shortest digits that read back as `v`, with an exponent below 1e-4 and from 1e16 up, where
+        // `{}` would print every digit (300 of them for `1.0e-300`) — and a fraction before it, since the lexer reads an
+        // exponent only after one. RW 2.37: the runtime's `str` of a `Float` is the same function.
+        LitKind::Float(v) => crate::num::float_text(*v),
         LitKind::Str(s) => escape_str(s),
         LitKind::Bool(b) => b.to_string(),
     }
+}
+
+/// RW 2.37: an `Interp` chain printed as the f-string the parser built it from — its head and each literal operand as
+/// text (braces doubled), every other operand as a hole printed flat, so the f-string stays on its one line.
+fn fstring_text(e: &Expr) -> String {
+    let mut operands = Vec::new();
+    let mut at = e;
+    while let Expr::Binary { op: BinOp::Interp, lhs, rhs, .. } = at {
+        operands.push(&**rhs);
+        at = lhs;
+    }
+    operands.reverse();
+    let mut out = String::from("f\"");
+    let text = |s: &str, out: &mut String| {
+        // Each character on its own: a brace of the text is doubled, and the braces of an escape (`\u{1b}`) are not —
+        // doubling them too printed `\u{{1b}}`, which does not lex (FMT-ESCAPE-RAW-1).
+        for c in s.chars() {
+            match c {
+                '{' => out.push_str("{{"),
+                '}' => out.push_str("}}"),
+                c => {
+                    let quoted = escape_str(c.encode_utf8(&mut [0; 4]));
+                    out.push_str(&quoted[1..quoted.len() - 1]);
+                }
+            }
+        }
+    };
+    match at {
+        Expr::Lit { kind: LitKind::Str(s), .. } => text(s, &mut out),
+        // Only the parser builds an `Interp`, always on a `Str` literal head; any other head is printed as a hole.
+        other => {
+            out.push('{');
+            out.push_str(&expr_flat(other, 0, false));
+            out.push('}');
+        }
+    }
+    for operand in operands {
+        match operand {
+            Expr::Lit { kind: LitKind::Str(s), .. } => text(s, &mut out),
+            other => {
+                out.push('{');
+                out.push_str(&expr_flat(other, 0, false));
+                out.push('}');
+            }
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Re-escape a string literal — the exact inverse of the lexer's escape set.
@@ -885,7 +1349,11 @@ fn escape_str(s: &str) -> String {
             '\t' => out.push_str("\\t"),
             '\r' => out.push_str("\\r"),
             '\0' => out.push_str("\\0"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            // FMT-ESCAPE-RAW-1: and every character the lexer refuses raw (DL0107, DL0108) — the lexer's own list. A
+            // string holds one only because its author wrote the escape; printed raw, the output would not lex.
+            c if (c as u32) < 0x20 || crate::lexer::refused_raw_characters().any(|(r, _)| r == c) => {
+                out.push_str(&format!("\\u{{{:x}}}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -893,18 +1361,46 @@ fn escape_str(s: &str) -> String {
     out
 }
 
-/// Operator precedence, mirroring the parser: `||` < `&&` < comparisons < `+ -` < `* / %`
-/// < unary < postfix.
+/// Operator precedence, mirroring the parser: `||` < `&&` < comparisons < ranges (RW 2.36) < `|` < `^` < `&` <
+/// `<< >>` (RW 2.35) < `+ -` < `* / %` < unary < postfix < atoms.
 fn bin_prec(op: BinOp) -> u8 {
     use BinOp::*;
     match op {
         Or => 1,
         And => 2,
         Eq | Ne | Lt | Le | Gt | Ge => 3,
-        Add | Sub => 4,
-        Mul | Div | Rem => 5,
+        Range | RangeInclusive => 4,
+        BitOr => 5,
+        BitXor => 6,
+        BitAnd => 7,
+        Shl | Shr => 8,
+        Add | Sub => 9,
+        Mul | Div | Rem => 10,
+        // RW 2.37: an f-string is one primary expression.
+        Interp => P_ATOM,
     }
 }
+
+/// RW 2.35 (D-V2-226): the level an operand of `op` must reach to be printed without parentheses. A bitwise or shift
+/// operator never shares an unparenthesized expression with a different binary operator, in either direction:
+/// `(x & 1) == 0`, `(a & b) | c`, `1 << (n - 1)`, `(m + n) & 0xFF`. The parser reads each of these the same without
+/// the parentheses (Python's and Rust's order), but C, C++, Java, JavaScript and C# put `&`, `|` and `^` below `==`,
+/// so a reader from those languages reads `x & 1 == 0` as `x & (1 == 0)`; and a shift beside arithmetic trips
+/// readers in every language (Rust's `clippy::precedence`). The canonical text shows the grouping instead. A chain of
+/// one operator (`a | b | c`) and an f-string need none.
+fn operand_min(op: BinOp, operand: &Expr, min: u8) -> u8 {
+    use BinOp::*;
+    let bitwise = |o: BinOp| matches!(o, BitAnd | BitOr | BitXor | Shl | Shr);
+    match operand {
+        Expr::Binary { op: inner, .. } if *inner != op && *inner != Interp && (bitwise(op) || bitwise(*inner)) => P_ATOM,
+        _ => min,
+    }
+}
+
+/// The levels above every binary operator: a unary operator's operand, a postfix form's receiver, and an atom.
+const P_UNARY: u8 = 11;
+const P_POSTFIX: u8 = 12;
+const P_ATOM: u8 = 13;
 
 fn bin_text(op: BinOp) -> &'static str {
     use BinOp::*;
@@ -922,6 +1418,15 @@ fn bin_text(op: BinOp) -> &'static str {
         Ge => ">=",
         And => "&&",
         Or => "||",
+        Range => "..",
+        RangeInclusive => "..=",
+        BitAnd => "&",
+        BitOr => "|",
+        BitXor => "^",
+        Shl => "<<",
+        Shr => ">>",
+        // RW 2.37: never printed as an operator — `fstring_text` prints the chain as the f-string it was.
+        Interp => "+",
     }
 }
 
@@ -931,10 +1436,10 @@ fn bin_text(op: BinOp) -> &'static str {
 /// condition/scrutinee restriction: a record literal there must print parenthesized.
 fn expr_flat(e: &Expr, min_prec: u8, no_struct: bool) -> String {
     let (text, prec) = match e {
-        Expr::Lit { kind, .. } => (lit_text(kind), 8),
-        Expr::Var { path, .. } => (path.dotted(), 8),
+        Expr::Lit { kind, span, .. } => (lit_text(kind, *span), P_ATOM),
+        Expr::Var { path, .. } => (path.dotted(), P_ATOM),
         Expr::List { items, .. } => {
-            (format!("[{}]", items.iter().map(|i| expr_flat(i, 0, false)).collect::<Vec<_>>().join(", ")), 8)
+            (format!("[{}]", items.iter().map(|i| expr_flat(i, 0, false)).collect::<Vec<_>>().join(", ")), P_ATOM)
         }
         Expr::Record { path, fields, .. } => {
             let body =
@@ -944,30 +1449,45 @@ fn expr_flat(e: &Expr, min_prec: u8, no_struct: bool) -> String {
             if no_struct {
                 return format!("({s})");
             }
-            (s, 8)
+            (s, P_ATOM)
         }
         Expr::Call { callee, args, .. } => {
-            let c = expr_flat(callee, 7, no_struct);
-            (format!("{c}({})", args.iter().map(|a| expr_flat(a, 0, false)).collect::<Vec<_>>().join(", ")), 7)
+            let c = expr_flat(callee, P_POSTFIX, no_struct);
+            (format!("{c}({})", args.iter().map(|a| expr_flat(a, 0, false)).collect::<Vec<_>>().join(", ")), P_POSTFIX)
         }
         Expr::Method { recv, name, args, .. } => {
-            let r = expr_flat(recv, 7, no_struct);
-            (format!("{r}.{}({})", name.name, args.iter().map(|a| expr_flat(a, 0, false)).collect::<Vec<_>>().join(", ")), 7)
+            let r = expr_flat(recv, P_POSTFIX, no_struct);
+            (
+                format!("{r}.{}({})", name.name, args.iter().map(|a| expr_flat(a, 0, false)).collect::<Vec<_>>().join(", ")),
+                P_POSTFIX,
+            )
         }
-        Expr::Field { recv, name, .. } => (format!("{}.{}", expr_flat(recv, 7, no_struct), name.name), 7),
-        Expr::Index { recv, index, .. } => (format!("{}[{}]", expr_flat(recv, 7, no_struct), expr_flat(index, 0, false)), 7),
-        Expr::Try { inner, .. } => (format!("{}?", expr_flat(inner, 7, no_struct)), 7),
+        Expr::Field { recv, name, .. } => (format!("{}.{}", expr_flat(recv, P_POSTFIX, no_struct), name.name), P_POSTFIX),
+        Expr::Index { recv, index, .. } => {
+            (format!("{}[{}]", expr_flat(recv, P_POSTFIX, no_struct), expr_flat(index, 0, false)), P_POSTFIX)
+        }
+        Expr::Try { inner, .. } => (format!("{}?", expr_flat(inner, P_POSTFIX, no_struct)), P_POSTFIX),
         Expr::Unary { op, operand, .. } => {
             let o = match op {
                 UnOp::Neg => "-",
                 UnOp::Not => "!",
+                UnOp::BitNot => "~",
             };
-            (format!("{o}{}", expr_flat(operand, 6, no_struct)), 6)
+            (format!("{o}{}", expr_flat(operand, P_UNARY, no_struct)), P_UNARY)
+        }
+        Expr::Binary { op: BinOp::Interp, .. } => (fstring_text(e), P_ATOM),
+        // RW 2.36: a range is printed close, `0..n`, as Rust's and Kotlin's formatters print it; it does not chain,
+        // so a range on its left keeps its parentheses too.
+        Expr::Binary { op: op @ (BinOp::Range | BinOp::RangeInclusive), lhs, rhs, .. } => {
+            let p = bin_prec(*op);
+            let l = expr_flat(lhs, operand_min(*op, lhs, p + 1), no_struct);
+            let r = expr_flat(rhs, operand_min(*op, rhs, p + 1), no_struct);
+            (format!("{l}{}{r}", bin_text(*op)), p)
         }
         Expr::Binary { op, lhs, rhs, .. } => {
             let p = bin_prec(*op);
-            let l = expr_flat(lhs, p, no_struct);
-            let r = expr_flat(rhs, p + 1, no_struct);
+            let l = expr_flat(lhs, operand_min(*op, lhs, p), no_struct);
+            let r = expr_flat(rhs, operand_min(*op, rhs, p + 1), no_struct);
             (format!("{l} {} {r}", bin_text(*op)), p)
         }
         Expr::If { cond, then_, else_, .. } => {
@@ -1012,15 +1532,15 @@ fn expr_flat(e: &Expr, min_prec: u8, no_struct: bool) -> String {
         Expr::Block(b) => (block_flat(b), 0),
         Expr::Spawn { actor, args, .. } => (
             format!("spawn {}({})", actor.dotted(), args.iter().map(|a| expr_flat(a, 0, false)).collect::<Vec<_>>().join(", ")),
-            6,
+            P_UNARY,
         ),
-        Expr::Consume { name, .. } => (format!("consume {}", name.name), 6),
+        Expr::Consume { name, .. } => (format!("consume {}", name.name), P_UNARY),
         Expr::Recover { target, body, .. } => {
             let t = match target {
                 Some(r) => format!("{} ", r.name()),
                 None => String::new(),
             };
-            (format!("recover {t}{}", block_flat(body)), 6)
+            (format!("recover {t}{}", block_flat(body)), P_UNARY)
         }
     };
     if prec < min_prec {
@@ -1055,9 +1575,12 @@ fn stmt_flat(s: &Stmt) -> String {
             t.push_str(&expr_flat(value, 0, false));
             t
         }
-        Stmt::Assign { target, value, .. } => {
-            format!("{} = {}", lvalue_text(target), expr_flat(value, 0, false))
-        }
+        Stmt::Assign { target, value, compound, .. } => match (compound, value) {
+            (Some(op), Expr::Binary { rhs, .. }) => {
+                format!("{} {}= {}", lvalue_text(target), bin_text(*op), expr_flat(rhs, 0, false))
+            }
+            _ => format!("{} = {}", lvalue_text(target), expr_flat(value, 0, false)),
+        },
         Stmt::Return { value, .. } => match value {
             Some(v) => format!("return {}", expr_flat(v, 0, false)),
             None => "return".to_string(),
@@ -1121,7 +1644,112 @@ mod tests {
         );
         let out2 = format_source(0, &out).expect("formatted output reparses");
         assert_eq!(out, out2, "IDEMPOTENCE violated:\n--- first ---\n{out}\n--- second ---\n{out2}");
+        // The identity law with no source beside the tree (`print_module`): what a reader of an artifact relies on.
+        // Natively only — under Miri it is the same printer run a second time, and
+        // `a_tree_prints_without_its_source_and_parses_back_to_itself` runs it there.
+        if !cfg!(miri) {
+            source_free_identity(src, &m1);
+        }
         out
+    }
+
+    fn source_free_identity(src: &str, parsed: &Module) {
+        let bare = print_module(parsed);
+        let (m3, d3) = crate::parse_file(0, &bare);
+        assert!(d3.iter().all(|d| !d.is_error()), "a tree printed without its source must reparse clean:\n{bare}\n{d3:?}");
+        assert_eq!(
+            ast_fingerprint(parsed),
+            ast_fingerprint(&m3),
+            "IDENTITY violated without the source:\n--- input ---\n{src}\n--- printed ---\n{bare}"
+        );
+        // The equality an artifact's decode asks, streamed: it must say what the fingerprint says.
+        assert!(same_tree(parsed, &m3), "the streamed equality disagrees with the fingerprint:\n--- input ---\n{src}");
+    }
+
+    #[test]
+    fn a_tree_compared_by_bytes_agrees_with_its_fingerprint() {
+        // D-V2-236, second amendment. `same_tree` replaced two JSON fingerprints at decode; it is right only while it
+        // gives their answer. Each pair is parsed from text, so every position and node number differs between the
+        // two sides; what is compared is the tree.
+        let same = [
+            // Layout, a comment, and the base an `Int` was written in are not the tree.
+            ("module m\nfn f(x: Int) -> Int {\n    x + 255\n}\n", "module m\n// a comment\nfn f(x: Int) -> Int { x + 0xFF }\n"),
+            // Imports and a row's effects are sets.
+            (
+                "module m\nimport a.b\nimport c.d\nfn f() -> Int { 1 }\n",
+                "module m\nimport c.d\nimport a.b\nfn f() -> Int { 1 }\n",
+            ),
+            (
+                "module m\nfn f(fs: Cap[FsRead], o: Cap[Console]) ! {Read, Write} { o.println(\"x\") }\n",
+                "module m\nfn f(fs: Cap[FsRead], o: Cap[Console]) ! {Write, Read} { o.println(\"x\") }\n",
+            ),
+        ];
+        let different = [
+            ("module m\nfn f(x: Int) -> Int { x + 1 }\n", "module m\nfn f(x: Int) -> Int { x + 2 }\n"),
+            ("module m\nfn f(x: Int) -> Int { x + 1 }\n", "module m\nfn f(x: Int) -> Int { x * 1 }\n"),
+            ("module m\nfn f(x: Int) -> Int { x }\n", "module m\nfn g(x: Int) -> Int { x }\n"),
+            ("module m\nfn f(x: Int) -> Str { \"a\" }\n", "module m\nfn f(x: Int) -> Str { \"b\" }\n"),
+            ("module m\nfn f(x: Float) -> Float { x + 1.5 }\n", "module m\nfn f(x: Float) -> Float { x + 1.25 }\n"),
+            // The sugar the printer prints from its mark: `y += 2` is not `y = y + 2`, though both mean it.
+            (
+                "module m\nfn f() -> Int {\n    var y = 1\n    y += 2\n    y\n}\n",
+                "module m\nfn f() -> Int {\n    var y = 1\n    y = y + 2\n    y\n}\n",
+            ),
+            ("module m\nfn f() -> Int { 1 }\n", "module m\nfn f() -> Int { 1 }\nfn g() -> Int { 1 }\n"),
+            ("module m\nimport a.b\nfn f() -> Int { 1 }\n", "module m\nimport a.c\nfn f() -> Int { 1 }\n"),
+            ("module m\nimport a.b\nfn f() -> Int { 1 }\n", "module m\nimport a.b\nimport a.b\nfn f() -> Int { 1 }\n"),
+        ];
+        let parsed = |src: &str| {
+            let (m, d) = crate::parse_file(0, src);
+            assert!(d.iter().all(|d| !d.is_error()), "{src}: {d:?}");
+            m
+        };
+        for (expected, pairs) in [(true, &same[..]), (false, &different[..])] {
+            for (a, b) in pairs {
+                let (ma, mb) = (parsed(a), parsed(b));
+                assert_eq!(ast_fingerprint(&ma) == ast_fingerprint(&mb), expected, "the fingerprint on:\n{a}\n{b}");
+                assert_eq!(same_tree(&ma, &mb), expected, "same_tree must say what the fingerprint says on:\n{a}\n{b}");
+            }
+        }
+        // A tree that lists a parser placeholder is not the tree that lists none, though the placeholder has no number.
+        let m = parsed("module m\nfn f() -> Int { 1 }\n");
+        let mut placeholder = m.clone();
+        placeholder.recovered.push(NodeId(0));
+        assert!(!same_tree(&m, &placeholder) && ast_fingerprint(&m) != ast_fingerprint(&placeholder));
+    }
+
+    #[test]
+    fn a_character_refused_raw_in_source_is_printed_as_its_escape() {
+        // FMT-ESCAPE-RAW-1. The lexer refuses eleven bidirectional controls and the line-break look-alikes raw
+        // (DL0107, DL0108) and tells the author to write the escape. A string that did hold one by its escape was
+        // printed with the character raw: `delulu fmt` then refused the file (DL1702, the output no longer parses), and
+        // an artifact holding such a string could not be printed as a program at all.
+        for (c, _) in crate::lexer::refused_raw_characters() {
+            let hex = format!("{:x}", c as u32);
+            let src = format!("module m\nfn f() -> Str {{\n    \"a\\u{{{hex}}}b\"\n}}\nfn g(n: Int) -> Str {{\n    f\"x\\u{{{hex}}}{{n}}\"\n}}\n");
+            let out = laws(&src);
+            assert!(!out.contains(c), "U+{hex} must not appear raw in formatted output: {out:?}");
+            assert!(out.contains(&format!("\\u{{{hex}}}")), "U+{hex} is written as its escape: {out}");
+        }
+        // The twin: a character the lexer reads raw is still printed raw.
+        let out = laws("module m\nfn f() -> Str {\n    \"naïve — ok ✓\"\n}\n");
+        assert!(out.contains("naïve — ok ✓"), "{out}");
+    }
+
+    #[test]
+    fn a_tree_prints_without_its_source_and_parses_back_to_itself() {
+        // What the source would have supplied is the two things a tree does not hold: comments, and the base an `Int`
+        // was written in. Neither is printed, and the tree is still the tree.
+        let src = "module m\n// a comment\nfn f(n: Int) -> Int {\n    var x = 0xFF_00 // trailing\n    x += n\n    if x > 1_000 { x } else { -x }\n}\n";
+        let (m, d) = crate::parse_file(0, src);
+        assert!(d.is_empty(), "{d:?}");
+        source_free_identity(src, &m);
+        let bare = print_module(&m);
+        assert!(!bare.contains("//"), "no comment is invented: {bare}");
+        assert!(bare.contains("65280") && !bare.contains("0x"), "an Int prints as its value: {bare}");
+        // … and a formatting run on the same thread is not disturbed by it, nor disturbs it.
+        assert!(format_source(0, src).unwrap().contains("0xFF_00"));
+        assert_eq!(print_module(&m), bare);
     }
 
     #[test]
@@ -1213,6 +1841,33 @@ fn f() -> Int { 1 }
             "the own-line comment survives:
 {out}"
         );
+    }
+
+    /// **FMT-FLOAT-EXP-1** (2026-11-08, found by RW 2.38's math programs on the laptop). A `Float` literal was printed with
+    /// Rust's `{}`, which never uses an exponent, so `1.0e-300` came back as a 300-digit decimal and `6.02e23` as 24
+    /// digits. A magnitude below 1e-4 or from 1e16 up now prints with an exponent (`1.0e-300`), the shortest digits that
+    /// read back as the same value; everything between prints as before, so no ordinary literal moves.
+    #[test]
+    fn a_float_literal_of_extreme_magnitude_keeps_an_exponent() {
+        let out =
+            laws("module m\nfn f() -> Float {\n  1.0e-300 + 6.02e23 + 0.00001 + 1.0e16 + 2.5e10 + 0.0001 + 0.5 + 123.0\n}\n");
+        assert!(out.contains("1.0e-300 + 6.02e23 + 1.0e-5 + 1.0e16 + 25000000000.0 + 0.0001 + 0.5 + 123.0"), "{out}");
+    }
+
+    /// **FMT-MATCH-ARM-1** (2026-11-09, found by RW 2.38's `loan.delulu`). A multiline `match` printed every arm body that
+    /// was not a block with `expr_flat`, so an arm whose value is itself a `match` — which this printer always lays out on
+    /// several lines — came out as one line holding the inner match, its block arms and their statements joined by `;`
+    /// (about 700 characters in `loan.delulu`). Such an arm body is now laid out as any block-shaped value is: an inner
+    /// `match` on its own lines, and an `if` that does not fit flat as a multiline `if`.
+    #[test]
+    fn a_match_as_an_arm_body_is_laid_out_on_its_own_lines() {
+        let out = laws(
+            "module m\nfn f(a: Option[Int], b: Option[Int]) -> Int {\n  match a {\n    None => 0\n    Some(x) => match b {\n      \
+             None => x\n      Some(y) => {\n        let s = x + y\n        s * 2\n      }\n    }\n  }\n}\n",
+        );
+        assert!(out.contains("        Some(x) => match b {\n            None => x\n            Some(y) => {\n"), "{out}");
+        assert!(out.lines().all(|l| l.len() <= 100), "no line squashed flat:\n{out}");
+        assert!(!out.contains(';'), "no statements joined by `;`:\n{out}");
     }
 
     /// **FMT-CTOR-1** (2026-11-01, found by `laws_hold_over_the_repository_corpus` on RW 2.26's accepting program). A
@@ -1401,7 +2056,12 @@ fn f() -> Int { 1 }
 
     fn gen_expr(r: &mut Rng, depth: u32) -> String {
         if depth == 0 {
-            return match r.below(6) {
+            return match r.below(7) {
+                // RW 2.35 (FMT-INT-BASE-1): an `Int` in another base, or with its digits grouped, so the laws hold over
+                // a literal printed as it was written.
+                6 => ["0x1F", "0XAB", "0xdead_BEEF", "0b1010", "0B11", "0o17", "0O7", "1_000", "0x7FFF_FFFF_FFFF_FFFF"]
+                    [r.below(9) as usize]
+                    .to_string(),
                 0 => format!("{}", r.below(1000)),
                 1 => format!("{}.{}", r.below(50), r.below(10) + 1),
                 2 => ["true", "false"][r.below(2) as usize].to_string(),
@@ -1411,13 +2071,32 @@ fn f() -> Int { 1 }
             };
         }
         let d = depth - 1;
-        match r.below(12) {
+        match r.below(13) {
+            // RW 2.37: an f-string — text runs (braces doubled, escapes, other scripts) and holes of any generated
+            // expression, so the laws hold over every shape a hole can hold.
+            12 => {
+                let mut f = String::from("f\"");
+                for _ in 0..=r.below(4) {
+                    if r.chance(2, 5) {
+                        f.push_str(["a", " ", "é🐦", "{{", "}}", "\\n", "\\\"", "\\\\", "\\u{41}"][r.below(9) as usize]);
+                    } else {
+                        f.push_str(&format!("{{{}}}", gen_expr(r, d)));
+                    }
+                }
+                f.push('"');
+                f
+            }
             0 => {
-                let op = ["+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "&&", "||"][r.below(13) as usize];
+                // RW 2.36: the range operators too, so the laws hold over `a..b` and `a..=b`. RW 2.35: and the five
+                // bitwise ones, at their four levels between a range and arithmetic.
+                let op = [
+                    "+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", "&&", "||", "..", "..=", "&", "|", "^", "<<", ">>",
+                ][r.below(20) as usize];
                 format!("{} {op} {}", gen_expr(r, d), gen_expr(r, d))
             }
             1 => format!("-{}", gen_expr(r, d)),
-            2 => format!("!{}", gen_expr(r, d)),
+            // RW 2.35: `~` beside `!`, both prefix.
+            2 => format!("{}{}", ["!", "~"][r.below(2) as usize], gen_expr(r, d)),
             3 => format!("h{}({})", r.below(3), gen_args(r, d)),
             4 => format!("x{}.m{}({})", r.below(4), r.below(3), gen_args(r, d)),
             5 => format!("x{}.f{}", r.below(4), r.below(3)),
@@ -1457,7 +2136,11 @@ fn f() -> Int { 1 }
             match r.below(6) {
                 0 => out.push_str(&format!("{indent}let x{} = {}\n", i, gen_expr(r, depth))),
                 1 => out.push_str(&format!("{indent}var x{} = {}\n", i, gen_expr(r, depth))),
-                2 => out.push_str(&format!("{indent}x{} = {}\n", r.below(4), gen_expr(r, depth))),
+                // RW 2.34: an assignment is plain or compound, so the laws hold over `x op= e` too.
+                2 => {
+                    let op = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="][r.below(11) as usize];
+                    out.push_str(&format!("{indent}x{} {op} {}\n", r.below(4), gen_expr(r, depth)))
+                }
                 3 if depth > 0 => {
                     out.push_str(&format!("{indent}while {} {{\n", gen_expr(r, 1)));
                     gen_stmts(r, depth - 1, out, &format!("{indent}    "));
@@ -1532,6 +2215,73 @@ fn f() -> Int { 1 }
         run_fuzz_gate(if cfg!(miri) { 8 } else { 2_000 });
     }
 
+    /// RW 2.37: an f-string prints as the f-string it was — its text with braces doubled and its escapes, every hole
+    /// flat on the one line, however long the line — and the laws hold over it.
+    #[test]
+    fn an_fstring_prints_as_written_and_keeps_the_laws() {
+        let src = "module m\nfn f(n: Int, s: Str, xs: List[Int]) -> Str {\n    f\"a {{b}} {n + 1}\\n{s.trim()}{xs.map(fn(i: Int) -> Int { i * 2 })} \\\"q\\\" {if n > 2 { \"big\" } else { \"small\" }}\"\n}\n";
+        let out = laws(src);
+        assert!(out.contains(r#"f"a {{b}} {n + 1}\n{s.trim()}{xs.map(fn(i: Int) -> Int { i * 2 })} \"q\" {if n > 2 { "big" } else { "small" }}""#), "{out}");
+        // A literal hole becomes text, and an f-string with no hole left is the string literal it spells.
+        let out = laws("module m\nfn f(n: Int) -> Str {\n    f\"{\"x\"}{n}\" + f\"{{}}\"\n}\n");
+        assert!(out.contains(r#"f"x{n}" + "{}""#), "{out}");
+        // A line far past the width: the call breaks, the f-string stays whole on its line.
+        let long = format!(
+            "module m\nfn f(c: Cap[Console], n: Int) ! {{Write}} {{\n    c.println(f\"{} {{n}} {}\")\n}}\n",
+            "w".repeat(150),
+            "{n * 2}"
+        );
+        let out = laws(&long);
+        assert!(out.lines().any(|l| l.trim_start().starts_with("f\"") && l.contains("{n * 2}")), "{out}");
+    }
+
+    /// RW 2.34: a compound assignment prints as written — `op=` with one space each side, its right side alone (never the
+    /// parser's `target op rhs`) — on a local, a field and an index, and the laws hold over it.
+    #[test]
+    fn a_compound_assignment_prints_as_written() {
+        let src = "module m\nfn f(p: ref P, xs: ref List[Int]) -> Int {\n    var x = 1\n    x+=2\n    x -= 3 * 4\n    x  *=  x + 1\n    x /= 2\n    x %= 7\n    p.n += x\n    xs[x] -= 1\n    x\n}\n";
+        let out = laws(src);
+        for line in [
+            "    x += 2\n",
+            "    x -= 3 * 4\n",
+            "    x *= x + 1\n",
+            "    x /= 2\n",
+            "    x %= 7\n",
+            "    p.n += x\n",
+            "    xs[x] -= 1\n",
+        ] {
+            assert!(out.contains(line), "expected {line:?} in:\n{out}");
+        }
+        assert!(!out.contains("x = x"), "the parser's rewrite is never printed:\n{out}");
+        // Flat, inside an expression (`block_flat`): a lambda's body on one line keeps its statements as written.
+        let flat = laws(
+            "module m\nfn f(xs: List[Int]) -> List[Int] {\n    xs.map(fn(n: Int) -> Int { var m = n; m += 1; m *= 2; m })\n}\n",
+        );
+        assert!(flat.contains("{ var m = n; m += 1; m *= 2; m }"), "{flat}");
+        // A plain assignment of the same value stays plain: only what was written short prints short.
+        let plain = laws("module m\nfn f() -> Int {\n    var x = 1\n    x = x + 2\n    x\n}\n");
+        assert!(plain.contains("    x = x + 2\n") && !plain.contains("+="), "{plain}");
+    }
+
+    /// RW 2.36: a range prints close, `lo..hi` and `lo..=hi`, with exactly the parentheses its level needs: none around
+    /// arithmetic operands, none in a comparison, one pair as a method's receiver or around a comparison operand.
+    #[test]
+    fn a_range_prints_close_with_the_parentheses_it_needs() {
+        let src = "module m\nfn f(n: Int, xs: List[Int], a: Bool) -> Bool {\n    for i in 0 .. n {\n        println(str(i))\n    }\n    let r = 1 ..= n + 1\n    let s = (0..3).reverse()\n    let t = -3..n * 2\n    let u = (0..n).concat(n..=(n + 2))\n    let w = (if a { 1 } else { 2 })..3\n    xs == (0..3)\n}\n";
+        let out = laws(src);
+        for line in [
+            "    for i in 0..n {\n",
+            "    let r = 1..=n + 1\n",
+            "    let s = (0..3).reverse()\n",
+            "    let t = -3..n * 2\n",
+            "    let u = (0..n).concat(n..=n + 2)\n",
+            "    let w = (if a { 1 } else { 2 })..3\n",
+            "    xs == 0..3\n",
+        ] {
+            assert!(out.contains(line), "expected {line:?} in:\n{out}");
+        }
+    }
+
     /// Criterion 4's full ≥100k gate. `cargo test -p delulu-syntax --release -- --ignored
     /// fmt_laws_100k` (env `DELULU_FMT_FUZZ_N` overrides the count).
     #[test]
@@ -1539,5 +2289,66 @@ fn f() -> Int { 1 }
     fn fmt_laws_100k_gate() {
         let n = std::env::var("DELULU_FMT_FUZZ_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
         run_fuzz_gate(n);
+    }
+
+    /// RW 2.35: a bitwise expression prints with one space each side of its operator, `~` close to its operand, the
+    /// parentheses that change the tree kept, and each compound form as written. A bitwise or shift operator beside a
+    /// different binary operator is always parenthesized (`operand_min`), whether or not the source carried the
+    /// parentheses; parentheses no level needs are dropped elsewhere (`m >>= (n)`, `m ^= (a | b)`), and a chain of one
+    /// operator keeps none.
+    #[test]
+    fn a_bitwise_expression_prints_with_the_parentheses_it_needs() {
+        let src = "module m\nfn f(x: Int, a: Int, b: Int, c: Int, n: Int) -> Bool {\n    var m = 0\n    m|=1<<n\n    m &= ~ (a+b)\n    m ^= (a | b)\n    m<<=2\n    m >>= (n)\n    let p = (a|b)&c\n    let q = a|(b&c)\n    let r = (1<<n)-1\n    let s = 1<<(n-1)\n    let t = a<<(b<<c)\n    let u = (a<<b)<<c\n    let v = - ~a\n    let w = (a ^ b) | (a & b) | (a >> 1)\n    for i in 0..(1<<n) {\n        m ^= i\n    }\n    (x&1)==0\n}\n";
+        let out = laws(src);
+        for line in [
+            "    m |= 1 << n\n",
+            "    m &= ~(a + b)\n",
+            "    m ^= a | b\n",
+            "    m <<= 2\n",
+            "    m >>= n\n",
+            "    let p = (a | b) & c\n",
+            "    let q = a | (b & c)\n",
+            "    let r = (1 << n) - 1\n",
+            "    let s = 1 << (n - 1)\n",
+            "    let t = a << (b << c)\n",
+            "    let u = a << b << c\n",
+            "    let v = -~a\n",
+            "    let w = (a ^ b) | (a & b) | (a >> 1)\n",
+            "    for i in 0..(1 << n) {\n",
+            "    (x & 1) == 0\n",
+        ] {
+            assert!(out.contains(line), "expected {line:?} in:\n{out}");
+        }
+        assert!(!out.contains("m = m"), "the parser's rewrite is never printed:\n{out}");
+    }
+
+    /// FMT-INT-BASE-1 (RW 2.35): an `Int` literal written in hexadecimal, octal or binary, or with its digits grouped by
+    /// `_`, prints as it was written — its base's letter in lower case, its digits and their grouping untouched —
+    /// wherever a literal can stand: a value, a pattern, an index, a compound target, a flat block, an f-string's hole.
+    /// It printed as its value in decimal (`0xFF00` as `65280`). A literal in plain decimal digits is unchanged, and so
+    /// is every literal's value (the identity law).
+    #[test]
+    fn an_int_literal_keeps_the_base_it_was_written_in() {
+        let src = "module m\nlet MASK: Int = 0XFF00\nfn f(xs: ref List[Int], n: Int) -> Str {\n    let a = 0xdead_BEEF + 0b1010_0101 + 0o755 + 1_000_000 + 255 + 0B11 + 0O17\n    xs[0x1F] |= 0b1\n    let ys = xs.map(fn(i: Int) -> Int { let k = i & 0xF; k | 0b1000 })\n    let t = match n {\n        0x10 => \"sixteen\"\n        0b11 => \"three\"\n        7 => \"seven\"\n        _ => f\"{n & 0xFF} of {0o17}\"\n    }\n    t\n}\n";
+        let out = laws(src);
+        for part in [
+            "let MASK: Int = 0xFF00\n",
+            "    let a = 0xdead_BEEF + 0b1010_0101 + 0o755 + 1_000_000 + 255 + 0b11 + 0o17\n",
+            "    xs[0x1F] |= 0b1\n",
+            "{ let k = i & 0xF; k | 0b1000 }",
+            "        0x10 => \"sixteen\"\n",
+            "        0b11 => \"three\"\n",
+            "        7 => \"seven\"\n",
+            "f\"{n & 0xFF} of {0o17}\"",
+        ] {
+            assert!(out.contains(part), "expected {part:?} in:\n{out}");
+        }
+        for decimal in ["65280", "3735928559", "165", "493", "1000000", "31"] {
+            assert!(!out.contains(decimal), "a literal's value in decimal ({decimal}) must not replace its spelling:\n{out}");
+        }
+        // Outside a `format_source` call nothing is remembered: the spellings of one source never reach another's.
+        assert!(int_spelling(delulu_diag::Span::new(0, 0, 4)).is_none());
+        let plain = laws("module m\nfn f() -> Int {\n    65280 + 0\n}\n");
+        assert!(plain.contains("    65280 + 0\n"), "{plain}");
     }
 }

@@ -11,6 +11,14 @@
 > `PluginErr`. What is still refused, and says so: a grant carrying `Declassify` or `ForeignCall` (their
 > enforcement lives in custody, which a plugin's own interpreter cannot share), and the `Contained`
 > class on Windows. See `delulu explain E-PLUGIN`.
+>
+> **And one exception, found 2026-11-05 and closed 2026-11-06:** a program could take a plugin's export at a
+> *narrower* effect row than the export's own, because `p.get` never compared the type the program asked for with the
+> export's (rule R-Get; [`REMAINING_WORK.md`](docs/REMAINING_WORK.md) 4.95, HIGH). It does now: a `get` whose type
+> leaves out an effect the export performs, or names other parameter or return types, is refused as `VerifyFailed`
+> before the export can run — in the program and inside a plugin that is handed another. So a function's row,
+> `delulu authority` and a package's ceiling hold for a program that loads a plugin. A program loads only
+> **Verified** plugins; a request for `Plugin[Contained]` is refused at `load` as one (4.96).
 
 DeluluLang (`.delulu`) is a programming language where every function, module, and plugin
 carries its **authority and effects in its type**, so the compiler can answer — mechanically —
@@ -42,17 +50,17 @@ What that does and does not mean:
 
 | | |
 |---|---|
-| **Built and tested** | 9 language crates (plus 4 that only measure and map this repository), ~111,400 lines of Rust at the last count (2026-09-14). 145 test binaries — on CI (run `36266702402`, 2026-09-27) 1,942 tests pass on Linux x86-64 and on arm64, 1,932 on macOS and 1,926 on Windows; the differences are platform-gated tests (named test-by-test for an earlier snapshot in [`CROSS_PLATFORM_VERIFICATION.md`](docs/design/CROSS_PLATFORM_VERIFICATION.md)), not an unexplained gap. Conformance coverage is a hard per-commit gate at 100%, and [`tests/core-invariance/SNAPSHOT.txt`](tests/core-invariance/SNAPSHOT.txt) records the exact bytes the toolchain answers with for every program the repository ships — so work on the tooling cannot quietly move the language. The size figures are recounted from the tree by [the Survey](docs/survey/SURVEY.md) and a test fails when they drift. |
+| **Built and tested** | 9 language crates (plus 4 that only measure and map this repository), ~199,000 lines of Rust (the Survey's count, 2026-11-02). 192 test binaries — on CI (`master`'s push run `41432793125` on `9c51b4e`, 2026-11-02) 2,671 tests pass on Linux x86-64 and on arm64, 2,643 on macOS and 2,601 on Windows, 0 failed; the differences are platform-gated tests (named test-by-test for an earlier snapshot in [`CROSS_PLATFORM_VERIFICATION.md`](docs/design/CROSS_PLATFORM_VERIFICATION.md)), not an unexplained gap. Conformance coverage is a hard per-commit gate at 100%, and [`tests/core-invariance/SNAPSHOT.txt`](tests/core-invariance/SNAPSHOT.txt) records the exact bytes the toolchain answers with for every program the repository ships — so work on the tooling cannot quietly move the language. The size figures are recounted from the tree by [the Survey](docs/survey/SURVEY.md) and a test fails when they drift. |
 | **Formally checked (in part)** | The custody grant tree is **model-checked** — TLA+/TLC explores 585,771 distinct states of grant/delegate/revoke/expire and finds no invariant violation ([`docs/design/models/`](docs/design/models/)), and the model is *shown* to have teeth by rediscovering a real historical bug when the fix is removed. Order-theoretic laws of the `⊑` order are checked by exhaustive enumeration and proved in Z3 — and since 2026-08-06 `⊑` is a genuine partial order on the canonical representatives the broker actually stores, rather than only a preorder on spellings. The **higher-order fragment of the effect calculus is machine-checked in Lean 4.32.2** ([`docs/design/models/lean/`](docs/design/models/lean/)), including a proof that the calculus *as written* admitted a trace escaping its row (finding C88); `#print axioms` reports all three theorems depend on **no axioms at all**. **The full type system is still NOT mechanized** — the Lean development covers the higher-order fragment, and `DELULU_CORE.md` §9's formalization of the rest remains open. |
 | **Mapped** | [`docs/survey/`](docs/survey/) — a map of this repository generated from this repository, where every edge cites the file and line it was read from. Ask it `impact <id>` before changing anything: it walks the whole blast radius, citing every hop. Start there. |
 | **Verified on** | Windows (native) and Linux (WSL), every gate green on both — and since 2026-09-27 the microVM on this machine's WSL2 KVM, the jailer included. |
-| **Verified on CI** | **Green on every job, on all three operating systems, run after run** — most recently `36367985299` (2026-09-28: 1,967 tests passed on Windows, 1,985 on Linux, 1,975 on macOS, 0 failed; and every push run since, read and recorded — on 2026-10-17 `39039217277`, every job green), with the jobs added on 2026-09-27 that build the microVM guest image from source on a KVM runner and boot it, and build it twice and require identical bytes. The first all-green run was run 5, 2026-09-14, every job: the whole suite on macOS (Apple Silicon) and on Linux x86-64 and arm64 (1,657 tests each) and on Windows (1,647), 0 failed anywhere; the CLI sweep, the 50,000-program fuzz campaign, conformance, clippy, `cargo deny`, the editor build, the formal models, and Miri on `delulu-atlas`, `delulu-diag` and the FFI decoder. It took four earlier runs, each read and recorded with what it found. On 2026-09-17, on the public runners, every push job was green again and `heavy-gates` passed its first run. macOS links its own libffi, because the copy `libffi-sys` bundles has aarch64 assembly current Apple clang rejects. Nothing has run on a developer's Mac. Details: [`CROSS_PLATFORM_VERIFICATION.md`](docs/design/CROSS_PLATFORM_VERIFICATION.md) §9. |
+| **Verified on CI** | **Green on every job, on all three operating systems, run after run** — most recently `master`'s push run `41432793125` (2026-11-02, `9c51b4e`: every job green, 0 tests failed) and the launch branch's `everything` run `41416143488` (2026-11-02, `728a582`: 18 of 18 jobs, Miri and the heavy gates among them); every push run before them was read and recorded too, with the jobs added on 2026-09-27 that build the microVM guest image from source on a KVM runner and boot it, and build it twice and require identical bytes. The first all-green run was run 5, 2026-09-14, every job: the whole suite on macOS (Apple Silicon) and on Linux x86-64 and arm64 (1,657 tests each) and on Windows (1,647), 0 failed anywhere; the CLI sweep, the 50,000-program fuzz campaign, conformance, clippy, `cargo deny`, the editor build, the formal models, and Miri on `delulu-atlas`, `delulu-diag` and the FFI decoder. It took four earlier runs, each read and recorded with what it found. On 2026-09-17, on the public runners, every push job was green again and `heavy-gates` passed its first run. macOS links its own libffi, because the copy `libffi-sys` bundles has aarch64 assembly current Apple clang rejects. Nothing has run on a developer's Mac. Details: [`CROSS_PLATFORM_VERIFICATION.md`](docs/design/CROSS_PLATFORM_VERIFICATION.md) §9. |
 | **Deployment** | What a deployment actually protects, and what you must do to get it, is [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — three tiers, and `delulu doctor` reports which one you are actually in. The short version: a program running as **your own OS user** is not contained by anything here; run untrusted or autonomous code as a separate account. |
-| **Distributed** | **2.0.0** is published on [the Releases page](https://github.com/jessesuniljs1-collab/DeluluLang/releases) as archives for four targets — Linux x86-64 and arm64, macOS on Apple Silicon, Windows x86-64 — with `SHA256SUMS` and a build attestation for each (`gh attestation verify`). There is no package-manager or crates.io entry. You can also build from source. See [Installing](#installing). This repository's history starts at 2.0.0; the development history before it is kept in a private archive repository (D-V2-153). |
-| **Licensed** | Code under **Apache-2.0**; the **DeluluLang** name is a trademark. Free to use, modify, and sell. See [License](#license). |
-| **Specified, not built** | Named here because a status table listing only what exists is half a status. [`docs/REMAINING_WORK.md`](docs/REMAINING_WORK.md) is the full set, each item checked against the current binary. The one a new reader would otherwise meet the hard way: **the DIR-level optimizer and native backend do not exist** (`@jit` is a leash, not a tier). The **microVM isolation layer** was the other until 2026-09-27, when V2 phase PS-C built it for Linux x86_64 with KVM (`run --isolation microvm`: the interpreter in its own kernel under Firecracker, no network or filesystem device; as root, under Firecracker's jailer); there is no distributed guest image — you build one from source. The standard library was the third of these until 2026-09-20, when V2 phase P3 gave `List` fifteen methods, `Str` ten, and added `Map[K, V]` — with `sort` on floats, `contains` on secrets and non-scalar map keys refused rather than guessed at, each refusal naming its reason. |
+| **Distributed** | **2.0.0** is published on [the Releases page](https://github.com/jessesuniljs1-collab/DeluluLang/releases) as archives for four targets — Linux x86-64 and arm64, macOS on Apple Silicon, Windows x86-64 — with `SHA256SUMS` and a build attestation for each (`gh attestation verify`). There is no package-manager or crates.io entry. You can also build from source. See [Installing](#installing). The public repository's history starts at 2.0.0; development, with its whole history, happens in the testing repository [`delululang-test`](https://github.com/jessesuniljs1-collab/delululang-test) (D-V2-243). |
+| **Licensed** | Code under **Apache-2.0**. Free to use, modify, distribute, and sell. See [License](#license). |
+| **Specified, not built** | Named here because a status table listing only what exists is half a status. [`docs/REMAINING_WORK.md`](docs/REMAINING_WORK.md) is the full set, each item checked against the current binary. **What a new reader meets first** (found 2026-11-02): constructs a Java or Python programmer reaches for are missing — methods on one's own types and interfaces, tuples, sets, JSON, the command line and environment (`REMAINING_WORK.md` 2.33, 2.39–2.41). Of 53 everyday programs, 35 run ([`measurements/everyday/`](measurements/everyday/RECORD.md), 2026-12-22) — and the default interpreter is slow on computation (3.24; `--engine wasm` is the fast path). Beyond those, **the DIR-level optimizer and native backend do not exist** (`@jit` is a leash, not a tier). The **microVM isolation layer** was the other until 2026-09-27, when V2 phase PS-C built it for Linux x86_64 with KVM (`run --isolation microvm`: the interpreter in its own kernel under Firecracker, no network or filesystem device; as root, under Firecracker's jailer); there is no distributed guest image — you build one from source. The standard library was the third of these until 2026-09-20, when V2 phase P3 gave `List` fifteen methods, `Str` ten, and added `Map[K, V]` — with `sort` on floats, `contains` on secrets and non-scalar map keys refused rather than guessed at, each refusal naming its reason. |
 | **Not certified** | Under any regime, for any domain, including the autonomy domains Stage 10 addresses. |
-| **V2 in progress** | Since 2026-09-17 the project is executing [DeluluLang V2](docs/DELULULANG_V2/V2_README.md), one phase at a time, each recorded. **Done** (each with its CI run read green): machine-contract truth; the sandbox — a program runs as a guest holding no authority, in a jailed process on all three systems (`--sandbox`) or in its own kernel under Firecracker on Linux with KVM (`--isolation microvm`); budgets for every run, as an authority dimension; a network client; run-time plugin loading; a standard library; the Agent Skill and the agent surfaces (`delulu mcp`, schemas, checked edits); a release workflow (it packages, checks, attests and installs four targets; 2.0.0 is its first release); an external launcher (`--sandbox-backend external:CMD`, level 3, whose wall DeluluLang reports as unmeasured) and its attestation seam (`--require-attestation`, an attester's signed word checked before the program is sent — reported as the attester's, never as the host's); deeper verification (P7: NIST vectors, parser fuzzing, Miri on every test, the core calculus restated as progress-or-fault); the sandbox's boundary confirmed before a program is sent, host loss ending the guest on every backend, and NVIDIA OpenShell as a tested backend and a policy target (PS-E — from a study of OpenShell, [`V2_OPENSHELL_STUDY.md`](docs/DELULULANG_V2/V2_OPENSHELL_STUDY.md), nothing of it copied); safe autonomy as far as software reaches (P8 — the control program in a guest, a signed Verified driver, an out-of-band monitor that quarantines a run); authority checked at a boundary, proposals to the operator, secrets bound to endpoints, and network grants scoped to URL paths (P9, as far as `GET` reaches). **2.0.0 released** under the owner's commission of 2026-10-17, through the gate in [`docs/release/CHECKLIST-2.0.md`](docs/release/CHECKLIST-2.0.md). The work ran in Claude Code cloud sessions from 2026-09-28 to 2026-10-16; since 2026-10-17 an on-demand routine continues it when the laptop is away ([`docs/CLOUD_ROUTINE.md`](docs/CLOUD_ROUTINE.md)). Nothing in this table changes until a phase's record says it did. |
+| **V2 in progress** | Since 2026-09-17 the project is executing [DeluluLang V2](docs/DELULULANG_V2/V2_README.md), one phase at a time, each recorded. **Done** (each with its CI run read green): machine-contract truth; the sandbox — a program runs as a guest holding no authority, in a jailed process on all three systems (`--sandbox`) or in its own kernel under Firecracker on Linux with KVM (`--isolation microvm`); budgets for every run, as an authority dimension; a network client; run-time plugin loading; a standard library; the Agent Skill and the agent surfaces (`delulu mcp`, schemas, checked edits); a release workflow (it packages, checks, attests and installs four targets; 2.0.0 is its first release); an external launcher (`--sandbox-backend external:CMD`, level 3, whose wall DeluluLang reports as unmeasured) and its attestation seam (`--require-attestation`, an attester's signed word checked before the program is sent — reported as the attester's, never as the host's); deeper verification (P7: NIST vectors, parser fuzzing, Miri on every test, the core calculus restated as progress-or-fault); the sandbox's boundary confirmed before a program is sent, host loss ending the guest on every backend, and NVIDIA OpenShell as a tested backend and a policy target (PS-E — from a study of OpenShell, [`V2_OPENSHELL_STUDY.md`](docs/DELULULANG_V2/V2_OPENSHELL_STUDY.md), nothing of it copied); safe autonomy as far as software reaches (P8 — the control program in a guest, a signed Verified driver, an out-of-band monitor that quarantines a run); authority checked at a boundary, proposals to the operator, secrets bound to endpoints, and network grants scoped to URL paths and methods (P9, complete since 2026-11-02: `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, D-V2-208). **2.0.0 released** at the owner's word of 2026-12-22, through the gate in [`docs/release/CHECKLIST-2.0.md`](docs/release/CHECKLIST-2.0.md). **Next: the everyday language**, in the order of the roadmap ([`docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md) §5). The work ran in Claude Code cloud sessions from 2026-09-28 to 2026-10-16; since 2026-10-17 an on-demand routine continues it when the laptop is away ([`docs/CLOUD_ROUTINE.md`](docs/CLOUD_ROUTINE.md)). Nothing in this table changes until a phase's record says it did. |
 | **The sandbox's default is not the strongest** | `--sandbox` runs under the `contained` profile unless you name another: it requires egress, resource and host-loss confinement, but **not filesystem confinement** (a macOS guest can still read files), and an external launcher's wall it cannot measure is *reported*, not refused (D-V2-59, D-V2-92). For untrusted or autonomous code use `--sandbox-profile hostile-agent`, which requires all five boundary properties and refuses the run otherwise. |
 
 A continuing hardening effort — testing every stage to failure and fixing what breaks — is tracked in
@@ -101,6 +109,10 @@ Put it on your `PATH` with either of:
 cargo install --path crates/delulu   # installs to ~/.cargo/bin
 # or copy ./target/release/delulu (delulu.exe on Windows) wherever you keep binaries
 ```
+
+An installed `delulu` does not update itself. Run the install again after you pull, and reinstall the VS Code
+extension from [`editors/vscode`](editors/vscode). `delulu --version` cannot tell an old build from a new one
+([`REMAINING_WORK.md`](docs/REMAINING_WORK.md) 6.53).
 
 `cargo test --workspace` runs the full suite if you want to verify the build yourself.
 
@@ -164,14 +176,19 @@ delulu why <Effect> <file|package>   # why it can do that, at function granulari
 delulu run <file> --grant K[=V]      # run it, under exactly the authority you hand over
 delulu run <file> --sandbox          # ...as a jailed guest holding no authority of its own
 delulu run <file> --isolation microvm  # ...in its own kernel under Firecracker (Linux + KVM)
+delulu run <file> --engine wasm      # ...compiled to WebAssembly: far faster on computation
+delulu build <file> --target wasm    # a .dwx that carries its authority, checked when it runs
+delulu repl                          # try expressions and declarations one line at a time
 delulu sandbox probe                 # which isolation levels this host can give, attempt by attempt
 delulu test                          # tests, each holding only its own declared row
 delulu explain DL0501                # long-form docs for any diagnostic code
 delulu fmt <path>                    # one canonical style, zero options
 ```
 
-Add `--json` to any of them for the machine-readable envelope. `delulu --help` is the complete
-reference and is kept in sync with the code by a build gate.
+Add `--json` to any of them for the machine-readable envelope. (`run` is the exception: its standard
+output is the program's, and its envelope goes to the file `--report-out` names — see
+[`docs/for-agents.md`](docs/for-agents.md).) `delulu --help` is the complete reference and is kept in sync
+with the code by a build gate.
 
 ## In your editor
 
@@ -179,7 +196,15 @@ One language server — `delulu lsp`, LSP 3.17 over stdio — and every editor c
 There are no editor-specific features by rule, so the diagnostics you see while typing *are* the
 compiler's: same codes, same spans, same typed repairs as `delulu check --json`. Zed, Helix, Neovim,
 Kate, Emacs and JetBrains need three lines of config; VS Code has a packaged extension in
-[`editors/vscode`](editors/vscode).
+[`editors/vscode`](editors/vscode). It launches the `delulu` on your `PATH` unless the setting
+`delulu.serverPath` names another, so the editor is only as current as that binary.
+
+**Inside a package** (since 2026-11-06, [`REMAINING_WORK.md`](docs/REMAINING_WORK.md) 6.72), a module is checked as
+its package — the check `delulu check <package-dir>` runs, with your unsaved buffers in place of the files on disk — so
+a module that uses an import shows no false `DL0301`, and an effect the manifest does not allow shows its `DL1009` at
+the top of the file. Hover and inlay hints still read the file alone: over a name another module exports, hover
+shows an unsettled type (`'t0`) instead of the name's type (row 6.82); go-to-definition and signature help reach the
+other module.
 
 You get diagnostics, hover carrying the effect row, completion, signature help, definition,
 references, rename, document and workspace symbols, semantic tokens, inlay hints showing *inferred*
@@ -216,6 +241,7 @@ delulu completions bash        # also zsh, fish, powershell — see `delulu comp
 | [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) | Install → first program → real programs. Start here. |
 | [`docs/book/THE_DELULULANG_BOOK.md`](docs/book/THE_DELULULANG_BOOK.md) | The complete guide, 20 chapters. Read Ch. 6 if you review AI-written code. |
 | [`docs/for-agents.md`](docs/for-agents.md) | The one page an agent harness should pin. |
+| [`docs/review/`](docs/review/) | **Independent reviews by AI sessions** (2026-11-04/05): Codex's strategic review, and Claude Code's independent verification, AI-first compiler-pipeline audit and hidden-complexity audit — each with the evidence it ran. A finding there becomes work only as a `REMAINING_WORK.md` row re-run against the binary; the most serious, 4.95, was closed on 2026-11-06 (above). |
 | [`docs/QUESTIONS.md`](docs/QUESTIONS.md) | **Hard questions, answered with evidence** — can authority be bypassed, how it compares to a sandbox, what the maths does and does not prove, whether several agents can share one machine, and the things this project cannot claim. Start here if you are evaluating it. |
 | [`docs/REMAINING_WORK.md`](docs/REMAINING_WORK.md) | **Everything that is specified, described, or implied and is not built** — in one place, each row checked against the current binary rather than inherited from prose. What the microVM layer does not have yet, the mechanization that covers one fragment, the backend that does not exist, and more. Read it before planning work, or before believing a feature exists. |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | **What a deployment protects, and what you must do to get it.** Three tiers with the exact commands, how to verify each with `delulu doctor`, per-platform status, an explicit list of what is *not* protected, and why strict anchored-root mode is not yet the default. Read this before running anything you did not write. |
@@ -265,12 +291,19 @@ grants the ability to learn one chosen bit per call without a declassify capabil
 without declaring the effect. Mechanism and witness:
 [`docs/design/PROOF_CAMPAIGN.md`](docs/design/PROOF_CAMPAIGN.md) §IF-1.
 
-Three more things worth knowing before you evaluate it:
+Six more things worth knowing before you evaluate it:
 
 - **Performance is measured, never promised.** DeluluLang is **not competitive with C** on the measured
   workloads — whole processes, 8.9×–489.5× slower on the interpreter and 9.8×–15.7× on the WASM engine, which
   runs all six benchmarks (Study C, 2026-10-19, on the laptop's WSL) — and
-  [`measurements/study-c/REPORT.md`](measurements/study-c/REPORT.md) says so in those words.
+  [`measurements/study-c/REPORT.md`](measurements/study-c/REPORT.md) says so in those words. The interpreter, the
+  default engine, walks the program's tree and finds each variable by name, so it is about 100× slower than
+  `--engine wasm` on computation: use the WASM engine for heavy work ([`REMAINING_WORK.md`](docs/REMAINING_WORK.md)
+  3.24).
+- **The everyday language is still narrow.** There are no methods on your own types or interfaces, no tuples or
+  sets, no sort by a key, no JSON, and no access to the command line's arguments or the environment
+  ([`REMAINING_WORK.md`](docs/REMAINING_WORK.md) 2.33, 2.39–2.41). [`measurements/everyday/`](measurements/everyday/RECORD.md)
+  runs 53 everyday programs and says which of them work. The security model is complete well ahead of these.
 - **Foreign code is outside the proof.** A `ForeignCall` is a hole in the guarantee. It is
   *enumerated* in the authority report rather than hidden, which is the honest version, not a fix.
 - **The network client is new, and deliberately narrow.** Since V2 phase PS-B (2026-09-25)
@@ -278,7 +311,22 @@ Three more things worth knowing before you evaluate it:
   from the hosts a grant names. The host resolves each name itself, refuses loopback, private and
   cloud-metadata addresses unless `--grant net.special=HOST` says so, pins the address, re-checks
   every redirect and bounds the response. A sandboxed guest reaches the network only through that
-  same host-side client. It does `GET` and nothing else yet.
+  same host-side client. It does `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, each
+  judged by its method at every check (D-V2-183, D-V2-208), and a redirect never carries a method other than `GET`
+  to another origin.
+- **Independent reviews (2026-11-04/05) found open defects, each re-run and recorded.** Closed since, on
+  2026-11-06: the plugin row above (4.95), the signing commands' unknown options (4.97), the package-blind language
+  server and `edit` (6.72, 6.69), the `.dwx` that could not run a `main` of another shape (3.28), and the deep
+  recursion that aborted, instead of raising `DL0905`, under `hostile-agent` or a `ulimit -v` (3.29), and the
+  refusal that named one missing grant at a time (6.73: it names every grant the run lacks, and `run --preflight`
+  refuses before anything runs), the MCP server that could not cancel a call or answer a `ping` behind one (6.74),
+  and the sandboxed fault that reached neither the envelope nor the report (6.75). Open: a sandboxed run refused before
+  its guest starts writes no report (6.83), and a guest that ends without saying goodbye has no outcome of its own
+  (6.84). None is a containment escape. **Now, at the owner's word: the language basics.** Compound assignment
+  (`x += 1`) landed 2026-11-08, math with its checked forms (`x.sqrt()`, `n.checked_div(d)`) 2026-11-09, and ranges
+  (`for i in 0..n`, `1..=n`, `step_by`) 2026-11-10; next strings, methods, tuples, argv and JSON (`docs/REMAINING_WORK.md` §8
+  item 7).
+  They are in [`docs/review/`](docs/review/) and [`REMAINING_WORK.md`](docs/REMAINING_WORK.md).
 - **The guarantee is about the authority boundary, not intent.** A dependency that was always
   granted `Net` and starts using it differently is not caught by this, and nothing here claims
   otherwise.
@@ -289,15 +337,12 @@ Three more things worth knowing before you evaluate it:
 AI, for any purpose, including commercially. The license carries an explicit patent grant and, via
 its `NOTICE` mechanism, keeps the authorship attribution attached through redistribution.
 
-**Name: a trademark of Jesse Sunil** ([TRADEMARK.md](TRADEMARK.md)). The Apache-2.0 license covers
-the *code*; it grants no rights in the *name*. You may build on, sell, and fork DeluluLang freely —
-but a modified or derivative language must ship under a **different name** and must not present
-itself as the original DeluluLang. This is the same separation Rust, Python, and Mozilla use: a
-permissive code license plus a trademark policy so no one can be misled about what the original is
-or who created it.
+**Name.** The license covers the code. Its §6 grants no permission to use the licensor's names or
+marks, beyond the reasonable and customary use of describing where the work came from and
+reproducing `NOTICE`.
 
-**Creator:** Jesse Sunil, permanently recorded in [`NOTICE`](NOTICE). Project governance is in
-[`GOVERNANCE.md`](GOVERNANCE.md).
+**Creator:** Jesse Sunil, the original creator of DeluluLang, recorded in [`NOTICE`](NOTICE).
+Project governance is in [`GOVERNANCE.md`](GOVERNANCE.md).
 
 ---
 

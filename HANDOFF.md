@@ -37,7 +37,8 @@ it; inspect remotes before any git operation; never distribute a microVM image u
 release only on objective readiness, never because CI is green; record honest blockers; never weaken a test to pass.
 
 **The licence is not open.** The owner decided it on 2026-07-24 — Apache-2.0, `NOTICE`, `TRADEMARK.md` (ruling D27,
-§11.1). On 2026-10-17 the head chef wrongly told him it was undecided, and the prompt took that over. What is open is a
+§11.1). On 2026-11-27 he withdrew the name policy: `TRADEMARK.md` is deleted, `NOTICE` holds attribution only, and no
+file states trademark rights that are not established, since none is registered or applied for (D-V2-239). On 2026-10-17 the head chef wrongly told him it was undecided, and the prompt took that over. What is open is a
 binary distribution's compliance (third-party notices) and the GPL microVM image.
 
 **The order** (the prompt's §1–§7): audit the state → **P9-05** → the decisions → the WSL microVM images, the WSL suite
@@ -49,9 +50,15 @@ and the VS Code end-to-end test → the scheduled task → the release → an ev
 whenever I can't use my laptop"*, paused at the start: `trig_01HFG6usfzmDAPQigiDu9DLq` (Opus 5.5, **`25 */4 * * *` UTC since
 2026-11-01** — 01:55, 05:55, 09:55, 13:55, 17:55, 21:55 IST, the owner's times; `5 */6 * * *` from 2026-10-21 — push and
 e-mail notifications, created disabled; **paused since 2026-11-01**, the owner: *"Let routine be paused, I will resume it
-whenever I want"*). It follows `docs/CLOUD_ROUTINE.md` (its *Since 2026-10-17* paragraphs) and
+whenever I want"*; he can still start one run by hand while it stays paused, as he did for runs 17 to 19 on 2026-11-02). It follows `docs/CLOUD_ROUTINE.md` (its *Since 2026-10-17* paragraphs) and
 does what a Linux VM can verify; the launch, the WSL microVM images and the Windows VS Code test stay the laptop's. **So
 every session — laptop or cloud — starts by fetching `origin`** and reading what came in (`AGENTS.md`, *Read first* 0).
+
+**Readiness, 2026-11-02.** Told that 2.0 was ready to ship, the owner answered: *"Fundamental things that are needed in a
+programming language are not in delululang. Still cannot write complete program like in java or python."* A probe
+bore him out: 25 of 39 everyday constructs were refused (RW 1.15, 2.33–2.40). The release checklist had measured
+quality, security and proof, never an ordinary program. So "objective readiness" now includes writing the programs
+users will write (§11.2). Whether the launch waits for the language basics is his choice, asked that day.
 
 **Commit identity.** From 2026-10-17 this repository commits as
 `227307678+jessesuniljs1-collab@users.noreply.github.com` (a repository-local `git config user.email`; account id
@@ -202,7 +209,8 @@ every session — laptop or cloud — starts by fetching `origin`** and reading 
 > **Status: PRODUCTION READY WITH DOCUMENTED DEPLOYMENT REQUIREMENTS** — Windows and Linux, in the
 > Tier-2 deployment of `docs/DEPLOYMENT.md` (the 2026-08-10 campaign's verdict). macOS is verified by CI
 > but not covered by the verdict: the Tier-2 cross-account boundary was tested with a real second UID on
-> Linux only.
+> Linux only. The verdict is about containment and deployment. It says nothing about the everyday language,
+> which on 2026-11-02 still lacked basics a Java or Python programmer reaches for (RW 1.15, 2.33–2.40).
 
 Read §1 and §2 before touching anything. The rest is reference.
 
@@ -327,9 +335,9 @@ none of its crates a dependency — bind every run.
 
 | Rule | Why |
 | --- | --- |
-| **Since the 2.0.0 launch (D-V2-153): push only to `origin` = `DeluluLang`, branch `main`; `delululang-test` is the private archive, never pushed to again.** Before it: **Push only to the testing remote — nowhere else.** `origin` is `github.com/jessesuniljs1-collab/delululang-test`, **public since 2026-09-17** (private from 2026-09-14). No other remote, and never rewrite history that has been pushed. **Push every commit there as soon as it is made**, so the local repository and GitHub stay in sync — no need to ask first (owner's standing permission, 2026-09-17). **In a cloud session (§0), `git push` reaches only the session's own branch: push there, open a pull request into `master`, and the owner merges.** | Owner's instruction, 2026-09-14, replacing the *"NEVER push to GitHub"* that held from the first commit (and is why CI never ran before then). The remote exists for **testing on macOS and other operating systems** (CI) and for **editing from the cloud**, and the owner made it public on 2026-09-17. **The project's final public repository will be a different one, a step the owner takes personally** — do not create one or push to one. Pushed history stays as it is because the documents cite commit hashes throughout. See §1.1. |
+| **Push only to the testing remote — nowhere else.** `origin` is `github.com/jessesuniljs1-collab/delululang-test`, **public since 2026-09-17** (private from 2026-09-14). No other remote, and never rewrite history that has been pushed. **Push every commit there as soon as it is made**, so the local repository and GitHub stay in sync — no need to ask first (owner's standing permission, 2026-09-17). **In a cloud session (§0), `git push` reaches only the session's own branch: push there, open a pull request into `master`, and the owner merges.** | Owner's instruction, 2026-09-14, replacing the *"NEVER push to GitHub"* that held from the first commit (and is why CI never ran before then). The remote exists for **testing on macOS and other operating systems** (CI) and for **editing from the cloud**, and the owner made it public on 2026-09-17. **The project's final public repository will be a different one, a step the owner takes personally** — do not create one or push to one. Pushed history stays as it is because the documents cite commit hashes throughout. See §1.1. |
 | **The final public repository is gated on the owner's decisions — remind him first, then wait.** **Since 2026-10-17 these decisions are delegated to the head chef** (the owner's commission, at the top of this file): resolve each §1.1 item with a recorded `D-V2-nn`, then act. Before it is created, added as a remote, or pushed to, put the items in §1.1 *Before the final public repository* in front of the owner, with the suggestions recorded there, and get his decision on each. Nothing is pushed there until every one is decided. | Owner's instruction, 2026-09-17: *"before moving to real public repo later remind to make changes to these and remind me that time before even push happens. Do not push to new real repo (future) unless my decision on these are given."* The items are already visible in the public testing repository; the final one is the chance to leave them behind. |
-| **Never auto-decide the licence.** | **Delegated 2026-10-17** (the commission at the top of this file): a change is now the head chef's, as a recorded decision that serves the owner's intent of 2026-07-24 (§11.1). Before that: owner-reserved. The decision itself is made: Apache-2.0 for the code, `NOTICE`, and `TRADEMARK.md` for the name, under ruling **D27** (§8, §11.1). Any *change* to it is the owner's — present options and wait. (This row said "recommended and staged, not decided" until 2026-09-25, contradicting §8 and §11.1 of this same file.) |
+| **Never auto-decide the licence.** | **Delegated 2026-10-17** (the commission at the top of this file): a change is now the head chef's, as a recorded decision that serves the owner's intent of 2026-07-24 (§11.1). Before that: owner-reserved. The decision itself is made: Apache-2.0 for the code, `NOTICE`, and `TRADEMARK.md` for the name, under ruling **D27** (§8, §11.1); on 2026-11-27 the owner withdrew the name policy, and `NOTICE` became attribution only (**D-V2-239**). Any *change* to it is the owner's — present options and wait. (This row said "recommended and staged, not decided" until 2026-09-25, contradicting §8 and §11.1 of this same file.) |
 | **Harden, never redefine, Authority and Guard.** | You may close holes in them. You may not change what they *mean* without the owner. |
 | **Latest owner instruction beats older scheduled work.** | If a timer, a plan, or this document conflicts with what the owner just said, the owner wins. |
 | **Never claim execution that did not happen.** | "Prepared" and "green" are different words and this project keeps them different. See §8. |
@@ -391,7 +399,7 @@ change to these yet, only for this reminder:
 | 1. The banned word | **Done 2026-10-17 (D-V2-152):** the two rule lines reworded so they do not spell it; the old commits stay in this history | Start from a fresh history |
 | 2. The author e-mail | New commits use GitHub's private no-reply address. Change git's `user.email` **before** switching on GitHub's *Block command line pushes that expose my email*, or pushes are refused | A fresh history, authored with the no-reply address |
 | 3. The CODEOWNERS placeholder | **Done 2026-10-17 (D-V2-154):** `@jessesuniljs1-collab` | Replace it with the owner's real handle, and update `governance.rs::pending_public_controls_are_still_marked_as_pending`, which requires the placeholder today |
-| 4. The `PENDING-PUBLIC` controls | They stay pending; the testing repository has the interim reporting channel above. **2026-10-17 (D-V2-153):** on the public repository private vulnerability reporting, secret scanning, push protection and Dependabot alerts are ON (read back); development moves there at the launch | Decide which to switch on at launch: the `security@` address and its PGP key, branch protection, signed commits, SLSA L3, the Scorecard floor |
+| 4. The `PENDING-PUBLIC` controls | They stay pending; the testing repository has the interim reporting channel above. **2026-10-17 (D-V2-153):** on the public repository private vulnerability reporting, secret scanning, push protection and Dependabot alerts are ON (read back); releases go there, development does not (D-V2-243) | Decide which to switch on at launch: the `security@` address and its PGP key, branch protection, signed commits, SLSA L3, the Scorecard floor |
 
 Rewriting *this* repository's history would remove items 1 and 2 from it, and is not recommended: it
 changes every commit hash from July onward, and these documents cite hashes throughout.
@@ -588,6 +596,14 @@ wins, and you should update the memory to match.
   (`docs/design/DeluluLang_Autonomous_Development_Prompt.md`; its terms and limits are at the top of this file).
   Where a bullet below reserves something to the owner, read it through that commission. The owner's pronouns are
   he/his (stated 2026-10-17).
+- **The models and the effort are the owner's choice** (owner, 2026-11-12: *"I will be using different models as Head
+  Chef or Sous Chef or Agents for building delululang"*, asking at the same time how to change a routine run's effort).
+  Any current Claude model may be the head chef, a sous-chef or an agent, at the effort he sets. The repository pins
+  neither: `.claude/settings.json` lost its three effort keys that day, because its `env.CLAUDE_CODE_EFFORT_LEVEL`
+  outranked `/effort` and held every session at `xhigh`. A routine run's model is the routine's setting, and its effort
+  the `CLAUDE_CODE_EFFORT_LEVEL` line in its cloud environment (`docs/CLOUD_ROUTINE.md`, *Models and effort*). A
+  session reads its model and effort from the run, records them, signs its commits with that model, and never changes
+  either itself.
 - **Development never waits for the laptop** (owner, 2026-10-17): *"Not just routine or scheduled task runs, I will be using claude code cloud sessions also occasionally using test GitHub repo … I don't want delululang development and testing and addition of new features to be stopped just because of my lap not available and I am busy with other projects."* Routine runs and interactive cloud
   sessions continue the work by `docs/CLOUD_ROUTINE.md`; a cloud session's pull request is merged by whoever comes next.
 - **A routine run is ONE milestone, then a clean stop** (owner, 2026-10-26: *"Update the routine instructions so that
@@ -642,7 +658,10 @@ wins, and you should update the memory to match.
 - **Only the test repository until the owner says otherwise** (owner, 2026-10-17, night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Every push goes to
   `delululang-test`; no session pushes to `DeluluLang` or any other repository, pushes a tag, switches `origin`, moves the
   routine's repository or changes a repository's visibility until he says so. It outranks the commission's launch steps
-  (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10 on `launch/2.0.0`): the launch is prepared and waits for his word.
+  (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10). **He gave the word for one act on 2026-12-22: *"Let's Launch 2.0.0"*
+  (D-V2-243).** The launch session pushed the 2.0.0 snapshot and the tag `v2.0.0` to `DeluluLang` and published the release.
+  The rule stands for everything else: development stays on `delululang-test`, `origin` is unchanged, and the next push to
+  `DeluluLang`, the next tag and any change of visibility wait for his word again.
 - **When the laptop cannot run or finish the tests, GitHub runs them** (owner, 2026-10-19): *"Whenever tests cannot be run locally on lap or run cannot be completed from lap for any reason, automatically run them using GitHub Actions runners or any other alternatives instead. Ensure the tests complete successfully and review the results."* A suite
   the laptop cannot start or finish — stopped for low memory, too long for the session, a target that needs another OS —
   goes to GitHub without asking: push the branch to `origin` (the test repository) and dispatch `ci.yml` at it
@@ -650,8 +669,7 @@ wins, and you should update the memory to match.
   A slice reaches `master` only once that run is READ to its end and green, and its record names the run and says the
   laptop's suite did not run. (The occasion: on 2026-10-17 the laptop's suite for RW 6.1 was stopped for low memory
   before a test ran; the on-demand routine then ran it, 2,318 passed, in `a3d7678`.)
-- **Once the owner says to move (D-V2-153), and not before, `origin` becomes `github.com/jessesuniljs1-collab/DeluluLang`,
-  branch `main`**; until then this bullet is the rule. **Push only to the testing remote**, `origin` → `github.com/jessesuniljs1-collab/delululang-test`
+- **Push only to the testing remote**, `origin` → `github.com/jessesuniljs1-collab/delululang-test`
   (owner instruction, 2026-09-14; public since 2026-09-17). It replaced *"NEVER push to GitHub"*,
   which held from the first commit and is why CI never ran before that date. The remote is for
   cross-OS testing and editing from the cloud. **The final public repository will be a different one,
@@ -667,7 +685,8 @@ wins, and you should update the memory to match.
   commit message whose push should run CI. The final public repository's gate above is unaffected.
 - **Never auto-decide the licence.** It is already decided: **Apache-2.0** for the code plus `NOTICE`
   and `TRADEMARK.md` for the name, shipped under ruling **D27** (commit `42702e2`) and discharging
-  hardening finding C9. The rule still binds any *change* to it — owner-reserved, present options and
+  hardening finding C9. Since 2026-11-27 (D-V2-239, the owner's word) there is no name policy: `NOTICE`
+  is attribution only, and no file states trademark rights that are not established. The rule still binds any *change* to it — owner-reserved, present options and
   wait — but the decision itself is not outstanding.
 - **Harden, never redefine, Authority and Guard.** Closing a hole is welcome. Changing what they mean
   is not, without the owner. The owner has stated this as a guardrail more than once.
@@ -756,6 +775,38 @@ wins, and you should update the memory to match.
   `D:\nelan\DeluluLang-agent-transcripts\` (local only: a transcript holds reasoning), and pushes a filtered snapshot
   to `autosave/dogfood` (no keys, tokens, owner code or test secret; never merged; no CI). Write every brief to a file
   at launch, and tell each agent to write findings to disk the moment they are confirmed.
+- **The owner may be told to change any rule** (owner, 2026-11-05, during the AI-first pipeline audit: *"I allow u to
+  suggest any changes that is against current constitution.md, license or any other .md file rules and regulations.
+  Do full research based prompt .md file I attached earlier, No restrictions"*). A recommendation may cross the
+  Constitution, the licence or any document's rule; it names the rule it crosses and its cost. It is a suggestion, not
+  an edit: entrenched files still change only by the recorded route (`AGENTS.md`), and the prompt's own limits stay
+  (that audit's: no code, test or configuration change). The suggestions that audit made are its report's §14.
+- **Development and the reviews' improvements come first** (owner, 2026-11-06, after RW 7.25's repeat runs: *"We have
+  to continue actual development and improvements to DeluluLang also according to the review files also, That's more
+  important"*). A rare flake gets its instrument and its record, then waits for its next red. It does not hold up the
+  work order that `docs/AI_ONBOARDING.md` §10 takes from the reviews in `docs/review/`, which starts at RW 4.95 (R-Get).
+- **The language basics first, and after each one, programs written, run and fixed** (owner, 2026-11-06: *"Build
+  basics first for DeluluLang. If u are building something big now finish that first and document it properly. Update
+  all docs and claude code routine. After each build, write and run programs and softwares of varying complexities and
+  test and verify and fix it. U can and u should remove, edit, delete, change codes whenever needed, Anyway history of
+  code changes will be github"*; D-V2-220).
+  - **The order.** RW 2.33–2.41 come before the remaining review items, in the order `docs/CLOUD_ROUTINE.md` step 4
+    names. A slice already in progress is finished and recorded first.
+  - **After each basic.** Write a one-liner, an everyday utility and a few-hundred-line program that use it with the
+    basics before it. Run them on both engines, fix what they find (or record it as a row), and keep them as tests or
+    examples.
+  - **Changing code.** Change, remove or rewrite code freely where a basic needs it, because git is the history.
+    *Never delete a `.md` file* still holds: it is about documents.
+- **He works alone, so every tester and reviewer is an AI** (owner, 2026-11-22: *"I am solo developer. Idk any
+  developer or experts expect for u guys LLMs itself"*). A plan step that needs a human developer, reviewer or expert
+  cannot run as written.
+  - **Testers and reviewers** are fresh AI agents with no DeluluLang context, from at least two vendors where possible
+    (he uses Claude and Codex), and never the model that built what they judge.
+  - **Acceptance is checked by machine** wherever it can be: exit codes, output compared byte for byte, `authority
+    --within` verdicts, an answer key held apart from the tester.
+  - **The owner is the first human user,** in the operator's role: he approves the grants and answers an *exceeds*
+    update. Other people arrive only after a public preview, which is his word.
+  - **What does not change:** agents testing DeluluLang hold no authority, and one AI works on the repository at a time.
 
 ### 11.2 Working rules the project has paid for
 
@@ -775,6 +826,160 @@ wins, and you should update the memory to match.
   a test, not by memory.
 - **Model-attribution honesty**: check which model is actually running before writing a
   `Co-Authored-By` line. Stage 9 was mis-signed and the correction is recorded rather than rewritten.
+- **"Ready" is judged against an ordinary program too, not only against gates** *(the owner, 2026-11-02)*. Told that
+  2.0 was ready to ship, he answered that a complete program like Java's or Python's still could not be written — and a
+  probe found 25 of 39 everyday constructs refused (RW 1.15, 2.33–2.40). CHECKLIST-2.0 and `REMAINING_WORK.md` measured
+  quality, security and proof; neither asked what a newcomer meets first. Before calling anything ready, write the
+  ordinary programs its users will write, and separate *deliberate by design* from *simply not built* when explaining
+  a gap.
+- **What the owner runs is not what CI runs.** On 2026-11-02 the laptop's `delulu` on `PATH` and its VS Code extension
+  were three months old while every test used a fresh build (RW 6.53). At a laptop session's start, compare
+  `which delulu` and its date with the tree's; reinstall only on the owner's word.
+- **A minimal failing case names its shape, not its class** (Claude's cloud review, 2026-11-05). The review wrote that
+  *"any user-defined higher-order function"* failed on WASM from one witness, a non-generic `fn apply(f: fn(Int) -> Int,
+  x: Int)`. Before that became a work row, the generic `fn apply[T, U]` was tried, and it compiles
+  (`named_fn_parity.rs` had said so all along). RW 3.25 names the shape that fails. Try the neighbouring spellings
+  (generic, wrapped in a block, a lambda) before a claim says *any*.
+- **Witness a denial on the far side too** (Claude's cloud review, 2026-11-05). An exit code and a DL code say what the
+  host decided; they do not show that nothing left. The review put a logging HTTPS server behind the egress client and a
+  frame-logging tee in front of the device process. The server saw exactly the granted requests, and the device saw only
+  the in-envelope commands, none from a tampered driver. Where a refusal is the claim, read what the other side received.
+
+- **Measure each stage before proposing to remove it** (the AI-first pipeline audit, 2026-11-05). "Skip the parser
+  for AI authors" sounded like a saving. In-process timing showed lexing and parsing to be 17% of the front end at
+  16,002 lines, and the existing machine form (DIR) 28× larger than the text and slower to verify than the whole text
+  front end. The real costs were elsewhere: Cranelift's compile on every WASM run, and 1.1–2.0 ms of `libpython` on
+  every command. Time each stage separately, in a scratch harness that links the crates by path
+  (`docs/review/DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md` Appendix A.2), before an architecture
+  recommendation names one.
+- **Attack the second input as hard as the first** (same audit, RW 4.93, 4.94, 6.67). Two review passes probed text
+  input hard and never attacked DIR, the checked program as data. A Sonnet 5.5 sub-agent then found three things:
+  - colliding node ids let a DIR pass `dir::verify` where its text is DL1604;
+  - a DIR name skips the lexer's DL0107;
+  - `why` reads a DIR without verifying it.
+
+  Every rule the text path applies (lexer bans, parser caps, unique ids, package checks) must be re-applied to every
+  other way a program can arrive, and every review surface must read through the same verifier as the loader.
+- **A rule written as a function is enforced only where something calls it** (the third verification pass,
+  2026-11-05; RW 4.95). R-Get, *"`p.get[F]` succeeds only if `row(export) ⊆ row(F)`"*, was built in July as
+  `r_get_verified` and `r_get_contained` and unit-tested. The commit said *"R-Get at runtime"*, yet the interpreter's
+  `p.get` never called either function, and its annotation never reached the runtime. So a `! {Load, Read}` program
+  wrote a file through a `! {Write}` export, and `check`, `authority` and DL1009 all passed. The unit tests and the
+  laundering suite each assumed the other covered the program path. For every security rule, find its callers
+  (`grep -rn 'fn_name('`) and keep one CLI witness that drives it the way a program does.
+- **A fast path must see what the slow path sees** (the hidden-complexity audit, 2026-11-05; RW 6.72, 6.69, 3.28).
+  The warm language server, the checked `edit` and the WASM build each reuse a component built for a narrower case: one
+  file, one `main` shape. The server publishes false DL0301 errors on the shipped greeter, which `check <package>`
+  passes. `edit --if-checks` both writes a `Net` widening and refuses a correct edit. `build --target wasm` exits 0 on
+  a `fn main()` its own host can never call. When a path is offered as the fast or machine way to do what another
+  command does, keep one witness that compares the two on a package and on every `main` shape the checker accepts.
+  **Closed for the first two on 2026-11-06 (D-V2-214) by giving them the slow path itself**, not a lighter copy of it:
+  `check_package_overlaid` is `delulu check DIR`'s three lists with unsaved texts read in place of the files, and both
+  the server and `edit` call it. A third reader of unsaved text should call it too. The server's other providers
+  still read one file (RW 6.82). **The third the same day (D-V2-215):** the WASM build calls a `main` of any shape the
+  interpreter runs through a wrapper in its host's shape — the interpreter's semantics, not a narrower copy.
+- **A stack reserved is not a stack you can use; size the bound by the one you got** (the laptop, 2026-11-06; RW 3.29,
+  D-V2-216). The depth bound was sized for a reservation of about 781 MiB, and the bound stayed when the reservation
+  did not. Linux refuses that reservation under a `ulimit -v` or the guest's `RLIMIT_DATA`, and the CLI fell back to
+  the 8 MiB main stack. A Windows Job Object grants it and then counts every stack page a recursion commits against
+  `hostile-agent`'s 256 MiB. Each failure has its own cause, and both end in *"has overflowed its stack"* instead of
+  DL0905. Keep the (stack, bound) pair as one fact: record the stack actually granted before any work starts
+  (`on_laddered_thread`), and lower it to what the OS ceiling leaves (`own_memory_ceiling`, half of it). Do not trust
+  the number you asked for. A refused thread spawn drops its closure unrun, so the job must wait outside it for the
+  next rung.
+- **A stamp is not a hand-over, and a flaky red's reading is not its cause** (the laptop, 2026-11-05; RW 4.98, RW 7.25).
+  The daemon judges a beat by the stamp its reader puts on it, but the judgment sees only what has been handed over. A
+  beat stamped in time and handed over late is not counted, and RW 4.87 had called that window microseconds. A test-only
+  seam that holds the reader past the deadline makes it red every time. Four things were learned on the way:
+  - **A witness must be able to pass: give it a twin.** The first form stamped its beat 0.7 ms into a 2 s period and
+    looked at 2.8 s. A correct daemon fires there too, because so early a beat extends the dead-man only to about 2 s,
+    so that witness could never have gone green. The twin, the same shape with the beat handed over at once, must be
+    green today. Then the only difference between them is the defect.
+  - **The first reading of the red Windows run claimed more than its evidence held**, and an independent read caught it.
+    An exit status was read after the line that says the watch ended. A beat count is not a time. A request's delay
+    measured from its stamp is not queue occupancy, and it has no order relative to the firing. Write what a log shows,
+    and what it does not, before naming a cause.
+  - **A fix that defers the judgment "while any reader is active" lets unauthenticated traffic disarm the watchdog.**
+    Two overlapping slow connections, no key needed, keep that condition true for ever. A per-connection timeout does
+    not bound the collective delay. Coordinate only complete, authenticated beats with the judgment, and keep
+    counter-tests: incomplete connections, a wrong key and unrelated traffic must not keep a silent holder alive.
+  - **When a flaky test's cause cannot be read from its failure, make the next failure readable.** Both sides now log
+    their last beats, so the next red names its own path.
+  - **A witness of a bound checks every state, not only the last** (the independent review of #131 and #132). The
+    beat-timing table was found to grow by one node per made-up beat. Its first witness read the table only at the
+    end, and pruning made that end look right: mutant M1087 (keep every node's beats) survived. It went red once the
+    test seam recorded every node the table ever held. The same review found a refused request (DL1406) acted on
+    before its refusal. Apply every gate the handler applies before anything acts on a request early.
+  - **Re-run a flaky test the way it failed** (2026-11-06; the owner: *"Why isn't it solved yet"*). Both of RW 7.25's
+    reds came in push runs, where the whole `monitor_cli` target runs its tests side by side, each starting daemons and
+    monitors. The six runs that "confirmed" it on 2026-11-05 ran the one test alone, through a `witness.yml` filter:
+    another experiment, so their green said little. `witness.yml` now takes `repeat` and `stress`. Run the target as the
+    push run does, many times, and count every run. Measure the runner before suspecting it: GitHub's Windows runners
+    run with Defender's real-time scan off. And put the two sides' timing on one clock, so one red is enough.
+  - **A guard that reads the usage text inherits every mention in it** (on-demand routine run 20, RW 4.97). A command's
+    documented options are every `--word` its usage lines hold (`documented_flags`; `toolchain --json` reads the same).
+    So a note naming another command's option documented it for this one: `sign`'s *"a key `keygen --name N` minted"*
+    let `sign --name` through the new refusal, and `verify-sig`'s *"--hybrid/--require-hybrid"* had always listed a
+    `--hybrid` it never read. Write a usage note without another command's options, and read `toolchain --json`'s
+    `flags` for the command after editing its help.
+  - **A rule written and unit-tested is enforced only where a program's path calls it** (on-demand routine run 20, RW
+    4.95, again). `r_get_verified` had tests since 2026-07-15 and no caller on a program's path; the device adapter
+    called it, so a search for its name found a caller. Ask what each path that hands out the guarded thing calls.
+  - **A rewrite that copies an expression is right only where nothing runs between the copies** (on-demand routine
+    run 21, RW 2.34). The laptop's compound assignment read its target, ran the right side, then found the place again.
+    Its comment called the second walk unobservable while the target held no call. A right side that moved a name the
+    target reads made the read and the write two places: `bump(xs)` setting `xs[0]`, a closure assigning `i`. Probe a
+    rewrite with a right side that changes what the copied side reads, and fix the order where the code runs, never in
+    a comment.
+  - **A basic's programs find what its unit tests cannot** (run 21, D-V2-220's step). A 385-line ledger found that a
+    record held in a list cannot be written through its binding (RW 2.45), and that WASM refused `== None` on an
+    `Option` of a record (RW 3.31). Probing the refusals found a `let` that can be reassigned while DL0207's explanation
+    says it cannot (RW 2.46). Write the programs before closing the row, and check each answer by hand.
+  - **A rule the documentation states and no pass reads is a defect in both** (the laptop, 2026-11-08, RW 2.46).
+    DL0207's explanation said a `let` cannot be assigned; the parser recorded `mutable` on every binding and no pass
+    read it. Where an explanation states a rule, find the pass that enforces it before trusting either.
+  - **A feature decided by the checker's types needs its untyped path tested** (on-demand routine run 22, RW 2.38). The
+    WASM compile has two entries: `compile_checked`, with the checker's node types, and `compile_module`, without them,
+    which recompiles a Verified plugin from its DIR. The math import was decided from the node types, so the untyped
+    entry refused every math method, and every test went through the typed one. Grep a new feature's decision for
+    `node_types`, and test the entry that passes none.
+  - **A basic's programs test the toolchain as well as the basic** (run 22). `delulu fmt` on the new `loan.delulu`
+    squashed a nested `match` onto one 700-character line. Five gated files in the repository had carried the same
+    flattening for weeks, canonical by definition, and nothing flagged it. Format every new program and read the diff.
+  - **A builtin whose arguments no pass reads gives wrong answers, not refusals** (on-demand routine run 23, RW 2.36).
+    `range(lo, hi)` had been documented and run since Stage 1, and its checker arm never looked at what it was given:
+    `range(1.5, "x")` was an empty list, `range(1)` the same, and `range(0, 10^12)` aborted the process. Eleven more
+    builtins were the same, and `len(m)` of a `Map` answered 0. Before building on a prelude name, call it with one
+    argument too many and one of the wrong type; `every_prelude_builtin_reads_its_argument_count` now does it for all.
+  - **A basic's programs find the engine's gaps, not only the basic's** (run 23). The calendar's first line on WASM was
+    `c.print(…)`, DL1201 since the WASM engine was built; the free `len(x)` and `push(xs, v)` were the same, and `for _
+    in 0..n` did not parse on either engine. Run every program on both engines before writing a test that assumes one.
+  - **A witness of one trigger must hold the other triggers off** (on-demand routine run 24, RW 2.37). The WASM engine
+    takes its string interface for a `Str` method by name, or for `s[i]`. The untyped-compile witness used both, so the
+    mutant that removed the index trigger survived (M1273): the method brought the import in anyway. A decision with
+    several causes needs one witness per cause, each with no other cause present. A mutant that changes only a span
+    (M1250) is the same question about the witness: assert the span.
+  - **Measure an answer that moves on the repository's own outputs first** (run 24). `str` of a `Float` past 1e16 or below
+    1e-4 now prints an exponent. Before deciding, every program's expected output and the core snapshot were checked:
+    one file moved, `math_table.out`, five lines, and nothing in the snapshot. Record the measure in the decision.
+  - **A fix to one arm of a function asks the question of its other arms** (a cloud session, 2026-11-12, RW 2.35,
+    FMT-INT-BASE-1). `fmt.rs`'s `lit_text` printed a literal's VALUE. Run 22 fixed its `Float` arm (FMT-FLOAT-EXP-1),
+    and the note that found that defect had said the function *"prints the value, not the source spelling"*. The `Int`
+    arm one line above did the same and was left: `delulu fmt` rewrote `0xFF00` as `65280` and `1_000_000` as
+    `1000000` in every program, canonical by definition, until a basic needed masks. The AST holds a literal's value,
+    so whatever the tree drops the formatter drops with it; a spelling that must survive travels beside the tree, as
+    comments do. When a defect reads *"this function prints X where the source said Y"*, read every arm of the
+    function for the same loss before closing it. (Fixed on the RW 2.35 branch; it lands with that slice.)
+  - **A refusal is witnessed in every place its value can stand** (the laptop, 2026-11-12, RW 2.35, D-V2-226). The
+    branch's refusals for `b & b`, `~b` and `!n` each gave the refused expression a type — the one the operator returns,
+    or the one the writer probably meant — and each looked right where it was probed. In an `if` condition, or as an
+    `Int` function's result, the guess was wrong and a second error followed (DL0408, a body of the wrong type). When
+    what the writer meant is not known, the value is poisoned (D-V2-19) and nothing after it fires. Probe a new
+    refusal in a condition, an argument, a `let` and a function's result before calling it "one refusal".
+  - **A formatter's "needed parentheses" are the parser's, not the reader's** (the same slice). Printing only the
+    parentheses a precedence table needs made `(x & 1) == 0` into `x & 1 == 0`: the same tree here, and the opposite
+    grouping to a reader from C, Java or JavaScript. Where a new operator's precedence differs between the languages a
+    reader comes from, the canonical text shows the grouping (`fmt::operand_min`).
 
 ### 11.3 Environment facts a new session will otherwise rediscover the hard way
 
@@ -810,6 +1015,8 @@ wins, and you should update the memory to match.
   `.claude/settings.json`'s `env.CLAUDE_CODE_EFFORT_LEVEL = xhigh`**: the owner saw the routine's runs at `medium` despite
   both settings keys, and only the environment variable outranks an explicit `--effort` or `/effort`. The routine API refuses
   environment variables on a trigger; the owner set the variable in the routine's cloud environment on 2026-10-23.
+  **Since 2026-11-12 the repository sets no effort** (§11.1, *the models and the effort are the owner's choice*): the
+  three keys are gone, and the cloud environment's `CLAUDE_CODE_EFFORT_LEVEL` line is the routine's one lever.
   **Read the effort from the run, not a page** (2026-10-26): Claude Code sets `CLAUDE_EFFORT` in each Bash command's
   environment to the level in effect, and a transcript's every reply carries `"effort":"…"`; `docs/CLOUD_ROUTINE.md`
   step 0 records both each run. A cybersecurity-flagged
@@ -861,6 +1068,19 @@ wins, and you should update the memory to match.
 - **Disk cleanups have a written discipline** (`docs/archive/v1/maintenance/`): never delete a `.md`, confirm at
   a gate before permanent deletion, keep the build caches, and verify WSL content by hash against
   `D:` HEAD before removing anything there.
+- **Measure a child's peak memory from C, not from Python** (the hidden-complexity audit's second pass, 2026-11-05).
+  `ru_maxrss` from `os.wait4` in a Python parent includes the parent's own high-water mark, because `exec` carries it
+  over. So every `delulu` command read 9–15 MiB, and libpython's +4.2 MiB looked like +0.4 MiB. Use a C fork-and-exec
+  launcher (the audit's `rss.c`), or read the child's `VmHWM`.
+- **A cloud session's disk allowance does not fit a debug build of the workspace's tests**: it reached 22 GB and
+  filled the volume on 2026-11-05. Run the full suite on CI (`ci.yml`, `witness.yml`), not in the cloud VM.
+- **A broker started under the cloud scratch path is refused**: its socket path is 116 bytes, and Linux allows 107.
+  Give `DELULU_STATE_DIR` a short path.
+- **A session may run on Fable 5.2** (2026-11-12). The owner opened a cloud session with the routine's prompt rewritten
+  for *"Fable 5.2 at xhigh effort"* (`claude-fable-5-2`). The routine itself was unchanged that day: `get_trigger` read
+  Opus 5.5, paused. A session reads its own model from `get_session` and from the transcript's `"model"` field, and
+  signs its commits with that one; the documents that say the head chef is Opus 5.5 describe the routine and the
+  laptop until the owner says otherwise.
 
 ### 11.4 Findings that must never be quietly re-softened
 
@@ -1435,6 +1655,17 @@ Added in V2 (2026-09-17 → 2026-09-28):
   `miri-slow (delulu-check)` out. Before landing a test that spends a bound, multiply its cost by Miri's (here about a
   millisecond a cell) or dispatch `-f jobs=miri-slow` at the branch; give the limit a Miri arm (`EXHAUSTIVE_BUDGET`,
   `LOCK_WAIT`) and size the test to the arm compiled.
+- **A test's cost under Miri is not its native cost's shape, and a job near its cap is a finding before it is red**
+  (on-demand routine run 19, 2026-11-02): `path::tests::canonicalization_laws_hold_on_generated_paths` ran 0.4 s natively
+  and 8,119 s under Miri, 71% of `miri-slow (delulu-broker)`'s 3 h 11 min — 46 minutes from the cap, on code unchanged
+  since 2026-10-17 (1 h 44 min the run before: the runner moved). A linear search over 400 classes was 42% of its loop
+  under Miri; resolving each path four times was most of the rest. Time a job's tests from its own log
+  (`scripts/ci-log-summary.py SAVED_LOG --slowest 10`: each `test … ok` line against the one before — Miri runs them one at
+  a time), then measure the slow one IN THE VM before choosing a fix:
+  `rustup toolchain install nightly --profile minimal --component miri,rust-src` (about a minute), a copy of the test in a
+  scratch crate at a tenth of its size, the old form against the new. Do its work once before shrinking it under
+  `cfg!(miri)`: here the same 20,000 paths and laws, the loop 2.5x and the pairs 1.9x faster in the VM, and on the next
+  runner as slow the test 8,119 → 4,191 s and the job 3 h 11 min → 2 h 01 min (`41416143488`).
 - **Measure an OS limit before claiming it** — Windows' job time limit fires late; macOS does not enforce
   `RLIMIT_DATA`, so no memory ceiling is claimed there. A report states only what was measured.
 - **A sandboxed run writes its audit records only where the chain already exists**
@@ -2072,6 +2303,35 @@ Added in V2 (2026-09-17 → 2026-09-28):
   could be missed; `prim::HTTP_REQUESTS` is now the one every place reads.
 
 - **A new `.delulu` file is also the formatter's corpus** (FMT-CTOR-1, 2026-11-01). `delulu-syntax`'s `laws_hold_over_the_repository_corpus` formats every `.delulu` file in the repository and requires the same program back. A change that adds a conformance program runs `cargo test -p delulu-syntax --lib`, not only the checker's and the CLI's tests. #112 skipped it, and its first run was red on Ubuntu and macOS. The law had found a real defect: `fmt` printed `foo()` as `foo`, a binding.
+- **What reads `delulu`'s output can change the exit code you record** (Claude's cloud review, 2026-11-05, RW 6.58).
+  Into `| head -2`, a run with a static error exited 2 instead of 1, because `delulu` treats the closed pipe as a usage
+  error. And in bash, `echo "$(basename "$f") exit=$?"` prints `basename`'s status, not the run's. Capture `$?` on
+  the line right after the command, and never measure through a pipe.
+- **Two spellings cost a check cycle each when writing DeluluLang** (RW 2.43). `}` and `else` belong on one line
+  (`} else {`): `else` on the next line is DL0202. `cap` is reserved (DL0106), so do not use it as a parameter name.
+- **A local HTTPS server can see what the egress client sends, on Linux** (Claude's cloud review, 2026-11-05). A
+  self-signed leaf is refused. A test CA plus a leaf it signed, with `SSL_CERT_FILE` pointing at the CA, made a
+  release build trust the server, so it logged every request that reached it. That is how §11.2's far-side witness
+  was read. Windows and macOS read their own trust stores, so on those this is not established (compare §11.5's
+  D-V2-208 lesson, which found the platform store refusing a test certificate).
+- **Inside `crates/delulu`, the Survey's module-level `impact` is the same number for every module** (106 for each of
+  13 queried, 2026-11-04; RW 6.63). Plan a removal there from `cargo` references and the tests that name the module,
+  never from that number. The crate-level numbers are sound.
+- **Read a timing witness's margin, not its verdict** (D-V2-236's second amendment, 2026-11-17). Print-and-reparse
+  at decode raised `verify`'s ratio against one check of the same program to 4.4 on a quiet laptop, against a bound of
+  5. The crate's suite passed, so the number went unread — and `master`'s push run read 5.19 on macOS two runs later.
+  When a change adds work to a timed path, run its timing witness alone, read the number it prints and record it; a
+  ratio within a quarter of its bound is a red waiting for a busy runner. Cut the cost; never the bound.
+- **Nothing the laptop depends on lives under `AppData\Local\Temp`** (2026-12-21). The PreToolUse gate
+  (`agent_gate.py`) was configured in the untracked `.claude/settings.local.json` to run from a 2026-10-24 session's
+  scratchpad in Temp. When that folder was emptied, the hook failed and refused EVERY tool call of the main session,
+  `echo` included, so the session could do nothing until the owner restored it. It now runs from
+  `C:\Users\jesse\.claude\authority-gate\` (its source: `D:\nelan\dogfood-campaign\…\_head-chef\authority-public\`).
+  A hook, script or binary the laptop relies on goes somewhere durable; Temp is for what may vanish
+  (`docs/maintenance/DISK-CLEANUP-2026-12-21.md`).
+- **Clean a worktree's `target` when its work ends** (2026-12-21). The merged Fable audit worktree `dl-fable-audit`
+  kept a 35 GB cache for five weeks after its branch landed; with the main checkout's 50 GB it was the whole of the
+  86 GB the owner saw. `cargo clean` in the worktree keeps the worktree.
 
 ### 11.6 If you are an assistant with memory, keep it current
 

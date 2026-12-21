@@ -252,6 +252,7 @@ registry! {
     // it. The number is never reused; if a panic construct ever lands by RFC, it gets a new code.
     "DL0907" => "an internal invariant the checker should have guaranteed was violated (compiler-bug class)",
     "DL0908" => "an argument outside what the operation accepts",
+    "DL0909" => "`main` returned an error: the program says it failed",
 }
 
 pub fn is_registered(code: &str) -> bool {
@@ -659,6 +660,11 @@ pub fn topic_explain(topic: &str) -> Option<(&'static str, String)> {
                  `let f: fn(Str) -> Str ! {} = p.get(\"shout\")?`. Do NOT copy the bracket form out of \
                  the spec — it will not parse. R-6a still fires at the `get` site: a function-typed \
                  parameter in a Contained `F` is DL0803, and an underdetermined `F` is DL1509.\n\n\
+                 R-GET AT RUN TIME (RW 4.95): the annotation is what a running `get` checks the export against — \
+                 exact parameter and return types, and the export's row inside `F`'s. A `get` at a narrower row \
+                 or other types answers `VerifyFailed` and hands out nothing, so copy an export's real signature \
+                 (`delulu plugin inspect FILE.dpx --json`, `exports`). A program loads only Verified plugins in \
+                 this build: `Plugin[Contained]` is refused at `load` (RW 4.96).\n\n\
                  SINGLE-MODULE (build-order deviation 3): a plugin package is exactly one module in \
                  v0.6. A multi-module package is refused cleanly at build with DL1004 (\"plugin \
                  packages are single-module in v0.6\") — no partial artifact, no fake repair. \
@@ -810,7 +816,13 @@ pub fn code_explain(code: &str) -> Option<String> {
              meaning. Float literals must name a value `Float` (f64) can actually hold: `1.0e400` \
              would become `inf` and `1.0e-400` would become `0.0`, and a literal whose value is not \
              the value you wrote is refused on the same reasoning. Infinity is still reachable by \
-             computing it (`1.0 / 0.0`); what you cannot do is spell it as a finite number.",
+             computing it (`1.0 / 0.0`); what you cannot do is spell it as a finite number. An `Int` \
+             is written in decimal, hexadecimal (`0xFF`), octal (`0o755`) or binary (`0b1010`), its \
+             digits grouped by `_` if you like (`1_000_000`, `0b1111_0000`), and a digit its base \
+             lacks is refused by name (`0b102`, `0o8`). A literal is a value, never a bit pattern \
+             read as a negative number: `0xFFFF_FFFF_FFFF_FFFF` is past `Int`'s largest, so write a \
+             pattern with the top bit set as `1 << 63`, or as `~` of the bits it leaves clear (`~0` \
+             is every bit). (The `0b` and `0o` bases: RW 2.35, D-V2-226.)",
         "DL0105" => "A block comment opened with `/*` and the file ended before `*/`. Block \
              comments NEST, so an inner `/*` needs its own close — count them from the top of the \
              comment. Nesting is deliberate: it lets you comment out a region that already contains \
@@ -865,9 +877,16 @@ pub fn code_explain(code: &str) -> Option<String> {
         "DL0206" => "Comparison operators are NON-ASSOCIATIVE: `a < b < c` is refused rather than \
              silently meaning `(a < b) < c`, which in most languages compares a boolean against a \
              number. Write `a < b && b < c` and say what you meant.",
-        "DL0207" => "The left of `=` must be something that can be assigned to: a `var` binding, a \
-             field of one, or an index into one. A literal, a call result, or a `let` binding \
-             cannot be assigned — `let` is a binding, not a variable.",
+        "DL0207" => "The left of `=` must be something that can be assigned to: a `var` binding, or \
+             a field or an index reached through a binding (`p.x = 1`, `xs[0] = 1`; whether that \
+             write is allowed is the value's reference capability, DL1604, not the binding's). A \
+             literal or a call result cannot be assigned, and neither can a `let` binding, a \
+             parameter, a `for` loop's variable or a pattern's binding: each names one value for \
+             its whole scope. `let` is a binding, not a variable; write `var x = …` to reassign \
+             `x` (the `let-to-var` repair does exactly that). A compound assignment \
+             (`x += 1`, `-=`, `*=`, `/=`, `%=`) reads its target and then writes it, so its target \
+             may not hold a call, which would run twice: bind the index first (`let i = xs.len() - \
+             1`, then `xs[i] += 1`).",
         "DL0208" => "An ITEM was required at the top level of a module: `fn`, `type`, `effect`, \
              `actor`, `let` (a module constant), `foreign`, `test`, or `pub` in front of one. \
              Statements do not float at module level, because module-level mutable state is \
@@ -1103,14 +1122,38 @@ pub fn code_explain(code: &str) -> Option<String> {
              iteratively — the bound exists so that a runaway program fails in a way you can act \
              on.",
         "DL0907" => "The runtime reached a state the checker was supposed to have made impossible. This is a COMPILER BUG, not your code's fault — please report it with the program that produced it. The canonical case is a `match` that reached no arm: exhaustiveness is proved statically (DL0407), so a fallthrough at run time means the checker let something through. But this code covers the whole CLASS of checker-should-have-caught-it conditions, and it is raised for several others: an unbound name or an assignment to one, a field assignment on a non-record, an index assignment on a non-list, `?` applied to a non-Result, a call to an unknown function, an unknown test name, an actor turn with no actor address, and a foreign value reaching an actor boundary. Each is likewise a broken static guarantee rather than a program error. The message text always names the specific condition; this code names the class. (Campaign finding C14: this entry used to describe only the `match` case, so a reader who hit it for an unbound name was told something false about their own program.)",
-        "DL0908" => "An operation was given an argument it does not accept, so it could not run. Today \
-             one operation can fault this way: `r.int(lo, hi)` draws from `lo` up to but not \
+        "DL0908" => "An operation was given an argument it does not accept, so it could not run. These \
+             operations can fault this way. `a << n` and `a >> n` move an `Int`'s 64 bits by a count \
+             from 0 to 63: `1 << 64` names a bit the 64 do not have, and the count is never taken \
+             modulo 64 as the hardware takes it (where `1 << 64` would quietly be `1`), so hold a \
+             count from data in range first (`1 << (n & 63)`, or `if n < 64 { … }`). \
+             `s.repeat(n)`, `s.pad_left(w, fill)` and `s.pad_right(w, fill)` take a count of 0 or \
+             more and a fill of one character, and build a string of at most 268435456 bytes; \
+             `x.to_fixed(d)` takes 0 to 100 digits. `r.int(lo, hi)` draws from `lo` up to but not \
              including `hi`, so it needs `lo < hi`, and `r.int(5, 5)` or `r.int(6, 5)` names no \
-             value to draw. Write the bounds so the range holds at least one value: `r.int(1, 7)` \
-             rolls a die. This is a fault in the program's values, not an authority event: nothing \
-             outside the run was asked for, and every grant still holds. (Found 2026-10-24 by the \
-             agent test campaign, A15: it was reported as DL0904, a capability scope violation, \
-             which sent the reader looking for a path or host outside a grant. D-V2-190.)",
+             value to draw: write the bounds so the range holds at least one value (`r.int(1, 7)` \
+             rolls a die). `n.pow(e)` on an `Int` takes an exponent of 0 or more: `2.pow(-1)` is \
+             no `Int`, so write `2.0.pow(-1.0)` for a fraction. `x.clamp(lo, hi)`, on an `Int` or \
+             a `Float`, needs `lo <= hi` (and, for a `Float`, bounds that are numbers, not NaN): \
+             `5.clamp(3, 1)` names no value to clamp to. A range used as a list, `lo..hi`, `lo..=hi` or \
+             `range(lo, hi)`, holds at most 268435456 values (2^28), and `0..1000000000000` names more: \
+             iterate it with `for i in 0..n`, which counts without building a list and has no such limit. \
+             `xs.step_by(k)` keeps every `k`th element, so it needs `k` of 1 or more; to count down, \
+             `reverse()` first (`(0..10).reverse().step_by(2)`). This is a fault in the program's values, \
+             not an authority event: nothing outside the run was asked for, and every grant still \
+             holds. (Found 2026-10-24 by the agent test campaign, A15: it was reported as DL0904, \
+             a capability scope violation, which sent the reader looking for a path or host outside \
+             a grant. D-V2-190. `pow` and `clamp` joined it with the math methods, RW 2.38, \
+             D-V2-223; ranges and `step_by` with RW 2.36, D-V2-224; the string methods with RW 2.37, \
+             D-V2-225; the shifts with RW 2.35, D-V2-226.)",
+        "DL0909" => "`main` returned `Err`, so the run failed and exits 1. This is your program's own \
+             verdict, not a fault of the language: a `main` that answers `Result[T, E]` ends in \
+             `Ok` when its work is done and in `Err` when it is not, and `?` passes an `Err` up to \
+             it. The message shows the error as `str` does, unless its type can hold a secret or a \
+             capability, and then it says only that there was one. What the program did before \
+             it returned (what it printed and wrote) stands. To handle the failure instead, `match` \
+             on the `Result` before `main` returns it. Until 2.0.0 the error was dropped and the \
+             run exited 0. D-V2-241.",
 
         // ===== DL10xx — packages and provenance ============================
         "DL1001" => "A dependency's authority exceeds what the lockfile pinned for it. This is the \

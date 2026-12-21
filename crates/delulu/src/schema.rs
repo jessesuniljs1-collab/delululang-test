@@ -135,7 +135,9 @@ fn chain_payload() -> Value {
             ("resource_class", nullable("string")),
             ("resources", strs()),
         ],
-        &[],
+        // The authority report's own (A8), which the chain copies with each capability: a minting site of this kind
+        // computes its scope. Undescribed here until 2026-11-06 (RW 6.74's `outputSchema` test found it).
+        &[("requested_computed", t("boolean"))],
     );
     let links: Vec<(&str, Value)> = vec![
         (
@@ -769,6 +771,8 @@ pub fn document(name: &str) -> Option<Value> {
                     // A sandboxed run's custody: the broker's node when one decided every use.
                     ("custody", obj(&[("mode", t("string")), ("node", nullable("string"))], &[])),
                     ("audit", obj(&[("required_grants", arr(t("string"))), ("unsupported_surface", nullable("string"))], &[])),
+                    // RW 6.73: a run stopped for a grant — every grant the program's text asks for that the run lacked.
+                    ("missing_grants", arr(t("string"))),
                 ],
             )
         }
@@ -957,10 +961,24 @@ pub fn cmd_schema(rest: &[String]) -> i32 {
             };
             let errors = validate(&doc, &value);
             if json_out {
-                crate::cli::print_success_envelope(
-                    "schema",
-                    json!({ "validate": { "schema": name, "file": file, "valid": errors.is_empty(), "errors": errors } }),
-                );
+                let mut report =
+                    json!({ "validate": { "schema": name, "file": file, "valid": errors.is_empty(), "errors": errors } });
+                // RW 6.79: a document that is not valid is counted where a caller looks. It was exit 1 around
+                // `summary.errors: 0`, the field that defines "this passed". No DL code is invented for it — a
+                // document's problems are not language diagnostics — so it carries the additive `error` object every
+                // failed command does, and `validate.errors` lists the problems.
+                if !errors.is_empty() {
+                    report["summary"] = json!({ "errors": errors.len() });
+                    report["error"] = json!({
+                        "kind": "failed",
+                        "exit": 1,
+                        "message": format!(
+                            "`{file}` is not a valid `{name}`: {} problem(s), listed in `validate.errors`",
+                            errors.len()
+                        ),
+                    });
+                }
+                crate::cli::print_success_envelope("schema", report);
             } else if errors.is_empty() {
                 println!("ok: `{file}` is a valid `{name}`");
             } else {

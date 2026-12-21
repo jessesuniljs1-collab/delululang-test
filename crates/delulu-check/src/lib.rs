@@ -13,6 +13,7 @@ pub mod deprecation;
 #[doc(hidden)]
 pub mod fuzz;
 pub mod lockfile;
+pub mod main_outcome;
 pub mod manifest;
 pub mod package;
 pub mod plugin;
@@ -30,17 +31,21 @@ pub mod ty;
 pub mod unify;
 
 pub use authority::{authority_report, ScopeInfo};
-pub use check::{CheckResult, FnFacts};
+pub use check::{CheckResult, FnFacts, PluginGet};
 pub use deps::{
-    check_pins, check_self_authority, check_workspace, package_authority, resolve_workspace, supply_chain_gate, PackageAuthority,
-    ResolvedPackage, Workspace,
+    check_package_overlaid, check_pins, check_self_authority, check_workspace, package_authority, package_root_of,
+    resolve_workspace, resolve_workspace_overlaid, supply_chain_gate, CheckedPackage, PackageAuthority, ResolvedPackage,
+    Workspace,
 };
 pub use dir::{deserialize as dir_deserialize, serialize as dir_serialize, verify as dir_verify, Dir, DirError};
 pub use lockfile::{
     authority_widened, compute_entry, compute_lockfile, content_hash, enforce_semver_law, verify_locked, LockEntry, Lockfile,
 };
+pub use main_outcome::main_error_shown;
 pub use manifest::{AuthoritySpec, DepSource, Dependency, Manifest, PackageKind};
-pub use package::{load_package, load_package_into, LoadedModules, ModuleUnit, Package};
+pub use package::{
+    canonical_file, load_package, load_package_into, load_package_overlaid, LoadedModules, ModuleUnit, Overlay, Package,
+};
 pub use plugin::{check_plugin_module, render_type, PluginAuthority, PluginManifest, PLUGIN_API_SUPPORTED};
 pub use program::{check_program, program_authority, program_effects, Program};
 pub use resolve::{ActorDef, DeclTable, FnSig, GKind, STD_ACTORS_SRC};
@@ -191,6 +196,37 @@ mod tests {
             "PRELUDE_BUILTINS and the names `check_builtin_call` intercepts have diverged. \
              Any name in one and not the other is either un-refusable or un-callable."
         );
+    }
+
+    /// RW 2.36: every prelude builtin's argument count is read — by `builtin_arity`'s gate, or by an arm's own refusal
+    /// (`load`, `assert`, `assert_eq`, `range`, `Map`). A builtin added to the prelude with neither would take any number of
+    /// arguments again, as eleven did: so each is called with one argument too many and must be DL0403.
+    #[test]
+    fn every_prelude_builtin_reads_its_argument_count() {
+        let own = ["load", "assert", "assert_eq", "range", "Map"];
+        for name in crate::check::PRELUDE_BUILTINS.iter().copied().filter(|n| *n != "None") {
+            let n = match crate::check::builtin_arity(name) {
+                Some((n, _)) => {
+                    assert!(!own.contains(&name), "`{name}` is counted twice: by the gate and by its own arm");
+                    n
+                }
+                None => {
+                    assert!(own.contains(&name), "`{name}` has no count: add it to `builtin_arity`, or give its arm one");
+                    match name {
+                        "load" => 3,
+                        "assert" => 1,
+                        "assert_eq" | "range" => 2,
+                        _ => 0,
+                    }
+                }
+            };
+            let args = vec!["1"; n + 1].join(", ");
+            let c = check(&format!("module m\nfn f() -> Int {{\n    let v = {name}({args})\n    0\n}}\n"));
+            let wrong_count = |d: &&delulu_diag::Diagnostic| {
+                matches!(d.code, "DL0403" | "DL0401") && (d.message.contains("argument") || d.message.contains("takes"))
+            };
+            assert!(c.diagnostics.iter().any(|d| wrong_count(&d)), "`{name}` with {} argument(s): {:?}", n + 1, c.diagnostics);
+        }
     }
 
     #[test]
@@ -2500,5 +2536,239 @@ mod unread_binding_tests {
             assert!(errors.is_empty(), "{what}: {errors:?}");
             assert!(found.is_empty(), "{what}: every binding is read, but DL0414 named {found:?}");
         }
+    }
+}
+
+// ----- only a `var` binding is assigned (RW 2.46, D-V2-222) ----------------------------------------------------------
+
+#[cfg(test)]
+mod let_binding_tests {
+    use super::check_source;
+
+    const HEAD: &str = "module m\ntype P { x: Int }\n";
+
+    /// Each error's code and message.
+    fn errors(src: &str) -> Vec<(String, String)> {
+        check_source(0, src)
+            .diagnostics
+            .iter()
+            .filter(|d| d.is_error())
+            .map(|d| (d.code.to_string(), d.message.clone()))
+            .collect()
+    }
+
+    /// **RW 2.46.** The parser recorded `mutable` on every binding and no pass read it, so `let x = 1` then `x = 2`
+    /// checked clean and printed `2`, while DL0207's explanation said a `let` cannot be assigned. Each binding that is
+    /// not a `var` is refused by name, plainly and compound, and says what bound it.
+    #[test]
+    fn an_assignment_to_a_binding_that_is_not_a_var_is_dl0207_naming_what_bound_it() {
+        for (what, body, name, binder) in [
+            ("a `let`", "fn f() -> Int {\nlet x = 1\nx = 2\nx\n}\n", "x", "a `let` binding"),
+            ("a `let`, compound", "fn f() -> Int {\nlet x = 1\nx += 2\nx\n}\n", "x", "a `let` binding"),
+            ("a `let` of a string", "fn f() -> Str {\nlet s = \"a\"\ns += \"b\"\ns\n}\n", "s", "a `let` binding"),
+            ("a parameter", "fn f(n: Int) -> Int {\nn = n + 1\nn\n}\n", "n", "a parameter"),
+            ("a parameter, compound", "fn f(n: Int) -> Int {\nn -= 1\nn\n}\n", "n", "a parameter"),
+            ("a closure's parameter", "fn f() -> Int {\nlet g = fn(k: Int) -> Int {\nk = 2\nk\n}\ng(1)\n}\n", "k", "a parameter"),
+            ("a loop's variable", "fn f() -> Int {\nfor v in [1, 2] {\nv += 1\n}\n0\n}\n", "v", "a `for` loop's variable"),
+            (
+                "a pattern's binding",
+                "fn f() -> Int {\nmatch Some(3) {\nSome(k) => {\nk = 4\nk\n}\nNone => 0\n}\n}\n",
+                "k",
+                "a pattern's binding",
+            ),
+            (
+                "an inner `let` shadowing an outer `var`",
+                "fn f() -> Int {\nvar z = 0\nif z == 0 {\nlet z = 7\nz = 8\n}\nz\n}\n",
+                "z",
+                "a `let` binding",
+            ),
+        ] {
+            let found = errors(&format!("{HEAD}{body}"));
+            assert_eq!(
+                found,
+                vec![("DL0207".to_string(), format!("cannot assign to `{name}`: it is {binder}"))],
+                "{what}: one DL0207, naming the binding"
+            );
+        }
+    }
+
+    /// The twins: what assigns today and must go on checking clean. A `var`, plainly and compound; a `var` shadowing a
+    /// `let`; a field and an index written through a `let` (the reference capability decides that, not the binding);
+    /// a closure assigning a `var` it captured; an outer `var` assigned after an inner `let` of its name went out of
+    /// scope.
+    #[test]
+    fn a_var_and_a_place_reached_through_any_binding_are_assigned_as_before() {
+        for (what, body) in [
+            ("a `var`", "fn f() -> Int {\nvar x = 1\nx = 2\nx += 3\nx\n}\n"),
+            ("a `var` shadowing a `let`", "fn f() -> Int {\nlet y = 1\nvar y = y\ny *= 5\ny\n}\n"),
+            ("a field through a `let`", "fn f() -> Int {\nlet p = P { x: 1 }\np.x = 2\np.x += 3\np.x\n}\n"),
+            ("an index through a `let`", "fn f() -> Int {\nlet xs = [1, 2]\nxs[0] = 5\nxs[1] += 1\nxs[0]\n}\n"),
+            ("an index through a parameter", "fn f(xs: ref List[Int]) -> Int {\nxs[0] = 5\nxs[0]\n}\n"),
+            ("a captured `var`", "fn f() -> Int {\nvar t = 0\nlet add = fn(k: Int) -> Unit { t = t + k }\nadd(4)\nt\n}\n"),
+            ("an outer `var` after an inner `let`", "fn f() -> Int {\nvar z = 0\nif z == 0 {\nlet z = 7\n}\nz = 4\nz\n}\n"),
+            ("a `var` inside a loop", "fn f() -> Int {\nvar s = 0\nfor v in [1, 2] {\nvar w = v\nw *= 2\ns += w\n}\ns\n}\n"),
+        ] {
+            let found = errors(&format!("{HEAD}{body}"));
+            assert!(found.is_empty(), "{what}: checks clean, got {found:?}");
+        }
+    }
+
+    /// The repair `let-to-var` rewrites the keyword and nothing else, exact and widening nothing; applied, the program
+    /// checks clean. A parameter, a loop's variable and a pattern's binding are offered no edit: there is no keyword
+    /// to change, and which name to bind is the writer's.
+    #[test]
+    fn let_to_var_rewrites_the_keyword_and_the_program_then_checks() {
+        let src = format!(
+            "{HEAD}fn f(xs: List[Int]) -> Int {{\n  let total = 0\n  for x in xs {{\n    total += x\n  }}\n  total\n}}\n"
+        );
+        let c = check_source(0, &src);
+        let d = c.diagnostics.iter().find(|d| d.code == "DL0207").expect("DL0207");
+        assert_eq!(d.repairs.len(), 1, "one repair");
+        let r = &d.repairs[0];
+        assert_eq!(r.id, "let-to-var");
+        assert!(!r.requires_human && !r.authority_widening, "exact, widening nothing");
+        assert_eq!(r.edits.len(), 1);
+        let e = &r.edits[0];
+        assert_eq!(&src[e.start_byte as usize..e.end_byte as usize], "let", "the edit covers the keyword alone");
+        assert_eq!(e.insert, "var");
+        let mut fixed = src.clone();
+        fixed.replace_range(e.start_byte as usize..e.end_byte as usize, &e.insert);
+        assert!(fixed.contains("  var total = 0\n"));
+        assert!(errors(&fixed).is_empty(), "the repaired program checks clean: {:?}", errors(&fixed));
+
+        for body in [
+            "fn f(n: Int) -> Int {\nn = 2\nn\n}\n",
+            "fn f() -> Int {\nfor v in [1] {\nv = 2\n}\n0\n}\n",
+            "fn f() -> Int {\nmatch Some(3) {\nSome(k) => {\nk = 4\nk\n}\nNone => 0\n}\n}\n",
+        ] {
+            let c = check_source(0, &format!("{HEAD}{body}"));
+            let d = c.diagnostics.iter().find(|d| d.code == "DL0207").expect("DL0207");
+            assert!(d.repairs.is_empty(), "no edit is offered: {body}");
+        }
+    }
+}
+
+// ----- a pattern's binding of plain data is `val` (RW 2.47) ---------------------------------------------------------
+
+#[cfg(test)]
+mod pattern_binding_rcap_tests {
+    use super::check_source;
+
+    const HEAD: &str = "module m\ntype P { x: Int, s: Str }\ntype Two = Pair(Int, Str) | Nil\n";
+
+    fn errors(src: &str) -> Vec<String> {
+        check_source(0, src).diagnostics.iter().filter(|d| d.is_error()).map(|d| d.code.to_string()).collect()
+    }
+
+    /// **RW 2.47.** The reference-capability pass gave every pattern-bound name no capability, so storing one into a
+    /// record's field was DL1603 *"cannot store an undetermined capability where `val` is required"*, even for an
+    /// `Int` out of `Some`. A value with no write surface at all is `val` however it was obtained: from `Some`, `Ok`,
+    /// `Err`, a program's own variant, a nested pattern.
+    #[test]
+    fn a_pattern_bound_int_or_str_is_stored_into_a_field() {
+        for (what, body) in [
+            ("`Some` of a literal", "match Some(3) {\nSome(v) => { p.x = v }\nNone => {}\n}"),
+            ("`Some` from parse_int", "match parse_int(\"4\") {\nSome(v) => { p.x = v }\nNone => {}\n}"),
+            ("through a `let`", "match Some(3) {\nSome(v) => {\nlet w = v\np.x = w\n}\nNone => {}\n}"),
+            ("`Ok` and `Err`", "let r: Result[Int, Str] = Err(\"e\")\nmatch r {\nOk(v) => { p.x = v }\nErr(e) => { p.s = e }\n}"),
+            ("a program's own variant", "match Pair(1, \"z\") {\nPair(a, b) => {\np.x = a\np.s = b\n}\nNil => {}\n}"),
+            ("nested", "match Some(Some(2)) {\nSome(Some(v)) => { p.x = v }\n_ => {}\n}"),
+        ] {
+            let src = format!("{HEAD}fn f() -> Int {{\nlet p = P {{ x: 0, s: \"\" }}\n{body}\np.x\n}}\n");
+            assert!(errors(&src).is_empty(), "{what}: checks clean, got {:?}", errors(&src));
+        }
+    }
+
+    /// The twins that must stay refused: a record or a list taken out of a pattern is not given a capability (its
+    /// type's default may be `val` while the value is a `ref` another name writes; RW 2.45 decides that), so writing
+    /// through it still fails closed.
+    #[test]
+    fn a_pattern_bound_record_or_list_stays_undetermined() {
+        for (what, body) in [
+            ("a record from `Some`", "let q = P { x: 0, s: \"\" }\nmatch Some(q) {\nSome(w) => { w.x = 5 }\nNone => {}\n}"),
+            ("a list from `Some`", "match Some([1]) {\nSome(w) => { w.push(2) }\nNone => {}\n}"),
+        ] {
+            let src = format!("{HEAD}fn f() -> Int {{\n{body}\n0\n}}\n");
+            let found = errors(&src);
+            assert!(found.iter().any(|c| c == "DL1604"), "{what}: still refused (DL1604), got {found:?}");
+        }
+        // A `ref` list taken out of `Some` and stored where `val` is required would let its other name write a value
+        // the field promises no one writes: refused, because the binding is not `val`.
+        let src = "module m\ntype H { xs: List[Int] }\nfn f() -> Int {\nlet h = H { xs: [] }\nlet ys: ref List[Int] = [1]\nmatch Some(ys) {\nSome(w) => { h.xs = w }\nNone => {}\n}\nys.push(2)\n0\n}\n";
+        assert_eq!(errors(src), vec!["DL1603".to_string()], "a `ref` list out of a pattern is not stored as `val`");
+    }
+}
+
+#[cfg(test)]
+mod math_spelling_tests {
+    use super::check_source;
+
+    /// Each error's code and message.
+    fn errors(src: &str) -> Vec<(String, String)> {
+        check_source(0, src)
+            .diagnostics
+            .iter()
+            .filter(|d| d.is_error())
+            .map(|d| (d.code.to_string(), d.message.clone()))
+            .collect()
+    }
+
+    fn body(stmt: &str) -> String {
+        format!("module m\nfn f(n: Int, x: Float) -> Float {{\n  {stmt}\n}}\n")
+    }
+
+    /// **RW 2.38 (D-V2-223).** Math is written as methods, so `abs(x)` — the spelling most languages use, and the one a
+    /// model reaches for first — names nothing. The refusal stays DL0301, alone, and says how the call is written, with
+    /// the receiver types that have it and, for a `Float`-only one, the conversion an `Int` needs.
+    #[test]
+    fn a_math_function_spelling_is_dl0301_saying_how_the_method_is_written() {
+        for (stmt, says) in [
+            ("float(abs(n))", "math is written as a method of `Int` and `Float` — `x.abs()`, not `abs(x)`"),
+            ("float(max(n, 2))", "a method of `Int` and `Float` — `a.max(b)`, not `max(a, b)`"),
+            ("float(clamp(n, 0, 9))", "`x.clamp(lo, hi)`, not `clamp(x, lo, hi)`"),
+            ("sqrt(x)", "a method of `Float` — `x.sqrt()`, not `sqrt(x)` (an `Int` converts first: `float(n).sqrt()`)"),
+            ("atan2(x, 1.0)", "`a.atan2(b)`, not `atan2(a, b)` (an `Int` converts first: `float(n).atan2(…)`)"),
+            ("float(checked_add(n, 1))", "math is written as a method of `Int` — `a.checked_add(b)`"),
+        ] {
+            let e = errors(&body(stmt));
+            assert_eq!(e.len(), 1, "`{stmt}`: one error, no cascade: {e:?}");
+            assert_eq!(e[0].0, "DL0301", "`{stmt}`: {e:?}");
+            assert!(e[0].1.contains(says), "`{stmt}` should say {says:?}: {}", e[0].1);
+        }
+        // A name that is no math method keeps the plain message.
+        let e = errors(&body("float(absolute(n))"));
+        assert_eq!(e, vec![("DL0301".to_string(), "unknown name `absolute`".to_string())]);
+    }
+
+    /// A program's own `fn abs` is still its own: the methods take no name from a program (C11's reason for methods).
+    #[test]
+    fn a_program_may_still_declare_its_own_abs() {
+        let src = "module m\nfn abs(n: Int) -> Int {\n  if n < 0 { 0 - n } else { n }\n}\n\
+                   fn f(n: Int) -> Int {\n  abs(n) + n.abs()\n}\n";
+        assert!(errors(src).is_empty(), "{:?}", errors(src));
+    }
+
+    /// A math method of the OTHER number type: DL0405, saying which type has it and how to reach it.
+    #[test]
+    fn a_method_of_the_other_number_type_says_how_to_reach_it() {
+        for (stmt, says) in [
+            ("n.sqrt()", "`sqrt` is a `Float` method — convert first, `float(n).sqrt()`"),
+            ("n.pow(2.0)", ""),
+            ("n.atan2(x)", "convert first, `float(n).atan2(…)`"),
+            ("float(n.to_int())", "an `Int` is already an `Int`: no conversion is needed"),
+            ("x.checked_add(1.0)", "`checked_add` is an `Int` method — `x.to_int()` gives an `Option[Int]`"),
+        ] {
+            let e = errors(&body(stmt));
+            if says.is_empty() {
+                // `pow` is a method of both: its refusal is the argument's type, DL0401.
+                assert_eq!(e.first().map(|d| d.0.as_str()), Some("DL0401"), "`{stmt}`: {e:?}");
+                continue;
+            }
+            assert_eq!(e.first().map(|d| d.0.as_str()), Some("DL0405"), "`{stmt}`: {e:?}");
+            assert!(e[0].1.contains(says), "`{stmt}` should say {says:?}: {}", e[0].1);
+        }
+        // A method no number type has keeps the plain message.
+        let e = errors(&body("n.frobnicate()"));
+        assert_eq!(e.first().map(|d| d.1.as_str()), Some("type `Int` has no method `frobnicate`"));
     }
 }

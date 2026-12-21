@@ -1646,6 +1646,44 @@ fn size_a_record_whose_read_takes(at_least: std::time::Duration) -> (usize, std:
     }
 }
 
+/// **RW 7.29 (D-V2-213): a node's TTL ending is a clean end, dead-man armed or not.** A watch whose node is gone now ends
+/// clean only on evidence in the chain, and a TTL's end leaves none to find: it is said by the node's state (`expired`), and
+/// must not be read as *"cannot tell by whom"*. The monitor's node lives three seconds; the watch, armed with a dead-man and
+/// beating, must end when it expires, exit 0, saying so — and its dead-man must not fire on an expired node.
+#[test]
+fn a_watch_whose_node_expires_ends_clean_with_its_dead_man_armed() {
+    let f = setup("mttl");
+    let o = delulu_in(&f.cwd, &f.state, &["broker", "start"]);
+    assert!(o.status.success(), "broker start: {}", stderr(&o));
+    let _guard = DaemonGuard { state: f.state.clone() };
+    let (m, _) = delegate(&f, &["--holder-desc", "monitor", "--ttl", "3s"]);
+    let mut mon = start_monitor_args(&f, &m, &["--for", "60000", "--death-after", "1000"]);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let status = loop {
+        if let Some(s) = mon.child.try_wait().unwrap() {
+            break s;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the watch did not end when its node expired: {}",
+            revoked_monitor_evidence(&f, &mut mon)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    let mut out = String::new();
+    std::io::Read::read_to_string(&mut mon.child.stdout.take().unwrap(), &mut out).unwrap();
+    while let Ok(l) = mon.lines.recv_timeout(std::time::Duration::from_secs(2)) {
+        mon.stderr_seen.push(l);
+    }
+    let log = std::fs::read_to_string(f.state.join("broker.log")).unwrap_or_default();
+    assert!(status.success(), "a node's TTL ending is a clean end: {status:?}\n{out}\n{:?}\nbroker.log:\n{log}", mon.stderr_seen);
+    let report: serde_json::Value = serde_json::from_str(out.trim()).unwrap_or_else(|e| panic!("{e}: {out}"));
+    let ended = report["ended"].as_str().unwrap_or_default();
+    assert!(ended.contains("nothing left to watch") && !ended.contains("cannot tell"), "{report:#}");
+    assert!(!log.contains("dead-man on"), "no dead-man fires on an expired node:\n{log}");
+    assert_eq!(inspect_state(&f, &m), "expired", "{report:#}");
+}
+
 /// **RW 4.63: a watch held outside the daemon is a silent one.** While the monitor's watch waits on the daemon a thread of its
 /// own beats for it (DEADMAN-BUSY-1, D-V2-127) — and only then, so a watch held anywhere else for longer than its dead-man's
 /// period is revoked, as a stopped monitor is. No test held the loop outside the daemon, and M346 — the beater beating
@@ -1684,21 +1722,96 @@ fn a_watch_held_outside_the_daemon_lets_its_dead_man_fire() {
         mon.stderr_seen.push(l);
     }
     let seen = &mon.stderr_seen;
+    // RW 7.29: each failure below names the daemon's side too — whether its dead-man fired, and whether the chain took the
+    // revocation's record — and the node's state, so one red says which way it went.
+    let evidence = || {
+        let log = std::fs::read_to_string(f.state.join("broker.log")).unwrap_or_else(|e| format!("(unreadable: {e})"));
+        format!("the monitor's node is {}\nbroker.log:\n{log}", inspect_state(&f, &m))
+    };
     let status = status.unwrap_or_else(|| {
         panic!(
-            "a watch held {took:?} in one read of a {bytes}-byte record, against a {PERIOD_MS} ms dead-man, was still being \
-             beaten for after {:?} — something beat for it outside the daemon: {seen:?}",
-            took * 10 + std::time::Duration::from_secs(20)
+            "a watch held {took:?} in one read of a {bytes}-byte record, against a {PERIOD_MS} ms dead-man, did not end within \
+             {:?} (the test then killed it) — it was beaten for outside the daemon, or it stopped: {seen:?}\n{}",
+            took * 10 + std::time::Duration::from_secs(20),
+            evidence()
         )
     });
-    assert!(!status.success(), "a monitor whose dead-man fired ends as a failure: {status:?}\n{out}\n{seen:?}");
-    let report: serde_json::Value = serde_json::from_str(out.trim()).unwrap_or_else(|e| panic!("{e}: {out}\n{seen:?}"));
+    assert!(!status.success(), "a monitor whose dead-man fired ends as a failure: {status:?}\n{out}\n{seen:?}\n{}", evidence());
+    let report: serde_json::Value =
+        serde_json::from_str(out.trim()).unwrap_or_else(|e| panic!("{e}: {out}\n{seen:?}\n{}", evidence()));
     assert!(
         report["ended"].as_str().is_some_and(|e| e.contains("dead-man revoked")),
-        "the monitor says its own dead-man ended it: {report:#}\n{seen:?}"
+        "the monitor says its own dead-man ended it: {report:#}\n{seen:?}\n{}",
+        evidence()
     );
     assert_eq!(inspect_state(&f, &m), "revoked", "{report:#}");
-    eprintln!("measured: one read of a {bytes}-byte record took {took:?} here (period {PERIOD_MS} ms)");
+    // RW 4.98's timing, both halves, so the next red of RW 7.25 names its path. The monitor names its last beats and its
+    // turns. The read held the turn that ended the watch — its beat after the read was the refused one — and that turn names
+    // the read as its step, no shorter than the period its dead-man fired on (RW 7.25: the step, not only the turn).
+    let progress = seen
+        .iter()
+        .find(|l| l.contains("its last beats, in ms since its dead-man was armed"))
+        .unwrap_or_else(|| panic!("the monitor did not name its beats and turns: {seen:?}"));
+    let read: u64 = progress
+        .split("its last turn, which ended the watch, took ")
+        .nth(1)
+        .and_then(|turn| turn.split("reading what was appended ").nth(1))
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("no read step in the turn that ended the watch: {progress}"));
+    assert!(read >= PERIOD_MS, "the step that held the watch was not counted: {read} ms against {PERIOD_MS} ms\n{progress}");
+    assert!(progress.contains("by the watch") && progress.contains("kept"), "{progress}");
+    // Its sleeps are measured, not assumed: a sleep lasts at least what was asked.
+    let (slept, asked): (u64, u64) = progress
+        .split("its longest sleep between turns took ")
+        .nth(1)
+        .and_then(|rest| {
+            let slept = rest.split(' ').next()?.parse().ok()?;
+            let asked = rest.split(" of the ").nth(1)?.split(' ').next()?.parse().ok()?;
+            Some((slept, asked))
+        })
+        .unwrap_or_else(|| panic!("no longest sleep in: {progress}"));
+    assert!(asked > 0 && slept >= asked, "a sleep of {slept} ms against {asked} ms asked was not measured: {progress}");
+    // The daemon names the same dead-man's last beats when it judges it, with what was waiting.
+    let log = std::fs::read_to_string(f.state.join("broker.log")).unwrap_or_default();
+    let judged = log
+        .lines()
+        .find(|l| l.contains(&format!("the dead-man on `{m}` was judged at +")))
+        .unwrap_or_else(|| panic!("broker.log did not name the fired dead-man's beats:\n{log}"));
+    assert!(judged.contains("(kept)") && judged.contains("connection(s) were being read or handed over"), "{judged}");
+    // RW 7.25: one time line. Each line names its start on the wall clock, so the monitor's last kept beat — sent, then
+    // answered — is one the daemon stamped between the two.
+    let unix = |line: &str, after: &str| -> u128 {
+        line.split(after)
+            .nth(1)
+            .and_then(|rest| rest.split(" ms)").next())
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("no wall-clock time after `{after}` in: {line}"))
+    };
+    let armed = unix(progress, "since its dead-man was armed (unix time ");
+    let serving = unix(judged, "since this daemon began serving (unix time ");
+    let (sent, answered) = progress
+        .split("sent +")
+        .skip(1)
+        .filter_map(|beat| {
+            let sent: u128 = beat.split(' ').next()?.parse().ok()?;
+            let rest = beat.split("(answered in ").nth(1)?;
+            let answered: u128 = rest.split(' ').next()?.parse().ok()?;
+            rest.starts_with(&format!("{answered} ms, kept)")).then_some((sent, answered))
+        })
+        .last()
+        .unwrap_or_else(|| panic!("no kept beat in: {progress}"));
+    let stamped: Vec<u128> = judged.split("stamped +").skip(1).filter_map(|b| b.split(',').next()?.parse().ok()).collect();
+    // Milliseconds are rounded on both sides, and the two clocks are read a moment apart: 50 ms of slack, against the
+    // whole seconds a wrong start would be off by.
+    let (from, to) = (armed + sent, armed + sent + answered);
+    assert!(
+        stamped.iter().any(|s| serving + s + 50 >= from && serving + s <= to + 50),
+        "the monitor's last kept beat, sent at unix {from} ms and answered by {to} ms, is not one the daemon stamped \
+         (its stamps: {:?}):\n{progress}\n{judged}",
+        stamped.iter().map(|s| serving + s).collect::<Vec<_>>()
+    );
+    eprintln!("measured: one read of a {bytes}-byte record took {took:?} here (period {PERIOD_MS} ms)\n{progress}\n{judged}");
     drop(guard);
     let _ = std::fs::remove_dir_all(f.state.parent().unwrap());
 }

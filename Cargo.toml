@@ -28,8 +28,7 @@ members = [
 version = "2.0.0"
 edition = "2021"
 repository = "https://github.com/jessesuniljs1-collab/DeluluLang"
-# The code is Apache-2.0 (see LICENSE, NOTICE). The DeluluLang NAME is a trademark of Jesse Sunil
-# and is governed separately by TRADEMARK.md — the license covers the code, not the name.
+# The code is Apache-2.0 (see LICENSE, NOTICE).
 license = "Apache-2.0"
 authors = ["Jesse Sunil"]
 

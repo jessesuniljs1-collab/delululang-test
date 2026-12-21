@@ -117,6 +117,25 @@ fn random_console_programs_match_across_engines() {
     // Programs with a sum type of their own, those whose patterns name a lowercase constructor by its call form, and those
     // where a pattern tests a field against a literal (2026-11-01).
     let (mut sums, mut call_forms, mut field_tests) = (0u32, 0u32, 0u32);
+    // Programs with a line through the methods of `Option` and `Result` (RW 2.50), and how many of those lines held each
+    // of the five that call a function or the nine that do not.
+    const VARIANT_METHODS: [&str; 14] = [
+        ".unwrap_or(",
+        ".is_some(",
+        ".is_none(",
+        ".map(fn",
+        ".and_then(fn",
+        ".ok_or(",
+        ".is_ok(",
+        ".is_err(",
+        ".ok()",
+        ".err()",
+        ".map_err(fn",
+        "-> Option[Int]",
+        "-> Result[Int, Str]",
+        ".unwrap_or(\"nothing\")",
+    ];
+    let (mut variants, mut variant_calls) = (0u32, [0u32; VARIANT_METHODS.len()]);
     let mut mismatches: Vec<String> = Vec::new();
     for k in 0..2000u64 {
         let seed = k.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
@@ -161,6 +180,12 @@ fn random_console_programs_match_across_engines() {
                     call_forms += u32::from(["leaf()", "empty()", "solo()", "cell()"].iter().any(|m| src.contains(m)));
                     field_tests += u32::from(src.lines().any(|l| l.contains("=> ") && (l.contains("(0") || l.contains(" 1)"))));
                 }
+                if src.contains("].get(") {
+                    variants += 1;
+                    for (n, m) in variant_calls.iter_mut().zip(VARIANT_METHODS) {
+                        *n += u32::from(src.contains(m));
+                    }
+                }
                 if src.contains(" == ") {
                     compares += 1;
                     equal += u32::from(wo.lines().last().is_some_and(|l| l.starts_with("true")));
@@ -196,6 +221,10 @@ fn random_console_programs_match_across_engines() {
         sums > 700 && call_forms > 300 && field_tests > 200,
         "sum types: {sums} programs, {call_forms} matching a lowercase constructor by its call form, {field_tests} testing a field"
     );
+    assert!(
+        variants > 500 && variant_calls.iter().all(|n| *n > 30),
+        "Option and Result methods: {variants} programs, {VARIANT_METHODS:?} written in {variant_calls:?} of them"
+    );
 }
 
 #[test]
@@ -211,12 +240,25 @@ fn fragment_external_programs_are_compile_errors() {
     // must refuse (DL1201-class) — the CLI then runs it on the interpreter instead of miscompiling.
     let cases = [
         "module m\nfn f(n: Int) -> Int { match n { _ => n } }\n", // match
-        "module m\nfn f() -> Int { len(range(0, 5)) }\n",         // list builtins (range/len)
+        // An `if` without `else` as a match arm's value (RW 3.25's third construct). This case was `len(range(0, 5))`
+        // until RW 2.36 (D-V2-224) compiled `range` and the free `len`; that program's answer is held below instead.
+        "module m\nfn f(o: Option[Int]) -> Int {\n  var found = 0\n  match o {\n    Some(p) => if p > 2 { found = 1 },\n    None => {},\n  }\n  found\n}\n",
         "module m\nfn f() -> Int {\n  let fs = [fn(x: Int) -> Int { x }]\n  fs.len()\n}\n", // a list of functions
     ];
     for src in cases {
         let checked = check_source(0, src);
         assert!(!checked.has_errors(), "case should check clean: {src}\n{:?}", checked.diagnostics);
         assert!(compile_module(&checked.module).is_err(), "should be a DL1201 CompileError (fall back to interpreter): {src}");
+    }
+    // RW 2.36: `len(range(0, 5))` was fragment-external; it compiles now, on both entries, and answers 5 as the
+    // interpreter does.
+    let src = "module m\nfn main(root: Root) ! {Write} {\n  root.console().println(str(len(range(0, 5))))\n}\n";
+    let checked = check_source(0, src);
+    assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+    let cfg = HostConfig { console: true, ..HostConfig::default() };
+    for wasm in
+        [compile_module(&checked.module).expect("untyped"), compile_checked(&checked.module, &checked.result).expect("typed")]
+    {
+        assert_eq!(run_main(&wasm, &cfg).map_err(|e| e.message()).as_deref(), Ok("5\n"));
     }
 }

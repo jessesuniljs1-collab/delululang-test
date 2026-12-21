@@ -153,6 +153,70 @@ The list is fixed when the loop starts, so mutating it inside the body cannot ch
 the loop runs. `break`/`continue` outside a loop are a compile error (`DL0412`), and `for` over
 anything that is not a list is `DL0411`.
 
+**Counting is a range.** `0..n` is the `Int`s from `0` up to but not including `n`, and `1..=n` runs
+up to and including `n`; `range(lo, hi)` is `lo..hi` written as a call. A range is a `List[Int]`, so
+every list method takes one, and a `for` over it counts without building the list:
+
+```delulu
+fn triangle(n: Int) -> Int {
+    var total = 0
+    for i in 1..=n {
+        total += i
+    }
+    total
+}
+
+fn evens(n: Int) -> List[Int] {
+    (0..n).step_by(2)   // [0, 2, 4, …]; `(0..n).reverse()` counts down
+}
+```
+
+A range binds looser than arithmetic, so `0..n + 1` is `0..(n + 1)`. Its bounds are `Int`s (a
+`Float` bound is `DL0401`, and the message says how to step by a fraction); `for _ in 0..n` repeats
+a body `n` times. A range used as a list holds at most 268,435,456 values (`DL0908` past that); a
+`for` over one has no such limit.
+
+**Text is built with an f-string.** `f"…"` interpolates: each `{…}` hole is any expression, turned into text exactly
+as `str(…)` turns it (so a secret is refused there too, `DL0604`), and `{{`/`}}` write a brace. A plain `"…{x}…"` is
+literal text, as it always was. A hole holds one expression — Python's `{x:.2f}` is refused with the method to call:
+
+```delulu
+fn row(name: Str, qty: Int, price: Float) -> Str {
+    f"{name.pad_right(10, " ")}|{str(qty).pad_left(4, "0")}|{price.to_fixed(2)}"
+}
+// row("tea", 7, 2.675) is "tea       |0007|2.67"
+```
+
+`s[i]` is the `i`th character, a one-character `Str` (`DL0903` past either end); a string never changes in place, so
+`s[i] = …` is `DL0405`. Every position counts characters, never bytes: `len(s)`, `s.slice(lo, hi)`, and
+`s.find(sub)` / `s.rfind(sub)`, which return `Option[Int]`. `s.count(sub)`, `s.ends_with(t)`, `s.repeat(n)`,
+`s.trim_start()`, `s.trim_end()` and `s.is_empty()` complete the everyday set; `x.to_fixed(d)` writes a `Float` with `d`
+decimals, rounded as Python's `f"{x:.2f}"` rounds. `str` of a `Float` is the shortest text that reads back as the same
+number, with an exponent below `0.0001` and from `1.0e16` up — `str(1.0e300)` is `1.0e300` — and a Float literal
+always has its fraction (`1e300` is `DL0104`, whose message spells `1.0e300`). A `match` on a `Str` with literal arms
+(`"left" => …`) runs on both engines.
+
+**Bits are an `Int`'s.** `&`, `|`, `^` and `~` work on an `Int`'s 64 bits, `<<` and `>>` move them, each with its
+compound form (`flags |= 1 << 3`), and a literal may be written in hexadecimal, octal or binary, grouped by `_`:
+
+```delulu
+fn perms(mode: Int) -> Str {
+    let r = if (mode & 0o4) != 0 { "r" } else { "-" }
+    let w = if (mode & 0o2) != 0 { "w" } else { "-" }
+    let x = if (mode & 0o1) != 0 { "x" } else { "-" }
+    r + w + x
+}
+// perms(0o755 >> 6) is "rwx"; perms(0b101) is "r-x"; 0xC0FFEE & 0xFF is 238
+```
+
+They bind as in Python and Rust — tighter than a comparison, so `x & 1 == 0` asks whether `x` is even, and looser
+than arithmetic, so `1 << n - 1` is `1 << (n - 1)` — but `delulu fmt` writes the parentheses anyway wherever a bitwise
+operator stands beside a different one, because C, Java and JavaScript read `x & 1 == 0` the other way. `>>` copies
+the sign in (`-8 >> 1` is `-4`) and `<<` drops the bits it pushes past the 64th (`1 << 63` is the smallest `Int`). A
+count outside 0 to 63 is `DL0908`, never quietly taken modulo 64 as the hardware takes it: hold a count that comes from
+data in range first, `1 << (n & 63)`. `&`, `|` and `^` on two `Bool`s are refused with the operator a `Bool` takes
+(`&&`, `||`, `!=`), and `!n` on an `Int` with `~`.
+
 > **The collection surface, and the three places it deliberately refuses.** As of 2026-09-20
 > (V2 phase P3) `List` has fifteen methods — `len`, `is_empty`, `get`, `push`, `pop`, `map`,
 > `filter`, `find`, `fold`, `sort`, `reverse`, `concat`, `slice`, `contains`, `join` — `Str` has ten,
@@ -181,6 +245,14 @@ anything that is not a list is `DL0411`.
 > `to_upper`/`to_lower` are full Unicode and are **not a security normalization** — never case-fold
 > to compare a path, a host name or a capability. `str(x)` still exists, and a `for` loop over an
 > accumulator is still the right answer when no method fits.
+>
+> **Math is written as methods** (RW 2.38): `(-3).abs()`, `a.max(b)`, `n.clamp(0, 10)`, `2.pow(10)`,
+> `2.0.sqrt()`, `x.round()`, `x.pow(1.5)`, `angle.sin()`, `y.atan2(x)`, `x.ln()`. An `Int` that
+> overflows, or a division by zero, stops the program on purpose (DL0901, DL0902); to ask first, use
+> the checked forms — `n.checked_div(d)` is an `Option[Int]`, `None` exactly where `n / d` would stop.
+> A `Float` never stops: `(-1.0).sqrt()` is `NaN`, which `x.is_nan()` tells you. And `x.to_int()` is
+> the careful way from a `Float` to an `Int` (`None` for a NaN or an infinity), where `int(x)` would
+> quietly answer `0` or `Int`'s limit.
 
 ## 4. Errors
 
@@ -209,7 +281,10 @@ fn to_int(s: Str) -> Result[Int, ParseErr] {
 fn describe(s: Str) -> Str {
     match to_int(s) {
         Ok(n) => "parsed " + str(n)
-        Err(e) => match e { Empty => "empty input", NotANumber(bad) => "not a number: " + bad }
+        Err(e) => match e {
+            Empty => "empty input"
+            NotANumber(bad) => "not a number: " + bad
+        }
     }
 }
 ```
@@ -470,7 +545,8 @@ enforced, and easy to meet once you know it.
 | Symptom | Cause |
 |---|---|
 | `DL0201` on `type T { A, B(X) }` | Sums use `=` and `\|`, not braces. |
-| `DL0405` "has no method" on a list element | `List.get` returns `Option[T]`. Match it. |
+| `DL0405` "has no method" on a list element | `List.get` returns `Option[T]`. Give a default (`xs.get(0).unwrap_or(0)`), or match it. |
+| `DL0909` "`main` returned `Err`" | Your `main` said the run failed, often through `?`. The message shows the error; exit code 1. |
 | `DL0401` expected `List[Int]`, found `Unit` | `push` mutates and returns `Unit`; it is a statement. |
 | `DL1603` `ref` where `val` is required | A list you annotated `let xs: ref List[Int]` was passed to a parameter, and parameters default to `val`. Take `box List[Int]` if the function only reads it, or `ref List[Int]` if it writes. |
 | `DL1604` on a `push` or a field write, after a call | A `let`-bound literal you did not annotate becomes `val` when you pass it to a `val` parameter, because the callee may keep it, so a later write is refused. The error names that call. Take `box List[Int]` in a function that only reads, or write before the call. |
@@ -532,6 +608,8 @@ it. It is refused if two keywords share an alias (DL1710), if an alias is anothe
 DeluluLang ships **one** language server — `delulu lsp`, LSP 3.17 over stdio — and every editor
 consumes the same one. There are no editor-specific features by rule, so the diagnostics you see
 while typing are the compiler's own: same codes, same spans, same repairs as `delulu check --json`.
+Inside a package, a module is checked as its package — what `delulu check <package-dir>` checks, with your
+unsaved buffers in place of the files on disk (`docs/REMAINING_WORK.md` row 6.72, closed 2026-11-06).
 
 Any LSP-capable editor needs three lines:
 

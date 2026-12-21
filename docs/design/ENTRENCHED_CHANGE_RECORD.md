@@ -842,3 +842,142 @@ methods allows GET alone, so no grant written before widens. `PRIM_TABLE_VERSION
 git checkout <this-commit>^ -- tests/conformance/witnesses.toml
 ```
 — together with the six primitive-table entries, or the coverage gate fails on six unwitnessed anchors.
+
+## 2026-11-09 — `tests/conformance/witnesses.toml`: the math methods' rejecting witnesses
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `tests/conformance/witnesses.toml`: thirty-three `[[witness]]` rows, one rejecting witness for each new anchor `ref.prim.int.*` (ten) and `ref.prim.float.*` (twenty-three), before `ref.prim.list.len`'s, under a comment naming the decision. No other row changes. |
+| Entrenched by | `.github/CODEOWNERS:33` → `@jessesuniljs1-collab` |
+| Campaign | on-demand routine run 22 (2026-11-09); `REMAINING_WORK.md` 2.38; decision D-V2-223 |
+| Approved by | **the head chef, 2026-11-09, under the owner's delegation of 2026-10-17** (his commission, `docs/design/DeluluLang_Autonomous_Development_Prompt.md`): *"You do not need to wait for my review or approval for any outstanding project decisions"* |
+
+**Why**
+
+D-V2-223 adds 33 primitives to the primitive table. The coverage law (invariant 42) demands an accepting and a
+rejecting witness for every anchor. The accepting one is a conformance program, `tests/conformance/accept/31_math.delulu`,
+which uses every method and names all 33 anchors in its header, so it needs no row here. The rejecting one is the
+table's own `arity_column_matches_the_checker_gate`: it calls each listed primitive with one argument more than its
+arity and asserts the arity gate's own DL0403 by its exact message, and with exactly its arity and asserts the gate does
+not fire. Three anchors (`int.pow`, `float.max`, `float.sqrt`) also have hand-written reject programs.
+
+**Why this is not an RFC**
+
+The primitives are additive (`STABILITY.md` §1): no program that checked changes its answer, and a method takes no name
+from a program. `PRIM_TABLE_VERSION` moves from 9 to 10 by its own rule.
+
+**Verified before the change**
+
+1. `delulu-conform --coverage` without these rows: 32 gaps (`to_int` was added after), each *"no accepting test, no
+   rejecting test"*. With the accepting program and these rows: *PASS: 100% anchor coverage*, 399 of 399.
+2. Mutants M1201–M1219 turn the new tests red (`V2_LOG.md`); `--reference` regenerated the reference (125 of 125 in the
+   primitive chapter).
+
+**How to revert**
+
+```
+git checkout 79431e4^ -- tests/conformance/witnesses.toml
+```
+— together with the 33 primitive-table entries, or the coverage gate fails on 33 unwitnessed anchors.
+
+## 2026-11-10 — `tests/conformance/witnesses.toml`: `List.step_by`'s rejecting witness
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `tests/conformance/witnesses.toml`: one `[[witness]]` row, the rejecting witness for the new anchor `ref.prim.list.step_by`, before `ref.prim.list.len`'s, under a comment naming the decision. No other row changes. |
+| Entrenched by | `.github/CODEOWNERS:33` → `@jessesuniljs1-collab` |
+| Campaign | on-demand routine run 23 (2026-11-10); `REMAINING_WORK.md` 2.36; decision D-V2-224 |
+| Approved by | **the head chef, 2026-11-10, under the owner's delegation of 2026-10-17** (his commission, `docs/design/DeluluLang_Autonomous_Development_Prompt.md`): *"You do not need to wait for my review or approval for any outstanding project decisions"* |
+
+**Why**
+
+D-V2-224 adds one primitive, `List.step_by(k)`, to the primitive table. The coverage law (invariant 42) demands an
+accepting and a rejecting witness for every anchor. The accepting one is `tests/conformance/accept/32_ranges.delulu`,
+which uses it and names the anchor in its header. The rejecting one is the table's own
+`arity_column_matches_the_checker_gate`, which calls it with one argument more than its arity and asserts the gate's
+DL0403 by its exact message, and with exactly its arity and asserts the gate does not fire.
+
+**Why this is not an RFC**
+
+The primitive is additive (`STABILITY.md` §1): no program that checked changes its answer, and a method takes no name from
+a program. `PRIM_TABLE_VERSION` moves from 10 to 11 by its own rule.
+
+**Verified before the change**
+
+1. `delulu-conform --coverage` without the row: one gap, *"ref.prim.list.step_by — no rejecting test"*, 399 of 400. With
+   it: *PASS: 100% anchor coverage*, 400 of 400.
+2. Mutants M1220–M1245 turn the new tests red (`V2_LOG.md`); `--reference` regenerated the reference (126 of 126 in the
+   primitives chapter) and `--check-reference` reads it in sync.
+
+## 2026-11-10 — `tests/conformance/witnesses.toml`: the new string methods' rejecting witnesses
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `tests/conformance/witnesses.toml`: eleven `[[witness]]` rows, the rejecting witnesses for the new anchors `ref.prim.str.ends_with`, `is_empty`, `trim_start`, `trim_end`, `find`, `rfind`, `count`, `repeat`, `pad_left`, `pad_right` and `ref.prim.float.to_fixed`, after `ref.prim.list.step_by`'s, under a comment naming the decision. No other row changes. |
+| Entrenched by | `.github/CODEOWNERS:33` → `@jessesuniljs1-collab` |
+| Campaign | on-demand routine run 24 (2026-11-10); `REMAINING_WORK.md` 2.37 and 2.48; decision D-V2-225 |
+| Approved by | **the head chef, 2026-11-10, under the owner's delegation of 2026-10-17** (his commission, `docs/design/DeluluLang_Autonomous_Development_Prompt.md`): *"You do not need to wait for my review or approval for any outstanding project decisions"* |
+
+**Why**
+
+D-V2-225 adds eleven primitives to the primitive table. The coverage law (invariant 42) demands an accepting and a
+rejecting witness for every anchor. The accepting one is `tests/conformance/accept/33_strings.delulu`, which uses every
+one and names each anchor in its header. The rejecting one is the table's own `arity_column_matches_the_checker_gate`,
+which calls each with one argument more than its arity and asserts the gate's DL0403 by its exact message, and with
+exactly its arity and asserts the gate does not fire.
+
+**Why this is not an RFC**
+
+The primitives are additive (`STABILITY.md` §1): no program that checked changes its answer, and a method takes no name
+from a program. `PRIM_TABLE_VERSION` moves from 11 to 12 by its own rule.
+
+**Verified before the change**
+
+1. `delulu-conform --coverage` without the rows: eleven gaps, each *"no accepting test, no rejecting test"*, 400 of 411.
+   With them and `33_strings.delulu`: *PASS: 100% anchor coverage*, 411 of 411.
+2. Mutants M1246–M1273 turn the new tests red (`V2_LOG.md`); `--reference` regenerated the reference (137 of 137 in the
+   primitives chapter) and `--check-reference` reads it in sync.
+
+## 2026-12-22 — `tests/conformance/witnesses.toml` and `crates/delulu-conform/src/rules.rs`: the methods of `Option` and `Result`, and DL0909
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `tests/conformance/witnesses.toml`: fourteen `[[witness]]` rows, the rejecting witnesses for the new anchors `ref.prim.option.*` (6) and `ref.prim.result.*` (8), after `ref.prim.float.to_fixed`'s; and two for `ref.diag.DL0909`, each after DL0908's. `crates/delulu-conform/src/rules.rs`: the rule `ref.rule.runtime.faults-are-diagnostics` names *"an `Err` returned by `main`"* in its statement and `DL0909` in its `enforced_by`. No other row or rule changes. |
+| Entrenched by | `.github/CODEOWNERS:32` and `:33` → `@jessesuniljs1-collab` |
+| Campaign | `REMAINING_WORK.md` 2.50 and the roadmap's step 1; decisions D-V2-240 and D-V2-241 |
+| Approved by | **the head chef, 2026-12-22, under the owner's delegation of 2026-10-17** (his commission, `docs/design/DeluluLang_Autonomous_Development_Prompt.md`): *"You do not need to wait for my review or approval for any outstanding project decisions"*, a new `DL` code where a refusal needs one among them |
+
+**Why**
+
+The coverage law (invariant 42) demands an accepting and a rejecting witness for every anchor. For the fourteen
+primitives the accepting one is `tests/conformance/accept/35_option_result.delulu` and the rejecting one the table's own
+`arity_column_matches_the_checker_gate`. For DL0909 they are `main_error_parity.rs`'s
+`an_err_from_main_is_dl0909_on_both_engines` and `an_ok_and_any_other_answer_from_main_end_the_run_well`. The rule lists
+the ways a run ends as a diagnostic with a code, and this is one.
+
+**Why this is not an RFC**
+
+The primitives are additive (`STABILITY.md` §1). DL0909 is a new code (§5: minor). The exit code of a run whose `main`
+returned `Err` moves from 0 to 1: a breaking change, made in the major release 2.0.0 and listed there. No authority or
+effect rule changes meaning.
+
+**Verified before the change**
+
+1. `delulu-conform --coverage` without the rows: fourteen gaps. With them: *PASS: 100% anchor coverage*, 426 of 426.
+   `--reference` regenerated the reference and `--check-reference` reads it in sync.
+2. Mutants M1304 to M1315 turn the new tests red, the control green (`V2_LOG.md`).
+
+**How to revert**
+
+```
+git checkout <this-commit>^ -- crates/delulu-conform/src/rules.rs tests/conformance/witnesses.toml
+```
+— together with the two decisions' code, or the coverage gate fails on unwitnessed anchors.

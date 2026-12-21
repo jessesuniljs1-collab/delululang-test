@@ -228,6 +228,13 @@ fn launch_external(
 pub fn run_guest(args: &[String]) -> i32 {
     // SANDBOX-STOP-1: from here a refused allocation ends this process with a status the host names.
     crate::ceiling::enter_guest_mode();
+    // RW 3.29: a ceiling that counts the stack pages a recursion commits (a Windows Job Object's) can be reached before
+    // the depth bound, however large the reservation — `hostile-agent`'s 256 MiB ended a deep recursion with *"has
+    // overflowed its stack"*, not DL0905. Half the ceiling is the most the interpreter's stack may count on; the heap
+    // keeps the rest.
+    if let Some(ceiling) = crate::ceiling::own_memory_ceiling() {
+        delulu_runtime::cap_process_stack_bytes(usize::try_from(ceiling / 2).unwrap_or(usize::MAX));
+    }
     // D-V2-83: the outer-wall declaration is an external launcher's alone. A guest the HOST starts is
     // started with fixed words and never needs it; a word a guest does not act on is refused, not ignored.
     if args.iter().any(|a| a == OUTER_FILTER_FLAG) && args.first().map(String::as_str) != Some(STDIO_PIPES_FLAG) {
@@ -471,11 +478,18 @@ pub(crate) fn serve_as_guest<C: std::io::Read + std::io::Write + 'static>(
     let interp = Interp::new(&checked.module).with_effect_sink(sink.clone());
     // The guest's root grants NOTHING. Every capability the program obtains is minted by the host,
     // over the channel, from the root the operator actually granted.
+    let mut fault = None;
     let exit = match interp.run_main(Value::Root(Rc::new(RootVal::default()))) {
         Ok(_) => 0,
         Err(f) => {
             // TERMINAL-TEXT-1: a fault can quote the program's own strings (an assertion's values).
             let message = delulu_diag::terminal_line(&f.message);
+            // RW 6.75: told to the host at the goodbye, so the run's envelope and report carry it as an unsandboxed run's do.
+            fault = Some(delulu_runtime::channel::GuestFault {
+                code: f.code.to_string(),
+                message: message.to_string(),
+                at: f.span.map(|s| (s.file, s.start, s.end)),
+            });
             match f.span.filter(|_| !hello.name.is_empty()) {
                 // RW 6.39: at its place, as an ordinary run prints it, under the name the host gave; the host relays each
                 // line marked as the guest's.
@@ -491,7 +505,7 @@ pub(crate) fn serve_as_guest<C: std::io::Read + std::io::Write + 'static>(
         }
     };
     // Say goodbye even on failure, so the host stops serving rather than waiting on a dead guest.
-    let _ = sink.done(exit);
+    let _ = sink.done_with(exit, fault);
     exit
 }
 
@@ -579,6 +593,8 @@ const APPLIED_UNDER_SANDBOX: &[&str] = &[
     "--json",
     "--report-out",
     "--no-prompt",
+    // RW 6.73: decided by the host before a guest exists (`run_cmd::preflight_refusal`).
+    "--preflight",
     // PS-C: `--isolation microvm` chooses the boundary a sandboxed run gets; any other value is refused
     // by `isolation_of` before anything runs.
     "--isolation",
@@ -753,7 +769,35 @@ fn with_attestation_required(mut sandbox: serde_json::Value, isolation: Isolatio
 /// Refusals come first and are explicit, because the one thing a sandbox flag must never do is
 /// quietly not apply: an unknown profile, limits that cannot be read, a surface the channel does not
 /// carry, or a host with no jail at all are each refused with a reason and a way forward.
-pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[String]) -> i32 {
+pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, rest: &[String]) -> i32 {
+    let mut preview = None;
+    let code = run_sandboxed(file, opts, rest, &mut preview);
+    // RW 6.83: a run refused after its policy was decided and before a report was written — by the checker, a manifest,
+    // `--preflight`, a lease, a surface the channel cannot carry, a guest that could not be launched — writes its report
+    // here, at the one place every such return passes, so a refusal added later cannot forget it.
+    match preview {
+        Some(p) if code != 0 && !REPORT_HANDLED.swap(true, std::sync::atomic::Ordering::Relaxed) => {
+            refusal_report(opts, &p, code)
+        }
+        _ => code,
+    }
+}
+
+/// What a sandboxed run's policy would have been, known once its flags are read — kept so a run refused before a guest
+/// exists can still report the boundary it asked for ([`refusal_report`]).
+#[derive(Clone, Copy)]
+struct Preview {
+    isolation: Isolation,
+    profile: crate::policy::Profile,
+    limits: crate::jail::Limits,
+    mode: crate::policy::Mode,
+}
+
+/// Whether this run's report has been written, or its loss recorded — by the conversation with the guest
+/// ([`serve_under`]) or by [`refusal_report`]. One process runs one program.
+static REPORT_HANDLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[String], preview: &mut Option<Preview>) -> i32 {
     if let Some(code) = refuse_what_the_guest_does_not_apply(opts) {
         return code;
     }
@@ -761,6 +805,11 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
     // a scope the command line grants the program to write is refused before anything else — a dry run's too, since it
     // says what the run would do. A lease's scopes are checked once it is redeemed, below.
     if let Some(code) = crate::run_cmd::refuse_runtime_paths_in_command_line_scopes(opts) {
+        return code;
+    }
+    // RW 6.77: and a report path that cannot be written at all is refused here, before a guest exists — while exit 2
+    // ("nothing ran") is still true.
+    if let Some(code) = crate::run_cmd::refuse_unwritable_runtime_paths(opts) {
         return code;
     }
     let Some(file) = file else {
@@ -842,6 +891,7 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
             return 2;
         }
     };
+    *preview = Some(Preview { isolation, profile, limits, mode });
     if mode == crate::policy::Mode::Audit {
         let policy =
             crate::policy::SandboxPolicy::derive(isolation.level(), profile, Some(limits), mode).requesting(isolation.level());
@@ -864,8 +914,13 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
         let text = serde_json::to_string_pretty(&report).expect("the audit report serializes");
         match opts.report_out.as_deref() {
             Some(path) => {
-                if let Err(e) = std::fs::write(path, format!("{text}\n")) {
-                    eprintln!("error: cannot write the audit report to `{path}`: {e}");
+                // The dry run's report is its own; a refusal report must not follow it.
+                REPORT_HANDLED.store(true, std::sync::atomic::Ordering::Relaxed);
+                // D-V2-21's second rule, on this route as on the ordinary one: never through a link at the last component.
+                if let Err(e) = crate::run_cmd::write_nofollow(path, format!("{text}\n").as_bytes()) {
+                    eprintln!(
+                        "error: cannot write the audit report to `{path}`: {e} — a dry run performs nothing, so nothing ran"
+                    );
                     return 2;
                 }
             }
@@ -952,10 +1007,21 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
             Err(code) => return code,
         }
     }
+    // A lease may have narrowed the limits: the preview a refusal would report follows them.
+    if let Some(p) = preview.as_mut() {
+        p.limits = limits;
+    }
     // D-V2-21, the second time (A18): the grants are final now, a lease's included, and the report may not lie in a scope
     // they let the program write — decided before a root is issued or a guest exists.
     if let Some(code) = crate::run_cmd::refuse_runtime_paths_in_write_scopes(opts, &grants.build_root().fs_write) {
         return code;
+    }
+    // RW 6.73: `--preflight` decides the program's text against those final grants before a guest exists, as the
+    // ordinary run decides it before an engine does.
+    if opts.preflight {
+        if let Some(code) = crate::run_cmd::preflight_refusal(file, is_package, &map, &checked, &grants, opts.json) {
+            return code;
+        }
     }
     if daemon_mode && !opts.json {
         eprintln!("custody: daemon");
@@ -1012,13 +1078,17 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
     let root = Rc::new(crate::cli::build_root(&grants));
     // P9-03: the report names the program's calls as the ordinary run's does — the file, or a package's flattened text.
     let source = if is_package { crate::run_cmd::flattened_name(file) } else { file.to_string() };
+    // RW 6.73: what the program's text asks for that these grants do not cover, decided by the host before a guest
+    // exists, and named only if the run ends at a grant.
+    let lacking: Vec<String> =
+        crate::cli::lacking_grants(file, is_package, &map, &checked, &grants).into_iter().map(|f| f.grant).collect();
     let served = spawn_and_serve_custody(
         &program,
         &source,
         root,
         limits,
         profile,
-        opts.report_out.as_deref().map(|path| ReportTo { path, source: &source }),
+        opts.report_out.as_deref().map(|path| ReportTo { path, source: &source, lacking: &lacking }),
         isolation,
         custody.map(|c| Box::new(c) as Box<dyn delulu_runtime::Custody>),
         custody_record,
@@ -1042,6 +1112,23 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
     if !opts.json {
         crate::run_cmd::print_egress_notes(&egress);
     }
+    // RW 6.75: under `--json`, a run that ended at a fault prints the envelope an unsandboxed run prints — its
+    // diagnostic, and (RW 6.73) the grants it lacked when the fault is one — instead of the bare "failed" fallback.
+    let diagnostics = SANDBOX_DIAGNOSTICS.lock().map(|g| g.clone()).unwrap_or_default();
+    if opts.json && !diagnostics.is_empty() && !matches!(served, Ok(0)) {
+        let mut env = serde_json::json!({
+            "command": "run",
+            "schema": 1,
+            "delulu_version": env!("CARGO_PKG_VERSION"),
+            "diagnostics": diagnostics,
+            "summary": { "errors": 1, "warnings": 0 },
+        });
+        if env["diagnostics"][0]["code"] == "DL0703" && !lacking.is_empty() {
+            env["missing_grants"] = serde_json::json!(lacking);
+        }
+        crate::cli::note_json_emitted();
+        println!("{}", serde_json::to_string_pretty(&env).expect("the envelope serializes"));
+    }
     // Stage 10 (10f, invariant 48), as the ordinary run: the sign-off is written only for a run that
     // finished clean under the simulator — here, a guest that was sent its program and exited 0.
     if let Some(path) = &opts.signoff {
@@ -1054,7 +1141,7 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
             eprintln!("sign-off withheld: the run did not complete cleanly, so `{path}` was not written");
         }
     }
-    match served {
+    let code = match served {
         Ok(exit) => exit,
         // D-V2-59: the profile's refusal, before the program was sent.
         Err(e) if crate::boundary::is_refusal(&e) => {
@@ -1065,6 +1152,52 @@ pub fn cmd_run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[S
             eprintln!("error: the sandboxed run failed: {e}");
             1
         }
+    };
+    // RW 6.77: the report was asked for and lost. Whether the program was sent decides what the exit code may say.
+    match (opts.report_out.as_deref(), REPORT_LOSS.lock().ok().and_then(|mut g| g.take())) {
+        (Some(path), Some((why, sent))) => crate::run_cmd::report_lost(path, &why, sent, code),
+        _ => code,
+    }
+}
+
+/// RW 6.77: why the run report could not be written, and whether the guest had been sent its program — set where the
+/// report is written ([`serve_under`]) and read once by [`cmd_run_sandboxed`], which owns the exit code.
+static REPORT_LOSS: std::sync::Mutex<Option<(String, bool)>> = std::sync::Mutex::new(None);
+
+/// RW 6.83: the report of a sandboxed run refused BEFORE a guest existed — by the checker, a manifest, `--preflight`.
+/// The ordinary run always wrote one (`outcome.ran: false`); this route wrote none, so a caller reading the report
+/// could not tell a refused run from one that never happened. It carries the diagnostics that refused the run, exactly
+/// as `--json` prints them, the policy that would have been in force (as a dry run reports it: no backend was started,
+/// so `backend` is `none` and nothing is claimed applied), and the grants the run lacked when the refusal is one.
+/// Returns the exit code the caller should use: `exit`, unless the report itself cannot be written.
+fn refusal_report(opts: &crate::cli::Opts, preview: &Preview, exit: i32) -> i32 {
+    let Some(path) = opts.report_out.as_deref() else { return exit };
+    if crate::run_cmd::runtime_path_was_refused() {
+        return exit;
+    }
+    let Preview { isolation, profile, limits, mode } = *preview;
+    let policy =
+        crate::policy::SandboxPolicy::derive(isolation.level(), profile, Some(limits), mode).requesting(isolation.level());
+    let (diagnostics, lacking) = crate::run_cmd::refusal_for_report();
+    let mut report = serde_json::json!({
+        "command": "run",
+        "schema": 1,
+        "delulu_version": env!("CARGO_PKG_VERSION"),
+        "summary": {
+            "errors": crate::run_cmd::count_severity(&diagnostics, "error").max(1),
+            "warnings": crate::run_cmd::count_severity(&diagnostics, "warning"),
+        },
+        "diagnostics": diagnostics,
+        "sandbox": with_attestation_required(policy.to_json("none", &[]), isolation),
+        "outcome": { "ran": false, "exit": exit },
+    });
+    if !lacking.is_empty() {
+        report["missing_grants"] = serde_json::json!(lacking);
+    }
+    let text = serde_json::to_string_pretty(&report).expect("the refusal report serializes");
+    match crate::run_cmd::write_nofollow(path, format!("{text}\n").as_bytes()) {
+        Ok(()) => exit,
+        Err(e) => crate::run_cmd::report_lost(path, &e, false, exit),
     }
 }
 
@@ -1163,6 +1296,8 @@ pub fn spawn_and_serve_with(
 pub struct ReportTo<'a> {
     pub path: &'a str,
     pub source: &'a str,
+    /// RW 6.73: the grants the program's text asks for that the run lacks, reported when it ends at one (DL0703).
+    pub lacking: &'a [String],
 }
 
 /// P8-01: a sandboxed run's devices — the plan checked before the guest exists, and the broker it
@@ -1535,6 +1670,7 @@ fn serve_under(
     };
     let denied = evidence.denied;
     let host_refusal = evidence.refusal;
+    let guest_fault = evidence.guest_fault;
     // PS-E-01: a guest that never confirmed its boundary was never sent the program, so it never ran —
     // and (the red-team pass, F1) neither did one that confirmed and then never took the program.
     let confirmed = evidence.confirmed;
@@ -1652,7 +1788,16 @@ fn serve_under(
     if let Some(s) = &stop {
         eprintln!("error: {}", s.message);
     }
-    if let Some(ReportTo { path, source }) = report_out {
+    // RW 6.75: what ended the run, for the report below and for the `--json` envelope printed after the conversation.
+    let source_name = report_out.as_ref().map_or(name, |r| r.source);
+    let exited = served.as_ref().ok().copied();
+    let diagnostics = run_diagnostics(program, source_name, exited, host_refusal.as_ref(), guest_fault.as_ref());
+    if let Ok(mut g) = SANDBOX_DIAGNOSTICS.lock() {
+        *g = diagnostics.clone();
+    }
+    if let Some(ReportTo { path, lacking, .. }) = report_out {
+        // The report is this conversation's from here on: written below, or its loss recorded ([`REPORT_LOSS`]).
+        REPORT_HANDLED.store(true, std::sync::atomic::Ordering::Relaxed);
         let exit = if refused { 2 } else { served.as_ref().copied().unwrap_or(1) };
         let mut outcome = serde_json::json!({ "ran": sent, "exit": exit });
         if let Some(s) = &stop {
@@ -1662,8 +1807,9 @@ fn serve_under(
             "command": "run",
             "schema": 1,
             "delulu_version": env!("CARGO_PKG_VERSION"),
-            // P9-03: the host's refusal that ended the run, at its call — as the ordinary run's report records its fault.
-            "diagnostics": host_refusal_diagnostics(program, source, served.as_ref().ok().copied(), host_refusal.as_ref()),
+            // P9-03: the host's refusal that ended the run, at its call — as the ordinary run's report records its fault; and
+            // since RW 6.75, a fault the guest's program ended at on its own.
+            "diagnostics": diagnostics,
             "summary": { "errors": if exit == 0 { 0 } else { 1 }, "warnings": 0 },
             "sandbox": with_image(policy.to_json_with(backend, &applied, &denied.0, denied.1)),
             "outcome": outcome,
@@ -1673,6 +1819,10 @@ fn serve_under(
         });
         // PS-D-02: the attester's claims, as the attester's — beside `host_guarantees`, never in them.
         let mut report = report;
+        // RW 6.73, for a guest: a run that ended at a grant names every grant the program's text shows it lacked.
+        if report["diagnostics"][0]["code"] == "DL0703" && !lacking.is_empty() {
+            report["missing_grants"] = serde_json::json!(lacking);
+        }
         // PS-E-01: the five properties this boundary has, answered from what was applied — the same words
         // as `host_guarantees` and the posture, so the three cannot disagree. An external launcher's are
         // `unknown`: DeluluLang measured none of its wall — and (D-V2-87) one its pinned attester named
@@ -1717,8 +1867,13 @@ fn serve_under(
             }
         }
         let text = serde_json::to_string_pretty(&report).expect("the run report serializes");
-        if let Err(e) = std::fs::write(path, format!("{text}\n")) {
-            eprintln!("error: cannot write the run report to `{path}`: {e}");
+        // RW 6.77: a report that cannot be written is kept for the caller, which owns the exit code — this used to be
+        // one line on stderr and an exit of 0, a run that reported success without the record it was asked for.
+        // D-V2-21's second rule too: never through a link at the last component, as the ordinary run writes it.
+        if let Err(e) = crate::run_cmd::write_nofollow(path, format!("{text}\n").as_bytes()) {
+            if let Ok(mut g) = REPORT_LOSS.lock() {
+                *g = Some((e.to_string(), sent));
+            }
         }
     }
     let status = status?;
@@ -2096,6 +2251,8 @@ struct Evidence {
     own: Vec<&'static str>,
     /// P9-03: the refusal the guest's last capability request met, if it met one.
     refusal: Option<delulu_runtime::channel::Refusal>,
+    /// RW 6.75: the fault the guest said its program ended with, at its goodbye.
+    guest_fault: Option<delulu_runtime::channel::GuestFault>,
 }
 
 /// P9-03 (`V2_P9_DESIGN.md`): a sandboxed run's `diagnostics` — the host's refusal that ended the run, as the ordinary run's
@@ -2104,6 +2261,44 @@ struct Evidence {
 /// assertion) ended for a reason the host never saw, and its words stay its own (RW 4.31); one whose channel failed was
 /// ended by something else. The span is placed only where it lies in the one program the host sent, on character
 /// boundaries — a guest's word, checked: a span inside a character would have panicked the renderer.
+/// RW 6.75: a sandboxed run's `diagnostics`, for its `--json` envelope and its report, as an unsandboxed run's carry its
+/// fault. The host's refusal that ended the run ([`host_refusal_diagnostics`], the host's own word) when there is one and
+/// the guest's fault does not name another code. Otherwise the fault the guest said its program ended at: a code the
+/// registry has, or nothing (an unknown word is not a diagnostic), its words bounded as they arrived, and its span placed
+/// only inside the program the host sent — the guest's word, as its exit status is, and labelled so. Only for a failing
+/// goodbye, as before.
+fn run_diagnostics(
+    program: &str,
+    source: &str,
+    exit: Option<i32>,
+    refusal: Option<&delulu_runtime::channel::Refusal>,
+    guest_fault: Option<&delulu_runtime::channel::GuestFault>,
+) -> Vec<serde_json::Value> {
+    let another = matches!((refusal, guest_fault), (Some(r), Some(f)) if r.code != f.code);
+    if !another {
+        let host = host_refusal_diagnostics(program, source, exit, refusal);
+        if !host.is_empty() {
+            return host;
+        }
+    }
+    let (Some(f), Some(exit)) = (guest_fault, exit) else { return Vec::new() };
+    let Some(code) = delulu_diag::static_code(&f.code).filter(|_| exit != 0) else { return Vec::new() };
+    let mut map = delulu_diag::SourceMap::new();
+    map.add_file(source.to_string(), program.to_string());
+    let mut d = delulu_diag::Diagnostic::error(code, f.message.clone());
+    if let Some((file, start, end)) = f.at {
+        let placed = start <= end && program.is_char_boundary(start as usize) && program.is_char_boundary(end as usize);
+        if placed {
+            d = d.with_span(delulu_diag::Span::new(file, start, end), "runtime fault here, as the guest reports it");
+        }
+    }
+    delulu_diag::envelope("run", std::slice::from_ref(&d), None, &map)["diagnostics"].as_array().cloned().unwrap_or_default()
+}
+
+/// RW 6.75: the last sandboxed run's `diagnostics` ([`run_diagnostics`]), for the `--json` envelope `cmd_run_sandboxed`
+/// prints after it — the report is written inside the conversation, the envelope after it.
+static SANDBOX_DIAGNOSTICS: std::sync::Mutex<Vec<serde_json::Value>> = std::sync::Mutex::new(Vec::new());
+
 fn host_refusal_diagnostics(
     program: &str,
     source: &str,
@@ -2191,6 +2386,7 @@ fn converse(
     let (list, total) = host.denied();
     evidence.denied = (list.to_vec(), total);
     evidence.refusal = host.refusal().cloned();
+    evidence.guest_fault = host.guest_fault().cloned();
     served
 }
 
@@ -2917,6 +3113,45 @@ mod tests {
         assert!(super::host_refusal_diagnostics(program, "p.delulu", Some(0), Some(&good)).is_empty());
         assert!(super::host_refusal_diagnostics(program, "p.delulu", None, Some(&good)).is_empty());
         assert!(super::host_refusal_diagnostics(program, "p.delulu", Some(1), None).is_empty());
+    }
+
+    /// RW 6.75: what a sandboxed run reports as its diagnostic. The host's refusal, its own word, wins when the guest's
+    /// fault is the same code or absent; a guest that ended at another fault is reported in its words — a registered code
+    /// only, its span placed only inside the program, labelled as the guest's — and only for a failing goodbye.
+    #[test]
+    fn a_guests_fault_is_reported_only_as_a_registered_code_inside_the_program() {
+        use delulu_runtime::channel::{GuestFault, Refusal};
+        let program = "fn main(root: Root) {\n    let x = 1 / 0\n}\n";
+        let at = program.find("1 / 0").unwrap() as u32;
+        let fault = |code: &str, span: Option<(u32, u32, u32)>| GuestFault {
+            code: code.into(),
+            message: "division by zero".into(),
+            at: span,
+        };
+        let refusal = Refusal { code: "DL0703".into(), message: "not granted".into(), file: 0, start: at, end: at + 5 };
+        let d = super::run_diagnostics(program, "p.delulu", Some(1), None, Some(&fault("DL0902", Some((0, at, at + 5)))));
+        assert_eq!(d[0]["code"], "DL0902", "{d:?}");
+        assert_eq!(d[0]["spans"][0]["start"]["line"], 2, "{d:?}");
+        assert!(d[0]["spans"][0]["label"].as_str().unwrap().contains("as the guest reports it"), "{d:?}");
+        // The host's refusal, when the guest's fault is that refusal or says nothing.
+        let host = super::run_diagnostics(program, "p.delulu", Some(1), Some(&refusal), Some(&fault("DL0703", None)));
+        assert!(host[0]["spans"][0]["label"].as_str().unwrap().contains("refused by the host"), "{host:?}");
+        let host = super::run_diagnostics(program, "p.delulu", Some(1), Some(&refusal), None);
+        assert_eq!(host[0]["code"], "DL0703", "{host:?}");
+        // A guest that ended at another fault after a refusal it handled: its fault.
+        let other = super::run_diagnostics(program, "p.delulu", Some(1), Some(&refusal), Some(&fault("DL0902", None)));
+        assert_eq!(other[0]["code"], "DL0902", "{other:?}");
+        // An unregistered word is no diagnostic; a span outside the program, or in another file, is not placed.
+        assert!(super::run_diagnostics(program, "p.delulu", Some(1), None, Some(&fault("DL9999", None))).is_empty());
+        assert!(super::run_diagnostics(program, "p.delulu", Some(1), None, Some(&fault("pwned\n", None))).is_empty());
+        for span in [(0, at, program.len() as u32 + 3), (0, at + 5, at), (2, at, at + 5)] {
+            let d = super::run_diagnostics(program, "p.delulu", Some(1), None, Some(&fault("DL0902", Some(span))));
+            assert_eq!(d[0]["code"], "DL0902", "{span:?}");
+            assert_eq!(d[0]["spans"], serde_json::json!([]), "{span:?}: not placed: {d:?}");
+        }
+        // Only for a failing goodbye.
+        assert!(super::run_diagnostics(program, "p.delulu", Some(0), None, Some(&fault("DL0902", None))).is_empty());
+        assert!(super::run_diagnostics(program, "p.delulu", None, None, Some(&fault("DL0902", None))).is_empty());
     }
 
     use super::*;

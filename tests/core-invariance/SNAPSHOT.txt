@@ -599,7 +599,7 @@ Authority of `guide.errors` — what this program can do to your system:
 ===== examples/guide/03_errors.delulu :: why Write =====
 exit 0
 --- stdout ---
-main (examples/guide/03_errors.delulu:47) — Write
+main (examples/guide/03_errors.delulu:50) — Write
 --- stderr ---
 
 ===== examples/guide/04_effects.delulu :: check --json =====
@@ -3174,6 +3174,444 @@ exit 2
 --- stderr ---
 error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/30_map_p3.delulu`
 
+===== tests/conformance/accept/31_math.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/31_math.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/31_math.delulu checked clean
+
+===== tests/conformance/accept/31_math.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "float_ops",
+      "int_ops",
+      "main",
+      "usable",
+      "whole"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/31_math.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     float_ops, int_ops, main, usable, whole
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/31_math.delulu :: why Write =====
+exit 0
+--- stdout ---
+program cannot perform `Write`
+--- stderr ---
+
+===== tests/conformance/accept/32_ranges.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/32_ranges.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/32_ranges.delulu checked clean
+
+===== tests/conformance/accept/32_ranges.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "countdown",
+      "evens_below",
+      "same",
+      "sum_to"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/32_ranges.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     countdown, evens_below, same, sum_to
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/32_ranges.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/32_ranges.delulu`
+
+===== tests/conformance/accept/33_strings.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/33_strings.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/33_strings.delulu checked clean
+
+===== tests/conformance/accept/33_strings.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "first_and_last",
+      "greet",
+      "row",
+      "rule",
+      "tidy",
+      "where_is"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/33_strings.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     first_and_last, greet, row, rule, tidy, where_is
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/33_strings.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/33_strings.delulu`
+
+===== tests/conformance/accept/34_bitwise.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/34_bitwise.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/34_bitwise.delulu checked clean
+
+===== tests/conformance/accept/34_bitwise.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "bits_set",
+      "has",
+      "is_negative",
+      "low_bits",
+      "masks",
+      "octal_mode",
+      "perms",
+      "toggle"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/34_bitwise.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     bits_set, has, is_negative, low_bits, masks, octal_mode, perms, toggle
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/34_bitwise.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/34_bitwise.delulu`
+
+===== tests/conformance/accept/35_option_result.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/35_option_result.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/35_option_result.delulu checked clean
+
+===== tests/conformance/accept/35_option_result.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "describe",
+      "doubled",
+      "half",
+      "in_range",
+      "labelled",
+      "number",
+      "port",
+      "port_or_default",
+      "quarter",
+      "questions",
+      "sides"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/35_option_result.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     describe, doubled, half, in_range, labelled, number, port, port_or_default, quarter, questions, sides
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/35_option_result.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/35_option_result.delulu`
+
+===== tests/conformance/accept/compound_assignment.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/compound_assignment.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/compound_assignment.delulu checked clean
+
+===== tests/conformance/accept/compound_assignment.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "label",
+      "run_day"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/compound_assignment.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     label, run_day
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/compound_assignment.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/compound_assignment.delulu`
+
 ===== tests/conformance/accept/for_loop_iteration.delulu :: check --json =====
 exit 0
 --- stdout ---
@@ -3313,6 +3751,279 @@ exit 2
 --- stderr ---
 error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/lowercase_constructor_call_form.delulu`
 
+===== tests/conformance/accept/var_and_let.delulu :: check --json =====
+exit 0
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/var_and_let.delulu :: check =====
+exit 0
+--- stdout ---
+--- stderr ---
+ok: tests/conformance/accept/var_and_let.delulu checked clean
+
+===== tests/conformance/accept/var_and_let.delulu :: authority --json =====
+exit 0
+--- stdout ---
+{
+  "authority": {
+    "capabilities": [],
+    "contained_plugins": [],
+    "custody": "embedded",
+    "effects": [],
+    "foreign_calls": [],
+    "foreign_isolation": "inproc",
+    "program": "conf",
+    "pure_functions": [
+      "f"
+    ],
+    "requested_scopes": {},
+    "required_grants": [],
+    "secrets": []
+  },
+  "command": "authority",
+  "delulu_version": "<version>",
+  "diagnostics": [],
+  "schema": 1,
+  "summary": {
+    "errors": 0,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/accept/var_and_let.delulu :: authority =====
+exit 0
+--- stdout ---
+Authority of `conf` — what this program can do to your system:
+  effects:      (none — provably pure)
+  capabilities: (none)
+  secrets:      (none)
+  pure fns:     f
+  foreign:      (none — no code outside the guarantee)
+--- stderr ---
+
+===== tests/conformance/accept/var_and_let.delulu :: why Write =====
+exit 2
+--- stdout ---
+--- stderr ---
+error: `why` needs an executable entry point (`fn main`); none was found in `tests/conformance/accept/var_and_let.delulu`
+
+===== tests/conformance/reject/DL0101_fstring_single_brace.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0101",
+      "explanation_id": "E-DL0101",
+      "message": "a single `}` in an f-string's text: write `}}` for a brace",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 141,
+            "col": 9,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0101_fstring_single_brace.delulu",
+          "start": {
+            "byte": 140,
+            "col": 8,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0101_fstring_single_brace.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0101]: a single `}` in an f-string's text: write `}}` for a brace
+  --> tests/conformance/reject/DL0101_fstring_single_brace.delulu:5:8
+   |
+ 5 |     f"a}b"
+   |        ^
+  explain: delulu explain E-DL0101
+
+1 error(s)
+
+===== tests/conformance/reject/DL0101_range_three_dots.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0101",
+      "explanation_id": "E-DL0101",
+      "message": "unexpected `...` — a range is `lo..hi` (up to `hi`, not including it) or `lo..=hi` (up to and including `hi`)",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 207,
+            "col": 9,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0101_range_three_dots.delulu",
+          "start": {
+            "byte": 204,
+            "col": 6,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0101_range_three_dots.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0101]: unexpected `...` — a range is `lo..hi` (up to `hi`, not including it) or `lo..=hi` (up to and including `hi`)
+  --> tests/conformance/reject/DL0101_range_three_dots.delulu:6:6
+   |
+ 6 |     0...3
+   |      ^^^
+  explain: delulu explain E-DL0101
+
+1 error(s)
+
+===== tests/conformance/reject/DL0102_fstring_unterminated.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0102",
+      "explanation_id": "E-DL0102",
+      "message": "unterminated f-string",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 117,
+            "col": 10,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0102_fstring_unterminated.delulu",
+          "label": "f-string opened here",
+          "start": {
+            "byte": 112,
+            "col": 5,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0102_fstring_unterminated.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0102]: unterminated f-string
+  --> tests/conformance/reject/DL0102_fstring_unterminated.delulu:5:5
+   |
+ 5 |     f"abc
+   |     ^^^^^ f-string opened here
+  explain: delulu explain E-DL0102
+
+1 error(s)
+
+===== tests/conformance/reject/DL0104_binary_digit_outside_base.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0104",
+      "explanation_id": "E-DL0104",
+      "message": "`2` is not a binary digit, in the literal `0b102`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 238,
+            "col": 10,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0104_binary_digit_outside_base.delulu",
+          "start": {
+            "byte": 233,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0104_binary_digit_outside_base.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0104]: `2` is not a binary digit, in the literal `0b102`
+  --> tests/conformance/reject/DL0104_binary_digit_outside_base.delulu:6:5
+   |
+ 6 |     0b102
+   |     ^^^^^
+  explain: delulu explain E-DL0104
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0104_float_overflow.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -3411,6 +4122,108 @@ error[DL0104]: float literal underflows Float (f64) to zero — it is smaller th
    |
 10 |   1.0e-400
    |   ^^^^^^^^
+  explain: delulu explain E-DL0104
+
+1 error(s)
+
+===== tests/conformance/reject/DL0104_float_without_fraction.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0104",
+      "explanation_id": "E-DL0104",
+      "message": "a Float literal needs a fraction before its exponent: write `1.0e300`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 207,
+            "col": 10,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0104_float_without_fraction.delulu",
+          "start": {
+            "byte": 202,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0104_float_without_fraction.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0104]: a Float literal needs a fraction before its exponent: write `1.0e300`
+  --> tests/conformance/reject/DL0104_float_without_fraction.delulu:6:5
+   |
+ 6 |     1e300
+   |     ^^^^^
+  explain: delulu explain E-DL0104
+
+1 error(s)
+
+===== tests/conformance/reject/DL0104_hex_literal_past_int.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0104",
+      "explanation_id": "E-DL0104",
+      "message": "integer literal overflows Int (i64): the largest is 0x7FFF_FFFF_FFFF_FFFF — for a bit pattern with the top bit set, write `1 << 63`, or `~` of the bits it leaves clear (`~0` is every bit)",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 318,
+            "col": 26,
+            "line": 7
+          },
+          "file": "tests/conformance/reject/DL0104_hex_literal_past_int.delulu",
+          "start": {
+            "byte": 297,
+            "col": 5,
+            "line": 7
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0104_hex_literal_past_int.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0104]: integer literal overflows Int (i64): the largest is 0x7FFF_FFFF_FFFF_FFFF — for a bit pattern with the top bit set, write `1 << 63`, or `~` of the bits it leaves clear (`~0` is every bit)
+  --> tests/conformance/reject/DL0104_hex_literal_past_int.delulu:7:5
+   |
+ 7 |     0xFFFF_FFFF_FFFF_FFFF
+   |     ^^^^^^^^^^^^^^^^^^^^^
   explain: delulu explain E-DL0104
 
 1 error(s)
@@ -3809,6 +4622,58 @@ error[DL0201]: expected an ABI string after `foreign`, found identifier `lib`
 
 1 error(s)
 
+===== tests/conformance/reject/DL0201_fstring_format_spec.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0201",
+      "explanation_id": "E-DL0201",
+      "message": "an f-string's hole holds one expression, not a format spec (`:…`): call a method in the hole instead — `{x.to_fixed(2)}` for decimals, `{s.pad_left(8, \" \")}` for a width",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 212,
+            "col": 10,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0201_fstring_format_spec.delulu",
+          "label": "the hole ends at its expression",
+          "start": {
+            "byte": 211,
+            "col": 9,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0201_fstring_format_spec.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0201]: an f-string's hole holds one expression, not a format spec (`:…`): call a method in the hole instead — `{x.to_fixed(2)}` for decimals, `{s.pad_left(8, " ")}` for a width
+  --> tests/conformance/reject/DL0201_fstring_format_spec.delulu:6:9
+   |
+ 6 |     f"{x:.2f}"
+   |         ^ the hole ends at its expression
+  explain: delulu explain E-DL0201
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0201_import_without_path.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -3909,6 +4774,58 @@ error[DL0201]: expected `:`, found identifier `Int`
    |
  4 | fn f(x Int) -> Int {
    |        ^^^ expected `:` here
+  explain: delulu explain E-DL0201
+
+1 error(s)
+
+===== tests/conformance/reject/DL0201_range_chained.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0201",
+      "explanation_id": "E-DL0201",
+      "message": "a range has one `..`: `a..b..c` is not a range — write the one you mean, `a..c`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 148,
+            "col": 11,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0201_range_chained.delulu",
+          "label": "a second range operator",
+          "start": {
+            "byte": 146,
+            "col": 9,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0201_range_chained.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0201]: a range has one `..`: `a..b..c` is not a range — write the one you mean, `a..c`
+  --> tests/conformance/reject/DL0201_range_chained.delulu:5:9
+   |
+ 5 |     0..3..5
+   |         ^^ a second range operator
   explain: delulu explain E-DL0201
 
 1 error(s)
@@ -4099,6 +5016,58 @@ error[DL0202]: expected an expression, found end of statement
 
 1 error(s)
 
+===== tests/conformance/reject/DL0202_fstring_empty_hole.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0202",
+      "explanation_id": "E-DL0202",
+      "message": "an empty `{}` in an f-string: put an expression between the braces, or write `{{}}` for the braces themselves",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 179,
+            "col": 10,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0202_fstring_empty_hole.delulu",
+          "label": "nothing to interpolate",
+          "start": {
+            "byte": 177,
+            "col": 8,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0202_fstring_empty_hole.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0202]: an empty `{}` in an f-string: put an expression between the braces, or write `{{}}` for the braces themselves
+  --> tests/conformance/reject/DL0202_fstring_empty_hole.delulu:6:8
+   |
+ 6 |     f"a{}b"
+   |        ^^ nothing to interpolate
+  explain: delulu explain E-DL0202
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0202_if_without_condition.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -4147,6 +5116,58 @@ error[DL0202]: expected an expression, found `{`
    |
  5 |   if { 1 } else { 2 }
    |      ^ expected an expression
+  explain: delulu explain E-DL0202
+
+1 error(s)
+
+===== tests/conformance/reject/DL0202_line_begins_with_bitor.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0202",
+      "explanation_id": "E-DL0202",
+      "message": "expected an expression, found `|` — a line break ended the expression before it: end the line above with `|`, and the next line continues it",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 328,
+            "col": 10,
+            "line": 8
+          },
+          "file": "tests/conformance/reject/DL0202_line_begins_with_bitor.delulu",
+          "label": "a line cannot begin with a binary operator",
+          "start": {
+            "byte": 327,
+            "col": 9,
+            "line": 8
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0202_line_begins_with_bitor.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0202]: expected an expression, found `|` — a line break ended the expression before it: end the line above with `|`, and the next line continues it
+  --> tests/conformance/reject/DL0202_line_begins_with_bitor.delulu:8:9
+   |
+ 8 |         | 0b100
+   |         ^ a line cannot begin with a binary operator
   explain: delulu explain E-DL0202
 
 1 error(s)
@@ -4471,6 +5492,162 @@ error[DL0401]: comparison expects Int or Float: expected `Int`, found `Bool`
 
 2 error(s)
 
+===== tests/conformance/reject/DL0207_compound_bitor_target_holds_a_call.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0207",
+      "explanation_id": "E-DL0207",
+      "message": "a compound assignment (`|=`) reads its target and then writes it, so a call inside the target would run twice — bind the index first (`let i = …`), then assign to `xs[i]`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 274,
+            "col": 15,
+            "line": 11
+          },
+          "file": "tests/conformance/reject/DL0207_compound_bitor_target_holds_a_call.delulu",
+          "label": "this target holds a call",
+          "start": {
+            "byte": 264,
+            "col": 5,
+            "line": 11
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0207_compound_bitor_target_holds_a_call.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0207]: a compound assignment (`|=`) reads its target and then writes it, so a call inside the target would run twice — bind the index first (`let i = …`), then assign to `xs[i]`
+  --> tests/conformance/reject/DL0207_compound_bitor_target_holds_a_call.delulu:11:5
+   |
+11 |     xs[slot()] |= 4
+   |     ^^^^^^^^^^ this target holds a call
+  explain: delulu explain E-DL0207
+
+1 error(s)
+
+===== tests/conformance/reject/DL0207_compound_invalid_target.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0207",
+      "explanation_id": "E-DL0207",
+      "message": "invalid assignment target",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 168,
+            "col": 4,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0207_compound_invalid_target.delulu",
+          "label": "cannot assign to this expression",
+          "start": {
+            "byte": 167,
+            "col": 3,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0207_compound_invalid_target.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0207]: invalid assignment target
+  --> tests/conformance/reject/DL0207_compound_invalid_target.delulu:6:3
+   |
+ 6 |   1 += 2
+   |   ^ cannot assign to this expression
+  explain: delulu explain E-DL0207
+
+1 error(s)
+
+===== tests/conformance/reject/DL0207_compound_target_holds_a_call.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0207",
+      "explanation_id": "E-DL0207",
+      "message": "a compound assignment (`+=`) reads its target and then writes it, so a call inside the target would run twice — bind the index first (`let i = …`), then assign to `xs[i]`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 297,
+            "col": 19,
+            "line": 7
+          },
+          "file": "tests/conformance/reject/DL0207_compound_target_holds_a_call.delulu",
+          "label": "this target holds a call",
+          "start": {
+            "byte": 281,
+            "col": 3,
+            "line": 7
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0207_compound_target_holds_a_call.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0207]: a compound assignment (`+=`) reads its target and then writes it, so a call inside the target would run twice — bind the index first (`let i = …`), then assign to `xs[i]`
+  --> tests/conformance/reject/DL0207_compound_target_holds_a_call.delulu:7:3
+   |
+ 7 |   xs[xs.len() - 1] += 1
+   |   ^^^^^^^^^^^^^^^^ this target holds a call
+  explain: delulu explain E-DL0207
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0207_invalid_assignment_target.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -4519,6 +5696,200 @@ error[DL0207]: invalid assignment target
    |
  5 |   1 = 2
    |   ^ cannot assign to this expression
+  explain: delulu explain E-DL0207
+
+1 error(s)
+
+===== tests/conformance/reject/DL0207_let_reassigned.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0207",
+      "explanation_id": "E-DL0207",
+      "message": "cannot assign to `total`: it is a `let` binding",
+      "repairs": [
+        {
+          "authority_widening": false,
+          "confidence": "exact",
+          "edits": [
+            {
+              "file": "tests/conformance/reject/DL0207_let_reassigned.delulu",
+              "insert": "var",
+              "range": {
+                "end_byte": 286,
+                "start_byte": 283
+              }
+            }
+          ],
+          "id": "let-to-var",
+          "reason": null,
+          "requires_human": false
+        }
+      ],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 322,
+            "col": 10,
+            "line": 9
+          },
+          "file": "tests/conformance/reject/DL0207_let_reassigned.delulu",
+          "label": "declare it `var total` to reassign it",
+          "start": {
+            "byte": 317,
+            "col": 5,
+            "line": 9
+          }
+        },
+        {
+          "end": {
+            "byte": 296,
+            "col": 16,
+            "line": 7
+          },
+          "file": "tests/conformance/reject/DL0207_let_reassigned.delulu",
+          "label": "bound by `let` here",
+          "secondary": true,
+          "start": {
+            "byte": 283,
+            "col": 3,
+            "line": 7
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0207_let_reassigned.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0207]: cannot assign to `total`: it is a `let` binding
+  --> tests/conformance/reject/DL0207_let_reassigned.delulu:9:5
+   |
+ 9 |     total += x
+   |     ^^^^^ declare it `var total` to reassign it
+  --- tests/conformance/reject/DL0207_let_reassigned.delulu:7:3
+   |
+ 7 |   let total = 0
+   |   ------------- bound by `let` here
+  repair: let-to-var (exact)
+  explain: delulu explain E-DL0207
+
+1 error(s)
+
+===== tests/conformance/reject/DL0207_loop_variable_assigned.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0207",
+      "explanation_id": "E-DL0207",
+      "message": "cannot assign to `x`: it is a `for` loop's variable",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 264,
+            "col": 6,
+            "line": 9
+          },
+          "file": "tests/conformance/reject/DL0207_loop_variable_assigned.delulu",
+          "label": "bind a `var` from it (`var x2 = x`) and assign that",
+          "start": {
+            "byte": 263,
+            "col": 5,
+            "line": 9
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0207_loop_variable_assigned.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0207]: cannot assign to `x`: it is a `for` loop's variable
+  --> tests/conformance/reject/DL0207_loop_variable_assigned.delulu:9:5
+   |
+ 9 |     x *= 2
+   |     ^ bind a `var` from it (`var x2 = x`) and assign that
+  explain: delulu explain E-DL0207
+
+1 error(s)
+
+===== tests/conformance/reject/DL0207_parameter_assigned.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0207",
+      "explanation_id": "E-DL0207",
+      "message": "cannot assign to `n`: it is a parameter",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 224,
+            "col": 4,
+            "line": 7
+          },
+          "file": "tests/conformance/reject/DL0207_parameter_assigned.delulu",
+          "label": "bind a `var` from it (`var n2 = n`) and assign that",
+          "start": {
+            "byte": 223,
+            "col": 3,
+            "line": 7
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0207_parameter_assigned.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0207]: cannot assign to `n`: it is a parameter
+  --> tests/conformance/reject/DL0207_parameter_assigned.delulu:7:3
+   |
+ 7 |   n = n + 1
+   |   ^ bind a `var` from it (`var n2 = n`) and assign that
   explain: delulu explain E-DL0207
 
 1 error(s)
@@ -4955,6 +6326,58 @@ error[DL0213]: block nests deeper than 128 levels
 
 1 error(s)
 
+===== tests/conformance/reject/DL0301_math_function_spelling.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0301",
+      "explanation_id": "E-DL0301",
+      "message": "unknown name `abs`: math is written as a method of `Int` and `Float` — `x.abs()`, not `abs(x)`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 264,
+            "col": 8,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0301_math_function_spelling.delulu",
+          "label": "not found in this scope",
+          "start": {
+            "byte": 261,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0301_math_function_spelling.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0301]: unknown name `abs`: math is written as a method of `Int` and `Float` — `x.abs()`, not `abs(x)`
+  --> tests/conformance/reject/DL0301_math_function_spelling.delulu:6:5
+   |
+ 6 |     abs(x)
+   |     ^^^ not found in this scope
+  explain: delulu explain E-DL0301
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0301_unknown_name.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -5332,6 +6755,318 @@ error[DL0307]: `Bogus` is not a capability resource kind
  4 | fn f(c: Cap[Bogus]) {
    |             ^^^^^ unknown resource kind
   explain: delulu explain E-DL0307
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_and_then_plain_value.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`and_then` requires its function to return an `Option`, found `Int`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 233,
+            "col": 41,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0401_and_then_plain_value.delulu",
+          "label": "`and_then` chains a step that may itself be absent or fail; for a plain value use `map`",
+          "start": {
+            "byte": 206,
+            "col": 14,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_and_then_plain_value.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `and_then` requires its function to return an `Option`, found `Int`
+  --> tests/conformance/reject/DL0401_and_then_plain_value.delulu:6:14
+   |
+ 6 |   o.and_then(fn(x: Int) -> Int { x + 1 })
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `and_then` chains a step that may itself be absent or fail; for a plain value use `map`
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_bitwise_on_a_float.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`<<` works on the bits of an `Int`, and this operand is a `Float`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 166,
+            "col": 11,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0401_bitwise_on_a_float.delulu",
+          "label": "a `Float`: convert it first, `int(x)` (or `x.to_int()` to ask whether it fits)",
+          "start": {
+            "byte": 165,
+            "col": 10,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_bitwise_on_a_float.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `<<` works on the bits of an `Int`, and this operand is a `Float`
+  --> tests/conformance/reject/DL0401_bitwise_on_a_float.delulu:5:10
+   |
+ 5 |     1 << x
+   |          ^ a `Float`: convert it first, `int(x)` (or `x.to_int()` to ask whether it fits)
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_bitwise_on_two_bools.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`&` works on the bits of two `Int`s, and both sides are `Bool`: for `Bool`s write `&&`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 243,
+            "col": 10,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0401_bitwise_on_two_bools.delulu",
+          "label": "two `Bool`s: write `&&`",
+          "start": {
+            "byte": 238,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_bitwise_on_two_bools.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `&` works on the bits of two `Int`s, and both sides are `Bool`: for `Bool`s write `&&`
+  --> tests/conformance/reject/DL0401_bitwise_on_two_bools.delulu:6:5
+   |
+ 6 |     a & b
+   |     ^^^^^ two `Bool`s: write `&&`
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_float_max_int_argument.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "argument type mismatch: expected `Float`, found `Int`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 275,
+            "col": 12,
+            "line": 7
+          },
+          "file": "tests/conformance/reject/DL0401_float_max_int_argument.delulu",
+          "label": "type mismatch here",
+          "start": {
+            "byte": 274,
+            "col": 11,
+            "line": 7
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_float_max_int_argument.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: argument type mismatch: expected `Float`, found `Int`
+  --> tests/conformance/reject/DL0401_float_max_int_argument.delulu:7:11
+   |
+ 7 |     x.max(0)
+   |           ^ type mismatch here
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_int_pow_float_exponent.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "argument type mismatch: expected `Int`, found `Float`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 188,
+            "col": 14,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0401_int_pow_float_exponent.delulu",
+          "label": "type mismatch here",
+          "start": {
+            "byte": 185,
+            "col": 11,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_int_pow_float_exponent.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: argument type mismatch: expected `Int`, found `Float`
+  --> tests/conformance/reject/DL0401_int_pow_float_exponent.delulu:6:11
+   |
+ 6 |     n.pow(0.5)
+   |           ^^^ type mismatch here
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_len_of_an_int.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`len` counts a `Str`, a `List` or a `Map`, and this is `Int`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 143,
+            "col": 10,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0401_len_of_an_int.delulu",
+          "label": "not a `Str`, a `List` or a `Map`",
+          "start": {
+            "byte": 142,
+            "col": 9,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_len_of_an_int.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `len` counts a `Str`, a `List` or a `Map`, and this is `Int`
+  --> tests/conformance/reject/DL0401_len_of_an_int.delulu:5:9
+   |
+ 5 |     len(5)
+   |         ^ not a `Str`, a `List` or a `Map`
+  explain: delulu explain E-DL0401
 
 1 error(s)
 
@@ -5751,6 +7486,192 @@ error[DL0401]: a `Float` cannot be a Map key: it has no total order (NaN compare
 
 1 error(s)
 
+===== tests/conformance/reject/DL0401_not_on_an_int.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`!` negates a `Bool`, and this is an `Int`: to flip an `Int`'s bits write `~`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 175,
+            "col": 7,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0401_not_on_an_int.delulu",
+          "label": "an `Int`: `~n` is its bits flipped, `n == 0` is whether it is zero",
+          "start": {
+            "byte": 174,
+            "col": 6,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_not_on_an_int.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `!` negates a `Bool`, and this is an `Int`: to flip an `Int`'s bits write `~`
+  --> tests/conformance/reject/DL0401_not_on_an_int.delulu:6:6
+   |
+ 6 |     !n
+   |      ^ an `Int`: `~n` is its bits flipped, `n == 0` is whether it is zero
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_range_float_bound.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "a range counts in `Int`s, and this bound of `lo..hi` is a `Float`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 207,
+            "col": 11,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0401_range_float_bound.delulu",
+          "label": "a `Float` bound: for fractional steps count in `Int`s and scale, `(0..n).map(fn(i: Int) -> Float { float(i) * 0.5 })`",
+          "start": {
+            "byte": 204,
+            "col": 8,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_range_float_bound.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: a range counts in `Int`s, and this bound of `lo..hi` is a `Float`
+  --> tests/conformance/reject/DL0401_range_float_bound.delulu:6:8
+   |
+ 6 |     0..2.5
+   |        ^^^ a `Float` bound: for fractional steps count in `Int`s and scale, `(0..n).map(fn(i: Int) -> Float { float(i) * 0.5 })`
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_str_pad_fill_type.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "argument type mismatch: expected `Int`, found `Str`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 152,
+            "col": 19,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0401_str_pad_fill_type.delulu",
+          "label": "type mismatch here",
+          "start": {
+            "byte": 149,
+            "col": 16,
+            "line": 5
+          }
+        }
+      ]
+    },
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "argument type mismatch: expected `Str`, found `Int`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 155,
+            "col": 22,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0401_str_pad_fill_type.delulu",
+          "label": "type mismatch here",
+          "start": {
+            "byte": 154,
+            "col": 21,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 2,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_str_pad_fill_type.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: argument type mismatch: expected `Int`, found `Str`
+  --> tests/conformance/reject/DL0401_str_pad_fill_type.delulu:5:16
+   |
+ 5 |     s.pad_left(" ", 8)
+   |                ^^^ type mismatch here
+  explain: delulu explain E-DL0401
+
+error[DL0401]: argument type mismatch: expected `Str`, found `Int`
+  --> tests/conformance/reject/DL0401_str_pad_fill_type.delulu:5:21
+   |
+ 5 |     s.pad_left(" ", 8)
+   |                     ^ type mismatch here
+  explain: delulu explain E-DL0401
+
+2 error(s)
+
 ===== tests/conformance/reject/DL0401_str_replace_non_str.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -5799,6 +7720,58 @@ error[DL0401]: argument type mismatch: expected `Str`, found `Int`
    |
  5 |     s.replace(1, "b")
    |               ^ type mismatch here
+  explain: delulu explain E-DL0401
+
+1 error(s)
+
+===== tests/conformance/reject/DL0401_tilde_on_a_bool.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0401",
+      "explanation_id": "E-DL0401",
+      "message": "`~` flips the bits of an `Int`, and this is a `Bool`: to negate a `Bool` write `!`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 134,
+            "col": 7,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0401_tilde_on_a_bool.delulu",
+          "label": "a `Bool`",
+          "start": {
+            "byte": 133,
+            "col": 6,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0401_tilde_on_a_bool.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0401]: `~` flips the bits of an `Int`, and this is a `Bool`: to negate a `Bool` write `!`
+  --> tests/conformance/reject/DL0401_tilde_on_a_bool.delulu:5:6
+   |
+ 5 |     ~b
+   |      ^ a `Bool`
   explain: delulu explain E-DL0401
 
 1 error(s)
@@ -5955,6 +7928,110 @@ error[DL0403]: expected 2 argument(s), found 1
    |
  9 |   g(1)
    |   ^^^^ wrong number of arguments
+  explain: delulu explain E-DL0403
+
+1 error(s)
+
+===== tests/conformance/reject/DL0403_builtin_extra_argument.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0403",
+      "explanation_id": "E-DL0403",
+      "message": "`str` expects 1 argument(s), found 2: `str(value)`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 152,
+            "col": 14,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0403_builtin_extra_argument.delulu",
+          "label": "wrong number of arguments",
+          "start": {
+            "byte": 143,
+            "col": 5,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0403_builtin_extra_argument.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0403]: `str` expects 1 argument(s), found 2: `str(value)`
+  --> tests/conformance/reject/DL0403_builtin_extra_argument.delulu:5:5
+   |
+ 5 |     str(1, 2)
+   |     ^^^^^^^^^ wrong number of arguments
+  explain: delulu explain E-DL0403
+
+1 error(s)
+
+===== tests/conformance/reject/DL0403_float_sqrt_extra_arg.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0403",
+      "explanation_id": "E-DL0403",
+      "message": "`float.sqrt` expects 0 argument(s), found 1",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 187,
+            "col": 16,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0403_float_sqrt_extra_arg.delulu",
+          "label": "wrong number of arguments",
+          "start": {
+            "byte": 176,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0403_float_sqrt_extra_arg.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0403]: `float.sqrt` expects 0 argument(s), found 1
+  --> tests/conformance/reject/DL0403_float_sqrt_extra_arg.delulu:6:5
+   |
+ 6 |     x.sqrt(3.0)
+   |     ^^^^^^^^^^^ wrong number of arguments
   explain: delulu explain E-DL0403
 
 1 error(s)
@@ -6323,6 +8400,58 @@ error[DL0403]: `map.values` expects 0 argument(s), found 1
 
 1 error(s)
 
+===== tests/conformance/reject/DL0403_range_with_a_step.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0403",
+      "explanation_id": "E-DL0403",
+      "message": "`range` expects 2 argument(s), found 3: a range has no step — `(lo..hi).step_by(k)` counts in steps of `k`",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 169,
+            "col": 20,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0403_range_with_a_step.delulu",
+          "label": "wrong number of arguments",
+          "start": {
+            "byte": 154,
+            "col": 5,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0403_range_with_a_step.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0403]: `range` expects 2 argument(s), found 3: a range has no step — `(lo..hi).step_by(k)` counts in steps of `k`
+  --> tests/conformance/reject/DL0403_range_with_a_step.delulu:5:5
+   |
+ 5 |     range(0, 10, 2)
+   |     ^^^^^^^^^^^^^^^ wrong number of arguments
+  explain: delulu explain E-DL0403
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0403_str_chars_extra_arg.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -6528,6 +8657,162 @@ error[DL0404]: value of type `Int` is not callable
  6 |   x(1)
    |   ^ not a function
   explain: delulu explain E-DL0404
+
+1 error(s)
+
+===== tests/conformance/reject/DL0405_int_has_no_float_method.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0405",
+      "explanation_id": "E-DL0405",
+      "message": "type `Int` has no method `sqrt`: `sqrt` is a `Float` method — convert first, `float(n).sqrt()`, or write a `Float` literal (`2.0`)",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 164,
+            "col": 11,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0405_int_has_no_float_method.delulu",
+          "label": "unknown method",
+          "start": {
+            "byte": 160,
+            "col": 7,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0405_int_has_no_float_method.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0405]: type `Int` has no method `sqrt`: `sqrt` is a `Float` method — convert first, `float(n).sqrt()`, or write a `Float` literal (`2.0`)
+  --> tests/conformance/reject/DL0405_int_has_no_float_method.delulu:5:7
+   |
+ 5 |     n.sqrt()
+   |       ^^^^ unknown method
+  explain: delulu explain E-DL0405
+
+1 error(s)
+
+===== tests/conformance/reject/DL0405_option_unwrap.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0405",
+      "explanation_id": "E-DL0405",
+      "message": "type `Option[Int]` has no method `unwrap`: no method faults on `None` — give a default with `unwrap_or(default)`, `match` both cases, pass the failure up with `?`, or ask `is_some()` first",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 194,
+            "col": 11,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0405_option_unwrap.delulu",
+          "label": "unknown method",
+          "start": {
+            "byte": 188,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0405_option_unwrap.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0405]: type `Option[Int]` has no method `unwrap`: no method faults on `None` — give a default with `unwrap_or(default)`, `match` both cases, pass the failure up with `?`, or ask `is_some()` first
+  --> tests/conformance/reject/DL0405_option_unwrap.delulu:6:5
+   |
+ 6 |   o.unwrap()
+   |     ^^^^^^ unknown method
+  explain: delulu explain E-DL0405
+
+1 error(s)
+
+===== tests/conformance/reject/DL0405_str_index_write.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0405",
+      "explanation_id": "E-DL0405",
+      "message": "a `Str` cannot be changed in place: `s[i]` reads a character, and no index writes one",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 160,
+            "col": 6,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0405_str_index_write.delulu",
+          "label": "build a new string instead, e.g. `s.slice(0, i) + \"x\" + s.slice(i + 1, len(s))`",
+          "start": {
+            "byte": 159,
+            "col": 5,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0405_str_index_write.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0405]: a `Str` cannot be changed in place: `s[i]` reads a character, and no index writes one
+  --> tests/conformance/reject/DL0405_str_index_write.delulu:6:5
+   |
+ 6 |     s[0] = "x"
+   |     ^ build a new string instead, e.g. `s.slice(0, i) + "x" + s.slice(i + 1, len(s))`
+  explain: delulu explain E-DL0405
 
 1 error(s)
 
@@ -7121,6 +9406,77 @@ error[DL0412]: `break` is only valid inside a `while` or `for` loop
 
 1 error(s)
 
+===== tests/conformance/reject/DL0501_effect_in_a_result_map.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0501",
+      "explanation_id": "E-DL0501",
+      "message": "function `f` performs effect `Write` not declared in its row",
+      "repairs": [
+        {
+          "authority_widening": true,
+          "confidence": "exact",
+          "edits": [
+            {
+              "file": "tests/conformance/reject/DL0501_effect_in_a_result_map.delulu",
+              "insert": "! {Write} ",
+              "range": {
+                "end_byte": 217,
+                "start_byte": 217
+              }
+            }
+          ],
+          "id": "add_effect_to_row",
+          "reason": null,
+          "requires_human": false
+        }
+      ],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 156,
+            "col": 5,
+            "line": 5
+          },
+          "file": "tests/conformance/reject/DL0501_effect_in_a_result_map.delulu",
+          "label": "declared row is here",
+          "start": {
+            "byte": 155,
+            "col": 4,
+            "line": 5
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0501_effect_in_a_result_map.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0501]: function `f` performs effect `Write` not declared in its row
+  --> tests/conformance/reject/DL0501_effect_in_a_result_map.delulu:5:4
+   |
+ 5 | fn f(out: Cap[Console], r: Result[Int, Str]) -> Result[Int, Str] {
+   |    ^ declared row is here
+  repair: add_effect_to_row (exact)  [widens authority — review before applying]
+  explain: delulu explain E-DL0501
+
+1 error(s)
+
 ===== tests/conformance/reject/DL0501_effect_in_an_index_target.delulu :: check --json =====
 exit 1
 --- stdout ---
@@ -7631,6 +9987,58 @@ error[DL0603]: Secret.map requires a pure function
  6 |   s.map(fn(x: Str) -> Str ! {Write} {
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this function is not pure
   explain: delulu explain E-DL0603
+
+1 error(s)
+
+===== tests/conformance/reject/DL0604_fstring_secret_hole.delulu :: check --json =====
+exit 1
+--- stdout ---
+{
+  "command": "check",
+  "delulu_version": "<version>",
+  "diagnostics": [
+    {
+      "code": "DL0604",
+      "explanation_id": "E-DL0604",
+      "message": "value of type `Secret[Str]` cannot be stringified",
+      "repairs": [],
+      "severity": "error",
+      "spans": [
+        {
+          "end": {
+            "byte": 208,
+            "col": 20,
+            "line": 6
+          },
+          "file": "tests/conformance/reject/DL0604_fstring_secret_hole.delulu",
+          "label": "an f-string hole: opaque type (Secret/Cap/Root or a value containing one)",
+          "start": {
+            "byte": 207,
+            "col": 19,
+            "line": 6
+          }
+        }
+      ]
+    }
+  ],
+  "schema": 1,
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+--- stderr ---
+
+===== tests/conformance/reject/DL0604_fstring_secret_hole.delulu :: check =====
+exit 1
+--- stdout ---
+--- stderr ---
+error[DL0604]: value of type `Secret[Str]` cannot be stringified
+  --> tests/conformance/reject/DL0604_fstring_secret_hole.delulu:6:19
+   |
+ 6 |     f"the key is {s}"
+   |                   ^ an f-string hole: opaque type (Secret/Cap/Root or a value containing one)
+  explain: delulu explain E-DL0604
 
 1 error(s)
 

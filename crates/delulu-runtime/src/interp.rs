@@ -160,6 +160,88 @@ pub const fn max_depth_for_stack(stack_bytes: usize) -> u32 {
     }
 }
 
+/// RW 3.29: the stacks a process's interpreter thread asks for, largest first. A host that caps address space — a
+/// `ulimit -v`, the sandbox's own memory ceiling (`hostile-agent`'s 256 MiB) — refuses the full reservation, and the
+/// thread used to fall back to the main stack (8 MiB on Linux) with the full bound, so a deep recursion aborted the
+/// process (*"has overflowed its stack"*, exit 134, no report) instead of DL0905. Each smaller rung keeps more of a capped
+/// address space for the heap; [`max_depth_for_stack`] gives the bound that fits each.
+pub const INTERPRETER_STACK_LADDER: [usize; 5] =
+    [INTERPRETER_STACK_BYTES, 256 * 1024 * 1024, 64 * 1024 * 1024, 16 * 1024 * 1024, 8 * 1024 * 1024];
+
+/// The stack the main thread of a process is assumed to have when not one rung of [`INTERPRETER_STACK_LADDER`] could be
+/// reserved: the smallest a supported host gives it (Windows' 1 MiB default), so the bound sized for it fits every one.
+pub const MAIN_THREAD_STACK_ASSUMED: usize = 1024 * 1024;
+
+/// The stack this process's interpreter thread may use, which sets the depth bound an interpreter takes when its builder
+/// names none ([`process_max_depth`]): [`INTERPRETER_STACK_BYTES`] — so [`DEFAULT_MAX_DEPTH`] — unless the process said
+/// less ([`set_process_stack_bytes`], [`cap_process_stack_bytes`]). Process-wide on purpose: every interpreter the CLI
+/// builds — `run`'s, the guest's, a plugin's, `test`'s, the REPL's — runs on that one thread, and a setting one
+/// constructor forgot would be the crash (§11: a thread-local setting reaches one thread). A thread with its own
+/// reservation (an actor worker) sets its own bound with [`Interp::with_max_depth`].
+static PROCESS_STACK_BYTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(INTERPRETER_STACK_BYTES);
+
+/// Record the stack the process's interpreter thread was given, so every interpreter built without a bound fits it.
+pub fn set_process_stack_bytes(stack_bytes: usize) {
+    PROCESS_STACK_BYTES.store(stack_bytes, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Lower the stack the process's interpreters may count on to `stack_bytes`, never raise it: a sandbox guest under a
+/// memory ceiling that counts the stack pages it commits (a Windows Job Object's) can use only so much of its
+/// reservation, however large (RW 3.29).
+pub fn cap_process_stack_bytes(stack_bytes: usize) {
+    PROCESS_STACK_BYTES.fetch_min(stack_bytes, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// The bound an interpreter takes when its builder names none (see [`PROCESS_STACK_BYTES`]).
+pub fn process_max_depth() -> u32 {
+    max_depth_for_stack(PROCESS_STACK_BYTES.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// RW 3.29: run `f` on the largest rung of [`INTERPRETER_STACK_LADDER`] this host grants, that stack recorded before `f`
+/// starts; on the calling thread with [`MAIN_THREAD_STACK_ASSUMED`] recorded when it grants none. The result is `f`'s,
+/// or `None` when its thread panicked (the panic has already been printed).
+pub fn on_laddered_thread<T, F>(f: F) -> Option<T>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    laddered(
+        f,
+        |bytes, job| std::thread::Builder::new().name("delulu-main".into()).stack_size(bytes).spawn(job).map_err(|_| ()),
+        set_process_stack_bytes,
+    )
+}
+
+/// One run of `f` and its stack's record — what a rung's thread executes.
+type Laddered<T> = Box<dyn FnOnce() -> T + Send>;
+
+/// [`on_laddered_thread`] with the spawner and the recorder given, so the ladder is testable on a host that grants every
+/// rung without lowering the bound of every other test in the process.
+fn laddered<T, F, S, R>(f: F, mut spawn: S, record: R) -> Option<T>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+    S: FnMut(usize, Laddered<T>) -> Result<std::thread::JoinHandle<T>, ()>,
+    R: Fn(usize) + Copy + Send + 'static,
+{
+    // A refused spawn drops its closure unrun, so the job waits here for the next rung.
+    let job = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
+    for bytes in INTERPRETER_STACK_LADDER {
+        let job = std::sync::Arc::clone(&job);
+        let run: Laddered<T> = Box::new(move || {
+            record(bytes);
+            let f = job.lock().ok().and_then(|mut j| j.take()).expect("the job runs once");
+            f()
+        });
+        if let Ok(handle) = spawn(bytes, run) {
+            return handle.join().ok();
+        }
+    }
+    record(MAIN_THREAD_STACK_ASSUMED);
+    let f = job.lock().ok().and_then(|mut j| j.take())?;
+    Some(f())
+}
+
 /// Default best-effort step budget for a plugin run when `Limits::fuel == 0` (spec §4/§5.4). A
 /// bound, never "unlimited" — but generous, because the interpreter is a *courtesy* path, not the
 /// enforcement path: a Contained plugin always runs on the WASM engine by construction.
@@ -262,6 +344,13 @@ pub struct Home {
 /// short scan beats two hash lookups, and most records are short.
 const SCAN_WIDTH: usize = 16;
 
+/// RW 2.34: an assignment's place, its target's sub-expressions already evaluated (`Interp::place`).
+enum Place<'t> {
+    Var(&'t Ident),
+    Field(Value, &'t Ident),
+    Index(Value, Value),
+}
+
 pub struct Interp {
     /// This interpreter's module, or — while a closure from another module runs — that closure's (see
     /// [`Home`]). Swapped only by `call_closure`, and restored before it returns.
@@ -270,6 +359,8 @@ pub struct Interp {
     /// never by any normal execution path (invariant 41).
     tests: HashMap<String, delulu_syntax::ast::Block>,
     consts: Vec<(String, Expr)>,
+    /// DL0909 (D-V2-241): `Some` when `main` answers a `Result`, holding whether its error's type may be shown.
+    main_error: Option<bool>,
     depth: Cell<u32>,
     /// The logical call-depth bound this interpreter enforces (DL0905). Defaults to
     /// [`DEFAULT_MAX_DEPTH`]; an embedder on a small native stack lowers it via
@@ -298,6 +389,13 @@ pub struct Interp {
     foreign_binds: HashMap<NodeId, String>,
     foreign_grants: HashMap<String, String>,
     foreign_max_ret: usize,
+    /// Each `p.get(name)` site's settled `F` and class (from the checker's `plugin_gets`, RW 4.95): what
+    /// `plugin_get` checks the loaded export against — rule R-Get's runtime half. Empty unless
+    /// `with_plugin_gets` is called, and then every `get` is refused: a site with no checked `F` cannot
+    /// be decided, and R-Get is a security rule, so an undecidable answer is not an allow.
+    plugin_gets: std::sync::Arc<HashMap<NodeId, delulu_check::PluginGet>>,
+    /// Each `load(..)` site's class as the program asked for it (from the checker's `plugin_loads`, RW 4.96).
+    plugin_loads: std::sync::Arc<HashMap<NodeId, delulu_check::Type>>,
     /// How a bound foreign lib executes (Stage 5 phase 5h). Default [`InProcBinder`] — Stage-4
     /// in-process load, so `--foreign-isolation inproc` (and every program that never opts in) is
     /// byte-identical to Stage 4. `--foreign-isolation process` injects the CLI's worker-spawning
@@ -403,8 +501,9 @@ impl Interp {
             home: RefCell::new(Rc::new(Home { funcs, globals: Scope::root(), records, ctors })),
             tests,
             consts,
+            main_error: delulu_check::main_error_shown(module),
             depth: Cell::new(0),
-            max_depth: DEFAULT_MAX_DEPTH,
+            max_depth: process_max_depth(),
             in_turn: Cell::new(false),
             cycle: std::cell::RefCell::new(crate::cycles::Registry::default()),
             trace: None,
@@ -414,6 +513,8 @@ impl Interp {
             foreign_binds: HashMap::new(),
             foreign_grants: HashMap::new(),
             foreign_max_ret: foreign::DEFAULT_MAX_RET,
+            plugin_gets: std::sync::Arc::new(HashMap::new()),
+            plugin_loads: std::sync::Arc::new(HashMap::new()),
             foreign_binder: Rc::new(InProcBinder),
             plugin_engine: None,
             custody: Rc::new(RefCell::new(Box::new(EmbeddedCustody::new()))),
@@ -665,6 +766,20 @@ impl Interp {
         self
     }
 
+    /// Attach the checker's plugin sites (builder style): each `p.get` site's settled `F` (RW 4.95), which
+    /// `plugin_get` checks the loaded export against before it hands out the callable (rule R-Get —
+    /// `row(export) ⊆ row(F)`, exact parameter and return types; without it every `get` is refused), and each
+    /// `load` site's class (RW 4.96), so a request for a Contained plugin is answered as one.
+    pub fn with_plugin_sites(
+        mut self,
+        gets: std::sync::Arc<HashMap<NodeId, delulu_check::PluginGet>>,
+        loads: std::sync::Arc<HashMap<NodeId, delulu_check::Type>>,
+    ) -> Interp {
+        self.plugin_gets = gets;
+        self.plugin_loads = loads;
+        self
+    }
+
     /// Attach a trace sink (builder style, spec §6.1): every EFFECTFUL primitive operation
     /// dispatched by `eval_method` appends a `TraceRecord` here as it executes. Pure operations
     /// (attenuation, `verify`, `Str`/`List` methods, `Root` capability minting) are never traced.
@@ -709,7 +824,16 @@ impl Interp {
     /// Run `main(root)`. Returns the runtime value or a fault.
     pub fn run_main(&self, root: Value) -> Result<Value, Fault> {
         self.eval_consts().map_err(unwrap_fault)?;
-        self.call_fn("main", vec![root]).map_err(unwrap_fault)
+        let returned = self.call_fn("main", vec![root]).map_err(unwrap_fault)?;
+        // D-V2-241: `Err` from `main` is the program saying it failed. It ends the run as DL0909, so every reader of a
+        // run's end (the exit code, `--json`, the report, a sandbox's host, the sign-off) hears it as they hear a fault.
+        match (&returned, self.main_error) {
+            (Value::Variant { name, fields }, Some(shown)) if &**name == "Err" => {
+                let error = fields.first().cloned().unwrap_or(Value::Unit);
+                Err(Fault::new("DL0909", prim::main_error_words(shown.then_some(&error))))
+            }
+            _ => Ok(returned),
+        }
     }
 
     /// Run one `test` block body (Stage 8, phase 8g): `test_root` bound, `Unit` result.
@@ -789,6 +913,20 @@ impl Interp {
     fn enter(&self) -> R<()> {
         let d = self.depth.get() + 1;
         if d > self.max_depth {
+            // RW 3.29: a bound this host's stack lowered says so, so a program that recurses fine on one machine and is
+            // DL0905 on another is explained where it stops. Only that bound: a plugin's own depth limit
+            // (`with_max_depth` from its `Limits`) is not the host's stack.
+            if self.max_depth < DEFAULT_MAX_DEPTH && self.max_depth == process_max_depth() {
+                return Err(Escape::Fault(Fault::new(
+                    "DL0905",
+                    format!(
+                        "recursion depth exceeded (the bound is {} here: the stack this process may use — what the \
+                         host would reserve, or what its memory ceiling leaves — is smaller than the full bound of \
+                         {DEFAULT_MAX_DEPTH} needs)",
+                        self.max_depth
+                    ),
+                )));
+            }
             return Err(Escape::Fault(Fault::new("DL0905", "recursion depth exceeded")));
         }
         self.depth.set(d);
@@ -885,7 +1023,17 @@ impl Interp {
                 env.define(&name.name, v);
                 Ok(Value::Unit)
             }
-            Stmt::Assign { target, value, span } => {
+            Stmt::Assign { target, value, span, compound } => {
+                // RW 2.34: a compound assignment fixes its place — the record or list it writes into, and the index —
+                // before its right side runs, so `ys[xs[0]] += bump(xs)` writes the slot it read even when `bump` moves
+                // `xs[0]`, and `ys[i] += f()` the slot `i` named even when `f` assigns `i`. A plain `=` runs its value
+                // first and then finds its place, as it always has.
+                if compound.is_some() {
+                    let place = self.place(target, env)?;
+                    let v = self.eval_expr(value, env)?;
+                    self.store(place, v, env, *span)?;
+                    return Ok(Value::Unit);
+                }
                 let v = self.eval_expr(value, env)?;
                 self.assign(target, v, env, *span)?;
                 Ok(Value::Unit)
@@ -910,6 +1058,26 @@ impl Interp {
                 Ok(Value::Unit)
             }
             Stmt::For { var, iter, body, .. } => {
+                // RW 2.36: a range is counted, never built — `for i in 0..1000000000000` holds no list — and its bounds
+                // are read once, before the first pass, as the list's were.
+                if let Some((lo, hi, inclusive)) = self.for_range(iter, env)? {
+                    let mut i = lo;
+                    while if inclusive { i <= hi } else { i < hi } {
+                        let loop_env = Scope::child_sized(env, 1);
+                        loop_env.define(&var.name, Value::Int(i));
+                        match self.exec_block_value(body, &loop_env) {
+                            Ok(_) | Err(Escape::Continue) => {}
+                            Err(Escape::Break) => break,
+                            Err(other) => return Err(other),
+                        }
+                        // `i == hi` ends an inclusive range before the step, so `..=` reaches `Int`'s largest value.
+                        if i == hi {
+                            break;
+                        }
+                        i += 1;
+                    }
+                    return Ok(Value::Unit);
+                }
                 let iterable = self.eval_expr(iter, env)?;
                 let Value::List(items) = iterable else {
                     // The checker (DL0411) guarantees a `List` here; anything else is a checker bug.
@@ -946,15 +1114,33 @@ impl Interp {
     }
 
     fn assign(&self, target: &LValue, value: Value, env: &Env, span: delulu_diag::Span) -> R<()> {
-        match target {
-            LValue::Var(name) => {
+        let place = self.place(target, env)?;
+        self.store(place, value, env, span)
+    }
+
+    /// Where an assignment writes, every sub-expression of its target evaluated: a name, a record and the field written,
+    /// or a list and the index (RW 2.34 — a compound assignment finds it before its right side runs).
+    fn place<'t>(&self, target: &'t LValue, env: &Env) -> R<Place<'t>> {
+        Ok(match target {
+            LValue::Var(name) => Place::Var(name),
+            LValue::Field(base, field) => Place::Field(self.eval_lvalue(base, env)?, field),
+            LValue::Index(base, idx) => {
+                let recv = self.eval_lvalue(base, env)?;
+                let i = self.eval_expr(idx, env)?;
+                Place::Index(recv, i)
+            }
+        })
+    }
+
+    fn store(&self, place: Place<'_>, value: Value, env: &Env, span: delulu_diag::Span) -> R<()> {
+        match place {
+            Place::Var(name) => {
                 if !env.assign(&name.name, value) {
                     return Err(Escape::Fault(Fault::at("DL0907", format!("assignment to unbound `{}`", name.name), span)));
                 }
                 Ok(())
             }
-            LValue::Field(base, field) => {
-                let recv = self.eval_lvalue(base, env)?;
+            Place::Field(recv, field) => {
                 if let Value::Record { name, fields } = recv {
                     let mut fields = fields.borrow_mut();
                     if let Some(i) = self.field_at(&name, &fields, &field.name) {
@@ -964,9 +1150,7 @@ impl Interp {
                 }
                 Err(Escape::Fault(Fault::at("DL0907", "field assignment on non-record", span)))
             }
-            LValue::Index(base, idx) => {
-                let recv = self.eval_lvalue(base, env)?;
-                let i = self.eval_expr(idx, env)?;
+            Place::Index(recv, i) => {
                 if let (Value::List(l), Value::Int(n)) = (recv, i) {
                     let mut b = l.borrow_mut();
                     let n = n as usize;
@@ -1033,8 +1217,8 @@ impl Interp {
                 self.note_alloc(&v); // 10d
                 Ok(v)
             }
-            Expr::Call { callee, args, span, .. } => {
-                self.eval_call(callee, args, *span, env).map_err(|e| depth_at_call(e, *span))
+            Expr::Call { callee, args, span, id } => {
+                self.eval_call(callee, args, *span, *id, env).map_err(|e| depth_at_call(e, *span))
             }
             Expr::Method { recv, name, args, span, id } => self.eval_method(recv, name, args, *span, *id, env),
             Expr::Field { recv, name, .. } => {
@@ -1170,7 +1354,7 @@ impl Interp {
         Err(Escape::Fault(Fault::at("DL0907", format!("unbound name `{name}`"), span)))
     }
 
-    fn eval_call(&self, callee: &Expr, args: &[Expr], span: delulu_diag::Span, env: &Env) -> R<Value> {
+    fn eval_call(&self, callee: &Expr, args: &[Expr], span: delulu_diag::Span, node_id: NodeId, env: &Env) -> R<Value> {
         // A14: a call by name to one of the module's functions — what the order below reaches when no local binds the
         // name and it is no prelude builtin (DL0302 keeps those apart) — evaluates its arguments straight into the
         // callee's scope. Whether a local binds the name cannot change while the arguments run: an argument binds
@@ -1230,9 +1414,18 @@ impl Interp {
                 // reason `root.foreign` is: it mints a custody node and reads a container through the
                 // injected engine, and `prim` has neither.
                 if name == "load" && env.get(name).is_none() && !self.home().funcs.contains_key(name) {
-                    let v = self.load_plugin(&argvals, span).map_err(Escape::Fault)?;
+                    let v = self.load_plugin(&argvals, node_id, span).map_err(Escape::Fault)?;
                     self.note_alloc(&v);
                     return Ok(v);
+                }
+                // RW 2.36: `range(lo, hi)` is `lo..hi`, charged to the run's memory budget as the operator is.
+                if name == "range" {
+                    return self.range_value(
+                        argvals.first().unwrap_or(&Value::Unit),
+                        argvals.get(1).unwrap_or(&Value::Unit),
+                        false,
+                        span,
+                    );
                 }
                 // Prelude builtins/constructors.
                 if let Some(res) = prim::call_builtin(name, &argvals, span) {
@@ -1352,6 +1545,38 @@ impl Interp {
                         return Ok(acc);
                     }
                 }
+            }
+        }
+
+        // RW 2.50 (D-V2-240): the three methods of `Option` and `Result` that call a function. The function is
+        // evaluated whichever variant the receiver is, as any argument is, and called at most once: `map` and
+        // `and_then` for `Some` or `Ok` alone, `map_err` for `Err` alone. Any other variant is handed on as it is.
+        if let Value::Variant { name: variant, fields } = &recvv {
+            let calls = match (&**variant, name.name.as_str()) {
+                ("Some" | "Ok", "map" | "and_then") | ("Err", "map_err") => Some(true),
+                ("None" | "Err", "map" | "and_then") | ("Ok", "map_err") => Some(false),
+                _ => None,
+            };
+            if let Some(calls) = calls {
+                let Some(Value::Closure(clo)) = args.first().map(|a| self.eval_expr(a, env)).transpose()? else {
+                    return Err(Escape::Fault(Fault::at(
+                        "DL0907",
+                        format!("`{}` expects a function (checker bug)", name.name),
+                        span,
+                    )));
+                };
+                if !calls {
+                    return Ok(recvv.clone());
+                }
+                let made = self.call_closure(&clo, vec![fields.first().cloned().unwrap_or(Value::Unit)])?;
+                let v = match name.name.as_str() {
+                    // `and_then`'s function answers the whole `Option` or `Result`.
+                    "and_then" => made,
+                    "map_err" => Value::err(made),
+                    _ => Value::variant(variant, vec![made]),
+                };
+                self.note_alloc(&v);
+                return Ok(v);
             }
         }
 
@@ -1592,14 +1817,21 @@ impl Interp {
             // P2: the loaded plugin's two methods (spec §3.3). Here rather than in `prim` because
             // both touch custody: `get` re-checks the node's liveness, `unload` revokes it.
             Value::Plugin(p) => match name.name.as_str() {
-                "get" => self.plugin_get(p, &argvals, span),
+                "get" => self.plugin_get(p, &argvals, node_id, span),
                 "unload" => self.plugin_unload(p),
                 other => Err(Fault::at("DL0907", format!("a plugin has no method `{other}`"), span)),
             },
             Value::Secret(s) => prim::call_secret_method(s, &name.name, &argvals, span),
             Value::Str(s) => prim::call_str_method(s, &name.name, &argvals, span),
+            // RW 2.38 (D-V2-223): the math methods.
+            Value::Int(n) => prim::call_int_method(*n, &name.name, &argvals, span),
+            Value::Float(x) => prim::call_float_method(*x, &name.name, &argvals, span),
             Value::List(l) => prim::call_list_method(l, &name.name, &argvals, span),
             Value::Map(m) => prim::call_map_method(m, &name.name, &argvals, span),
+            // RW 2.50 (D-V2-240): an `Option`'s and a `Result`'s first-order methods.
+            Value::Variant { name: variant, fields } if matches!(&**variant, "Some" | "None" | "Ok" | "Err") => {
+                prim::call_variant_method(variant, fields, &name.name, &argvals, span)
+            }
             other => Err(Fault::at("DL0907", format!("type has no method `{}` on `{}`", name.name, other.display()), span)),
         };
         // RW 4.62: an operation the trace recorded at its dispatch and that then FAULTED — a daemon's refusal of
@@ -1739,7 +1971,7 @@ impl Interp {
     ///
     /// Every refusal reaches the program as a `PluginErr` VALUE, never a fault: the point of the load
     /// sequence is that a host can decide what to do when a plugin will not load.
-    fn load_plugin(&self, args: &[Value], span: delulu_diag::Span) -> Result<Value, Fault> {
+    fn load_plugin(&self, args: &[Value], node_id: NodeId, span: delulu_diag::Span) -> Result<Value, Fault> {
         use crate::plugin::{LoadedHandle, PluginErr};
 
         let Some(Value::Cap(host)) = args.first() else {
@@ -1762,6 +1994,21 @@ impl Interp {
             Some(v) => grant_from_value(v),
             None => return Err(Fault::at("DL0907", "`load` expects a Grant as its third argument", span)),
         };
+
+        // ----- 0. which class (RW 4.96) ----------------------------------------------------------------
+        // The class is declared, never substituted: a program that asks for `Plugin[Contained]` is answered
+        // as one, before a byte is read. Until on-demand routine run 20 the request was always Verified, so a
+        // Verified artifact ran under a `Plugin[Contained]` annotation (its `get` sites typed under R-1 and
+        // R-6a, rules this handle never met), and a Contained one was refused for a request the program
+        // never made ("the host requested `Plugin[verified]`").
+        if matches!(self.plugin_loads.get(&node_id), Some(delulu_check::Type::Contained)) {
+            return Ok(Value::err(plugin_err_value(&PluginErr::NotGranted(format!(
+                "this program asks for `{path}` as a Contained plugin (`Plugin[Contained]`), and in this build a \
+                 program can load only Verified plugins: a Contained plugin's opaque WebAssembly is confined by \
+                 the WASM engine under rule R-1, and that engine is not wired into `load` (RW 4.96). Load a \
+                 Verified plugin as `Plugin[Verified]`, or check a Contained one with `delulu plugin verify`"
+            )))));
+        }
 
         // ----- 1. where ---------------------------------------------------------------------------
         // The same rule a `Cap[FsRead]` operation obeys: resolve inside the granted root, lexically,
@@ -1899,7 +2146,19 @@ impl Interp {
     ///
     /// The liveness re-check is here as well as at the call (R-6c): a `get` on an already-unloaded
     /// plugin must not hand back a callable that looks usable.
-    fn plugin_get(&self, p: &Rc<crate::plugin::LoadedHandle>, args: &[Value], span: delulu_diag::Span) -> Result<Value, Fault> {
+    ///
+    /// **R-Get, at the site (RW 4.95).** The callable is handed out only when the export's re-proved type
+    /// matches the `F` the program asked for, with `row(export) ⊆ row(F)` (`r_get_verified`). Until
+    /// on-demand routine run 20 only the name was checked: the annotation never reached the run, so a
+    /// host typed a `! {Write}` export `! {}`, `check` and `authority` called its function pure, and the
+    /// run wrote a file. A site the checker recorded no `F` for is refused, never guessed.
+    fn plugin_get(
+        &self,
+        p: &Rc<crate::plugin::LoadedHandle>,
+        args: &[Value],
+        node_id: NodeId,
+        span: delulu_diag::Span,
+    ) -> Result<Value, Fault> {
         use crate::plugin::{PluginErr, PluginFn, PluginRef};
         let Some(Value::Str(export)) = args.first() else {
             return Err(Fault::at("DL0907", "`get` expects a Str export name", span));
@@ -1914,6 +2173,26 @@ impl Interp {
                 p.name,
                 p.exports.keys().cloned().collect::<Vec<_>>().join(", ")
             )))));
+        }
+        let Some(asked) = self.plugin_gets.get(&node_id) else {
+            return Ok(Value::err(plugin_err_value(&PluginErr::VerifyFailed(format!(
+                "this `get` of `{export}` carries no type the checker settled, so rule R-Get cannot be \
+                 decided here: refused, never guessed (the run was started without the program's checked \
+                 `get` sites)"
+            )))));
+        };
+        // A program loads only Verified plugins (RW 4.96), so a site typed against a Contained one asks for
+        // rules this handle was never checked under (R-1, R-6a). Unreachable from `load`, which refuses such
+        // a program first; refused here too, because a `get` must never trust that it was.
+        if matches!(asked.class, delulu_check::Type::Contained) {
+            return Ok(Value::err(plugin_err_value(&PluginErr::VerifyFailed(format!(
+                "this `get` of `{export}` types plugin `{}` as `Plugin[Contained]`, and the loaded plugin is \
+                 Verified: a program can load only Verified plugins in this build",
+                p.name
+            )))));
+        }
+        if let Err(e) = crate::plugin::r_get_verified(p.verified.dir.fn_types.get(export.as_ref()), &asked.f, export) {
+            return Ok(Value::err(plugin_err_value(&e)));
         }
         Ok(Value::ok(Value::PluginFn(Rc::new(PluginFn { reference, plugin: p.clone() }))))
     }
@@ -1958,7 +2237,11 @@ impl Interp {
             )));
         }
         let module = &f.plugin.verified.dir.module;
-        let mut sub = Interp::new(module).with_max_depth(self.max_depth);
+        // RW 4.95: a plugin the host hands this export is got at the export's OWN sites, so their `F`s are the
+        // replay's of this plugin's code.
+        let mut sub = Interp::new(module)
+            .with_max_depth(self.max_depth)
+            .with_plugin_sites(std::sync::Arc::clone(&f.plugin.verified.plugin_gets), std::sync::Arc::new(HashMap::new()));
         if let Some(t) = &self.trace {
             sub = sub.with_trace(t.clone());
         }
@@ -2350,6 +2633,8 @@ impl Interp {
                     Ok(b[n as usize].clone())
                 }
             }
+            // RW 2.37: `s[i]`, the `i`th character, by the one rule both engines run.
+            (Value::Str(s), Value::Int(n)) => prim::str_index(&s, n, span).map_err(Escape::Fault),
             _ => Err(Escape::Fault(Fault::at("DL0907", "cannot index this value", span))),
         }
     }
@@ -2362,7 +2647,47 @@ impl Interp {
                 .ok_or_else(|| Escape::Fault(Fault::at("DL0901", "integer overflow negating Int::MIN", span))),
             (UnOp::Neg, Value::Float(f)) => Ok(Value::Float(-f)),
             (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
+            // RW 2.35: every bit flipped, `-i - 1`: no `Int` is outside its answer.
+            (UnOp::BitNot, Value::Int(i)) => Ok(Value::Int(!i)),
             _ => Err(Escape::Fault(Fault::at("DL0907", "bad operand for unary operator", span))),
+        }
+    }
+
+    /// RW 2.36: the list a range stands for — `lo..hi`, `lo..=hi` or `range(lo, hi)` — counted against the run's memory
+    /// budget like a list literal (spec §5.4) before it is built, and DL0908 when it is longer than a list holds.
+    fn range_value(&self, l: &Value, r: &Value, inclusive: bool, span: delulu_diag::Span) -> R<Value> {
+        let (Value::Int(lo), Value::Int(hi)) = (l, r) else {
+            return Err(Escape::Fault(Fault::at("DL0907", "a range's bounds were not `Int`s", span)));
+        };
+        let n = prim::range_len(*lo, *hi, inclusive).map_err(|m| Escape::Fault(Fault::at("DL0908", m, span)))?;
+        self.charge_alloc(n.saturating_mul(16).saturating_add(16))?;
+        let v = prim::range_list(*lo, *hi, inclusive, span).map_err(Escape::Fault)?;
+        self.note_alloc(&v); // 10d
+        Ok(v)
+    }
+
+    /// RW 2.36: the bounds of a `for` loop's range — `lo..hi`, `lo..=hi`, or a call of the prelude's `range` (no local
+    /// of that name) — evaluated as the list's would be: one step for the node, then `lo`, then `hi`. `None` for any
+    /// other iterable, which is evaluated as before.
+    fn for_range(&self, iter: &Expr, env: &Env) -> R<Option<(i64, i64, bool)>> {
+        let (lo, hi, inclusive) = match iter {
+            Expr::Binary { op: op @ (BinOp::Range | BinOp::RangeInclusive), lhs, rhs, .. } => {
+                (lhs.as_ref(), rhs.as_ref(), *op == BinOp::RangeInclusive)
+            }
+            Expr::Call { callee, args, .. }
+                if args.len() == 2
+                    && matches!(&**callee, Expr::Var { path, .. } if path.segs.len() == 1 && path.segs[0].name == "range")
+                    && env.get("range").is_none() =>
+            {
+                (&args[0], &args[1], false)
+            }
+            _ => return Ok(None),
+        };
+        self.charge_step()?;
+        let span = iter.span();
+        match (self.eval_expr(lo, env)?, self.eval_expr(hi, env)?) {
+            (Value::Int(lo), Value::Int(hi)) => Ok(Some((lo, hi, inclusive))),
+            _ => Err(Escape::Fault(Fault::at("DL0907", "a range's bounds were not `Int`s", span))),
         }
     }
 
@@ -2383,7 +2708,9 @@ impl Interp {
         match op {
             Eq => Ok(Value::Bool(l.eq(&r))),
             Ne => Ok(Value::Bool(!l.eq(&r))),
-            Add if matches!(l, Value::Str(_)) => {
+            // RW 2.37: an f-string's step is `Str + str(hole)` — the hole's text as `str` gives it, which is what `+` of a
+            // `Str` writes, charged the same way.
+            Add | Interp if matches!(l, Value::Str(_)) => {
                 // Charge the projected result size (best-effort memory, spec §5.4) BEFORE allocating
                 // it, so a runaway doubling concatenation trips the byte budget instead of the heap.
                 let ls = l.display();
@@ -2392,7 +2719,10 @@ impl Interp {
                 Ok(Value::str(format!("{ls}{rs}")))
             }
             Add | Sub | Mul | Div | Rem => self.arith(op, l, r, span),
+            Range | RangeInclusive => self.range_value(&l, &r, op == RangeInclusive, span),
+            Interp => Err(Escape::Fault(Fault::at("DL0907", "an f-string's text was not a `Str` (checker bug)", span))),
             Lt | Le | Gt | Ge => self.compare(op, l, r, span),
+            BitAnd | BitOr | BitXor | Shl | Shr => self.bitwise(op, l, r, span),
             // Unreachable because the `matches!(op, And | Or)` branch at the top of this function
             // returns unconditionally for exactly these two operators. That guard is twenty-five
             // lines away, which is far enough for the argument to rot, so it is written down here:
@@ -2445,6 +2775,24 @@ impl Interp {
             }
             _ => Err(Escape::Fault(Fault::at("DL0907", "arithmetic on non-numeric values", span))),
         }
+    }
+
+    /// RW 2.35: `&`, `|`, `^`, `<<` and `>>` of two `Int`s, on their 64 bits in two's complement. The first three
+    /// cannot fault; a shift's count is from 0 to 63, DL0908 otherwise, by the rule both engines run (`prim::shift`).
+    fn bitwise(&self, op: BinOp, l: Value, r: Value, span: delulu_diag::Span) -> R<Value> {
+        let (Value::Int(a), Value::Int(b)) = (l, r) else {
+            return Err(Escape::Fault(Fault::at("DL0907", "a bitwise operator on a value that is not an `Int`", span)));
+        };
+        let v = match op {
+            BinOp::BitAnd => a & b,
+            BinOp::BitOr => a | b,
+            BinOp::BitXor => a ^ b,
+            BinOp::Shl | BinOp::Shr => {
+                prim::shift(op == BinOp::Shl, a, b).map_err(|m| Escape::Fault(Fault::at("DL0908", m, span)))?
+            }
+            _ => unreachable!("`bitwise` is called for the five bitwise operators only"),
+        };
+        Ok(Value::Int(v))
     }
 
     fn compare(&self, op: BinOp, l: Value, r: Value, span: delulu_diag::Span) -> R<Value> {
@@ -2964,6 +3312,44 @@ mod depth_contract_tests {
     #[test]
     fn the_thread_helper_returns_its_closures_value() {
         assert_eq!(on_interpreter_thread(|| 7 * 6).expect("spawn"), 42);
+    }
+
+    /// RW 3.29: the ladder runs its job once, on the largest rung the host grants, and records that stack before the job
+    /// starts; on a host that grants none it runs the job on the calling thread with the smallest stack a supported host
+    /// gives a main thread recorded. The recorder is this test's own, so no other test's bound moves.
+    #[test]
+    fn the_ladder_runs_on_the_largest_stack_granted_and_records_it() {
+        static RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        fn record(bytes: usize) {
+            RECORDED.store(bytes, std::sync::atomic::Ordering::SeqCst);
+        }
+        let seen = |cap: usize| {
+            let mut asked = Vec::new();
+            let out = laddered(
+                || (RECORDED.load(std::sync::atomic::Ordering::SeqCst), std::thread::current().name().map(str::to_string)),
+                |bytes, job| {
+                    asked.push(bytes);
+                    if bytes > cap {
+                        return Err(());
+                    }
+                    std::thread::Builder::new().name("rung".into()).stack_size(bytes).spawn(job).map_err(|_| ())
+                },
+                record,
+            );
+            (asked, out)
+        };
+        let (asked, out) = seen(64 * 1024 * 1024);
+        assert_eq!(asked, INTERPRETER_STACK_LADDER[..3], "largest first, down to the first granted");
+        assert_eq!(out, Some((64 * 1024 * 1024, Some("rung".to_string()))), "recorded before the job ran, on that rung");
+        let (asked, out) = seen(0);
+        assert_eq!(asked, INTERPRETER_STACK_LADDER, "every rung asked");
+        let here = std::thread::current().name().map(str::to_string);
+        assert_eq!(out, Some((MAIN_THREAD_STACK_ASSUMED, here)), "none granted: the calling thread, its stack assumed small");
+        // Each rung's bound fits it, and shrinks with it; the smallest is still a bound, not a refusal of every call.
+        let bounds: Vec<u32> = INTERPRETER_STACK_LADDER.iter().map(|&b| max_depth_for_stack(b)).collect();
+        assert_eq!(bounds[0], DEFAULT_MAX_DEPTH);
+        assert!(bounds.windows(2).all(|w| w[0] > w[1]), "{bounds:?}");
+        assert!(max_depth_for_stack(MAIN_THREAD_STACK_ASSUMED) >= 1);
     }
 
     #[test]

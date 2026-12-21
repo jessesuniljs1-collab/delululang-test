@@ -217,6 +217,8 @@ pub(crate) struct Opts {
     pub(crate) grants: Vec<String>,
     pub(crate) grant_manifest: bool,
     pub(crate) no_prompt: bool,
+    /// `run --preflight` (RW 6.73): refuse before `main` starts when the program's text asks for a grant the run lacks.
+    pub(crate) preflight: bool,
     /// `--locked`: refuse any resolution not already pinned in delulu.lock.
     pub(crate) locked: bool,
     /// `--accept-authority <pkg>`: names packages whose authority widening is explicitly accepted.
@@ -409,6 +411,7 @@ pub(crate) fn parse_opts(rest: &[String]) -> (Option<String>, Opts) {
         grants: Vec::new(),
         grant_manifest: false,
         no_prompt: false,
+        preflight: false,
         locked: false,
         accept_authority: Vec::new(),
         diff: None,
@@ -468,6 +471,7 @@ pub(crate) fn parse_opts(rest: &[String]) -> (Option<String>, Opts) {
             "--json" => opts.json = true,
             "--grant-manifest" => opts.grant_manifest = true,
             "--no-prompt" => opts.no_prompt = true,
+            "--preflight" => opts.preflight = true,
             "--locked" => opts.locked = true,
             "--accept-authority" => {
                 if i + 1 < rest.len() {
@@ -1076,6 +1080,29 @@ fn refuse_undocumented_shared_flags(cmd: &str, rest: &[String]) -> Option<i32> {
     Some(2)
 }
 
+/// The commands that read their options themselves (`signing.rs`), never through [`parse_opts`] (RW 4.97).
+const OWN_OPTION_PARSERS: &[&str] = &["keygen", "sign", "verify-sig", "publish", "add", "login"];
+
+/// Refuse, for a command with its own option parser, every `--option` (or `--option=value`) its usage does not
+/// document (RW 4.97). An option nobody understood is refused, never ignored: a mistyped key pin must not turn
+/// a verification into one with no pin.
+fn refuse_undocumented_own_options(cmd: &str, rest: &[String]) -> Option<i32> {
+    let documented = documented_flags(cmd);
+    let mut refused: Vec<String> = Vec::new();
+    for word in rest {
+        let Some(body) = word.strip_prefix("--") else { continue };
+        let name = format!("--{}", body.split('=').next().unwrap_or_default());
+        if !documented.contains(&name) && !refused.contains(&name) {
+            refused.push(name);
+        }
+    }
+    if refused.is_empty() {
+        return None;
+    }
+    print_option_refusal(cmd, &refused);
+    Some(2)
+}
+
 fn print_option_refusal(cmd: &str, refused: &[String]) {
     eprintln!(
         "error: `{cmd}` does not know {}: {}",
@@ -1198,6 +1225,15 @@ fn run_inner(args: &[String]) -> i32 {
     // at such a flag, so `keygen --grants` minted a key and exited 0 having ignored it.
     if SUBCOMMANDS.contains(&cmd.as_str()) {
         if let Some(code) = refuse_undocumented_shared_flags(cmd, own_words(rest)) {
+            return code;
+        }
+    }
+    // RW 4.97: a command that parses its own options never meets the shared parser, so the guard above saw
+    // only the flags that parser knows: `verify-sig art.dwx --kye K` dropped the key pin and said *valid*,
+    // `sign --name second` signed with the default key, and `keygen --bogus` minted a key. Each such command
+    // refuses every option its usage does not document, before it runs.
+    if OWN_OPTION_PARSERS.contains(&cmd.as_str()) {
+        if let Some(code) = refuse_undocumented_own_options(cmd, own_words(rest)) {
             return code;
         }
     }
@@ -1453,6 +1489,9 @@ fn usage() -> &'static str {
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--grant plugin=PATH]  (P2/D-V2-27: where a program may LOAD a plugin artifact from. Paths go\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 through the containment resolver, so `..`, a symlink or a case difference cannot widen it; a\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 package may narrow it further with `[plugins] allow = [\"<blake3>\"]` in delulu.toml)\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--preflight]  (RW 6.73: refuse before `main` starts, nothing done, when the program's text asks for a\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 grant this run lacks, naming every one; a scope the program computes is still decided at its call.\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 Without it, a refusal for one grant names every grant the text shows the run lacks, as `missing_grants`)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--trace-effects] [--trace-out F] [--assert-trace] [--seed N] [--clock fixed:MS]\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--sandbox | --sandbox=off] [--sandbox-profile dev|contained|hostile-agent] [--limits mem=N,cpu=S,wall=S]\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--break-glass TICKET]  (PS-B-06: on a host whose operator requires the sandbox, a ticket they\n\
@@ -1468,7 +1507,8 @@ fn usage() -> &'static str {
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (PS-A-10: --mode and --sandbox-profile are REFUSED without --sandbox rather than\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 ignored, and a command line saying both --sandbox and --sandbox=off is refused in either order)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--report-out F]  (the runtime writes the run report there — sandbox level, mode, outcome —\n\
-     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 in every outcome; never on stdout, which the program could forge; refused inside a writable grant)\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 in every outcome; never on stdout, which the program could forge; refused inside a writable grant,\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 and before the run — exit 2, nothing ran — if it cannot be written; lost after the run, exit 1)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--engine wasm]  (run `main` on the WebAssembly backend instead of the interpreter)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--broker embedded|daemon] [--epoch-ms N]  (custody: daemon routes ops through the broker)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--lease TOKEN]  (run under a delegated lease — the authority is the delegated node's)\n\
@@ -1537,7 +1577,7 @@ fn usage() -> &'static str {
      \x20 delulu audit     bundle [--out F] | reconcile <bundle> [--expect-start HASH]  [--dir DIR] [--json]\n\
      \x20 delulu audit     export --format ocsf [--since SEQ] [--out F] [--device-name NAME]  [--dir DIR] [--json]\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (the chain as OCSF 1.8.0 events, each carrying its record) | verify --ocsf F [--expect-start HASH]\n\
-     \x20 delulu broker    start [--foreground] [--dangerously-bypass-guard] [--guard-policy F] [--require-anchored-roots ANCHOR] | status | stop | rotate-key\n\
+     \x20 delulu broker    start [--foreground] [--dangerously-bypass-guard] [--guard-policy F] [--require-anchored-roots ANCHOR [--holder-key FILE]] | status | stop | rotate-key\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--json]\n\
      \x20 delulu sandbox   status [--json]   (what this host can actually confine a guest with, from a real launch, and the\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 sandbox lifecycle records in this machine's audit chain — read-only, and it writes nothing)\n\
@@ -1609,12 +1649,12 @@ fn usage() -> &'static str {
      \x20 delulu locale    add <file.dpx> [--yes] | remove <name> | list [--json]   (catalog plugins: verified-class, ZERO authority, prose only)\n\
      \x20 delulu morph     list | info <id> | check <file.toml> | render <file> (--to <id> | --to-canonical) [--json]\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (surface keyword skins: human languages or AI-compact profiles; the program is unchanged)\n\
-     \x20 delulu keygen    [--name N] [--json]                 (mint an ed25519 signing key in ~/.delulu/keys)\n\
-     \x20 delulu sign      <artifact> [--hybrid] [--unstable] [--json]\n\
+     \x20 delulu keygen    [--name N] [--dangerously-allow-insecure-perms] [--json]   (mint an ed25519 signing key in ~/.delulu/keys)\n\
+     \x20 delulu sign      <artifact> [--key-name N] [--hybrid] [--unstable] [--json]   (--key-name: the name a key was minted under)\n\
      \x20 delulu verify-sig <artifact> [--key HEX] [--require-hybrid] [--unstable] [--json]\n\
-     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (detached .sig over .dwx/.dpx/tarballs; --hybrid/--require-hybrid touch post-quantum\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (detached .sig over .dwx/.dpx/tarballs; a hybrid .sig and --require-hybrid touch post-quantum\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 ML-DSA-65 and need --unstable — unaudited, pre-KAT, refused as DL1910 without it)\n\
-     \x20 delulu publish   --dry-run <pkg-dir> [--index DIR] [--json]   (validate manifest + semver-authority + signature; no upload)\n\
+     \x20 delulu publish   --dry-run <pkg-dir> [--index DIR] [--registry URL] [--json]   (validate manifest + semver-authority + signature; no upload)\n\
      \x20 delulu add       <pkg> --index DIR                   (resolve + show authority from the index line, no download)\n\
      \x20 delulu add       --path <dir> [--accept-authority] [--json]   (declare a dependency on the package\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 beside yours; the pin is COMPUTED from it, and a dependency that needs an effect is\n\
@@ -2060,6 +2100,62 @@ fn enclosing_test_ceiling(path: &std::path::Path, ceilings: &mut Vec<(std::path:
 /// Where a test is written: its file label, its `FileId` in the run's source map, its name span.
 type TestLocation = (String, delulu_diag::FileId, delulu_diag::Span);
 
+/// Whether an argument of `delulu test` that is not on disk was meant as a path (RW 6.51): it has a path separator,
+/// or a source file's extension, or is a directory's own name. Anything else is a filter on test names.
+fn names_a_path(arg: &str) -> bool {
+    let lower = arg.to_ascii_lowercase();
+    arg.contains('/')
+        || arg.contains('\\')
+        || lower.ends_with(".delulu")
+        || lower.ends_with(".solulu")
+        || arg == "."
+        || arg == ".."
+}
+
+/// One program `delulu test` was asked to run, after it was read and checked and before any test runs (RW 6.51):
+/// the filters are held against every program's tests first, so a filter that matches none stops the run whole.
+enum TestUnit {
+    /// It did not check. Its report and its diagnostics, kept in the order the programs were named.
+    Failed {
+        report: Json,
+        diags_json: Vec<Json>,
+    },
+    Ready(Box<ReadyTests>),
+}
+
+/// A checked program whose tests can run.
+struct ReadyTests {
+    map: SourceMap,
+    module: delulu_syntax::ast::Module,
+    ceiling: TestCeiling,
+    /// What its broker node is called under a test session.
+    holder: String,
+    /// A package runs flattened: where each of its ROOT package's tests is written — its name, file, id and span. A
+    /// dependency's tests are not this run's, are not in the list, and are skipped. `None` for a loose file, whose
+    /// every test is its own.
+    written: Option<Vec<(String, String, delulu_diag::FileId, delulu_diag::Span)>>,
+    label: String,
+    id: delulu_diag::FileId,
+}
+
+impl ReadyTests {
+    /// Where `t` is written, or `None` for a test that is not this run's to run.
+    fn locate(&self, t: &delulu_syntax::ast::TestDecl) -> Option<TestLocation> {
+        match &self.written {
+            Some(written) => written.iter().find(|(n, ..)| *n == t.name).map(|(_, file, id, span)| (file.clone(), *id, *span)),
+            None => Some((self.label.clone(), self.id, t.name_span)),
+        }
+    }
+
+    /// The names of the tests this run would run from this program, before any filter.
+    fn test_names(&self) -> impl Iterator<Item = &str> {
+        self.module.items.iter().filter_map(|item| match item {
+            delulu_syntax::ast::Item::Test(t) if self.locate(t).is_some() => Some(t.name.as_str()),
+            _ => None,
+        })
+    }
+}
+
 /// What one `delulu test` invocation accumulates across the programs it runs.
 struct TestRunState {
     json: bool,
@@ -2262,23 +2358,29 @@ fn cmd_test(rest: &[String]) -> i32 {
                 };
                 seed_flag = Some(n);
             }
-            other if !other.starts_with("--") => {
-                let p = std::path::PathBuf::from(other);
-                if p.exists() {
-                    paths.push(p);
-                } else {
-                    patterns.push(other.to_string());
-                }
-            }
             // An unknown option is refused rather than dropped: a mistyped `--seed` or `--filter`
-            // used to run the whole suite unfiltered and report success.
+            // used to run the whole suite unfiltered and report success. One dash or two (RW 6.78, 3):
+            // `test -v` was read as a filter on test names, matched none, and exited 0.
             other if other.starts_with('-') => {
                 eprintln!("error: `test` does not know the option `{other}`");
                 eprintln!("  nothing was done — an option nobody understood is refused, never ignored");
                 eprintln!("note: `delulu test --help` lists what this command accepts");
                 return 2;
             }
-            _ => {}
+            other => {
+                let p = std::path::PathBuf::from(other);
+                if p.exists() {
+                    paths.push(p);
+                } else if names_a_path(other) {
+                    // RW 6.51: a path that is not there was read as a filter on test names, matched none, and the
+                    // run was green — `0 passed, 0 failed`, exit 0, for a mistyped file.
+                    eprintln!("error: `test` was given a path that does not exist: `{other}`");
+                    eprintln!("  nothing was run — a path that names nothing is refused, never read as a filter on test names");
+                    return 2;
+                } else {
+                    patterns.push(other.to_string());
+                }
+            }
         }
         i += 1;
     }
@@ -2391,6 +2493,157 @@ fn cmd_test(rest: &[String]) -> i32 {
         }
     };
 
+    // NE-08: the envelope said `{"file": …, "status": "check-failed"}` and the DL render went to
+    // **stderr**, so the machine channel named a failure and withheld its cause; a ceiling failure
+    // carried a message string with the code spliced into prose and no span, code field or repair.
+    // The diagnostics belong where the contract says diagnostics live, and under `--json` nothing
+    // human-rendered goes to stderr at all.
+    let mut st = TestRunState {
+        json,
+        patterns,
+        seed_base: seed_flag.unwrap_or(0xDE1),
+        reports: Vec::new(),
+        diags_json: Vec::new(),
+        failed: 0,
+        passed: 0,
+    };
+    let t_all = std::time::Instant::now();
+
+    // First every program is read and checked, and no test runs (RW 6.51): the filters are held against all of
+    // them below, before the first test and before the broker is asked for a session.
+    let mut units: Vec<TestUnit> = Vec::new();
+    for (dir, ws, governs) in packages {
+        let unit_ceiling = governing(governs);
+        let label = dir.display().to_string();
+        let mut diags: Vec<Diagnostic> = ws.diagnostics.clone();
+        if !ws.modules.is_empty() {
+            // A package's tests run its dependencies' code, so the supply-chain gate holds here as it does for `run`
+            // (RUN-PIN-1).
+            let program = delulu_check::deps::check_workspace(&ws);
+            diags.extend(program.diagnostics.iter().cloned());
+            diags.extend(delulu_check::deps::supply_chain_gate(&ws, &program));
+        }
+        if errors(&diags) > 0 {
+            let mut diags_json = Vec::new();
+            if st.json {
+                diags_json.extend(diagnostics_json(&diags, &ws.source_map));
+            } else {
+                print_diagnostics("test", &diags, &ws.source_map, None, false);
+            }
+            let report = json!({ "file": label, "status": "check-failed", "errors": errors(&diags) });
+            units.push(TestUnit::Failed { report, diags_json });
+            continue;
+        }
+        let Some(first) = ws.modules.iter().find(|m| m.pkg == ws.root) else { continue };
+        let entry = first.unit.name.clone();
+        // Where each of the ROOT package's tests is written. A dependency's tests are not this
+        // run's: they locate to nothing and are skipped.
+        let written: Vec<(String, String, delulu_diag::FileId, delulu_diag::Span)> = ws
+            .modules
+            .iter()
+            .filter(|m| m.pkg == ws.root)
+            .flat_map(|m| {
+                m.unit.module.items.iter().filter_map(move |it| match it {
+                    delulu_syntax::ast::Item::Test(t) => {
+                        Some((t.name.clone(), m.unit.path.display().to_string(), m.unit.file, t.name_span))
+                    }
+                    _ => None,
+                })
+            })
+            .collect();
+        let texts: Vec<&str> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).collect();
+        let flat_src = delulu_check::flatten_sources(&entry, &texts);
+        let module_count = ws.modules.len();
+        let mut map = ws.source_map;
+        let fid = map.add_file(format!("{label} (flattened for testing)"), flat_src.clone());
+        let flat = check_source(fid, &flat_src);
+        if errors(&flat.diagnostics) > 0 {
+            // The workspace accepted the program; flattening collided (the D61 limit `run` states).
+            let mut diags_json = Vec::new();
+            if st.json {
+                diags_json.extend(diagnostics_json(&flat.diagnostics, &map));
+            } else {
+                print_diagnostics("test", &flat.diagnostics, &map, None, false);
+                eprintln!(
+                    "note: `{label}` checks clean as a {module_count}-module program, but two of its \
+                     modules declare the same top-level name, and testing it flattens them into one \
+                     scope (ruling D61) — rename one"
+                );
+            }
+            let report = json!({ "file": label, "status": "check-failed", "errors": errors(&flat.diagnostics) });
+            units.push(TestUnit::Failed { report, diags_json });
+            continue;
+        }
+        units.push(TestUnit::Ready(Box::new(ReadyTests {
+            map,
+            module: flat.module,
+            ceiling: unit_ceiling,
+            holder: format!("test-package {label}"),
+            written: Some(written),
+            label,
+            id: fid,
+        })));
+    }
+
+    for (f, pkg) in &files {
+        let (map, id, src) = match load(&f.display().to_string()) {
+            Ok(x) => x,
+            Err(c) => return c,
+        };
+        let checked = check_source(id, &src);
+        if errors(&checked.diagnostics) > 0 {
+            let mut diags_json = Vec::new();
+            if st.json {
+                diags_json.extend(diagnostics_json(&checked.diagnostics, &map));
+            } else {
+                print_diagnostics("test", &checked.diagnostics, &map, None, false);
+            }
+            let report = json!({
+                "file": f.display().to_string(), "status": "check-failed",
+                "errors": errors(&checked.diagnostics),
+            });
+            units.push(TestUnit::Failed { report, diags_json });
+            continue;
+        }
+        units.push(TestUnit::Ready(Box::new(ReadyTests {
+            map,
+            module: checked.module,
+            ceiling: governing(*pkg),
+            holder: format!("test-file {}", f.display()),
+            written: None,
+            label: f.display().to_string(),
+            id,
+        })));
+    }
+
+    // RW 6.51: **every filter names a test, or nothing is run.** A filter that matched no test was a green run —
+    // `0 passed, 0 failed`, exit 0, the same answer as a package with no tests — so a mistyped name read as success.
+    // Held here, before the first test: a run of the half that matched would be a run nobody asked for. A program
+    // that did not check cannot be searched for names; its own failure is that run's verdict, as before.
+    if !st.patterns.is_empty() && !units.iter().any(|u| matches!(u, TestUnit::Failed { .. })) {
+        let names: Vec<&str> = units
+            .iter()
+            .flat_map(|u| match u {
+                TestUnit::Ready(ready) => Some(ready.test_names()),
+                TestUnit::Failed { .. } => None,
+            })
+            .flatten()
+            .collect();
+        let unmatched: Vec<String> =
+            st.patterns.iter().filter(|p| !names.iter().any(|n| n.contains(p.as_str()))).map(|p| format!("`{p}`")).collect();
+        if !unmatched.is_empty() {
+            let (what, verb) = if unmatched.len() == 1 { ("a filter", "matches") } else { ("filters", "match") };
+            eprintln!("error: `test` was given {what} that {verb} no test: {}", unmatched.join(", "));
+            eprintln!(
+                "  nothing was run — {} test(s) were found, and none has {} in its name",
+                names.len(),
+                if unmatched.len() == 1 { "that" } else { "any of those" }
+            );
+            eprintln!("note: a filter selects the tests whose name contains it; with no filter every test under the paths runs");
+            return 2;
+        }
+    }
+
     // The broker session lane: reachable daemon ⇒ the whole run lives under a freshly
     // ISSUED `test-session` principal node (the broker tree starts empty; a test run is
     // its own principal); unreachable ⇒ embedded grants (the Stage-5 default posture).
@@ -2428,111 +2681,19 @@ fn cmd_test(rest: &[String]) -> i32 {
         })
     };
 
-    // NE-08: the envelope said `{"file": …, "status": "check-failed"}` and the DL render went to
-    // **stderr**, so the machine channel named a failure and withheld its cause; a ceiling failure
-    // carried a message string with the code spliced into prose and no span, code field or repair.
-    // The diagnostics belong where the contract says diagnostics live, and under `--json` nothing
-    // human-rendered goes to stderr at all.
-    let mut st = TestRunState {
-        json,
-        patterns,
-        seed_base: seed_flag.unwrap_or(0xDE1),
-        reports: Vec::new(),
-        diags_json: Vec::new(),
-        failed: 0,
-        passed: 0,
-    };
-    let t_all = std::time::Instant::now();
-
-    for (dir, ws, governs) in packages {
-        let unit_ceiling = governing(governs);
-        let label = dir.display().to_string();
-        let mut diags: Vec<Diagnostic> = ws.diagnostics.clone();
-        if !ws.modules.is_empty() {
-            // A package's tests run its dependencies' code, so the supply-chain gate holds here as it does for `run`
-            // (RUN-PIN-1).
-            let program = delulu_check::deps::check_workspace(&ws);
-            diags.extend(program.diagnostics.iter().cloned());
-            diags.extend(delulu_check::deps::supply_chain_gate(&ws, &program));
-        }
-        if errors(&diags) > 0 {
-            if st.json {
-                st.diags_json.extend(diagnostics_json(&diags, &ws.source_map));
-            } else {
-                print_diagnostics("test", &diags, &ws.source_map, None, false);
+    // Then the tests, program by program in the order they were named.
+    for unit in units {
+        match unit {
+            TestUnit::Failed { report, diags_json } => {
+                st.diags_json.extend(diags_json);
+                st.reports.push(report);
+                st.failed += 1;
             }
-            st.reports.push(json!({ "file": label, "status": "check-failed", "errors": errors(&diags) }));
-            st.failed += 1;
-            continue;
-        }
-        let Some(first) = ws.modules.iter().find(|m| m.pkg == ws.root) else { continue };
-        let entry = first.unit.name.clone();
-        // Where each of the ROOT package's tests is written. A dependency's tests are not this
-        // run's: they locate to nothing and are skipped.
-        let written: Vec<(String, String, delulu_diag::FileId, delulu_diag::Span)> = ws
-            .modules
-            .iter()
-            .filter(|m| m.pkg == ws.root)
-            .flat_map(|m| {
-                m.unit.module.items.iter().filter_map(move |it| match it {
-                    delulu_syntax::ast::Item::Test(t) => {
-                        Some((t.name.clone(), m.unit.path.display().to_string(), m.unit.file, t.name_span))
-                    }
-                    _ => None,
-                })
-            })
-            .collect();
-        let texts: Vec<&str> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).collect();
-        let flat_src = delulu_check::flatten_sources(&entry, &texts);
-        let module_count = ws.modules.len();
-        let mut map = ws.source_map;
-        let fid = map.add_file(format!("{label} (flattened for testing)"), flat_src.clone());
-        let flat = check_source(fid, &flat_src);
-        if errors(&flat.diagnostics) > 0 {
-            // The workspace accepted the program; flattening collided (the D61 limit `run` states).
-            if st.json {
-                st.diags_json.extend(diagnostics_json(&flat.diagnostics, &map));
-            } else {
-                print_diagnostics("test", &flat.diagnostics, &map, None, false);
-                eprintln!(
-                    "note: `{label}` checks clean as a {module_count}-module program, but two of its \
-                     modules declare the same top-level name, and testing it flattens them into one \
-                     scope (ruling D61) — rename one"
-                );
+            TestUnit::Ready(ready) => {
+                let _node = attenuate(&ready.ceiling, ready.holder.clone());
+                run_module_tests(&mut st, &ready.map, &ready.module, &ready.ceiling, &|t| ready.locate(t));
             }
-            st.reports.push(json!({ "file": label, "status": "check-failed", "errors": errors(&flat.diagnostics) }));
-            st.failed += 1;
-            continue;
         }
-        let _package_node = attenuate(&unit_ceiling, format!("test-package {label}"));
-        run_module_tests(&mut st, &map, &flat.module, &unit_ceiling, &|t| {
-            written.iter().find(|(n, ..)| *n == t.name).map(|(_, file, id, span)| (file.clone(), *id, *span))
-        });
-    }
-
-    for (f, pkg) in &files {
-        let (map, id, src) = match load(&f.display().to_string()) {
-            Ok(x) => x,
-            Err(c) => return c,
-        };
-        let checked = check_source(id, &src);
-        if errors(&checked.diagnostics) > 0 {
-            if st.json {
-                st.diags_json.extend(diagnostics_json(&checked.diagnostics, &map));
-            } else {
-                print_diagnostics("test", &checked.diagnostics, &map, None, false);
-            }
-            st.reports.push(json!({
-                "file": f.display().to_string(), "status": "check-failed",
-                "errors": errors(&checked.diagnostics),
-            }));
-            st.failed += 1;
-            continue;
-        }
-        let file_ceiling = governing(*pkg);
-        let _file_node = attenuate(&file_ceiling, format!("test-file {}", f.display()));
-        let label = f.display().to_string();
-        run_module_tests(&mut st, &map, &checked.module, &file_ceiling, &|t| Some((label.clone(), id, t.name_span)));
     }
     let TestRunState { reports, diags_json, failed, passed, .. } = st;
 
@@ -2993,10 +3154,20 @@ pub(crate) fn guard_pattern_for_broker(class: &str, pattern: &str) -> String {
 /// (ESTOP-QUEUE-1): one that ACCEPTED the request and did not answer in time is running — told to start a broker, the
 /// operator of a busy daemon was sent after one that was never missing. Its `broker.log` names each answer that left
 /// late and what it waited for (RW 7.17).
+///
+/// RW 4.100 (D-V2-231): and two more that are not a missing broker. One that **turned the request away unread** every
+/// time it was asked is running and busy, and nothing was done. One that **accepted the connection and closed it
+/// without an answer** was running a moment ago, and what it did with the request is not known — it is not said to
+/// have done nothing. Neither is told to start a broker: 128 runs at once against one broker were (FABLE-039).
 pub(crate) fn broker_unreachable_advice(detail: &str) -> &'static str {
     if broker_accepted_and_was_silent(detail) {
         "it is running but did not answer in time: `broker.log` in its state directory names each late answer and what \
          it waited for"
+    } else if broker_turned_it_away(detail) {
+        "nothing was done, so ask again; `broker.log` in its state directory names each connection it turned away"
+    } else if broker_closed_without_answer(detail) {
+        "whether it acted on the request is not known: `delulu broker status` says whether it is still running, and \
+         `broker.log` in its state directory says why it dropped a connection"
     } else {
         "start it with `delulu broker start`"
     }
@@ -3006,6 +3177,24 @@ pub(crate) fn broker_unreachable_advice(detail: &str) -> &'static str {
 /// ([`crate::brokerd::request_timed`]'s words) — one that is running, not one that is missing.
 pub(crate) fn broker_accepted_and_was_silent(detail: &str) -> bool {
     detail.contains("accepted the request but did not answer within")
+}
+
+/// Whether [`broker_unreachable_detail`] found a broker that turned the request away unread at its bound for the
+/// caller's whole deadline ([`crate::brokerd::request_timed`]'s words; RW 4.100) — running, and busy.
+pub(crate) fn broker_turned_it_away(detail: &str) -> bool {
+    detail.contains("turned this request away unread")
+}
+
+/// Whether [`broker_unreachable_detail`] found a broker that took the connection and closed it with no answer on it
+/// ([`crate::brokerd::request_timed`]'s words; RW 4.100) — there was a broker; the request's outcome is unknown.
+pub(crate) fn broker_closed_without_answer(detail: &str) -> bool {
+    detail.contains("accepted the connection and closed it without an answer")
+}
+
+/// Whether what [`broker_unreachable_detail`] found is a broker that was THERE — late, busy, or gone without an
+/// answer — and so is never described as one that is not running.
+pub(crate) fn broker_was_there(detail: &str) -> bool {
+    broker_accepted_and_was_silent(detail) || broker_turned_it_away(detail) || broker_closed_without_answer(detail)
 }
 
 /// Why the broker could not be reached, in words — never the OS's raw error text. `grants inspect`
@@ -3369,6 +3558,10 @@ pub(crate) fn print_success_envelope(command: &str, report: Json) {
 }
 
 pub(crate) fn print_diagnostics(command: &str, diags: &[Diagnostic], map: &SourceMap, authority: Option<Json>, json: bool) {
+    // RW 6.83: what refuses a `run` is kept for its report, at the one printer every route passes through.
+    if command == "run" && errors(diags) > 0 {
+        crate::run_cmd::note_refusal(diags, map);
+    }
     if json {
         // Machine channel: never colored (addendum §2.5 / criterion 8), never localized
         // (invariant 39 — the envelope API cannot even see a catalog).
@@ -3510,6 +3703,9 @@ fn cmd_authority(rest: &[String]) -> i32 {
     if let Some(code) = refuse_unknown_flags("authority", &opts) {
         return code;
     }
+    if let Some(code) = refuse_unknown_modes(&opts) {
+        return code;
+    }
     // P9-01: `--within` is documented for `authority`, so the shared parser hands it to every form of
     // the command — and a form that does not answer it refuses it by name, never ignores it (§11.5: a
     // flag documented for a command reaches every verb of it).
@@ -3632,6 +3828,35 @@ fn authority_within(
         print!("{}", crate::within::render_verdict(&v, report["program"].as_str().unwrap_or("?"), map));
     }
     code
+}
+
+/// RW 6.73: the requests in a program's text that a run's own grants do not cover — `authority --within` asked of the
+/// grants the run holds, by the same requirement list and the same decision, so a run and `authority` can never
+/// disagree about what is missing. A refusal for one grant then names every grant the text shows the run lacks,
+/// instead of one run per grant. Only *exceeds*: a request whose scope the program computes, against a grant of its
+/// kind, is decided when it runs, as before (`requested_computed`). `file` is the run's argument: a source file, or a
+/// package directory whose flattened program `checked` is.
+pub(crate) fn lacking_grants(
+    file: &str,
+    is_package: bool,
+    map: &SourceMap,
+    checked: &delulu_check::Checked,
+    granted: &Grants,
+) -> Vec<crate::within::Finding> {
+    let dir = if is_package {
+        std::path::PathBuf::from(file)
+    } else {
+        std::path::Path::new(file).parent().unwrap_or_else(|| std::path::Path::new(".")).to_path_buf()
+    };
+    let (_, opts) = parse_opts(&[]);
+    let report = source_authority_report(file, map, checked, scopes_in_dir(&dir), &python_allowlist_in_dir(&dir), &opts);
+    let uses = crate::within::use_sites(&checked.module, &checked.result.node_types);
+    let mut walk = requested_scopes(&[&checked.module]);
+    walk.requests = uses.requests;
+    walk.files = uses.files;
+    let (reqs, unsupported) = requirements(&report, &walk);
+    let v = crate::within::verdict(&reqs, &unsupported, granted);
+    v.findings.into_iter().filter(|f| f.outcome == crate::within::Outcome::Exceeds && !f.grant.is_empty()).collect()
 }
 
 /// The authority report of one checked source file, stamped in the one order `delulu authority`
@@ -4595,6 +4820,24 @@ fn grant_effects_of(e: &delulu_syntax::ast::Expr) -> Vec<String> {
     Vec::new()
 }
 
+/// RW 6.78 (1): the three options that label an authority report with the mode a run would have take the values
+/// `run` takes, and nothing else. `authority --isolation bogus` was exit 0 with `isolation: "bogus"` written into the
+/// report — a mistyped mode repeated back as a fact about the program — where `run --isolation bogus` is exit 2.
+/// Refused in `run`'s own words, before the program is read, for every form of the command.
+fn refuse_unknown_modes(opts: &Opts) -> Option<i32> {
+    let refusal = match (opts.broker.as_deref(), opts.isolation.as_deref(), opts.foreign_isolation.as_deref()) {
+        (Some(b), _, _) if !matches!(b, "embedded" | "daemon") => format!("unknown --broker mode `{b}` (embedded | daemon)"),
+        (_, Some(i), _) if !matches!(i, "none" | "process" | "microvm") => {
+            format!("unknown --isolation `{i}` (none | process | microvm)")
+        }
+        (_, _, Some(f)) if !matches!(f, "inproc" | "process") => format!("unknown --foreign-isolation `{f}` (inproc | process)"),
+        _ => return None,
+    };
+    eprintln!("error: {refusal}");
+    eprintln!("  nothing was done — a report labelled with a mode that does not exist would say what no run can have");
+    Some(2)
+}
+
 /// Stamp the custody label on an authority report (Stage 5, playbook 5j): `embedded` unless the
 /// caller passed `--broker daemon`. Additive JSON key; the human render prints it as a line.
 fn stamp_custody(report: &mut Json, opts: &Opts) {
@@ -5277,7 +5520,7 @@ fn cmd_plugin_build(rest: &[String]) -> i32 {
 
 /// Read an ed25519 signing seed from a key file (phase 6h). Accepts a raw 32-byte seed or 64 hex
 /// characters (whitespace ignored) — nothing is generated here; the human supplies the key.
-fn read_ed25519_seed(path: &str) -> Result<[u8; 32], String> {
+pub(crate) fn read_ed25519_seed(path: &str) -> Result<[u8; 32], String> {
     let raw = std::fs::read(path).map_err(|e| format!("cannot read key file `{path}`: {e}"))?;
     if raw.len() == 32 {
         let mut s = [0u8; 32];
@@ -5939,6 +6182,33 @@ fn emit_authority(
     (modules, units): (&[&delulu_syntax::ast::Module], &[&str]),
     opts: &Opts,
 ) -> i32 {
+    let report = package_authority_report(program, name, dir, map, (modules, units), opts);
+    // P9-01 for a package (routine run 21): the same verdict over every module, each call named in its own file.
+    if !opts.within.is_empty() || opts.within_file.is_some() {
+        return authority_within(map, modules, package_use_sites(program, modules, units), report, opts);
+    }
+    if opts.show_grants && !opts.json {
+        print!("{}", render_required_grants(&report));
+        return 0;
+    }
+    if opts.json {
+        note_json_emitted();
+        println!("{}", envelope_to_string("authority", &[], Some(report), map));
+    } else {
+        print!("{}", render_authority(&report));
+    }
+    0
+}
+
+/// The authority report of a checked package, stamped in the one order `delulu authority DIR` stamps it.
+fn package_authority_report(
+    program: &delulu_check::Program,
+    name: &str,
+    dir: &str,
+    map: &SourceMap,
+    (modules, units): (&[&delulu_syntax::ast::Module], &[&str]),
+    opts: &Opts,
+) -> Json {
     let scopes = scopes_in_dir(std::path::Path::new(dir));
     let mut report = program_authority(program, name, &scopes);
     stamp_custody(&mut report, opts);
@@ -5959,21 +6229,28 @@ fn emit_authority(
     if let (false, Some(obj)) = (requests.is_empty(), report.as_object_mut()) {
         obj.insert("requests".into(), json!(requests));
     }
-    // P9-01 for a package (routine run 21): the same verdict over every module, each call named in its own file.
-    if !opts.within.is_empty() || opts.within_file.is_some() {
-        return authority_within(map, modules, package_use_sites(program, modules, units), report, opts);
+    report
+}
+
+/// The authority report `delulu authority DIR` prints for the package at `root`, with `overlay`'s texts
+/// in place of the files they name (RW 6.69: the before and after of an `edit` inside a package), under
+/// default options. `Err` carries the number of errors when the package does not check, by the gate
+/// `authority DIR` applies.
+pub(crate) fn authority_of_package(root: &std::path::Path, overlay: &delulu_check::Overlay) -> Result<Json, usize> {
+    let ws = delulu_check::resolve_workspace_overlaid(root, overlay);
+    let program = check_workspace(&ws);
+    let mut diags: Vec<Diagnostic> = ws.diagnostics.clone();
+    diags.extend(program.diagnostics.iter().cloned());
+    let n = errors(&diags);
+    if n > 0 {
+        return Err(n);
     }
-    if opts.show_grants && !opts.json {
-        print!("{}", render_required_grants(&report));
-        return 0;
-    }
-    if opts.json {
-        note_json_emitted();
-        println!("{}", envelope_to_string("authority", &[], Some(report), map));
-    } else {
-        print!("{}", render_authority(&report));
-    }
-    0
+    let name =
+        program.entry_module.clone().or_else(|| ws.root_pkg().map(|p| p.name.clone())).unwrap_or_else(|| "package".to_string());
+    let modules: Vec<&delulu_syntax::ast::Module> = ws.modules.iter().map(|m| &m.unit.module).collect();
+    let units: Vec<&str> = ws.modules.iter().map(|m| m.unit.name.as_str()).collect();
+    let (_, opts) = parse_opts(&[]);
+    Ok(package_authority_report(&program, &name, &root.to_string_lossy(), &ws.source_map, (&modules, &units), &opts))
 }
 
 // ----- authority --diff (§8: the supply-chain review surface) --------------
@@ -6340,12 +6617,15 @@ fn cmd_why_plugin(effect_name: &str, path: &str, opts: &Opts) -> i32 {
         return 0;
     }
 
-    // Verified: replay the DIR's own facts and follow the real chain to the primitive op.
+    // Verified: follow the real chain to the primitive op over the DIR's facts — **re-proved first**. RW 6.67: this
+    // decoded the DIR and reported from its stored facts as they stood, so an artifact whose stored facts had been
+    // rewritten was answered confidently and falsely, where `plugin verify` and a load refuse it (DL1504). The
+    // answer is now given only for facts the replay recomputed and found equal.
     let Some(dir_bytes) = dpx.dir.as_deref() else {
         eprintln!("error: verified plugin `{name}` carries no DIR");
         return 1;
     };
-    let dir = match delulu_check::dir_deserialize(dir_bytes) {
+    let dir = match delulu_check::dir_verify(dir_bytes) {
         Ok(d) => d,
         Err(e) => {
             print_diagnostics("why", &[Diagnostic::error(e.code(), e.message())], &map, None, opts.json);

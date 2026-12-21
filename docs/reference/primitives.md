@@ -8,7 +8,7 @@ Every primitive operation, by receiver. **Arity is normative**: the checker refu
 
 Capability operations are the only source of primitive effects (T-CapOp), which is why this table is the checker's single source of truth rather than prose.
 
-> **Coverage (invariant 42):** 92 of 92 anchors in this chapter have both an accepting and a rejecting conformance witness (100.0%). Items marked otherwise are **not stable** until witnessed — see `STAGE9_BUILD_ORDER.md` D10.
+> **Coverage (invariant 42):** 151 of 151 anchors in this chapter have both an accepting and a rejecting conformance witness (100.0%). Items marked otherwise are **not stable** until witnessed — see `STAGE9_BUILD_ORDER.md` D10.
 
 
 ## `root`
@@ -164,6 +164,60 @@ Capability operations are the only source of primitive effects (T-CapOp), which 
 | `to_lower` | 0 | `ref.prim.str.to_lower` | covered |
 | `replace` | 2 | `ref.prim.str.replace` | covered |
 | `chars` | 0 | `ref.prim.str.chars` | covered |
+| `ends_with` | 1 | `ref.prim.str.ends_with` | covered |
+| `is_empty` | 0 | `ref.prim.str.is_empty` | covered |
+| `trim_start` | 0 | `ref.prim.str.trim_start` | covered |
+| `trim_end` | 0 | `ref.prim.str.trim_end` | covered |
+| `find` | 1 | `ref.prim.str.find` | covered |
+| `rfind` | 1 | `ref.prim.str.rfind` | covered |
+| `count` | 1 | `ref.prim.str.count` | covered |
+| `repeat` | 1 | `ref.prim.str.repeat` | covered |
+| `pad_left` | 2 | `ref.prim.str.pad_left` | covered |
+| `pad_right` | 2 | `ref.prim.str.pad_right` | covered |
+
+## `int`
+
+| Method | Arity | Anchor | Coverage |
+|---|---|---|---|
+| `abs` | 0 | `ref.prim.int.abs` | covered |
+| `min` | 1 | `ref.prim.int.min` | covered |
+| `max` | 1 | `ref.prim.int.max` | covered |
+| `clamp` | 2 | `ref.prim.int.clamp` | covered |
+| `pow` | 1 | `ref.prim.int.pow` | covered |
+| `checked_add` | 1 | `ref.prim.int.checked_add` | covered |
+| `checked_sub` | 1 | `ref.prim.int.checked_sub` | covered |
+| `checked_mul` | 1 | `ref.prim.int.checked_mul` | covered |
+| `checked_div` | 1 | `ref.prim.int.checked_div` | covered |
+| `checked_rem` | 1 | `ref.prim.int.checked_rem` | covered |
+
+## `float`
+
+| Method | Arity | Anchor | Coverage |
+|---|---|---|---|
+| `abs` | 0 | `ref.prim.float.abs` | covered |
+| `min` | 1 | `ref.prim.float.min` | covered |
+| `max` | 1 | `ref.prim.float.max` | covered |
+| `clamp` | 2 | `ref.prim.float.clamp` | covered |
+| `sqrt` | 0 | `ref.prim.float.sqrt` | covered |
+| `floor` | 0 | `ref.prim.float.floor` | covered |
+| `ceil` | 0 | `ref.prim.float.ceil` | covered |
+| `round` | 0 | `ref.prim.float.round` | covered |
+| `trunc` | 0 | `ref.prim.float.trunc` | covered |
+| `pow` | 1 | `ref.prim.float.pow` | covered |
+| `sin` | 0 | `ref.prim.float.sin` | covered |
+| `cos` | 0 | `ref.prim.float.cos` | covered |
+| `tan` | 0 | `ref.prim.float.tan` | covered |
+| `asin` | 0 | `ref.prim.float.asin` | covered |
+| `acos` | 0 | `ref.prim.float.acos` | covered |
+| `atan` | 0 | `ref.prim.float.atan` | covered |
+| `atan2` | 1 | `ref.prim.float.atan2` | covered |
+| `exp` | 0 | `ref.prim.float.exp` | covered |
+| `ln` | 0 | `ref.prim.float.ln` | covered |
+| `log10` | 0 | `ref.prim.float.log10` | covered |
+| `is_nan` | 0 | `ref.prim.float.is_nan` | covered |
+| `is_finite` | 0 | `ref.prim.float.is_finite` | covered |
+| `to_int` | 0 | `ref.prim.float.to_int` | covered |
+| `to_fixed` | 1 | `ref.prim.float.to_fixed` | covered |
 
 ## `list`
 
@@ -178,6 +232,7 @@ Capability operations are the only source of primitive effects (T-CapOp), which 
 | `reverse` | 0 | `ref.prim.list.reverse` | covered |
 | `concat` | 1 | `ref.prim.list.concat` | covered |
 | `slice` | 2 | `ref.prim.list.slice` | covered |
+| `step_by` | 1 | `ref.prim.list.step_by` | covered |
 | `contains` | 1 | `ref.prim.list.contains` | covered |
 | `join` | 1 | `ref.prim.list.join` | covered |
 | `sort` | 0 | `ref.prim.list.sort` | covered |
@@ -197,3 +252,27 @@ Capability operations are the only source of primitive effects (T-CapOp), which 
 | `remove` | 1 | `ref.prim.map.remove` | covered |
 | `keys` | 0 | `ref.prim.map.keys` | covered |
 | `values` | 0 | `ref.prim.map.values` | covered |
+
+## `option`
+
+| Method | Arity | Anchor | Coverage |
+|---|---|---|---|
+| `is_some` | 0 | `ref.prim.option.is_some` | covered |
+| `is_none` | 0 | `ref.prim.option.is_none` | covered |
+| `unwrap_or` | 1 | `ref.prim.option.unwrap_or` | covered |
+| `map` | 1 | `ref.prim.option.map` | covered |
+| `and_then` | 1 | `ref.prim.option.and_then` | covered |
+| `ok_or` | 1 | `ref.prim.option.ok_or` | covered |
+
+## `result`
+
+| Method | Arity | Anchor | Coverage |
+|---|---|---|---|
+| `is_ok` | 0 | `ref.prim.result.is_ok` | covered |
+| `is_err` | 0 | `ref.prim.result.is_err` | covered |
+| `unwrap_or` | 1 | `ref.prim.result.unwrap_or` | covered |
+| `ok` | 0 | `ref.prim.result.ok` | covered |
+| `err` | 0 | `ref.prim.result.err` | covered |
+| `map` | 1 | `ref.prim.result.map` | covered |
+| `map_err` | 1 | `ref.prim.result.map_err` | covered |
+| `and_then` | 1 | `ref.prim.result.and_then` | covered |

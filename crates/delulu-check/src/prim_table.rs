@@ -21,7 +21,8 @@ pub struct PrimEntry {
     /// A stable receiver label used in the anchor id. Matches the receiver `Type` in `method_sig`:
     /// `root` = `Root`; `console`/`fs_read`/`fs_write`/`http`/`clock`/`rand` = the matching
     /// `Cap[_]`; `python` = `Cap[Python]`; `pyobj` = `PyObj`; `secret` = `Secret[_]`;
-    /// `str`/`list`/`map` = the builtin `Str`/`List`/`Map`; `plugin` = `Plugin[_]`.
+    /// `str`/`list`/`map` = the builtin `Str`/`List`/`Map`; `option`/`result` = the prelude's `Option[_]` and
+    /// `Result[_, _]`; `plugin` = `Plugin[_]`.
     pub receiver: &'static str,
     /// The method name, exactly as `method_sig` matches it.
     pub method: &'static str,
@@ -151,6 +152,56 @@ pub const PRIM_TABLE: &[PrimEntry] = &[
     PrimEntry { receiver: "str", method: "to_lower", arity: 0 },
     PrimEntry { receiver: "str", method: "replace", arity: 2 },
     PrimEntry { receiver: "str", method: "chars", arity: 0 },
+    // RW 2.37 (D-V2-225): the rest of an everyday string's table, every position a character's.
+    PrimEntry { receiver: "str", method: "ends_with", arity: 1 },
+    PrimEntry { receiver: "str", method: "is_empty", arity: 0 },
+    PrimEntry { receiver: "str", method: "trim_start", arity: 0 },
+    PrimEntry { receiver: "str", method: "trim_end", arity: 0 },
+    PrimEntry { receiver: "str", method: "find", arity: 1 },
+    PrimEntry { receiver: "str", method: "rfind", arity: 1 },
+    PrimEntry { receiver: "str", method: "count", arity: 1 },
+    PrimEntry { receiver: "str", method: "repeat", arity: 1 },
+    PrimEntry { receiver: "str", method: "pad_left", arity: 2 },
+    PrimEntry { receiver: "str", method: "pad_right", arity: 2 },
+    // Int (builtin) — RW 2.38, D-V2-223: the math methods, pure. `abs` and `pow` past the range are DL0901, a negative
+    // exponent and `clamp(lo, hi)` with `lo > hi` DL0908; each `checked_` form answers `None` where its operator faults.
+    PrimEntry { receiver: "int", method: "abs", arity: 0 },
+    PrimEntry { receiver: "int", method: "min", arity: 1 },
+    PrimEntry { receiver: "int", method: "max", arity: 1 },
+    PrimEntry { receiver: "int", method: "clamp", arity: 2 },
+    PrimEntry { receiver: "int", method: "pow", arity: 1 },
+    PrimEntry { receiver: "int", method: "checked_add", arity: 1 },
+    PrimEntry { receiver: "int", method: "checked_sub", arity: 1 },
+    PrimEntry { receiver: "int", method: "checked_mul", arity: 1 },
+    PrimEntry { receiver: "int", method: "checked_div", arity: 1 },
+    PrimEntry { receiver: "int", method: "checked_rem", arity: 1 },
+    // Float (builtin) — RW 2.38, D-V2-223: IEEE 754 binary64, a NaN or an infinity a value and never a fault; the
+    // transcendental functions are `libm`'s, so every OS prints the same digits.
+    PrimEntry { receiver: "float", method: "abs", arity: 0 },
+    PrimEntry { receiver: "float", method: "min", arity: 1 },
+    PrimEntry { receiver: "float", method: "max", arity: 1 },
+    PrimEntry { receiver: "float", method: "clamp", arity: 2 },
+    PrimEntry { receiver: "float", method: "sqrt", arity: 0 },
+    PrimEntry { receiver: "float", method: "floor", arity: 0 },
+    PrimEntry { receiver: "float", method: "ceil", arity: 0 },
+    PrimEntry { receiver: "float", method: "round", arity: 0 },
+    PrimEntry { receiver: "float", method: "trunc", arity: 0 },
+    PrimEntry { receiver: "float", method: "pow", arity: 1 },
+    PrimEntry { receiver: "float", method: "sin", arity: 0 },
+    PrimEntry { receiver: "float", method: "cos", arity: 0 },
+    PrimEntry { receiver: "float", method: "tan", arity: 0 },
+    PrimEntry { receiver: "float", method: "asin", arity: 0 },
+    PrimEntry { receiver: "float", method: "acos", arity: 0 },
+    PrimEntry { receiver: "float", method: "atan", arity: 0 },
+    PrimEntry { receiver: "float", method: "atan2", arity: 1 },
+    PrimEntry { receiver: "float", method: "exp", arity: 0 },
+    PrimEntry { receiver: "float", method: "ln", arity: 0 },
+    PrimEntry { receiver: "float", method: "log10", arity: 0 },
+    PrimEntry { receiver: "float", method: "is_nan", arity: 0 },
+    PrimEntry { receiver: "float", method: "is_finite", arity: 0 },
+    PrimEntry { receiver: "float", method: "to_int", arity: 0 },
+    // RW 2.37: the text of a `Float` with exactly `digits` decimals.
+    PrimEntry { receiver: "float", method: "to_fixed", arity: 1 },
     // List (builtin).
     PrimEntry { receiver: "list", method: "len", arity: 0 },
     PrimEntry { receiver: "list", method: "get", arity: 1 },
@@ -163,6 +214,8 @@ pub const PRIM_TABLE: &[PrimEntry] = &[
     PrimEntry { receiver: "list", method: "reverse", arity: 0 },
     PrimEntry { receiver: "list", method: "concat", arity: 1 },
     PrimEntry { receiver: "list", method: "slice", arity: 2 },
+    // RW 2.36 (D-V2-224): every `k`th element, a range's step.
+    PrimEntry { receiver: "list", method: "step_by", arity: 1 },
     PrimEntry { receiver: "list", method: "contains", arity: 1 },
     PrimEntry { receiver: "list", method: "join", arity: 1 },
     PrimEntry { receiver: "list", method: "sort", arity: 0 },
@@ -179,6 +232,24 @@ pub const PRIM_TABLE: &[PrimEntry] = &[
     PrimEntry { receiver: "map", method: "remove", arity: 1 },
     PrimEntry { receiver: "map", method: "keys", arity: 0 },
     PrimEntry { receiver: "map", method: "values", arity: 0 },
+    // Option[T] (RW 2.50, D-V2-240). Total and pure: none faults on `None`, so there is no `unwrap`. `map` and
+    // `and_then` call their function for `Some` alone (`higher_order_callback_arg`).
+    PrimEntry { receiver: "option", method: "is_some", arity: 0 },
+    PrimEntry { receiver: "option", method: "is_none", arity: 0 },
+    PrimEntry { receiver: "option", method: "unwrap_or", arity: 1 },
+    PrimEntry { receiver: "option", method: "map", arity: 1 },
+    PrimEntry { receiver: "option", method: "and_then", arity: 1 },
+    PrimEntry { receiver: "option", method: "ok_or", arity: 1 },
+    // Result[T, E] (RW 2.50, D-V2-240), total and pure as `Option`'s are. `map` and `and_then` call their function
+    // for `Ok` alone, `map_err` for `Err` alone.
+    PrimEntry { receiver: "result", method: "is_ok", arity: 0 },
+    PrimEntry { receiver: "result", method: "is_err", arity: 0 },
+    PrimEntry { receiver: "result", method: "unwrap_or", arity: 1 },
+    PrimEntry { receiver: "result", method: "ok", arity: 0 },
+    PrimEntry { receiver: "result", method: "err", arity: 0 },
+    PrimEntry { receiver: "result", method: "map", arity: 1 },
+    PrimEntry { receiver: "result", method: "map_err", arity: 1 },
+    PrimEntry { receiver: "result", method: "and_then", arity: 1 },
 ];
 
 #[cfg(test)]
@@ -211,7 +282,7 @@ mod tests {
     fn count_is_pinned() {
         assert_eq!(
             PRIM_TABLE.len(),
-            92,
+            151,
             "the primitive table index changed — update this count and add/remove the matching \
              `method_sig` arm (Stage 9 coverage law)"
         );
@@ -240,8 +311,13 @@ mod tests {
             "rand" => "let recv = root.rand();",
             "secret" => "let recv = root.secret(\"K\");",
             "str" => "let recv = \"x\";",
+            "int" => "let recv = 7;",
+            "float" => "let recv = 2.5;",
             "list" => "let recv = [1];",
             "map" => "let recv = Map();",
+            // RW 2.50: an `Option` and a `Result`, each with both of its type arguments known.
+            "option" => "let recv = Some(1);",
+            "result" => "let recv: Result[Int, Str] = Ok(1);",
             // The three device receivers. They were NOT here until P3, and that omission is finding
             // ARITY-LABEL-1: `receiver_binding` fell through to `_ => return None`, so both the
             // resolve guard and the arity gate's own test SKIPPED them — and the arity gate turned
@@ -361,7 +437,8 @@ mod tests {
     /// the "every listed primitive resolves" guard above would be vacuously satisfiable.
     #[test]
     fn unknown_method_is_dl0405_on_every_constructible_receiver() {
-        let receivers = ["root", "console", "fs_read", "fs_write", "http", "clock", "rand", "secret", "str", "list"];
+        let receivers =
+            ["root", "console", "fs_read", "fs_write", "http", "clock", "rand", "secret", "str", "list", "option", "result"];
         for r in receivers {
             let binding = receiver_binding(r).unwrap();
             assert!(

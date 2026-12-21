@@ -48,7 +48,8 @@ fn rel(p: &Path) -> String {
 /// packaged copy of the tree, which would report every finding twice), `docs/survey/` (generated,
 /// and it quotes the documents it maps — the Survey once read its own output and never reached a
 /// fixed point), `.claude/` (agent scratch, which has previously held a second checkout at another
-/// revision), `.git/` and `node_modules/`.
+/// revision), `.git/` and `node_modules/`, and the two gitignored folders one laptop keeps in its checkout: `.remember/`
+/// (a plugin's notes) and `local/` (raw evidence, other projects' documents among it).
 fn shipped_markdown() -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -56,8 +57,10 @@ fn shipped_markdown() -> Vec<PathBuf> {
             let p = e.path();
             if p.is_dir() {
                 let r = rel(&p);
-                if matches!(r.as_str(), "target" | "dist" | ".git" | "node_modules" | ".claude" | "docs/survey")
-                    || r.ends_with("/node_modules")
+                if matches!(
+                    r.as_str(),
+                    "target" | "dist" | ".git" | "node_modules" | ".claude" | ".remember" | "local" | "docs/survey"
+                ) || r.ends_with("/node_modules")
                 {
                     continue;
                 }

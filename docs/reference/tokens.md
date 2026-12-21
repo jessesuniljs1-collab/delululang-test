@@ -14,6 +14,11 @@ be added, renamed or removed without this chapter changing with it.
 | `Int` | *(literal)* | integer `0` |
 | `Float` | *(literal)* | float `0` |
 | `Str` | *(literal)* | string literal |
+| `FStrStart` | `f"` | an f-string |
+| `FStrText` | *(literal)* | an f-string's text |
+| `FStrHoleOpen` | `{` | `{` (an f-string's hole) |
+| `FStrHoleClose` | `}` | `}` (the end of an f-string's hole) |
+| `FStrEnd` | `"` | the end of an f-string |
 | `KwFn` | `fn` | `fn` |
 | `KwLet` | `let` | `let` |
 | `KwVar` | `var` | `var` |
@@ -45,6 +50,8 @@ be added, renamed or removed without this chapter changing with it.
 | `RBracket` | `]` | `]` |
 | `Comma` | `,` | `,` |
 | `Dot` | `.` | `.` |
+| `DotDot` | `..` | `..` |
+| `DotDotEq` | `..=` | `..=` |
 | `Colon` | `:` | `:` |
 | `Arrow` | `->` | `->` |
 | `FatArrow` | `=>` | `=>` |
@@ -65,8 +72,23 @@ be added, renamed or removed without this chapter changing with it.
 | `Star` | `*` | `*` |
 | `Slash` | `/` | `/` |
 | `Percent` | `%` | `%` |
+| `PlusEq` | `+=` | `+=` |
+| `MinusEq` | `-=` | `-=` |
+| `StarEq` | `*=` | `*=` |
+| `SlashEq` | `/=` | `/=` |
+| `PercentEq` | `%=` | `%=` |
 | `AndAnd` | `&&` | `&&` |
 | `OrOr` | `||` | `\|\|` |
+| `Amp` | `&` | `&` |
+| `Caret` | `^` | `^` |
+| `Tilde` | `~` | `~` |
+| `Shl` | `<<` | `<<` |
+| `Shr` | `>>` | `>>` |
+| `AmpEq` | `&=` | `&=` |
+| `PipeEq` | `|=` | `\|=` |
+| `CaretEq` | `^=` | `^=` |
+| `ShlEq` | `<<=` | `<<=` |
+| `ShrEq` | `>>=` | `>>=` |
 | `Term` | *(literal)* | end of statement |
 | `Eof` | *(literal)* | end of file |
 

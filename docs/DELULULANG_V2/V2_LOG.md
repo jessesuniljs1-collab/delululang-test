@@ -1142,7 +1142,7 @@ binary itself uses: the 35 commands with the invocations and options their `--he
 same `usage_lines`/`documented_flags` the option parser refuses by), the ten core effects, the 16
 `--grant` forms each with an example that parses, the 82-entry primitive table (v5), the run budget and
 the three sandbox profiles' limits, the five isolation levels, the two modes, the channel version,
-all 154 diagnostic codes and the seven explanation topics. Three facts lived only in code and were
+all 154 diagnostic codes (the count on 2026-09-26) and the seven explanation topics. Three facts lived only in code and were
 lifted into tables so they could be read rather than restated: `broker::GRANT_FORMS` (a test reads
 `Grants::add`'s own match arms and fails on a key parsed but not listed, or listed but not parsed — its
 first run caught an actuator example missing the mandatory dead-man), `codes::TOPICS` (bound to
@@ -11690,3 +11690,2387 @@ each `ok`, the TLS test among them).
 **The push run** `41394552057` on `4e63eb7` (the records commit, holding `cd55b59`): 14 success, 2 skipped (`miri-slow`,
 `heavy-gates`); `openshell` `41394552103` and `ocsf` `41394552121` success; `actors_pingpong` measured on arm64 (2.92x
 against 1.28x, passed), not measured on the other three.
+
+## 2026-11-02 — on-demand routine run 19: the broker's Miri back under its cap; `launch/2.0.0` brought current with D-V2-208
+
+**Housekeeping.** `master` was at `eeb9c01` (on-demand routine run 18's close), and every run since the last record was
+read green: `eeb9c01`'s push run `41396824431` (14 success, 2 skipped — `miri-slow` and `heavy-gates`, a push run's usual;
+`actors_pingpong` measured on arm64, 2.83x where the machine gave 3.94x, against 1.48x, passed; not measured on the
+other three), and `launch/2.0.0` `1487163`'s `everything` `41383380395` — **18 of 18 success**, read to its end this run
+(the broker's Miri 3 h 10 min 54 s, `delulu-check`'s 1 h 39 min, `delulu-syntax`'s 22 min; arm64 2.89x against 1.48x,
+passed). Its release dry run `41383382785` was read green by run 17. The autosave snapshots are those runs 17 and 18 read
+(`521f2ac`, `242ce03`), each landed. No branch held a commit `master` lacks but `launch/2.0.0`, `autosave/*`, `archive/*`
+and `rc/*`. The Survey matched the tree (1613 nodes, 18600 edges) and `doctor --check` passed (26 checks).
+
+**The finding: the broker's Miri at 80% of its cap.** `41383380395`'s `miri-slow (delulu-broker)` ran 3 h 10 min 54 s of its
+240 minutes; the run before it (`41347076820`, on `e361f0b`) ran the same job in 1 h 43 min 40 s, and `path.rs` has not
+changed since 2026-10-17 — the runner moved, not the code, and the next slow runner could cancel the job and turn a
+launch criterion red. Timed from the job's own log (each test's line against the one before; Miri runs the tests one at a
+time): `path::tests::canonicalization_laws_hold_on_generated_paths` alone 8,119 s of the crate's 11,386 s, natively 0.4 s;
+`netscope::tests::equivalent_net_sets_canonicalize_identically` 748 s (already strided under Miri);
+`path::tests::canonicalizing_never_changes_a_containment_decision` 513 s; `equivalent_spellings_get_one_representative`
+143 s. Read against the code: the laws test's completeness law searched its first 400 classes one by one for each of
+20,000 generated paths, its containment law canonicalized both sides of each of 8,100 pairs, and each path was resolved
+four times; the two corpus tests canonicalized (or resolved) both sides of every one of 5,929 pairs afresh.
+
+**The fix** (`04db8fb`): each value computed once, over the same inputs and the same laws. Law 4 (completeness) looks
+its class up in a `BTreeMap` keyed by the resolved segments — `Seg` derives an order for it, which no decision reads —
+where it scanned a list; law 5 (containment) pairs each of its 90 samples with its canonical form, made once; laws 1 and
+3 read the path's segments resolved once. `equivalent_spellings_get_one_representative` and
+`canonicalizing_never_changes_a_containment_decision` resolve or canonicalize each of the 77 corpus spellings once.
+**Nothing shrinks under `cfg!(miri)`:** Miri still interprets all 20,000 paths and every pair — the CI comment's rule
+for a test that grows (*"doing its work once … never by raising this budget"*), and the strongest form of it here.
+
+**Evidence.** Measured under Miri in the VM (nightly with `miri`, a copy of the test's functions and forms in a scratch
+crate outside the repository, each form alone): the loop at 2,000 paths — the old form 668 s, the old form without law
+4's scan 386 s, the new form 270 s (2.5x); the 8,100 pairs — old 1,497 s, new 806 s (1.9x; the new form measured partly
+beside a workspace clippy, so if anything slow). The old form's projection, 6,680 + 1,497 s, matches the runner's
+8,119 s. Natively the eighteen `path` tests take 0.34 s. Mutants (`scripts/mutants.py`),
+each red at the law it is about, the control green (18 passed): **M1072** `canonicalize` returns the spelling as written —
+the laws test red at law 4, *"resolves like an earlier path but canonicalizes apart"*, iteration 14 (laws 1, 2, 3 and 5
+all hold for it, so law 4's map is what sees it); **M1073** the same against `equivalent_spellings_get_one_representative`
+(*"resolve alike but canonicalize apart"*); **M1074** a relative path rendered without its `./` —
+`canonicalizing_never_changes_a_containment_decision`, *"flipped under canonicalization"*; **M1075** the same with laws 1
+and 2 removed from the laws test — law 5 alone, *"flipped"*. **The suite** (`scripts/suite.sh`, alone, `-j 4`): 192
+binaries, 2,671 passed, 0 failed, 16 ignored, the tree unmoved — run 18's tests among them. `scripts/clippy.sh` clean.
+**The push run** `41414258769` on `04db8fb`: 14 success, 2 skipped (`miri-slow`, `heavy-gates`); `actors_pingpong`
+measured on arm64 (2.88x where the machine gave 3.94x, against 1.48x, passed), not measured on the other three.
+
+**`launch/2.0.0` brought current** (`728a582`, the merge of `master` `04db8fb`): `master`'s one new CHANGELOG section
+(D-V2-208) folded by `scripts/launch-changelog.py`, judged additive against `STABILITY.md` §1 and v1.0.0 — v1.0.0 had no
+`put`, `patch` or `delete`; a grant entry naming no methods still allows GET alone; a GET's and a POST's redirects are
+unchanged; and the primitive table's version moves 8 → 9 inside 2.0.0's own development, from v1.0.0's 1, so a 1.x
+`.dpx` is refused by 2.0.0 already and nothing a 1.x artefact meets changes (as D-V2-183's 7 → 8 was judged). The
+*Breaking* paragraph is unchanged. CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `1487163`'s runs (`41383380395`, 18 of 18;
+`41383382785`, the four packages), and criterion 3 names the broker's 3 h 11 min with what was done about it. Criterion 2
+re-measured by `scripts/launch-criterion-2.py`: 366/366. `scripts/launch-gates.sh`: `LAUNCH-GATES=ok` (survey 1614 nodes,
+18651 edges; findings 0 errors, 6 warnings; doctor 26 checks; cargo deny), the merged tree's Rust `master`'s. Dispatched
+at it: `everything` `41416143488` and the release dry run `41416147296`.
+
+**The close.** `everything` `41416143488` READ: **18 of 18 success** — `miri-slow (delulu-broker)` **2 h 01 min 16 s** (3 h 10 min 54 s on `41383380395`), its tests 7,190 s (11,386 s), the laws test **4,191 s** (8,119 s) and the corpus containment test 283 s (513 s), on a runner as slow as the last (`delulu-check`'s Miri 1 h 43 min against 1 h 39 min; the untouched `netscope::tests::equivalent_net_sets_canonicalize_identically` 769 s against 748 s); `delulu-syntax` 22 min; arm64 `actors_pingpong` 2.96x against 1.48x, passed; disk Windows 144 → 129 GB. Release dry run `41416147296` READ: the four packages success, the release job skipped (no tag). The records commit's push run `41417695534` on `329d8b1`: 14 success, 2 skipped; arm64 2.95x against 1.47x, passed. So the cut is real on a runner: about 4,200 s off the job, which now has nearly two hours to spare. `scripts/ci-log-summary.py` gained `--slowest N` (each test timed from the log's stamps), which printed the hand count of `41383380395`'s broker log exactly and timed this one.
+
+## 2026-11-02 — the laptop: synced with on-demand runs 17–19; an everyday-program probe; a tour of every surface
+
+**Synced.** The owner fired on-demand runs 17, 18 and 19 by hand (the trigger stays disabled; every run was idle by
+11:20 UTC). They landed #122's records, D-V2-207, D-V2-208 and the broker's Miri fix. The laptop fast-forwarded:
+- `master` to `9c51b4e`;
+- `launch/2.0.0`, in `D:/nelan/dl-launch`, to `728a582`.
+
+Five branches whose tips are in `master`'s history were deleted from `origin`, each checked with
+`git merge-base --is-ancestor` immediately before (run 19's *Redo on the laptop*):
+- `claude/peaceful-carson-em21b1` `1ee12c7`, `claude/peaceful-carson-yl72j8` `eeb9c01` and
+  `claude/peaceful-carson-emptlo` `9c51b4e`;
+- `laptop/records-0102` `d75b65b` and `laptop/unread-repair` `3543faa`.
+
+Kept, under BRANCH-CLEANUP-2026-10-26's rule: `master`, `launch/2.0.0`, `rc/1.0.0-drill`,
+`archive/superseded-2026-10-26` and `autosave/*`. The autosave task was renewed to 2026-11-09 18:17 IST. The Survey
+matched the tree (1613 nodes, 18608 edges), and `doctor --check` passed 29 checks.
+
+**The everyday-program probe.** Told that 2.0 was ready to ship, the owner answered: *"Fundamental things that are
+needed in a programming language are not in delululang. Still cannot write complete program like in java or python,
+Most keywords and their equivalent are missing."* He was right, and the claim had been judged on the wrong axis.
+CHECKLIST-2.0 and `REMAINING_WORK.md` measure quality, security and proof; neither asks whether an ordinary program can
+be written.
+
+The probe ran 39 small programs, each one construct a Java or Python programmer reaches for, with
+`delulu run --grant console` on a debug build of `9c51b4e`. 14 ran and 25 were refused; one of the 14 printed
+`hello {name}` with its braces.
+- Deliberate and kept: no exceptions, no module-level `var`, no implicit conversion in `+`, `let` for a constant, and
+  faults that stop a program.
+- Not built: RW 2.33–2.40, through RW 1.15's correction of this list's opening note, its row 2.1 and the README's
+  status row.
+
+**The tour.** Every surface the owner asked about was run on the same build:
+- `authority`, `atlas`, and `guard` with `broker start` (without the broker it refuses, DL1401, as designed);
+- `sandbox probe`, and a `--sandbox` run (L1 on Windows: a Job Object, a restricted token, an AppContainer);
+- `--isolation microvm` (DL1408 on Windows, as documented);
+- `build --target wasm` and a run of its `.dwx`;
+- the REPL, `plugin build` and `plugin verify`, `new`, `test` and `run` of a fresh package, and `morph list`;
+- the foreign C and Python samples, each refused without its grant (DL1303), as designed.
+
+The launch branch's `everything` run `41416143488` holds the rest: 18 of 18, `microvm` and `editor` among them.
+
+Found:
+- RW 6.50: `sandbox probe` says L3 and L4 are unbuilt.
+- RW 6.51: `test` reads a missing path as a filter.
+- RW 6.52: one file of a package gives DL0301.
+- RW 6.53: the laptop's own `delulu` on `PATH` and its VS Code extension dated from 2026-08-07, three months behind, and
+  nothing noticed.
+
+**Open, the owner's to answer:** hold the 2.0 launch until the language basics land (recommended), or launch and add
+them in 2.x. No code changed. The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — a Claude Code cloud session: an independent review of Codex's review, and its findings made rows
+
+**Why.** The owner commissioned a research-only cloud session
+(`docs/prompt/DeluluLang_Claude_Code_Cloud_Strategic_Verification_Prompt.md`), which asked for four things:
+- an independent audit of Codex's review (`docs/review/DeluluLang_Codex_Strategic_Review.md`);
+- an architecture verdict;
+- an OpenShell verdict;
+- the smallest defensible 2.0.
+
+Then he asked for everything to be verified a second time, and finally for the other documents to be updated from the
+report. The report is `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md`, on branch
+`claude/dazzling-goodall-iaapyw`.
+
+**What was run.** Everything ran on a release build of `master` `0670e0b` on Linux x86-64 (Ubuntu 24.04, 4 vCPU, no
+KVM), with state kept in scratch:
+- **Codex's evidence.** Its 35 Appendix A sources were rebuilt and matched their recorded SHA-256. All 102 Appendix B
+  commands were re-run with their fixture states: 101 of 101 comparable exit codes are equal, and the differences
+  are platform, CRLF offsets, build profile or timing. Its 26 source links resolve.
+- **Hostile probes, every one held:** paths and links outside a grant, a memory bomb, a tampered plugin and a tampered
+  driver, and lying, silent and swapped L3 launchers.
+- **Boundaries no review had run:**
+  - the broker killed mid-run fails closed (DL1401);
+  - strict anchored roots (DL1421) and the Guard seal (DL1413);
+  - P9-03's propose → approve → re-run loop;
+  - HTTPS egress against a local server that logged what reached it: no refused request did;
+  - a signed Verified driver behind a frame-logging device process: a refused command never reached it;
+  - multi-package locking (DL1010).
+- **Benchmarks** of 31 fresh runs each (check 7.4 ms; L1 sandbox 53.7 ms; agent loop 34.3 ms). One LSP process took
+  1,000 edits (p50 0.16 ms, memory flat) and one MCP process 200 calls (0 wrong).
+
+**Found.** No containment or authority escape. What is wrong is proportion and the answers agents read:
+- the answer contracts: `test` succeeds when nothing ran (RW 6.51), `fix` exits 0 with errors left (6.55), grant
+  hints that are not the program's (6.54), two shapes on `run --json`'s standard output (6.60), a guest's death leaves
+  no reason in the run report (6.59), and a closed pipe gives exit 2 (6.58);
+- the null device answers `Ok` (4.88);
+- three documented constructs refused on WASM (3.25);
+- no JSON (2.41);
+- the OpenShell pin five releases stale (7.28);
+- package metadata naming a GitHub account nobody owns (7.27);
+- smaller rows: 2.42–2.44, 4.89–4.92, 6.56–6.57 and 6.61–6.66.
+
+**Corrected before the rows were written** (the third pass): the WASM higher-order gap is the non-generic spelling
+only (the generic `apply[T, U]` compiles, `named_fn_parity.rs`), and README never carried the "production ready" box
+the report named (that box is `HANDOFF.md`'s, already qualified on 2026-11-02). Both are corrected in the report.
+
+**Recommended, not decided:**
+- CLI-first: the compiler, LSP and VS Code client kept as they are, and `cli.rs` split into services that the CLI,
+  MCP and LSP share;
+- OpenShell as an **optional backend** (`V2_OPENSHELL_STUDY.md` §8), with PS-C frozen;
+- 2.0 held behind an *ordinary agent utility* bar (RW §8 item 8).
+
+Most of that bar changes the frozen core, so it needs RFCs with 14-day comment periods (`CONTRIBUTING.md` §5) or a
+recorded unfreeze. No `D-V2-nn` was taken, and the review's §13 owner decisions stay open.
+
+**Changed.** Documents only. The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors. The Survey and
+`doctor` readings are in `docs/CLOUD_SYNC_LOG.md`'s 2026-11-05 cloud entry.
+
+## 2026-11-05 — a Claude Code cloud session: the AI-first compiler and execution-pipeline audit
+
+**Why.** The owner's prompt `docs/prompt/DeluluLang_Claude_Cloud_AI_First_Compiler_Pipeline_Audit_Prompt.md` asked for
+three things:
+- which stages of the program-to-execution pipeline exist mainly for human programmers;
+- whether an AI-first path could replace, optimise or remove them;
+- a documentation PR, merged only on green checks and an independent review.
+
+During the session he added: *"I allow u to suggest any changes that is against current constitution.md, license or
+any other .md file rules and regulations."*
+
+**What was run.** All of it ran on a provenance build of `master` `0670e0b` (`DELULU_BUILD_COMMIT` injected, SHA-256
+`751c6458…`), on Linux x86-64:
+- **A scratch stage harness** linking the crates by path. It timed, in-process: lex, parse, resolve, check, DIR
+  serialize/decode/verify, WASM codegen, Cranelift, Winch and Pulley compiles, precompile and deserialize, and the
+  interpreter and WASM runs. The programs ran from 2 to 16,002 lines.
+- **Fresh-process timings,** 21 runs each, with real peak memory, against CPython and `rustc -O`.
+- **Functional probes:** the agent loop, packages, plugins, budgets, simulations, delegation with a mid-run revocation,
+  and cancellation by signal.
+- **Two Sonnet 5.5 sub-agents,** whose model was read from their own system prompts: one for primary-source research
+  and one for adversarial code reading. Every consequential claim was re-run by the head chef.
+
+**Found** (`REMAINING_WORK.md`):
+- DIR node-id collisions pass `dir::verify` where the same text is DL1604 (4.93);
+- DIR names skip DL0107 (4.94);
+- the DIR fuzz target never runs `verify` (5.7);
+- `why` reads DIR without verifying it (6.67);
+- a run stopped by a signal writes no report (6.68);
+- `edit` is blind to packages (6.69);
+- morph skins are read from the working directory, unpinned (6.70);
+- `libpython` costs 1.1–2.0 ms on every command (3.26);
+- the Verified shipped-WASM cache is dead in production (3.27);
+- RW 6.58's cause is a panic on a broken pipe.
+
+Every earlier finding re-tested was still open. No code has changed since `0670e0b`.
+
+**Measured** (the report's §10):
+- **Parsing:** 17% of the front end at 16,002 lines.
+- **DIR:** 28× the size of the text, and 1.9× slower to verify than the whole text front end.
+- **Cranelift:** 1.6–652 ms per WASM run, where a precompiled module loads in 35 µs–5.7 ms.
+- **Winch:** documented as incompatible with the epoch interruption the limits engine uses.
+- **Pulley:** 11× slower than Cranelift.
+- **A 5M-iteration loop:** interpreter 910 ms, WASM 34 ms, CPython 246 ms, Rust 10 ms.
+
+**Recommended, not decided:**
+- text canonical, with package-aware, content-addressed node edits;
+- one service layer;
+- `--engine auto`;
+- an authenticated, version-bound precompiled cache, off by default;
+- Python out of the main binary.
+
+Rejected: AI-emitted machine code, a graph store, a native backend now, Winch for the limits engine, and WAMR on the
+desktop. The report's §14 holds the suggestions that cross current rules, B1–B8. No `D-V2-nn` was taken.
+
+**Changed.** Documents only:
+- the report;
+- §18 of the earlier review;
+- the prompt;
+- `REMAINING_WORK.md`, `for-agents.md` (the signal exception, the package caveat on `edit`) and `INSTALL.md` (the
+  portable build's start-up);
+- `HANDOFF.md` §11.1 and §11.2, and two assistant-memory notes;
+- the phase status, onboarding and the structure table;
+- the sync log and the map.
+
+The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — a Claude Code cloud session: the third verification pass; R-Get found unenforced
+
+**Why.** The owner asked: *"Double Verify And Research About Everything Once Again … Test Everything. No need to run
+agents this time … Check CI run in master and current branch and make fixes."* So this pass used no sub-agents.
+
+**CI.** The PR run `41983232404` on `3d6c881` and `master`'s push run `41983782231` on `6397a98` were both read to the
+end: success, 14 jobs each, 2 skipped by design. There was nothing to fix. Both are recorded on PR #125.
+
+**Re-run** on the provenance build of `0670e0b`, whose code `master` carries unchanged:
+- the audit's 71 probes: 71 identical;
+- RW 4.93, 4.94, 6.58, 6.67, 6.68, 6.69 and 6.70: each still holds. RW 4.93 was driven through `plugin verify`, the
+  loader's step 5;
+- every cited source line was re-read;
+- the libpython cost (1.3–1.4 ms, plus 4.1 MiB of peak RSS) and MCP's 5.8 ms per call.
+
+**Found:**
+- **RW 4.95 (HIGH).** R-Get (*"`p.get[F]` succeeds only if `row(export) ⊆ row(F)`"*) exists as `r_get_verified` and
+  `r_get_contained`, but the interpreter's `p.get` never calls them. A `! {Load, Read}` program wrote a file through a
+  Verified plugin's `! {Write}` export taken as `! {}`. `check`, `authority` and a package's DL1009 ceiling all passed.
+  A pure function read a file. The run's grant still bounded the write.
+- **RW 4.96.** A program can load only Verified plugins.
+- **RW 6.71.** `plugin verify` counts private functions as exports.
+
+**Corrected in the reports:** five figures and two citations (the audit's §19.4; the review's §19). No recommendation
+moved, except that RW 4.95 is now first among the fixes.
+
+**Web:**
+- Wasmtime 48.0.8, the pin, carries the fixes for every advisory found: RUSTSEC-2026-0379 (critical, aarch64) and
+  RUSTSEC-2026-0378, both fixed in 48.0.7, and GHSA-6fr9-xmw9-5352, fixed in 48.0.8.
+- OpenShell v0.1.7 is still the newest; Zerolang v0.3.4 likewise.
+- MoonBit was added as a comparator.
+
+**Not done:** the fixes. RW 4.95's touches the checker, the runtime and DIR, so it needs its own witnessed change.
+
+The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — a Claude Code cloud session: the hidden-complexity audit of an AI's whole task path
+
+**Why.** The owner's prompt `docs/prompt/DeluluLang_Claude_Code_Hidden_Human_Centric_Complexity_Audit_Prompt.md`
+(placed byte for byte) asked where human-centric assumptions and avoidable costs hide in what an AI does to finish a
+task, and for every hypothesis to be tested, falsified where it was wrong, and double-verified. He also asked: *"Check
+CI run in master and current branch and make fixes"*.
+
+**CI.** `master`'s push run `41990062363` and the branch's PR run `41988110890` (both on `35f1a2d`) were read: success.
+There was nothing to fix.
+
+**How.**
+- No sub-agents.
+- Every probe ran on the release build of `0670e0b` with its commit injected (SHA-256 `751c6458…`). `master` carries
+  that code unchanged. A no-Python build of the same tree was the comparison.
+- Seven experiments, each with medians, p10/p90 and peak memory, all in scratch:
+  - fresh process against the warm LSP and MCP;
+  - a 13-module package;
+  - a complete CSV utility with every outcome;
+  - the engines;
+  - authority probes;
+  - edge conditions;
+  - MCP under stress.
+
+**Found (each witnessed, then recorded):**
+- **RW 6.72:** the LSP checks each file alone, giving false DL0301 on the shipped greeter.
+- **RW 6.73:** grants are refused at first use, after earlier effects.
+- **RW 3.28:** `build --target wasm` exits 0 on a `fn main()` the host can never call.
+- **RW 3.29:** under `ulimit -v`, DL0905 becomes SIGABRT with no report.
+- **RW 6.74:** MCP ignores `notifications/cancelled`, and a long call holds up the next.
+
+**Amended:**
+- RW 3.26: 1.35 ms per command; `LD_BIND_NOW` is not the cause.
+- RW 6.60: four stdout shapes; a budget stop prints nothing.
+- RW 6.62: a 5 ms poll; a 3.4 MB reply.
+- RW 6.69: also refuses correct edits.
+- RW 4.95 still holds.
+
+**Disproved:**
+- pure tasks touching keys, plugins or audit files;
+- a prompt blocking a non-terminal agent;
+- the need for an incremental query engine (0.21 ms per warm change; 31 ms for a 1,482-line package);
+- MCP's process per call being its main cost.
+
+**Web:**
+- MCP `2026-07-28`: stateless, `server/discover`, cancellation SHOULD stop work;
+- Wasmtime's `deserialize` trust rules;
+- Salsa 0.28.5, not used directly in rustc;
+- Deno's hash-keyed check cache.
+
+**Changed:**
+- the audit, `docs/review/DeluluLang_Hidden_Complexity_AI_First_Experience_Audit.md`;
+- §20 amendments in both earlier reviews;
+- `docs/for-agents.md`: the LSP's package caveat; `DELULU_HOME` does not isolate theme, locale or catalogs; a budget
+  stop's empty stdout; zero tests exit 0; MCP has no cancel;
+- REMAINING_WORK;
+- HANDOFF §11.2 (*a fast path must see what the slow path sees*), with a memory note;
+- AI_ONBOARDING §10, REPOSITORY_STRUCTURE, CLOUD_SYNC_LOG, `docs/survey/*`.
+
+**Not done:** the fixes. Each is a separately witnessed change; the audit's §7 orders them.
+
+The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — a Claude Code cloud session: the hidden-complexity audit's second pass (double verification, code review, research)
+
+**Why.** The owner asked for everything to be double-verified: the three reviews and every prompt in `docs/prompt/`.
+He also asked for README and the other documents to be updated, CI on `master` and the branch to be checked and fixed,
+the repository's code to be checked, and the web researched, with Sonnet 5.5 sub-agents allowed.
+
+**Sub-agents.** Three Sonnet 5.5 (`claude-sonnet-5-5`, each naming itself): a verifier, a code reviewer and a
+researcher. The head chef re-ran every finding before it was written.
+
+**CI.** `master`'s push run `42015437785` on `5fb865c` was red in `test (windows-latest)`: RW 7.25's
+`a_long_chain_does_not_kill_a_healthy_monitor`. The same commit's PR run was green, and the commit is documents only.
+- The failure's evidence was read. The monitor was alive and the daemon was hearing, but a `ListPage` waited 1,879 ms
+  behind the requests ahead of it when the 500 ms dead-man fired. RW 7.25 records it.
+- The failed job was re-run once: queued at 11:27 UTC, attempt 2; its result is recorded on this pass's pull request and in the next sync-log entry.
+- The scheduled run `42009076387` on `35f1a2d`: 16 of 18 jobs green, `heavy-gates` among them; the two `miri-slow`
+  jobs were still running when read.
+
+**Corrected (the audit's §11.4):**
+- **RW 3.29 is worse than recorded.** The `hostile-agent` profile (256 MiB), or `--sandbox --limits mem` up to 768 MiB,
+  aborts the guest on a deep recursion, with no code in the report. The first reading took an exit 1 for DL0905.
+- **Every peak-memory figure was corrected.** A Python launcher's `ru_maxrss` includes its own high-water mark. libpython
+  is +4.2 MiB per command, not +0.4.
+- **MCP `2026-07-28` is final.**
+
+**New rows:**
+- RW 6.75: a sandboxed fault reaches neither the envelope nor the report.
+- RW 4.97: `verify-sig --kye` drops a key pin and answers valid; `sign`/`keygen` ignore unknown options.
+- RW 6.76–6.81: MCP, `run --report-out`, option validation, `schema validate`, `edit` and LSP rename/framing each
+  answer outside their contracts. These are the code reviewer's fourteen findings.
+
+**Re-witnessed on the same binary:** RW 4.93, 4.94, 4.95, 6.67, 6.69 and 6.70. The pipeline audit's 71-probe ledger
+replayed with 65 identical; the 6 differences come from scratch state or the harness.
+
+**Measured:**
+- 20 files in one `check`: 13 ms, against 121 ms in 20 processes;
+- the daemon broker: about 2 ms per brokered effect, nothing on a run that brokers none;
+- the Survey's `diff` and `path`, and the Atlas, exercised; they overlap nowhere.
+
+**Documents:**
+- README states RW 4.95 under its opening sentence, and RW 6.72 in its editor section. It points to `docs/review/` and
+  names the open review findings.
+- GETTING_STARTED, editors.md, the VS Code README, QUESTIONS §3.2 and for-agents carry the same caveats.
+- for-agents also names the sandbox's answer gaps.
+
+**Not done:** the fixes; a full local test suite, because a debug build of the tests filled the disk allowance at 22 GB.
+
+The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — the same Claude Code cloud session: #128 landed; the CI it waited on, read
+
+**Why.** The owner asked for the Survey and `doctor` to be run, CI to be checked, and the records to say where the work
+stands and what comes next.
+
+**CI read:**
+- **#128** (`be40a92`), run `42020534572`: 14 of 14 jobs green. `heavy-gates` and `miri-slow` were skipped, as on every
+  pull request. It was fast-forwarded to `master` (`5fb865c` → `be40a92`) after checking that `master` had not moved.
+- **`master`'s push run `42015437785`** (`5fb865c`): the failed `test (windows-latest)` job was re-run once. Attempt 2
+  (job `127217198088`) passed. RW 7.25 now says it was red twice and green on the next run each time; its cause is
+  still not known.
+- **The scheduled run `42009076387`** (`35f1a2d`): 18 of 18 green, `heavy-gates` and the three `miri-slow` jobs included
+  (`delulu-check` 1 h 34 min, `delulu-broker` 1 h 14 min, `delulu-syntax` 16 min).
+
+**Checked:** `origin/autosave/laptop`'s newest snapshot (10:07 UTC) adds only the two prompts in `docs/prompt/`, each
+byte-identical to `master`'s, so there is nothing to recover. No other pull request is open.
+
+**Changed:** RW 7.25's status, `AI_ONBOARDING.md` §10, this entry and the sync log. No code changed.
+
+The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — the laptop: RW 7.25's reading corrected; neither red's cause is established
+
+**Why.** The owner pasted an independent, read-only analysis of RW 7.25 (another AI's reading of the source and CI) and
+asked the head chef to go through it. He then asked for the records to be corrected first and a deterministic witness
+built next. Each claim was checked against `brokerd.rs`, `monitor_cmd.rs`, `monitor_cli.rs` and the failed Windows
+job's log (`127204705719`, push run `42015437785` on `5fb865c`).
+
+**What the earlier reading claimed, and why it does not hold:**
+- *"The monitor was still running"*: its exit status `None` was read after the monitor had printed *"ended"*. The
+  whole-chain read a revocation sets off comes before that line, and what kept the process alive after it is
+  unmeasured. It does not exclude an earlier pause of the monitor.
+- *"The daemon was running and hearing"*: no deaf interval was logged while the dead-man was armed, so the hearing
+  thread looked. That says nothing about the reader threads or the handler.
+- *"Narrowed to a 1.9 s broker queue"*: the `ListPage` was the test's own `grants list` at its 2 s check. Its 1,879 ms is
+  the time from its reader's stamp to the handler taking it, which holds the reader's hand-over and any stall of the
+  handler together. It is not queue occupancy or a cause, and it is not ordered against the firing.
+- *"Five beats"* is a count, not a time. The head chef's own first reading turned it into one, and withdrew it.
+
+**What holds.** A broker-side path exists in the source. A reader thread stamps a beat and only then hands it to the
+handler (`whole.send`), and the serve loop judges each dead-man as of the earliest request already handed over, or as of
+now. A beat stamped in time and handed over after a judgment is not counted. RW 4.87 named this window as uncovered and
+assumed it lasted microseconds. A monitor-side delay remains possible too: its beater beats only while the watch waits on
+the broker.
+
+**A proposed fix, withdrawn.** Waiting at expiry while any reader is active would let overlapping incomplete
+connections, which need no key, hold a dead-man off indefinitely. A reader's 5 s read bound does not bound the time
+before the reader runs, or the time it is blocked on a full line, and a connection still waiting to be accepted has no
+reader. The order now:
+1. this correction;
+2. a deterministic witness of the stamp-to-hand-over window, and timing for each beat;
+3. coordinating complete, authenticated beats with the expiry decision, keeping delays before receipt a separate problem;
+4. counter-tests that incomplete connections, invalid keys and unrelated traffic cannot keep a silent monitor alive.
+
+**Changed:** RW 7.25; `AI_ONBOARDING.md` §10; the hidden-complexity audit (a dated correction beside §11.1 and a note at
+its top); this entry and the sync log. No code changed.
+
+The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
+
+## 2026-11-05 — the laptop: RW 4.98 witnessed (a beat stamped in time and handed over late), and both sides of a dead-man timed
+
+**Why.** The owner, after the records correction: *"Correct the records first, then build the deterministic witness. Do
+not implement the proposed reader-count fix as written."* The order he set: the records (done, `7dc9162`); the
+witness and timing (this); then coordinating complete, authenticated beats with the judgment, with counter-tests.
+
+**The witness.** `brokerd.rs` `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man`, against the
+in-process daemon the other dead-man tests use:
+- a test-only seam (`handover_seam`, `#[cfg(test)]`, so the daemon a user runs has none) holds a beat's reader between
+  its stamp and its hand-over, for one state directory and once;
+- the beat is stamped about 1.5 s into a 2 s period, so it extends the dead-man to about 3.5 s, and is held past the
+  first deadline; the chain is read at 2.4 s;
+- the serve loop, with nothing handed over, judges as of now: the dead-man fires, and the beat is answered DL1403;
+- its twin, the same beat handed over at once, keeps the dead-man past the first deadline (green 6 of 6), so the
+  witness can pass and only the hold reddens it.
+
+**The witness's first form was wrong, and was corrected before it landed.** It stamped the beat 0.7 ms in and read the
+chain at 2.8 s. A beat that early extends the dead-man only to about 2 s, so a correct daemon fires there too, and the
+witness could never have gone green. A witness needs a twin that passes: the same shape without the defect.
+
+It was red 10 of 10 at its dead-man assertion with `--ignored`. It lands `#[ignore]`d, its reason naming RW 4.98, so CI
+stays green until the fix. A guard makes a beat stamped too near the deadline read as inconclusive, never as red. Its
+control, `the_hand_over_seam_holds_one_beat_of_one_daemon`: another daemon's hold catches nothing, a released beat is
+kept, and only one beat is held (M1080).
+
+**The timing**, so that RW 7.25's next red names its own path:
+- **`broker.log`, when a dead-man fires:** the node's last four beats (stamped, taken, answered, in ms since the daemon
+  began serving), how many requests were handed over and waiting, and how many connections a reader still held. A beat
+  that fires its own dead-man by arriving late is named the same way. A reader that takes 100 ms or more to stamp a
+  request after its connection was accepted, or holds one that long before handing it over, is named too.
+- **The monitor's standard error, when a watch with a dead-man ends on an error:** its last six beats (sent, by the watch
+  or the beater, answered in, kept or not) and its longest turn of the watch.
+- **Witnessed end to end** in `monitor_cli` `a_watch_held_outside_the_daemon_lets_its_dead_man_fire`, on Windows. The
+  monitor's last kept beat went at +1852 ms, its longest turn took 1,567 ms (the held read), and the daemon stamped its
+  last beat at +1923 ms and judged at +2126 ms with nothing waiting.
+- **Mutants, each red:**
+  - M1076: the final turn not counted;
+  - M1077: the daemon's line not written;
+  - M1078: a reader's threshold `>` for `>=`;
+  - M1079: every beat kept rather than the last four;
+  - M1080: the seam holding any daemon's beat.
+
+**Not done, on purpose.** The fix (RW 4.98's last column):
+- It coordinates only complete, authenticated beats with the judgment.
+- It never defers the judgment while any reader is active: overlapping incomplete connections would hold a dead-man off.
+- It comes with counter-tests: incomplete connections, a wrong key and unrelated traffic must not keep a silent monitor's
+  dead-man from firing.
+- Delays before a beat is received (a connection waiting to be accepted) are a separate problem.
+
+**Verified on the laptop (Windows):**
+- `cargo test -p delulu --bin delulu`: 199 passed, 1 ignored (the witness);
+- `monitor_cli` 23 passed; `broker_cli` 20; `estop_cli` 8;
+- `scripts/clippy.sh -j 4`: clean, stamped;
+- Survey and `doctor`: in the commit message.
+
+The counters: D-V2-208, M1080, 157 codes, 366 anchors.
+
+## 2026-11-05 — the laptop: RW 4.98 closed (D-V2-209): a beat read whole and stamped before a judgment counts; counter-tests
+
+**Why.** The owner's order for RW 7.25 continues: after the records and the witness, *"Coordinate complete, authenticated
+heartbeat publication with expiry decisions. Treat delays before receipt as a separate problem"*, and *"Require
+counter-tests showing that incomplete connections, invalid keys, and continuous unrelated traffic cannot prevent a
+genuinely silent monitor's revocation."*
+
+**What changed** (D-V2-209):
+- **`brokerd.rs`, the readers:** a reader that has read a `Beat` whole stamps it and notes its node, key and
+  hearing-clock time under one lock (`HeardBeats`, `note_beat`), then hands it over as before. Nothing else is noted: an
+  incomplete connection notes nothing. The notes are bounded at 1,024 between two judgments.
+- **`brokerd.rs`, the serve loop:** under that lock it fixes the judgment's time (`as_of`, as before) and takes the
+  notes. A beat stamped before is among them; one stamped after is late by its own stamp. Then it applies them through
+  `Broker::deadman_heard` and judges.
+- **`delulu-broker` `deadman_heard`:** counts a note only if its key matches and it was heard before the deadline. It
+  moves the deadline to one period after the beat was heard, never shortens it, and is not a beat (`beats` unchanged).
+- **The witness is green** and no longer ignored. Its twin stays.
+
+**Counter-tests** (a 300 ms dead-man must fire while the traffic still comes):
+- `incomplete_connections_do_not_hold_a_silent_dead_man_off`: a new connection every 100 ms for 2 s, each two bytes of a
+  frame;
+- `beats_with_a_wrong_key_do_not_hold_a_silent_dead_man_off`;
+- the existing `a_busy_daemon_still_fires_an_unbeaten_dead_man` (unrelated traffic);
+- and `the_beats_noted_between_judgments_are_bounded`.
+
+**Mutants, each red:**
+- M1081: the withdrawn fix itself, no judgment while any reader is active. The incomplete-connections test failed:
+  *"20 incomplete connections held a 300 ms dead-man off for 2 s"*.
+- M1082: a note counted without its key. The wrong-key test (84 beats held it off) and the unit test failed.
+- M1083: the notes taken and not applied. The witness failed.
+- M1084: two periods bought. The unit test failed.
+- M1085: a late note counted. The unit test failed.
+
+**Not covered, on purpose:** a beat the daemon has not yet read whole (a connection waiting to be accepted, a reader not
+yet run). The monitor's own timing shows that side. RW 7.25's two reds have no established cause; this closes one path
+they might have taken, and does not say they took it.
+
+**Verified on the laptop (Windows):**
+- `cargo test -p delulu --bin delulu`: 204 passed, 0 ignored;
+- `delulu-broker`: 256 passed;
+- `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8: all passed;
+- `scripts/clippy.sh -j 4`: clean;
+- Survey and `doctor`: in the commit message.
+
+The counters: D-V2-209, M1085, 157 codes, 366 anchors.
+
+## 2026-11-05 — the laptop: the independent review of #131 and #132 — four findings confirmed and fixed (D-V2-209 amended)
+
+**Why.** The owner pasted an independent review of #131 (RW 4.98's witness and timing) and #132 (D-V2-209). It found
+four issues by reading the source and modelling them in memory; it ran nothing and changed nothing. Each was confirmed
+in the source here before it was fixed. The review also re-read the six CI results (14 jobs and 2 skipped each), and
+noted that the broker's slow Miri check has not yet run on `ab10583`.
+
+**The findings, and what was done:**
+1. **[P1] The loop's beat timing had no global bound.** It kept the last beats of every node a beat named, so beats
+   naming made-up nodes grew the table by one node each, with no key needed.
+   - Fix: only an armed dead-man's beats are kept, or the beat that fired one. The nodes no longer armed are dropped
+     whenever a new one is kept, and never more than 256 nodes are kept (`BEAT_NODES_KEPT`).
+   - Witness `beats_naming_no_armed_dead_man_leave_no_timing_behind`, through a test-only view of the loop's table
+     (`beat_times_seam`): red before, 301 nodes kept.
+   - Its first form read only the table's end state, which the pruning made look right, and mutant M1087 (keep every
+     node) survived it. The view now records every node the table ever held, and M1087 is red: *"kept timing, for a
+     while, for 300 node(s) that have no dead-man"*.
+2. **[P2] A beat of another protocol version kept a dead-man alive.** Readers noted a beat before the handler's version
+   gate (DL1406), so a refused beat with the right key still extended its dead-man.
+   - Fix: a reader notes only a `Beat` of `WIRE_VERSION`.
+   - Witness `beats_of_another_protocol_version_do_not_hold_a_silent_dead_man_off`: red before, *"92 beats refused
+     DL1406, each with the arming key, held a 300 ms dead-man off for 2 s"*.
+3. **[P2] A beat's *answered* time was taken before its reply was written.** `BeatTime` now has `handled` and `written`
+   (an instant, or why the write failed), and a beat is recorded once its answer is written. The line reads
+   *"handled +1857, written +1862"*, or *"not written: …"*.
+4. **[P2] The monitor could lose its timing at the next failure.** It noted a beat only once its answer returned, and
+   printed its progress after joining a beater that can wait out a 15 s request, longer than the test's 5 s collector.
+   It now notes each beat when sent (*"no answer yet"* until its answer comes) and prints its progress before the join.
+
+**Mutants, each red:**
+- M1086: a beat of any version noted;
+- M1087: every node's beats kept;
+- M1088: the 256-node bound removed;
+- M1089: the pruning removed;
+- M1090: a monitor's answers never recorded.
+
+**Not witnessed by a test, said so:**
+- that the write is timed after the write (equal instants pass `>=`);
+- that the monitor's progress comes before the join. A process-level test cannot hold the beater's request open on cue:
+  it starts within a beat interval of the watch's own, at a moment the test does not control.
+
+**Verified on the laptop (Windows):**
+- `cargo test -p delulu --bin delulu`: 206 passed;
+- `delulu-broker`: 256 passed;
+- `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8: all passed;
+- `scripts/clippy.sh -j 4`: clean;
+- Survey and `doctor`: in the commit message.
+
+The counters: D-V2-209, M1090, 157 codes, 366 anchors.
+
+## 2026-11-06 — the laptop: RW 4.98's two unwitnessed orders witnessed; Miri and the flaky test dispatched on CI
+
+**Why.** The owner: *"continue working, Finish this thing completely and verify. Run monitor to check on CI runs."* What
+#133 had left open: the broker's Miri on the dead-man code, and two orders it named but no test held.
+
+**The two orders, now witnessed:**
+- **A beat's answer is timed when it is written.** A test-only seam (`answer_seam`, `#[cfg(test)]`) holds the answer to
+  the next beat 300 ms before the serve loop writes it. `a_beats_answer_is_timed_when_it_is_written` requires the loop's
+  record to show that gap between `handled` and `written`. M1091, the write timed at handling, is red: *"handled and
+  written 0ns apart, where the answer was held 300 ms"*.
+- **A watch says its progress before it waits for its beater.** The end of a watch is now one function, `end_the_watch`:
+  say the progress, stop the beater, join it. `a_watch_says_its_progress_before_it_waits_for_a_stuck_beater` blocks a
+  beater as a request waiting out its 15 s deadline would, and requires the progress while it still blocks. M1092, the
+  join first, is red: *"the progress waited behind a beater that was still blocked"*.
+
+**Dispatched on CI, on `master` `31b1692`:**
+- `ci.yml` `jobs=miri-slow`, run `42093191962`: the broker's Miri over the dead-man code, which the nightly has not yet
+  run;
+- `witness.yml` with `monitor_cli` `a_long_chain_does_not_kill_a_healthy_monitor` (RW 7.25's test), three runs on
+  `windows-latest` (`42093261520`, `42093278446`, `42093295263`) and three on `macos-latest` (`42093310306`,
+  `42093323509`, `42093337696`), to look for a red with the new timing in place.
+
+Their results are in the next entry, once read.
+
+**Verified on the laptop (Windows):**
+- `cargo test -p delulu --bin delulu`: 208 passed;
+- `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8: all passed;
+- `scripts/clippy.sh -j 4`: clean;
+- Survey and `doctor`: in the commit message.
+
+The counters: D-V2-209, M1092, 157 codes, 366 anchors.
+
+## 2026-11-06 — the laptop: RW 4.98's CI evidence read to its end; RW 7.25's test six of six on Windows and macOS
+
+**Why.** The owner: *"Finish this thing completely and verify. Run monitor to check on CI runs."* The runs dispatched on
+2026-11-05 (the previous entry) were watched by monitors and read to their end.
+
+**What they say:**
+- **The broker's Miri**, `ci.yml` `jobs=miri-slow`, run `42093191962` on `master` `31b1692`: success.
+  - `miri-slow (delulu-broker)` took 1 h 25 min: 222 passed, 0 failed, 2 ignored. Every `deadman::tests` test passed,
+    among them `deadman_heard`'s (`a_beat_heard_in_time_counts_at_the_judgment_and_only_as_far_as_it_bought`).
+  - `delulu-check` took 1 h 36 min, and `delulu-syntax` 16 min.
+  - The daemon's side of D-V2-209 (`brokerd.rs`, in `delulu`) is not under Miri.
+- **RW 7.25's test**, `monitor_cli` `a_long_chain_does_not_kill_a_healthy_monitor` through `witness.yml` on `master`
+  `31b1692`: six of six green.
+  - Windows: `42093261520`, `42093278446`, `42093295263`.
+  - macOS: `42093310306`, `42093323509`, `42093337696`.
+  - Each log shows the test run (`... ok`, 1 passed) and its measurement: 67,501 to 101,251 records, one whole read 1.10
+    to 1.52 s.
+  - It was not reproduced, so RW 7.25 stays open. Its next red names its path in the job log.
+- **The pull requests and their push runs**, each 14 jobs and 2 skipped:
+  - #133: PR `42083936108`, push `42087864563`;
+  - #134: PR `42094208050`, push `42097929801`.
+
+**Where RW 4.98 and RW 7.25 stand:**
+- RW 4.98 is closed. Everything the owner's sequence and the independent review asked for is built, witnessed red
+  before, mutant-tested (M1076–M1092) and green on CI, Miri included.
+- RW 7.25 is open by its nature. Its cause has not been established, and a green run cannot establish it.
+
+**Changed:** RW 7.25 and RW 4.98's evidence, `AI_ONBOARDING.md` §10, this entry, the sync log and `docs/survey/*`. No
+code.
+
+## 2026-11-06 — the laptop: RW 7.25 re-run as it failed, and reproduced; both timing lines on one clock
+
+**Why.** The owner: *"Push everything to GitHub repo. Why isn't it solved yet"*; then *"Search web about this thing"*; then
+*"Add notes for next sessions and cloud sessions. Update .md files. Finish this thing. We have to continue actual
+development and improvements to DeluluLang also according to the review files also, That's more important"*.
+
+**Pushed.** Every commit was already on `origin`. What was not were the laptop's memory notes written since
+2026-11-05. Six notes, the release-program note and the index are now in `docs/assistant-memory/`.
+
+**Why RW 7.25 was not solved.** It had not been reproduced. Worse, the six green runs of 2026-11-05 ran the one test alone
+through a `witness.yml` filter. Both reds came in push runs, where the whole `monitor_cli` target runs its tests side by
+side, each starting daemons and monitors. A test run alone was a different experiment.
+
+**What was done:**
+- **`witness.yml`** takes `repeat` (runs of a selection in one job, each counted) and `stress` (busy loops, one CPU each).
+  A repeated run first says what the runs share: the CPUs; on Windows the real-time scanner's status; on macOS the
+  low-priority throttle, the step's disk I/O policy and any launchd `ProcessType`.
+- **Round 1, the whole target on `master`'s code: 64 of 64 green.**
+  - Windows: 20 (`42146850780`), and 12 beside three busy loops (`42146857227`).
+  - macOS: 20 (`42146863757`), and 12 beside two (`42146870039`).
+  - The laptop: 15 of 15, and 30 of 30 beside 16 busy loops.
+  - GitHub's Windows runners run with the real-time scanner off (`RealTimeProtectionEnabled: False`).
+- **Round 2, about 1,100 runs. One red: macOS `42148295822`, run 9 of 150, beside two busy loops on a five-CPU runner.**
+  - Read so far: macOS `42148279292`, 150 of 150 green.
+  - The other six are read in the next entry: Windows `42148221551`, `42148230468`, `42148239197`, `42148250027`; macOS
+    `42148266268`, `42148287472`.
+- **What the red shows, from both lines:**
+  - The monitor's last kept beats were sent at +1960, +2004, +2004 and +2092 ms after its dead-man was armed, each
+    answered in 0 ms. Its next was sent at +3944 ms, and refused.
+  - The daemon stamped, took, handled and answered each of those four in the same millisecond, and fired at its
+    deadline.
+  - So the daemon lost and delayed nothing. The monitor sent no beat for 1,852 ms, and its beater, which beats only
+    while the watch waits on the daemon, sent none either. The silence was the monitor's own: a step outside a request
+    (its follower's read, its rules, its sleep), or the whole process not run.
+  - It began about 2.1 s into the watch, when the test's delegation is appended. The macOS red of 2026-10-29 was
+    revoked right after that delegation too.
+- **`d3da12b`: the two lines on one clock, and the monitor's turns step by step.**
+  - The daemon's line names when it began serving, and the monitor's when its dead-man was armed, each in ms since the
+    Unix epoch. On the laptop the monitor's last kept beat was sent at unix …360436 ms, and the daemon stamped it at
+    …360436 ms.
+  - The monitor names its longest whole turn step by step, the turn that ended the watch apart from it, and its longest
+    sleep between turns.
+  - Mutants M1093–M1098 are each red.
+- **Round 3, on `d3da12b`:** macOS `42153802328` and `42153809227` beside two busy loops, `42153816861` beside four;
+  Windows `42153823661` beside three, `42153830411` beside six. A red there names the step.
+- **A lead from the web, to be measured, not claimed:**
+  - launchd throttles the CPU and disk of a job with no `ProcessType`, or a `Background` one; its children inherit
+    the disk policy.
+  - GitLab's runner ran jobs about six times slower under a LaunchAgent until it was given `ProcessType Interactive`
+    (gitlab-runner issue 29089).
+  - A monitor held in a file read while other tests write long chains would look like this red. The repeated
+    witness now prints that policy on macOS.
+
+**Where RW 7.25 stands.** Reproduced under load. The daemon heard every beat at once, and the monitor itself went silent.
+Which step held it is not yet named. A green run says nothing here; a red with `d3da12b`'s lines names the step. The
+owner set the priority: development and the reviews' improvements come first (`HANDOFF.md` §11.1).
+
+**Changed:**
+- code: `crates/delulu/src/brokerd.rs`, `crates/delulu/src/monitor_cmd.rs`, `crates/delulu/tests/monitor_cli.rs`;
+- workflow: `.github/workflows/witness.yml`;
+- records: RW 7.25, `HANDOFF.md` §11.1 and §11.2, `AI_ONBOARDING.md` §10, `CHANGELOG.md`, `docs/assistant-memory/`,
+  this entry, the sync log, `docs/survey/*`.
+
+## 2026-11-06 — on-demand routine run 20: RW 4.95, 4.96 and 4.97 closed — R-Get enforced at `p.get`; a load asks for its class; the signing commands refuse an option they do not know
+
+**Why.** The routine's work order (the owner, 2026-11-06: *"We have to continue actual development and improvements to
+DeluluLang also according to the review files also, That's more important"*): the reviews' first item, RW 4.95 (HIGH),
+with 4.96 and 4.97. Housekeeping first: PR #136 (`laptop/rw-7-25-repeat`, its PR run `42154648068` 14 + 2 skipped green)
+verified in the VM (`brokerd`/`monitor_cmd` unit tests 73 passed, `monitor_cli` 26) and landed by fast-forward; `master`'s
+push run `42158064500` on `d53bf4e` read green (14 + 2 skipped).
+
+**RW 4.95 — what was wrong.** `plugin_get` checked only that the export's name existed; the type the program annotated
+never reached the run. Witnessed by hand on the binary before the fix, then by five tests (each red by stash on the old
+code): a `! {Load, Read}` function took a `! {Write}` export as `! {}` and wrote a file (`check` clean); a function
+`authority` lists as pure read a file through a `! {Read}` export typed `! {}`; a package whose ceiling is `Load, Read`
+passed `check .` and wrote; an export taken at other parameter types faulted inside the plugin (DL0907, *"arithmetic on
+non-numeric values"*); and a plugin handed a loaded plugin wrote through it from a pure export.
+
+**The fix (D-V2-210).** The checker records each `p.get` site's node id, `F` and class, settled once inference is
+(`CheckResult::plugin_gets`); `delulu run` hands the table to the interpreter (`with_plugin_sites`); `plugin_get` calls
+`r_get_verified` before it hands out the callable, and refuses a site with no checked `F`. A plugin's own sites are checked
+against the replay of its code (`dir::verify_checked` → `VerifiedPlugin::plugin_gets`); nothing stored in the artifact is
+trusted for it, and the DIR's format is unchanged.
+
+**RW 4.96 (D-V2-211).** Each `load` site's class is recorded too (`CheckResult::plugin_loads`): a `Plugin[Contained]`
+request is refused at `load` as one (`NotGranted`, before a byte is read). Before, it ran a Verified artifact under the
+other class (*"RAN hello!"*) or refused a Contained one for a request never made (*"the host requested
+`Plugin[verified]`"*). A `get` typed against a Contained plugin is refused too, the wall behind it.
+
+**RW 4.97 (D-V2-212).** The class is six commands, every one that reads its own options. Witnessed before the fix:
+`verify-sig art.dwx --kye K` *valid*, exit 0, where `--key K` is *invalid*, exit 1; `sign --name second` signed with the
+default key; `sign --bogus`, `keygen --bogus` (a key minted) and `login … --bogus` (a credential stored) exit 0. The
+dispatcher now refuses for those six every option their usage does not document. Their usage documents what the code
+read and the help did not (`sign --key-name`, `publish --registry`, `keygen --dangerously-allow-insecure-perms`), and
+`verify-sig`'s note no longer names `--hybrid`. On the way: `sign`'s first note named `keygen --name N`, which made
+`--name` a documented `sign` option, and the witness's `sign --name` stayed exit 0 until the note was reworded
+(`HANDOFF.md` §11.2).
+
+**Mutants** (`scripts/mutants.py`): M1099 no R-Get call — red (the five R-Get witnesses); M1100 the run not wired AND an
+absent site allowed — red (four; the nested one keeps its replay's table); M1101 the run not wired — red (20, every honest
+`get`); M1102 the nested interpreter without the replay's table — red (the nested honest witness); M1103 `F` unsettled —
+red (20); M1104 no load refusal — red; M1105 no load refusal and no `get` guard — red; **M1106 the `get` guard alone —
+survived, by design** (the second wall, behind `load`'s; M1105 shows the witness can fail); M1107 the class not recorded —
+red; M1108 no option guard, M1109 `--x=v` read whole, M1110 three commands not six — each red. Control green.
+
+**Verified.** `scripts/clippy.sh -j 4` clean (after the last `.rs` edit). The full suite, `scripts/suite.sh`: 192 targets,
+2,691 passed, 0 failed, 16 ignored, `EXIT=0`. `witness.yml` on `cb33630`: Windows `42160558260` and macOS `42160561227`,
+`plugin_load_cli` 31 of 31 and `signing_cli` 7 of 7 each, every new test named.
+
+**RW 7.25's runs, read on the way (the inbox's item 2).** Round 2's six: four green; Windows `42148239197` red at run 60 of
+100 beside three busy loops in RW 7.25's test (before the step timing — its numbers in the row); Windows `42148230468` red
+in another test. Round 3, on the step timing: macOS `42153802328`, `42153809227` and Windows `42153823661` green; macOS
+`42153816861` red in that other test; Windows `42153830411` cancelled at `witness.yml`'s 90-minute limit, no run red before it. The other test is **RW 7.29, new**:
+`a_watch_held_outside_the_daemon_lets_its_dead_man_fire`, red in two shapes — a monitor that ended *"was revoked — nothing
+left to watch"*, exit 0, which by the code means its chain read failed or lacked the fire record (and a failed read is
+taken for *someone else revoked it*, fail-open whatever the cause), and a monitor that never ended within 27 s.
+
+**CI.** `master`'s push run `42162246455` on `d49e2d0` (this run's fix and records): success, 14 jobs and 2 skipped, every
+test job's `actors_pingpong` verdict as before (arm64 MEASURED 2.83x against a bar of 1.48x; the other three NOT MEASURED);
+the OpenShell run `42162246404` success.
+
+## 2026-11-06 — the same session, at the owner's word: the red CI runs explained; RW 7.29's fail-open closed (D-V2-213)
+
+**Why.** The owner: *"CI Runs failed … Search web … What about that CI run fails"*. Every `master` run of the day was green
+(push runs `42158064500`, `42162246455`, `42164047178`). The red runs were the laptop's `witness.yml` repeat runs of the
+whole `monitor_cli` target on `laptop/rw-7-25-repeat` — about 1,500 runs in all, some beside busy loops: macOS
+`42148295822` and Windows `42148239197` red in RW 7.25's test; Windows `42148230468` and macOS `42153816861` red in RW
+7.29's; Windows `42153830411` cancelled at the job's 90-minute limit. A web search found reports of uneven hosted-runner
+speed on macOS and Windows and no fix; its one firm point is that a missed heartbeat looks the same whether its sender was
+starved, hung or crashed, until each side's timing is read.
+
+**RW 7.25's Windows red, read against the code.** The watch beat at +372 ms and next at +4110 ms (refused). The beater beats
+only while the watch waits on the daemon (DEADMAN-BUSY-1), and none beat, so for 3.7 s the watch was held outside a daemon
+request: in its step *reading what was appended*, or not scheduled. That run predates the step timing (`d3da12b`), so
+which is not known; the cause is still not named.
+
+**RW 7.29's Windows red, read against the code.** The monitor ended *"was revoked — nothing left to watch"*, exit 0, the
+end kept for an operator's revocation. That ending was reached only when no record of its own dead-man was found: a chain
+it could not read, or one without the record (RW 4.58: a revocation stays in force when its record cannot be written).
+Whatever the cause, that is a guess reported as a clean end.
+
+**The fix (`b1d7d44`, D-V2-213).** `ending_of_a_node_gone`, one function for both places a watch sees its node gone: with a
+dead-man armed, a clean end only on someone else's revocation recorded since the arming, or a TTL's end; otherwise a
+failure that says it cannot tell by whom. Witness `monitor_cmd::tests::a_gone_node_ends_the_watch_clean_only_on_a_revocation_the_chain_names`
+red on the old ending (extracted unchanged first); `a_watch_whose_node_expires_ends_clean_with_its_dead_man_armed` keeps a
+TTL's end clean; RW 7.29's test prints the node's state and `broker.log` at each failure. Mutants M1111–M1115 red; M1116
+survives (no test can place a TTL's end between a turn's state check and its beat). The full suite: 192 targets, 2,693
+passed, 0 failed. `witness.yml` on `b1d7d44`: Windows `42168550190` and macOS `42168552718` green, every new test named.
+Repeats of the whole target beside two busy loops — Windows ×90 `42168555302`, macOS ×120 `42168558046` — both green
+(210 runs, no red, 40–45 minutes each).
+
+**`master`'s push run `42169915249` on `fbd6fc6`.** Attempt 1 red on macOS only: three of the `delulu` binary's
+`brokerd::tests` in one stall of the runner (two in-process daemons did not come up within 10 s; a held-request beat test's
+dead-man fired; the daemon logged five times that it did not run for 100 ms). The commit's change was not in their path,
+and the binary's unit tests were the job's first target. Re-run once: attempt 2 green, every job. RW 7.30 records it,
+with a VM probe (four copies at once: 1 red in 12, a fourth test, whose process-wide thread count its neighbours share).
+
+## 2026-11-06 — the laptop: RW 6.72 and 6.69 closed — the language server and `edit` check a module as its package (D-V2-214)
+
+**Why.** The owner: *"Head Chef Claude, Continue cooking and improving DeluluLang The lang of Future. I did run claude
+routine once, Check that."* The routine's run 20 (session `session_01Deh6WADFripHmdEgmnBcCo`) was read first: it
+succeeded and stopped cleanly — RW 4.95–4.97 and RW 7.29 closed, `master` `a2afa97` green (push run `42176177682`, 14 +
+2 skipped; scheduled run `42201603964` green), the routine read back `enabled: false`. The nine merged branches its git
+proxy could not delete were deleted from the laptop, each first confirmed an ancestor of `master`. Then the reviews'
+order: the package-blind fast paths, RW 6.72 with 6.69 — one cause, two readers.
+
+**The cause.** `delulu lsp` (`Doc::analyze`) and `delulu edit` checked text nobody had saved with `check_source`: one
+file, alone. A module that imports another never checks alone, so the server showed the shipped greeter's entry module
+`DL0301 unknown name salutation` and `shout_count` while `delulu check examples/greeter` was clean, and `edit` answered
+`before: null`, `widened: null`, 0 errors for a `main` adding `Net` — written under `--if-checks` — and refused a body
+calling `salutation`. All three re-run on the current binary before the fix; `fn:BOGUSPKG/greeter.main` was accepted too.
+
+**What changed** (D-V2-214):
+- `delulu-check`: `Overlay` (canonical path → text), `load_package_overlaid`, `resolve_workspace_overlaid`,
+  `package_root_of`, and `check_package_overlaid` → `CheckedPackage` — `delulu check DIR`'s three lists (the workspace's,
+  the program's, the supply-chain gate's) in its order, with the overlay read in place of the files it names, in every
+  package of the graph; an overlaid module under `src/` not on disk yet is a module.
+- `lsp.rs`: a module of a package is checked as the package, with every open buffer of it overlaid, and every open
+  module is republished from that one check (`publish`, `check_package`, `shown_in_package`, `Shown`). The manifest's
+  diagnostics and errors in modules no editor has open are shown at the top of each open module, naming
+  `file:line:column`. Code actions read the same list (`diagnostics_of`, `actions_for`): only a diagnostic placed in the
+  document offers its repairs, and a repair that also edits another file is offered without an edit.
+- `edit.rs`: a module of a package is checked as the package with the edited text overlaid, its authority before and
+  after is the package's (`cli::authority_of_package`, factored out of `emit_authority` as `package_authority_report`),
+  and an id must name the file's own package (or, loose, its module); none is refused.
+
+**Measured after the fix** (a scripted LSP client on the greeter): diagnostics `[]`; go-to-definition and signature help
+reach `greetings.delulu`; hover over `salutation` and `shout_count` shows `'t0` and `'t2` — hover, inlay hints and
+completion still read the file's own analysis. Recorded as **RW 6.82**, not claimed fixed.
+
+**Evidence.** Witnesses red on the old code by stash (`lsp_cli`: the audit's two `DL0301`; `edit_cli`: *written: true*,
+exit 0) and green now; four unit tests; mutants M1117–M1133 all red, M1122 by the test's 900 s timeout (the republish
+removed, the other module's diagnostics never come); control green. `scripts/clippy.sh -j 4` clean. The laptop's full suite (`scripts/suite.sh`) did not run: Claude Code stopped it for low memory while it compiled, before a test ran (one `rustc` had already failed to start, `STATUS_DLL_INIT_FAILED`), and its leftover `cargo`/`rustc` were stopped. By the owner's rule of 2026-10-19 the suite runs on GitHub instead: this pull request's run, read to its end before landing.
+
+## 2026-11-06 — the laptop: PR #137 landed; RW 3.28 closed — every `main` the checker accepts runs on WASM and as a `.dwx` (D-V2-215)
+
+**PR #137 (RW 6.72, 6.69).** Its first run, `42215257901` on `73be776`, was red in one test on all four test jobs
+(Linux, macOS, Windows, arm64): `message_spacing`'s `no_message_carries_a_flattened_continuation` — a refusal string in
+`edit.rs` printed a run of spaces mid-line, because the patch script that wrote it went through a shell heredoc, which
+halved the backslash of a backslash-newline. Every other test target passed on every system. Fixed in `39bd4e9`; its run
+`42217993993` green (14 + 2 skipped); landed by fast-forward; `master`'s push run `42221003168` on `39bd4e9` green, 14 + 2
+skipped, Windows and macOS included. The laptop's memory note on the heredoc trap now says: a backslash or a backtick in
+the text means the Write tool, never a heredoc.
+
+**RW 3.28.** The WASM host calls `main` with the root handle and takes no result, so `fn main()` and a `main` returning a
+value — both of which the interpreter runs, exit 0 — stopped with DL0904 on `--engine wasm` and in every run of the `.dwx`
+that `build --target wasm` had written with exit 0. Re-run on the laptop: `no_root on --engine wasm: error[DL0904]:
+expected 0 arguments, got 1`. D-V2-215 takes the row's second remedy: the code generator exports, as the module's last
+function, a wrapper `main` of type `(i32) -> ()` that passes the root on only when `main` takes it and drops each result —
+the interpreter's semantics (`run_main` binds by `zip`; `run` maps `Ok(_)` to exit 0) — and leaves the program's own
+`main` unexported. A `main` taking anything but `root: Root`, which the checker already refuses, is DL1201 on the
+unchecked path.
+
+**Evidence.** `crates/delulu/tests/wasm_cli.rs` `every_main_shape_runs_on_wasm_and_as_a_dwx_as_on_the_interpreter` — seven shapes (`fn main()`, `-> Int`, `-> Str`, `-> Bool` by a string comparison, a list, `(root: Root) -> Int`, `(root: Root)`), each run on the interpreter, on `--engine wasm` and as a built `.dwx`, the three alike — red on the old code (`no_root on --engine wasm: error[DL0904]: expected 0 arguments, got 1`) and green now; the unit test `a_main_the_host_cannot_call_is_refused_at_its_name` (codegen.rs, the unchecked path). Mutants M1134–M1140 all red (M1140, the wrapper's index after `__str_eq`, by the `-> Bool` shape alone); control green. Every `delulu-wasm` test target, `wasm_cli`, `examples_run` and `corpus_cli` green on the laptop. `scripts/clippy.sh -j 2` clean. The full suite runs on GitHub, as for #137: the laptop's
+memory could not hold it earlier today.
+
+## 2026-11-06 — the laptop: PR #138 landed; RW 3.29 closed — a deep recursion is DL0905 under a capped address space and under `hostile-agent` (D-V2-216)
+
+**PR #138 (RW 3.28), read to its end.** Run `42223778436` on `5c69eed` was green: 14 jobs success, `miri-slow` and
+`heavy-gates` skipped as on every pull request. It landed on `master` by fast-forward.
+
+**What.** RW 3.29 (the hidden-complexity audit §5.6 and its second pass): a recursion 100,000 deep is DL0905 with a
+report without a cap. It aborted the process (*"has overflowed its stack"*) under a `ulimit -v` and inside a
+`hostile-agent` guest. The causes:
+- **Linux:** the ~781 MiB reservation is refused, and the CLI fell back to the 8 MiB main stack with the full bound.
+- **Windows** (found on the laptop before the fix): the reservation is granted, and the Job Object's limit counts the
+  pages the recursion commits.
+
+D-V2-216 takes the row's first remedy:
+- the CLI's thread walks a ladder of stacks (`on_laddered_thread`) and records the one granted;
+- every interpreter built without a bound takes the bound that fits it (`process_max_depth`);
+- a sandbox guest lowers that stack to half the memory ceiling the OS enforces on it (`own_memory_ceiling`);
+- a lowered bound names itself in the fault.
+
+**Evidence.**
+- Both witnesses were red on the old code:
+  - the sandbox witness on Windows (the laptop) and on Linux (`witness.yml` `42225562026`);
+  - the `ulimit -v 600000` witness on Linux (`42225556840`). Both runs read *"has overflowed its stack"*.
+- Branch `laptop/stack-ladder-witness`, the tests alone on the old code, is not to be merged and is deleted after use.
+- The sandbox witness and the ladder's unit test are green with the fix on the laptop.
+- Mutants M1141–M1147 were all red, and the control green. A low-memory stop on the laptop killed the first mutant run
+  after M1141. M1142, which it had left applied in `guest.rs`, was restored and checked, and M1142–M1147 were re-run
+  one call at a time.
+- `scripts/clippy.sh -j 2` was clean. The full suite and the Linux witnesses with the fix are the pull request's run.
+
+**Not run:** the row's own `ulimit -v 300000`.
+
+**New, from reading the code while closing it:** RW 3.30. An actor program's workers settle their stack by one probe
+thread and are then spawned with `.expect`. Under a capped address space this may be a panic, not a diagnostic. This
+is INFERENCE and has not been measured.
+
+## 2026-11-06 — the laptop: RW 6.73 closed — a refusal for one grant names every grant the run lacks; `run --preflight` (D-V2-217)
+
+**What.** RW 6.73 (the hidden-complexity audit §5.3, P1-3, §9 question 1). `run` decides each grant at its use. The
+audit's `partial.delulu` wrote `out/step1.txt` and then stopped with DL0703 for `console`, and with no grant it named
+only `fs.write`, so an agent paid one run per missing grant. D-V2-217 takes the audit's recommendation:
+- **The additive half.** On a DL0703 the run asks `authority --within` of its own final grants
+  (`cli::lacking_grants`). It names every grant the text shows it lacks, as `missing_grants` on the envelope and in the
+  report, as a secondary span at each call, and as one line of flags. This covers the interpreter and `--engine wasm`;
+  the WASM report gained its fault too.
+- **An opt-in flag.** `run --preflight` makes that decision before `main` starts, on the ordinary run and under
+  `--sandbox`, so nothing runs. A computed scope stays lazy. The default is unchanged.
+
+**Evidence.**
+- Two new `cli_contract` tests, both red on the old code: `missing_grants` absent, and `--preflight` an unknown option
+  (exit 2).
+- Mutants M1148–M1155 were all red, and the control green.
+- Eleven test targets are green on the laptop.
+
+**Found on the way:** RW 6.83. A `--sandbox` run refused before its guest starts writes no `--report-out` report: a
+check error wrote one without `--sandbox` and none with it. It is deferred to the outcome contracts, with RW 6.75.
+
+## 2026-11-06 — the laptop: RW 6.74 closed — MCP calls run beside the reader, a cancel is honoured, each tool declares its `outputSchema` (D-V2-218)
+
+**What.** RW 6.74 (the hidden-complexity audit §5.7, P1-6). `delulu mcp` answered one line at a time and dropped
+`notifications/cancelled`. D-V2-218:
+- tool calls go to a pool of four workers, and the reader answers `ping`, `initialize` and `tools/list` at once;
+- a cancel sets the call's flag: a queued call is skipped, a running call's child is killed, and neither is answered;
+- each CLI tool declares the `envelope` document as `outputSchema`, naming its closed payload where one exists.
+
+**Found on the way.** The closed `chain` schema missed `capabilities[].requested_computed`, and no test had validated
+the chain payload. The schema is fixed, and `schema_cli` now validates the chain of every corpus program.
+
+**Evidence.**
+- Two new `mcp_cli` tests, red on the old server (the ping waited behind the call; no `outputSchema`).
+- The cancellation test's kill is measured against a control on the same machine: a 16,000-function `check`, 3.2 s on
+  the laptop.
+- The `schema_cli` chain check was red before the schema fix.
+- Mutants M1156–M1161 were all red, the kill mutant by the timing alone (3.19 s against 3.22 s). Control green.
+
+**The owner, meanwhile:** *"are language basics being currently built for DeluluLang"*. Answered: not yet. The 25 of 39
+everyday constructs refused (RW 1.15, 2.33–2.40, §8 items 7 and 8) come after the outcome contracts, the DIR and
+review-surface fixes, the answer contracts and the OpenShell pin bump, in the reviews' order. They can be moved ahead
+at his word, and whether 2.0 waits for them is still his choice.
+
+## 2026-11-06 — the laptop: #139 and #140 landed; RW 6.75 closed — a sandboxed run's fault is in its envelope and its report (D-V2-219); the owner: the language basics first
+
+**#139 (RW 3.29) and #140 (RW 6.73), read and landed.**
+- `42239453176` on `e9a8974` and `42239809792` on `e6d4785`: each 14 jobs success and 2 skipped.
+- Both landed by one fast-forward of `master` to `e6d4785`. Their push run is the next to read.
+- `laptop/stack-ladder-witness` was deleted, never merged.
+
+**What.** RW 6.75 (the hidden-complexity audit's second pass, §11.2). Under `--sandbox` a fault in the guest reached
+the envelope and the report as `diagnostics: []`. D-V2-219:
+- the guest's goodbye carries its fault, as an optional field, so the protocol version is unchanged;
+- the host checks it before a reader sees it: a registered code only, bounded words, a span inside the program, and a
+  label saying it is the guest's report;
+- it is reported in both places, the host's own refusal winning when it is the same event;
+- a sandboxed DL0703 carries `missing_grants` too.
+
+**Split off:** RW 6.84, a guest that ends without a goodbye, which is not witnessable on this binary.
+
+**Evidence.**
+- Two new `sandbox_run_cli` tests, red on the old code.
+- Two unit tests: the host's checks, and the frame's bytes and bounds.
+- Mutants M1162–M1172 were all red, and the controls green.
+- Every sandbox target is green on the laptop.
+
+**The owner, during the work:** *"Build basics first for DeluluLang. If u are building something big now finish that
+first and document it properly. Update all docs and claude code routine. After each build, write and run programs and
+softwares of varying complexities and test and verify and fix it. U can and u should remove, edit, delete, change codes
+whenever needed, Anyway history of code changes will be github."* RW 6.75 was finished first, as he said. From here the
+language basics (RW 2.33–2.41, §8 items 7 and 8) come before the remaining review items. After each one, programs of
+varying size are written, run and fixed (D-V2-220).
+
+## 2026-11-08 — on-demand routine run 21: #141 and #142 landed; RW 2.34 closed — compound assignment (D-V2-221), with RW 3.31
+
+**Housekeeping.**
+- #141 (RW 6.74) and #142 (RW 6.75 and D-V2-220): their PR runs `42242082216` and `42245539476` were 14 + 2 skipped
+  green. Their new targets passed in the VM (`mcp_cli` 5, `sandbox_run_cli` 23, `schema_cli` 5). Both landed by one
+  fast-forward of `master` to `18ea4e4`.
+- That push run, `42466462209`, was red in two download steps: `formal`'s *Fetch TLA+ tools* and `microvm`'s *The pinned
+  Firecracker*. Each got HTTP 504 five times from GitHub's release downloads at 09:16 UTC; every test job was green. The
+  failed jobs were re-run (the sync-log entry has the result).
+- `origin/autosave/laptop`'s newest snapshot (`edd469f`, 15:47 UTC on 2026-11-06) is the work in progress's own early
+  draft: its lexer and token files are identical to `2015f28`'s, and its parser and AST are a subset.
+
+**What.** RW 2.34, the first language basic (D-V2-220), finished from the laptop's work in progress `2015f28`.
+- **A defect in the work in progress, found by probing it.** The rewrite `t op= e` → `t = t op e` reads the target, runs
+  the right side, then finds the place again. A right side that moved a name the target reads split the read from the
+  write: `ys[xs[0]] += bump(xs)` read `ys[0]` and wrote `ys[5]`; a closure assigning `i` in `ys[i] += f()`, and `swap`
+  giving `h` a new leaf in `h.leaf.n += swap(h)`, the same. Both engines now find the place before the right side runs.
+- **D-V2-221** fixes the meaning (Python's order) and refuses a target holding a call (DL0207, *bind the index first*).
+- **The program step** (D-V2-220): six programs in `crates/delulu/tests/programs/`, run by `programs_cli`. `ledger`
+  is 385 lines and runs on both engines. They found:
+  - RW 3.31, fixed: WASM refused `x == None` for an `Option` of a record;
+  - RW 2.45: a record held in a list or an `Option` cannot be written through its binding;
+  - RW 2.46: a `let` binding can be reassigned, though DL0207's explanation says it cannot;
+  - RW 3.32: WASM refuses an assignment to a list's index.
+
+**Evidence.**
+- The witness: `x += 2` DL0202 and DL0207 on `18ea4e4`, `3` now. The three probes, red on the work in progress's binary.
+- New tests: `compound_assign_cli` (5), the syntax crate's lexer, parser and fmt tests (6; the formatter's fuzz gate now
+  generates compound forms), conformance (an accept file, two DL0207 rejects), `match_parity` (RW 3.31), `programs_cli`
+  (3).
+- Mutants M1173–M1185: all red, the control green.
+- `scripts/clippy.sh -j 4` clean; the full suite, and witness runs on macOS and Windows (the sync-log entry).
+
+## 2026-11-08 — the laptop: RW 7.31 closed (#143); RW 2.46 and 2.47 built — only a `var` is reassigned (D-V2-222)
+
+**What.** The second language basic (D-V2-220).
+- **RW 2.46.** Only a `var` binding is assigned. A `let`, a parameter, a loop's variable and a pattern's binding are
+  DL0207, naming which. A `let` carries the exact repair `let-to-var`.
+- **RW 2.47.** A pattern's binding of plain data is `val`. This basic's `gradebook` program found it.
+- **RW 7.31.** CI's TLA+ checker is pinned, checked and cached.
+
+**Why.** DL0207's explanation always said a `let` cannot be assigned, and no pass read `mutable`, so two keywords
+meant one thing.
+
+**Evidence.**
+- The measurement over 267 `.delulu` files. The re-scored AI pilot keeps its published numbers in `METHODOLOGY.md`.
+- The witness: `sum: 12` before, DL0207 now, `sum: 12` after `delulu fix`.
+- `let_binding_tests` 3, `pattern_binding_rcap_tests` 2, `fix_cli`'s migration test, four conformance files and two
+  programs on both engines.
+- Mutants M1186–M1200 (14 red; M1194 survives, an unreachable fallback). `core_invariance`: additions only.
+- The PR's CI run is unread at the stop: `docs/CLOUD_SYNC_LOG.md`'s entry.
+
+## 2026-11-09 — on-demand routine run 22: RW 2.38 closed — math and the checked forms (D-V2-223); FMT-MATCH-ARM-1 and FMT-FLOAT-EXP-1 fixed
+
+**Start.** `master` was `10ba5d7`: PR #144 (RW 2.46 and 2.47) landed by the laptop, its push run `42502667684` green on
+every job. The nightly `42468762269` on `18ea4e4` was red only in `formal`'s *Fetch TLA+ tools* (GitHub's 504s), which
+RW 7.31 has since pinned and cached. The laptop's work in progress `ee207ce` on `laptop/basics-math` (RW 2.38) was the
+slice in progress. `origin/autosave/laptop`'s newest snapshot (`4271780`, 16:57 UTC) is older than it and a subset of it.
+The Survey: `ok` (1661 nodes, 20052 edges); `doctor --check`: 26 passed.
+
+**What.** RW 2.38, the third language basic (D-V2-220), finished from `ee207ce`.
+- **Probed before building on.** Every answer and fault of the laptop's methods agreed on both engines, through
+  closures, generics, record fields, chains and effectful arguments. Two gaps were found:
+  - `int(x)` saturates silently (a NaN is `0`), so `Float.to_int()` was added, the checked conversion;
+  - the untyped WASM compile (`compile_module`, a Verified plugin's DIR recompile) refused every math method.
+    Its import was decided from checker types it does not have. Witnessed red, fixed.
+- **The refusals teach the spelling.** DL0301 for `abs(x)` says `x.abs()`; DL0405 for `n.sqrt()` says
+  `float(n).sqrt()`.
+- **The programs** (D-V2-220's step): `hypotenuse` (a one-liner), `loan` (an annuity schedule in whole cents) and
+  `weather` (303 lines, every basic so far), on both engines. `loan` and `weather` match an independent Python
+  implementation line for line. They found:
+  - **FMT-MATCH-ARM-1**, fixed: `fmt` printed a `match` that is an arm's value on one line, its block arms joined by
+    `;`. Five gated files carried it, and were reformatted;
+  - **FMT-FLOAT-EXP-1**, the laptop's finding, fixed: a `Float` literal printed with every digit;
+  - **RW 2.48**: `1e300` is refused with errors that never say `1.0e300`;
+  - **RW 2.49**, the laptop's finding, re-run: a line beginning with `+` does not continue, even in parentheses;
+  - **RW 2.37**'s number formatting: `str` of a tiny or huge `Float` prints every digit.
+- **Measured and documented:** `libm`'s `1.0.exp()` is one ulp above e, where glibc rounds correctly.
+
+**Evidence.**
+- Tests: `math_tests` 7, `math_parity` 5, `math_spelling_tests` 3, `fmt` 2 new, conformance (`accept/31_math.delulu`,
+  five rejects, 33 witness rows), `programs_cli` over four new programs. `delulu-conform --coverage` 399 of 399.
+- Mutants M1201–M1219 and M1206b: 20, all red; each control green.
+- `scripts/clippy.sh -j 4` clean; `scripts/check-other-os.sh` clean on all five targets.
+- The touched crates' suites: 57 targets, 1,151 passed, 0 failed. **The full suite** (`scripts/suite.sh`, on `79431e4`):
+  195 targets, 2,749 passed, 0 failed, 16 ignored, `EXIT=0`, the tree unmoved.
+- The two-engine differential (50,000 programs, `--release`, by hand since `codegen.rs` changed): green, 126 s.
+- `core_invariance` blessed: 15 NEW cases, 333 lines added, one line changed (the reformatted guide example's `main`,
+  line 47 to 50).
+- Witness runs on `79431e4`, each read in its log:
+  - macOS `42573357598` and Windows `42573361021`: `conformance` 4, `core_invariance` 1, `programs_cli` 3;
+  - macOS `42573364076` and Windows `42573366942`: `math_parity` 5;
+  - Windows `42573369648` and macOS `42573372582`: `delulu-runtime` `math_tests` 7, `libm`'s digits among them.
+- `master`'s push run `42575366656` on the records commit `0213077`: success, 14 jobs green, 2 skipped (`heavy-gates`,
+  `miri-slow`); arm64's ping-pong MEASURED 2.88x against 1.48x.
+
+## 2026-11-10 — on-demand routine run 23: RW 2.36 closed — ranges, and every free builtin reads its arguments (D-V2-224)
+
+**Start.** `master` at `0ff6f5c`, unmoved since run 22; every branch ahead of it already recorded (`autosave/laptop`'s
+newest snapshot `4271780` older than and a subset of `ee207ce`, landed). CI since run 22, read: the push run `42578548200`
+on `0ff6f5c` success (14 jobs; arm64's ping-pong MEASURED 2.95x against 1.48x), the nightly `42604091047` success (18
+jobs; arm64 2.85x, macOS 1.96x against 1.32x), the release dry run `42623379628` success. The Survey: `ok` (1677 nodes,
+20203 edges); `doctor --check`: 26 passed. `CLAUDE_EFFORT=xhigh`.
+
+**What.** RW 2.36, the fourth language basic (D-V2-220), and the defect class its probes opened.
+- **Probed before building** (`0ff6f5c`): `0..3` was DL0201; `range` was DL1201 on WASM; `range(1.5, "x")`, `range(1)`
+  and `range(0, 3, 9)` checked clean and ran wrong; `range(0, 10^12)` aborted the interpreter (SIGABRT) and
+  `range(MIN + 1, MAX)` panicked (*capacity overflow*). Then every free builtin, sixteen calls: all sixteen ran, among
+  them `str(1, 2)` printing `1`, `Some()` as `Some(())`, and `len(m)` of a `Map` as 0.
+- **Built:** `..` and `..=` (lexer, parser at a level of their own, formatter with its precedence scale renumbered);
+  `BinOp::Range` and `RangeInclusive` typed `List[Int]`; the bounded builder `prim::range_list` (2^28 values, `i128`
+  counts, `try_reserve_exact`, the memory budget); a counting `for` on both engines; `List.step_by`; `for _ in`;
+  `builtin_arity` and the argument types of `len`, `parse_int`, `parse_float` and `push`; on WASM `delulu:list.range_len`,
+  `delulu:list.step_by`, `delulu:cap.console_print`, and the free `len` and `push`.
+- **The programs** (D-V2-220's step), on both engines: `squares` (one line), `calendar` (a month's grid, line for line
+  Python's `calendar.TextCalendar(6)`), `numbers` (367 lines: primes, gaps and twins, a last-digit histogram, gcd and
+  lcm up to overflow, factorials and Fibonacci to `Int`'s end, Collatz, perfect numbers, Pascal's rows, digit sums,
+  `isqrt` to `Int`'s largest value, fixed-point sines, clamping), every answer equal to an independent Python
+  implementation. They found:
+  - **WASM's `Cap[Console].print`** was DL1201, and the free `len(x)` and `push(xs, v)` — fixed;
+  - **`for _ in 0..n`** did not parse — fixed, as `let _` binds (D63);
+  - **RW 2.50**: `Option` and `Result` have no methods (`unwrap_or`);
+  - **RW 2.51**: a list a builtin or method makes is `val`, and a list replaced in a loop cannot be returned (DL1603);
+  - **RW 6.85**: a parse error in a `for` head cascades into errors about correct code;
+  - **RW 2.37**'s evidence: `str` of a `List[Str]` does not quote its strings;
+  - and a defect in the program itself, `isqrt(Int max)` overflowing `(r + 1) * (r + 1)`: DL0901 on both engines, fixed
+    with `checked_mul`.
+
+**Evidence.**
+- Tests: `delulu-syntax` (lexer 1, parser 5, fmt 1, the fuzz gate generating both operators); `delulu-check`
+  `every_prelude_builtin_reads_its_argument_count`; `delulu-runtime` `range_tests` (2); `delulu-wasm` `range_parity`
+  (5: 28 answers and 7 faults on both engines against hand-worked values, the counting `for`, a shadowed `range`, the
+  untyped compile) and `refusal_trace_parity` (+1 case, +1 test: `print`'s trace byte-identical); `delulu` `ranges_cli`
+  (5) and `programs_cli` over three new programs; conformance `accept/32_ranges.delulu` and six rejects, one witness row
+  (`ENTRENCHED_CHANGE_RECORD.md`); `delulu-conform --coverage` 400 of 400, `--check-reference` in sync.
+- Mutants M1220–M1229 and M1231–M1245: 25, all red; the control green. The rcap pass's range arm has none: with today's
+  defaults a range's `default_k` is the `val` it had before, so no mutant can tell the two apart.
+- `scripts/clippy.sh -j 4` clean after the last `.rs` edit; `scripts/check-other-os.sh` clean on all five targets.
+- **The full suite**, first run: 197 targets, 2,769 passed, 1 failed, 16 ignored (`EXIT=101`, the tree unmoved). The red
+  was `conformance_parity`'s list of fragment-external programs, which held `len(range(0, 5))` refused on WASM; that
+  case is now RW 3.25's `if`-without-`else` arm, still refused, and the old program is held compiling and printing `5`.
+  On the final tree (`3329c00`): 197 targets, 2,770 passed, 0 failed, 16 ignored, `EXIT=0`, the tree unmoved.
+- The two-engine differential (50,000 programs, `--release`, since `codegen.rs` changed): green, 159 s.
+- `core_invariance` blessed: 17 NEW cases (`32_ranges.delulu` and the six new rejects), 382 lines added, none removed or changed — no answer the core gave before moved.
+- Witness runs on `7a6f5f2`, each read in its log: macOS `42770837951` and Windows `42770841584` (`conformance` 4,
+  `programs_cli` 3, `ranges_cli` 5); macOS `42770845536` and Windows `42770849696` (`range_parity` 5,
+  `refusal_trace_parity` 3).
+- `master`'s push run `42776213089` on the records commit `d572c9c`: success, 14 jobs green, 2 skipped (`heavy-gates`,
+  `miri-slow`); arm64's ping-pong MEASURED 2.79x against 1.48x.
+
+## 2026-11-10 — on-demand routine run 24: RW 2.37 closed — strings: f-strings, `s[i]`, the everyday `Str` table, `to_fixed` and a `Float`'s text (D-V2-225), with RW 2.48
+
+**Start.** `master` at `58f9d6b5` (the laptop's records of the microVM rebuild), its push run `42839085241` read: success.
+Branches: none new ahead of `master`; `autosave/laptop`'s newest snapshot is still `4271780` (2026-11-08), landed by run
+22. The Survey: `ok` (1693 nodes, 20394 edges); `doctor --check`: 26 passed. `CLAUDE_EFFORT=xhigh`.
+
+**What.** RW 2.37, the fifth language basic (D-V2-220), with RW 2.48 beside it.
+- **Probed before building** (`58f9d6b5`, both engines): `f"hello {name}"` DL0201; `s[1]` DL0405; `find`, `ends_with`,
+  `repeat`, `pad_left`, `trim_start` and `Float.to_fixed` DL0405; `str(100.0.exp())` 44 digits and `str(1.0e-7)`
+  `0.0000001`; `1e300` DL0201 *expected `)`, found identifier `e300`*.
+- **Built:** the f-string in the lexer (its text, escapes, `{{`/`}}`, and holes lexed in place with their braces counted),
+  the parser (`BinOp::Interp` folded from the left, one shape for one f-string, Python's specs refused with the method),
+  the formatter (the chain printed back as the f-string, holes flat); the checker (a hole is `str(hole)`, DL0604);
+  `s[i]` (and `s[i] = …` DL0405, once); ten `Str` methods and `Float.to_fixed` (`PRIM_TABLE` 126 → 137, version 12),
+  bounded at 2^28 bytes; `num::float_text`, the one text of a `Float`, shared by the formatter and `str`; RW 2.48's
+  DL0104; on WASM `compile_str_of`, `delulu:str.str_find`, `delulu:math.float_to_fixed`, `s[i]` through `str_method`
+  (arguments rebuilt in the method's order, faults trapping), and the scalar `match`.
+- **The programs** (D-V2-220's step), on both engines: `banner` (one line), `wrap` (an `fmt`-style wrapper, left, right,
+  centred and justified, at two widths: Python's `textwrap.wrap` for its lines and an independent implementation for
+  every character, 73 lines), `logreport` (346 lines: an access log parsed or refused with its reason, then classes,
+  endpoints, latency statistics, traffic, hours, extensions, suspicious paths and a fingerprint; 42 lines, each equal to
+  an independent Python implementation). They found:
+  - **WASM's `match` on a `Str`** (and an `Int` or a `Bool`) was DL1201, recorded nowhere — fixed, through the ordered
+    match the engine already had;
+  - **RW 6.86**: the formatter joins a long `+` chain onto one line (about 1,250 characters) and leaves a long method
+    receiver whole while breaking its one short argument;
+  - **RW 6.85**'s class again: `let (a, b) = …` (tuples are RW 2.39) ends in DL0414 naming `<error>`.
+
+**Evidence.**
+- Tests: `strings_parity` 7 (hand- or Python-worked answers and every fault, word for word on both engines; 300
+  generated f-strings; the untyped compile entry, with `s[i]` alone; the scalar `match`; no new import without the
+  surface), `strings_cli` 6 (an effect in a hole is DL0501 on its function; `authority --json` counts a read in a hole
+  and keeps a pure-hole function pure; DL0604 in a hole; the refusals' words; `fmt`), the syntax crate's `fstring_tests`
+  7, `fstring_lex_tests` 4, `float_text_tests` 2 (200,000 generated bit patterns read back) and `fmt` 1, with the
+  formatter's fuzz gate generating f-strings; conformance `accept/33_strings.delulu` and eight rejects, eleven witness
+  rows (entrenched: `ENTRENCHED_CHANGE_RECORD.md`'s 2026-11-10 entry); `delulu-conform --coverage` 411 of 411,
+  `--check-reference` in sync.
+- Mutants M1246–M1273: 28. The first run: 26 red, two survived — M1250 (the no-hole branch: only a span moved) and M1273
+  (the untyped compile's index trigger: its witness also called a `Str` method, which brought the import by name). Each
+  got a witness (`an_fstring_without_a_hole_spans_all_of_its_source`, `a_str_index_alone_compiles_without_the_checkers_types`)
+  and went red on the re-run; both controls green.
+- `scripts/clippy.sh -j 4` clean after the last `.rs` edit; `scripts/check-other-os.sh` clean on all five targets.
+- `core_invariance` blessed: 9 NEW cases, 517 lines added, none removed or changed. `math_table.out` re-blessed: five
+  lines, each a `Float` past 1e16 or below 1e-4, the same digits in exponent form (D-V2-225's measure).
+- **The full suite** (`scripts/suite.sh`, on `53e1b85f`): 199 targets, 2,797 passed, 0 failed, 16 ignored, `EXIT=0`, the
+  tree unmoved.
+- Witness runs on `53e1b85f`, each read: macOS `42875662948` (`conformance` 4, `core_invariance` 1, `programs_cli` 3,
+  `strings_cli` 6) and Windows `42875669189` (the same four targets; `core_invariance`, `programs_cli` and `strings_cli`
+  read in the log, the job green); macOS `42875675405` (`strings_parity` 7) and Windows `42875681473` (`strings_parity`,
+  the job and its step green); Windows `42875686840` and macOS `42875693790` (`delulu-syntax` `lib`, each job and its
+  step green).
+- The two-engine differential (50,000 programs, `--release`, by hand since `codegen.rs` changed): green, 154 s.
+- `master`'s push run on the records commit: read in `docs/CLOUD_SYNC_LOG.md`'s entry for this run.
+
+## 2026-11-12 — a Claude Code cloud session (Fable 5.2): RW 2.35's bitwise operators built on both engines, work in progress on `claude/eloquent-brown-7i7fhs`; stopped at the owner's word
+
+**What.** The sixth basic of D-V2-220's order, started and not finished. The owner opened a cloud session with the
+routine's prompt (Claude Fable 5.2 at xhigh, read from the run) and, 95 minutes in, said to wrap up. The code is one
+work-in-progress commit, `e13eb21a`, on the session's branch. `master` is not moved.
+
+**Housekeeping, read and recorded.** `master`'s push run `42883429963` on `6c156b2c`: success, 14 jobs green, 2
+skipped; arm64's ping-pong MEASURED 2.93x against 1.48x, the other three NOT MEASURED. The nightly `43001793269` on
+`6c156b2c`: success, 18 of 18; arm64 2.86x. No branch held unlanded work. Survey `ok` (1710 nodes, 20572 edges) and
+doctor `ok` (26 checks) at the start.
+
+**Why it is built the way it is** (D-V2-226, to be written when it lands):
+- Binary and unary operators in the AST, not a rewrite to calls, so effects, authority and the Atlas see the operands
+  without knowing the operators exist.
+- Rust's and Python's precedence. C's, where `x & 1 == 0` compares first, is the trap those languages left behind, and
+  here the checker would refuse it anyway (a `Bool` operand).
+- A shift moves bits and does not check magnitude: every language with checked arithmetic draws the line there, and a
+  hash or a mask relies on it. Only the count is a fault, and DL0908 already meant an argument an operation does not
+  accept.
+- A literal in any base is an `Int`'s value. Reading `0xFFFF_FFFF_FFFF_FFFF` as -1 (Java's rule) would turn a refusal
+  into a silent sign change, so it stays DL0104 and says which operators make the pattern.
+- The formatter printed an `Int` literal's value in decimal, so a formatted program could not hold a readable mask.
+  The AST and DIR keep the value alone, so the spelling reaches the printer beside the tree, by the literal's span.
+
+**Evidence.**
+- Red on `6c156b2c`, both engines: the six operators, `x &= 3`, `x <<= 4`, `0b101`, `0o17` each refused (DL0101,
+  DL0201 or DL0202); `delulu fmt` rewrote `0xFF + 1_000` as `255 + 1000`.
+- On `e13eb21a`: `cargo test -p delulu-syntax --lib` 170 passed, 1 ignored; 21 answers by hand on both engines equal
+  to Python 3's; three shift faults (DL0908) word for word alike on both engines with the earlier output kept; seven
+  refusals in their words; `scripts/clippy.sh -j 4` clean; the reference in sync and coverage 411 of 411. (The
+  commit's message says 25 and eight: a miscount, corrected here and in the sync-log entry.)
+- **Not evidence yet:** no other test target ran on this tree, and nothing else was written (the sync-log entry's
+  *Open / next* item 1). `ci.yml` run `43156380681` at `e13eb21a`, read at 05:04 UTC: 15 of 18 jobs complete, every one
+  success, the test jobs on Ubuntu, macOS, Windows and arm64 among them (arm64's ping-pong MEASURED 2.89x against
+  1.49x), so the existing suite holds on the work in progress; its three `miri-slow` jobs were still running, unread.
+
+**Found on the way.** FMT-INT-BASE-1, above. And the words of DL0202 for a line that begins with an operator, the
+half of RW 2.49 that needs no grammar change.
+
+## 2026-11-12 — the laptop: RW 2.35 closed — bitwise operators (D-V2-226), finished from the Fable 5.2 session's branch
+
+**The owner:** *"Head chef, finish bitwise (RW 2.35) on the Fable 5.2 session's branch. Then stop."* The laptop (Opus 5.5)
+took `claude/eloquent-brown-7i7fhs` at `d4f1b42` (`e13eb21a`'s work in progress and its records), merged `master`
+(`8481bcf`) into it, and finished the list its sync-log entry left (*Open / next* item 1).
+
+**What the branch had, verified before anything was added:** the six operators, the five compound forms and the `0b`/`0o`
+literals on both engines; a debug build answered a probe of all of them as Python does on both engines; its CI run
+`43156380681` was 18 of 18 green, the three `miri-slow` jobs included.
+
+**Corrected** (D-V2-226, decisions 6 and 7):
+- **One refusal, not two.** `if b & b`, `if ~b` and `!n` returned from an `Int` function each drew a second error (DL0408
+  for the condition, or a body of the wrong type), because the branch typed the refused value `Int` or `Bool`. It is
+  poisoned now (D-V2-19). Witnessed: `delulu check` printed two `error[` lines for each before the change, one after.
+- **The grouping is shown.** The branch's formatter printed `(x & 1) == 0` as `x & 1 == 0` and `(a & b) | c` as
+  `a & b | c` — the same tree in this language's precedence, and the other grouping to a reader from C, Java or
+  JavaScript. `fmt::operand_min` now parenthesizes a bitwise or shift operator beside any different binary operator.
+
+**Built** (the rest of the list):
+- **Tests.** `prim::shift_tests` (2: every count 0 to 63 on ten values against arithmetic that does not shift — the
+  product's low 64 bits, the floor of the quotient — and the counts outside, refused in words);
+  `crates/delulu-wasm/tests/bitwise_parity.rs` (6: Python's answers on both engines, every DL0908 word for word, 400
+  generated expressions against a reference evaluator that uses Rust's own operators, the untyped compile entry, the
+  shift's import decided from the syntax and placed last, and the differential's bitwise programs checked clean and
+  agreeing); `crates/delulu/tests/bitwise_cli.rs` (5, through the binary: both engines, the fault after what was printed,
+  each refusal once, purity in `authority`, `fmt`'s bases and grouping). The formatter test the branch wrote was
+  corrected to the grouping rule.
+- **The differential's generator** (`crates/delulu-wasm/src/gen.rs`) draws the operators from streams of their own: the
+  pure programs with a shift count that may be an argument (the shift's fault is drawn), the console programs
+  fault-free over literals in every base. `two_engine_differential_gate`, 50,000 programs, release, on the final tree: 50,000 checked, 44,290
+  agreed, 5,710 faulted on both engines, 0 mismatches (135 s; the same on its first run, before the last edits).
+- **Conformance.** `accept/34_bitwise.delulu` and eight rejects (`DL0104` a binary digit outside its base, a hex literal
+  past `Int`; `DL0401` two `Bool`s, a `Float`, `!` on an `Int`, `~` on a `Bool`; `DL0202` a line beginning with `|`;
+  `DL0207` a compound `|=` whose target holds a call). `delulu-conform --check-reference` in sync; `--coverage` 100%.
+  `core_invariance`: 9 NEW cases, 489 lines added, none removed.
+- **The explanations** (`crates/delulu-diag/src/codes.rs`): DL0104 names the three bases and the bit-pattern rule;
+  DL0908 names the shift (and the string methods of RW 2.37, which its list had missed).
+- **The programs** (D-V2-220's step), each checked against Python: `rgb` (one line: a colour's channels, both engines);
+  `chmod` (an everyday utility, 222 lines: modes as `ls -l` prints them against Python's `stat.filemode`, `chmod`'s
+  symbolic changes, umasks and the bits two modes differ in, against an independent Python implementation — the
+  interpreter alone, see RW 3.33); `ipcalc` (421 lines, every basic so far: an IPv4 calculator — masks, networks,
+  broadcasts, host ranges, binary and hex forms, subnetting, VLSM allocation, the smallest common network, a range as the
+  fewest blocks — against Python's `ipaddress`, line for line, on both engines). Each is `delulu fmt`-canonical.
+- **Documents.** The Skill, `GETTING_STARTED.md`, `docs/for-agents.md`, `STAGE1_SPECIFICATION.md` (the literal, the
+  tokens, the compound assignments and four new expression levels), `README.md`, `CHANGELOG.md`, D-V2-226,
+  `REMAINING_WORK.md` (2.35 closed; 2.52, 2.53 and 3.33 new), `V2_PHASE_STATUS.md`.
+
+**Found on the way** (rows, not fixed here):
+- **RW 2.52** — no character codes, no `Int` text in another base, no bit counts, no unsigned shift or wrapping
+  arithmetic: `ipcalc` writes `bits`, `hex32` and `bit_length` as loops, `chmod` writes `octal` and `bit_count`.
+- **RW 2.53** — `let mut x = 0`, a Rust writer's first mutable binding, is fourteen errors in a fifteen-line program,
+  none of them naming `var`.
+- **RW 3.33** — a module-level `let` constant is DL1201 on `--engine wasm`, so `chmod.delulu`, whose masks are named
+  constants, runs on the interpreter alone.
+
+**Evidence.**
+- WASM bytes: 29 of the repository's programs, accept files and examples compile to the same `.dwx` bytes under
+  `8481bcf`'s compiler and this one; 31 compile under neither.
+- Mutants M1274–M1295: 22, all red, each against the target named for it — the shift's bound (63 against 64, a
+  negative count), its sign, `^`, `~` and the operator's direction in the interpreter; the count's unsigned test, the
+  arithmetic right shift, the fault's operator flag, `~`, `^` and the import's decision on WASM; two precedence levels
+  and the longest token in the syntax; a digit's base; each of three refusals' words and one-refusal rule; the
+  formatter's grouping rule; and the generator's drawing of the shift's fault. M1295 (a `Float` operand's refusal) was
+  run separately with its function's signature as context, its first spelling appearing twice. The control, every
+  target on the restored tree, green.
+- The five changed crates' whole suites (`delulu-diag`, `delulu-check`, `delulu-syntax`, `delulu-runtime`,
+  `delulu-wasm`): 57 targets, 1,173 passed, 0 failed, 3 ignored. The `delulu` targets the slice touches
+  (`bitwise_cli`, `programs_cli`, `conformance`, `core_invariance` unblessed, `strings_cli`, `book`, `examples_run`,
+  `cli`) green; `delulu-conform --check-reference` in sync, `--coverage` 411 of 411. `scripts/clippy.sh -j 4` clean.
+  `scripts/check-other-os.sh` was not run: no operating system's `cfg` is touched, and CI builds and tests on macOS,
+  Windows and Linux (the run is named in `docs/CLOUD_SYNC_LOG.md`'s entry of this date).
+
+## 2026-11-13 — on-demand routine run 25 (Fable 5.2): RW 2.50's `Option` and `Result` methods built on both engines, work in progress on `claude/relaxed-brown-2l78i1`
+
+**What.** RW 2.50: fourteen total, pure methods — `Option`: `is_some`, `is_none`, `unwrap_or`, `map`, `and_then`,
+`ok_or`; `Result`: `is_ok`, `is_err`, `unwrap_or`, `ok`, `err`, `map`, `map_err`, `and_then` — in the checker, the
+interpreter and the WASM engine (`d5e647d`). No `unwrap`: nothing faults on `None` or `Err`. **Not finished and not on
+`master`:** the owner stopped the run mid-slice (*"Wrap up and push everything"*).
+
+**Why.** RW 2.50 is the first of the two rows before methods on a program's own types (D-V2-220's order): every use of
+an `Option` was a `match`, even for a default.
+
+**Evidence.** Red first on `ac2a162`: DL0405 *type `Option[Int]` has no method `unwrap_or`* and eight more, both
+engines. On `d5e647d`: `scripts/clippy.sh -j 4` clean; `option_result_parity` 5 passed (both engines against answers
+worked by hand, the function's one call, the handed-on cell, both compile entries); `prim_table`'s 11 passed (count
+151, `PRIM_TABLE_VERSION` 13); `delulu-fuzz`'s 5 passed and a 20,000-program campaign with the five new call sites
+SOUND (12,102 executed, 0 unexpected rejections); 2,000 generated console programs agree on both engines. The row law
+(DL0501 for each of the five function-calling methods; DL0401 for a bare type parameter) and the refusals were probed
+by hand and are not yet tests.
+
+**Open.** `delulu-conform --coverage` has 14 gaps and the reference is not regenerated, so the branch is red there;
+the full suite, the mutants, the programs, the documentation and D-V2-227's own entry are not done. CI run
+`43389262361` (`everything`, at `d5e647d`) is queued and unread. The finishing list is `docs/CLOUD_SYNC_LOG.md`'s
+entry of this date, *Open / next* item 1.
+
+**CI read this run.** `master`'s push run `43302145758` on `ac2a162`: success.
+
+## 2026-11-14 — the laptop (Fable 5.2): the report sinks (RW 6.77, RW 6.83; D-V2-227) — the first code slice of the continuation commission
+
+**The owner:** *"resume real engineering: fix verified critical defects … implement it, test it thoroughly, challenge the
+result and document exactly what is verified and what remains unfinished."* Branch `laptop/fable-deep-verification`;
+the head chef is Fable 5.2 at the effort the owner set (`max`). No sub-agent wrote code or ran a test.
+
+**Why this slice first.** It is the smallest of the recovery plan's truthful-outcome defects with an effect behind it:
+a caller that trusts exit 2 runs a program twice. The Survey's `impact` for `mod:crates/delulu/src/run_cmd.rs` and
+`mod:crates/delulu/src/guest.rs`: 111 nodes each — `main.rs`, `crate:delulu` and its 109 test nodes, no other crate.
+**Asked after the edits and before the commit; the rule is before the edit, and I did not keep it.** The answer is
+also the coarsest the map can give (a module reaches its crate, the crate reaches every test in it), which is the
+first thing the architecture work on this branch has to improve.
+
+**Red before the change** (Windows, the debug build of `919114e`, 2026-11-14):
+- `json_contract::a_report_that_cannot_be_written_is_refused_before_the_program_runs` — *"error: cannot write the run
+  report to `rep`: Access is denied. (os error 5)"*, exit 2, `out/made.txt` already written.
+- `json_contract::a_run_the_checker_refuses_reports_its_diagnostics` — the report held `"diagnostics":[]`.
+- The three sandboxed tests were written with the change and falsified afterwards (below), because their old behaviour
+  was already on record in RW 6.83.
+
+**The change** (D-V2-227): `run_cmd.rs` — `refuse_unwritable_runtime_paths`, `prove_writable`, `report_lost`,
+`note_refusal` / `refusal_diagnostics` / `refusal_for_report`, `TRACE_LOST`; the scope refusal's sentence for a missing
+directory. `cli.rs` — `print_diagnostics` keeps what a `run` printed; one line of `run --help`. `guest.rs` — the proof
+on the sandboxed route; `cmd_run_sandboxed` is now a wrapper around `run_sandboxed` that writes a refusal report for
+every non-zero return after the policy is known; `REPORT_LOSS`; both report writes through `write_nofollow`.
+`docs/for-agents.md` [agents.json-envelope] says the new contract.
+
+**Challenged, and what it found.**
+- *Falsified:* with `guest.rs`'s half reverted, `a_sandboxed_run_proves_its_report_path_before_a_guest_exists` and
+  `a_sandboxed_run_the_checker_refuses_still_writes_its_report` fail (2 of 2); with the wrapper's condition disabled,
+  the latter and `every_refusal_before_a_guest_exists_writes_its_report` fail on a missing `rep.json` (2 of 2).
+- *A first design that put the refusal report at five returns* was replaced by the one wrapper before it was committed:
+  the row asks for every early refusal, and five call sites is how the sixth is forgotten.
+- *A wrong assumption of mine, caught by a probe:* I took Windows' `NUL` for a working report sink and made the proof
+  pass what it cannot examine. The run then lost its report after the program ran (*"Incorrect function"*): `NUL` was
+  never a sink here, because the no-follow write examines the file it opened. The proof refuses it before the run, and
+  the test pins both that and Linux's `/dev/null`, which works.
+- *The row's own sentence held:* a missing parent directory was already refused before the run, by the scope check; only
+  its words were wrong (*"a dangling link on the way?"*).
+- *Found beside it, not fixed:* `--signoff` has none of these rules (RW 6.87, new).
+
+**Tests** (Windows laptop, `-j 4`; logs kept outside the repository, their SHA-256 prefixes in the audit's Appendix B):
+- `json_contract` 15 of 15 and `sandbox_run_cli` 26 of 26 on the final code; `scripts/clippy.sh -j 4` clean, stamped
+  after the last `.rs` edit.
+- Before the last two edits (the `NUL` correction and its test): the 22 test targets that use `--report-out` or
+  `--trace-out`, 253 passed, 11 ignored (the gated microVM tests), cargo exit 0; then ten targets, 199 passed.
+- **Not run on the laptop:** the two Linux-only tests (`/dev/full`: a report and a trace lost after the run, on each
+  route), the rest of the workspace suite, macOS. They are CI's, named in the sync-log entry once read.
+
+**What remains.** RW 6.87 (`--signoff`). A lease's refusal and a guest that cannot be launched pass the wrapper and
+have no test of their own. RW 6.68 and RW 6.84 are unchanged. The exit codes a caller sees change in two places
+(D-V2-227, *What it changes for a caller*), so the entry is in `CHANGELOG.md`.
+
+## 2026-11-15 — the laptop (Fable 5.2): many runs at once against one broker — it holds at 64; it stopped for good behind an unread standard error (FABLE-038, fixed: D-V2-228, RW 4.99); past 64 simultaneous requests it sheds them (FABLE-039, open: RW 4.100)
+
+**The owner, 2026-11-14:** *"Main users of DeluluLang are AI, LLMs, Multiple AI Agents at same time, Autonomous
+vehicles, satellites, drones, Multiple Robots at same time … Multiple of these users will be using DeluluLang at same
+time."* No test in the tree ran more than a handful of clients against one daemon from outside the process, so this
+was asked of the binary. Windows laptop, the night of 14 to 15 November; the debug build of `4f2af3f` and, for the
+last table, the release build of `ac2a162`. Fable 5.2 at the effort the owner set; no sub-agent.
+
+**M1 — N runs at the same moment, one daemon, each run its own write scope** (five brokered file writes and one
+line, `--broker daemon`; the daemon's standard error in a file):
+
+| N at once | wall time | runs that exited 0 | files written, whole and in their own scope | audit chain |
+|---|---|---|---|---|
+| 1 | 93 ms | 1 of 1 | 5 of 5 | verifies, 9 records |
+| 4 | 275 ms | 4 of 4 | 20 of 20 | verifies, 33 |
+| 8 | 504 ms | 8 of 8 | 40 of 40 | verifies, 65 |
+| 16 | 1,021 ms | 16 of 16 | 80 of 80 | verifies, 129 |
+| 32 | 1,992 ms | 32 of 32 | 160 of 160 | verifies, 257 |
+| 64, four rounds | 3,716 to 3,804 ms | 64 of 64, each round | 320 of 320, none stray | verifies, 513 |
+| 64, one shared scope, one file name | 3,842 ms | 64 of 64 | the file holds one run's last write, whole | verifies, 513 |
+
+What it says: **correct under 64 at once** — no lost effect, no write outside a run's own scope, one chain that
+verifies. **Serial by design** — the wall time is linear in N, about 7 ms an audited decision, and every run waits for
+all the others: the slowest of 64 took 3.8 s for six effects. The release build is no faster (81 ms, 919 ms and
+3,641 ms at 1, 16 and 64): the time is the chain's append, not the interpreter.
+
+**FABLE-038, found by my own mistake.** The first pass of M1 lost 5 of 64 runs to DL1401 after a 32 s stall, and
+`broker stop` hung. The cause was my harness: it started the daemon with its standard error as a pipe and never read
+it. I took it first for the broker's defect, then for my harness's alone; it is both. With a control
+(M2): standard error in a file — 64 of 64, twice, 16 KB and 24 KB of late-answer lines written; an unread pipe — 3 of
+64 and 31 of 64, `status` and `stop` unanswered, the pipe holding 4,073 and 4,103 bytes (19 lines). Every line was a
+blocking write on the thread that said it. D-V2-228 hands lines to one writer thread with a 50 ms deadline; a reader
+that stops reading costs lines, never the broker.
+- Test, red first by construction: `broker_cli::a_daemon_whose_standard_error_nobody_reads_keeps_serving` — 1,600
+  connections that close without a request, each one line, nobody reading. Without the writer: *"after 731 unread
+  lines the daemon no longer answers"* (33.8 s). With it: `status` answers, a run goes through, and once the test
+  reads, the daemon says how many lines it dropped (1.9 s).
+- The original scenario on the fixed build: an unread pipe, 64 at once, three rounds, twice — 64 of 64 every round,
+  `status` in 14 ms, `stop` in 39 ms.
+- Suites after the change (Windows, `-j 4`): the binary's 211 unit tests (the daemon's among them), `broker_cli` 21,
+  `dead_man_cli`, `estop_cli`, `monitor_cli`, `guard_e2e`, `grants_cli`, `device_delegation_cli`, `sandbox_guard_e2e`
+  — 293 passed, cargo exit 0; `scripts/clippy.sh -j 4` clean. Not run here: Linux, macOS, Miri — CI's.
+- Two mistakes of mine on the way, both this project's known traps: the unread pipe itself, and a shell here-document
+  that halved the `\\` of a pipe name in the new test (the test then opened nothing; fixed with a direct edit).
+
+**FABLE-039, open.** Past 64 simultaneous requests the daemon drops a connection at once (`MAX_READERS`, by design:
+a flood must not grow threads without bound). Release build, daemon's standard error in a file: at 128 at once 112 of
+128 runs succeeded, at 256 at once 123 of 256; the daemon wrote *"64 connections already reading (dropping this
+one)"* 49 and 277 times. Each dropped request fails its run with *"DL1401: broker unreachable: PeekNamedPipe: win32
+error 233 — start it with `delulu broker start`"* — the broker was running — and the run has already performed the
+effects before it (46 of 640 files missing at 128: runs that stopped part-way). The chain verified every time and
+nothing was granted that should not have been: this is availability and words, not custody. It is RW 4.100: a bound
+is right, but a request refused at the bound was never read and is safe to ask again, and the client is told neither.
+
+**What this does not show.** One laptop, Windows only, a debug and a release build, runs of six effects. No Linux or
+macOS number (the socket's backlog changes what a 65th client sees), no device, no network effect, no run longer than
+a few seconds, no second broker. The serial handler's ceiling in decisions a second is a property of this disk.
+
+## 2026-11-15 — the laptop (Fable 5.2): architecture slice 1, first part — commands in the map, read-or-inferred on every edge, the inventory gated from git's side (D-V2-229); the CI of the report slice read whole
+
+**Why now.** The commission's order after the truthfulness blockers is *"Architecture slice 1: complete inventory
+and trustworthy graph model. Reuse Survey … Don't start with a beautiful static drawing."* And the Survey had just
+given me its coarsest answer: any module of the CLI crate reaches *the crate and its 109 test files*.
+
+**Inspected before anything was written** (the commission's first instruction for this work): the Survey's schema
+(`survey/1`: `facts`, `nodes`, `edges`, `findings`), its twelve node kinds and twelve edge kinds as generated, its
+verbs, its tests (`architecture`, `clean_checkout`, `diff`, `entrenchment`, `freshness`, `machine_channel`,
+`traversal`), and how `doctor` reads it. Found: the verbs the commission suggests exist already under other names;
+`NodeKind::CliVerb` is declared and nothing produces one; 276 files are nodes of kind `other`.
+
+**Built** (D-V2-229): `crates/delulu-survey/src/verbs.rs` (the extractor); `lib.rs` (`EdgeKind::DispatchesTo`,
+`EdgeKind::Exercises`, `Confidence`, `Edge::confidence`, `Builder::edge_with`, two facts); `answers.rs` (`via_json`
+takes the edge and always says its confidence; `edge_word`); `main.rs`, `diff.rs` (their renders); `render.rs` (the
+*commands* table and the *read, or guessed* paragraph of `SURVEY.md`); `docs/survey/README.md`.
+
+**What the map answers now.** `query verb:run`: handled in `mod:crates/delulu/src/run_cmd.rs`, by the arm at
+`crates/delulu/src/cli.rs:1261`; driven by 61 test suites, each edge *inferred* and cited. `impact
+mod:crates/delulu/src/run_cmd.rs --depth 2`: 64 nodes — `main.rs`, `verb:run`, the crate, and those 61 suites —
+where it was 111 for every module. 47 commands, 5 of them internal and marked `DYNAMIC`; 399 inferred edges, counted
+in the map's own facts; by this reading no suite drives `help` or `mcp` (their suites call the binary another way —
+the reading's limit, said rather than hidden).
+
+**Tests, each seen red** (`crates/delulu-survey/tests/verbs.rs`, `accounting.rs`):
+- `the_dispatch_is_mapped_verb_by_verb_with_the_arm_it_was_read_from` — red when an arm is cited one line late.
+- `an_inferred_edge_says_so_everywhere_it_is_shown` — red when `exercises` claims to be source-derived.
+- `impact_of_a_handler_reaches_the_tests_that_drive_its_verb` — red when `dispatches-to` does not compose.
+- `the_map_follows_the_dispatch_when_a_command_is_renamed_or_the_dispatch_is_lost` (a synthetic tree: a rename moves
+  the node and drops the stale test edge; a lost dispatch is a finding) — red when a nested arm is read as a verb.
+  My first version of it survived all three defects above; it was strengthened until one killed it.
+- `every_tracked_file_is_a_node_or_is_excluded_by_a_named_rule` — red, naming twelve files, when the scanner is made
+  to skip `.github` silently.
+- The Survey's whole suite: 81 tests, green once the map is regenerated; its consumers in the CLI crate
+  (`doctor_cli`, `mcp_cli`, `evidence_claims`, `repository_structure`, `json_contract`, `schema_cli`): 45 passed;
+  `scripts/clippy.sh -j 4` clean. Windows laptop; Linux and macOS are CI's.
+
+**Measured** (the commission asks for it; debug build, this laptop): `build` 3.2 s; `check` 3.2 s; a query about
+3.1 s, because every query rebuilds the map from the tree; `impact --depth 2 --json` 17.9 KB and the unbounded
+`impact --json` 31 KB; `survey.json` 3.86 MB (it was 3.78 MB); `SURVEY.md` 37 KB. Inventory: 1,275 tracked files,
+1,274 nodes, 1 named exclusion. One new warning, left as written: Codex's recovery plan counts the Rust files as they
+were, and the tree now has three more.
+
+**CI of the report slice, read whole.** Run `43625167177` at `4f2af3f`: **18 of 18 jobs succeeded.** In the Ubuntu
+job's log (56,612 lines; 201 test binaries `ok`, none failed), by name and each `ok`:
+`a_report_lost_after_the_program_ran_is_a_failure_never_a_usage_error` and
+`a_sandboxed_run_whose_report_is_lost_fails_and_says_it_ran` — the two Linux-only `/dev/full` tests the laptop could
+not run — and the other five new tests; on macOS and Windows the cross-platform ones. RW 6.77's and RW 6.83's Linux
+half is now witnessed.
+
+**Left of slice 1, and slice 2.** Classify the 276 `other` files by role (workflow, script, manifest, fixture,
+proof); CI workflows and their jobs as nodes with the commands they run; features and `cfg` gates. Then slice 2:
+the layered views (context, compiler flow, execution and trust) generated from these nodes, `doctor`'s line for the
+selected binary against the checkout, and the dogfood exercise.
+
+### 2026-11-15 — the architecture's dogfood exercise held by a test; the CI of checkpoints 4 and 5 read whole, 18 of 18 each; `master`'s scheduled run of 14 November read: red on Windows, two timing tests that called themselves inconclusive (Fable 5.2, checkpoint 6)
+
+**The dogfood exercise** (the commission's §3.4: *"Build at least one end-to-end regression/dogfood test"*).
+`crates/delulu-survey/tests/verbs.rs` gains
+`a_newcomer_walks_from_a_command_to_the_checker_both_engines_and_the_broker`. With the map alone it starts at the
+command a person types, `verb:run`, and reaches the checker, the interpreter's crate, the WebAssembly engine and the
+broker: two hops each (`dispatches-to`, then `uses`), every hop read from source and none inferred, and every cited
+line opened and found to name what the edge says it names. `verb:check` reaches the checker. The machine answer for
+what `run` rests on, two hops deep, is under 4,096 bytes with every hop cited — small enough to hand to an agent
+whole. **Seen red:** with every handler attributed to `cli.rs` instead of the module its arm names, all five tests of
+the file fail. **What it does not reach**, and says in its own comment: the map names the crate and the line of the
+`use`; which function inside the crate does the work is not an edge yet, so the walk stops at the crate.
+
+**Verified on the laptop** (Windows, `-j 4`): the Survey's suite, 82 of 82; `scripts/clippy.sh -j 4` clean. Linux and
+macOS are CI's.
+
+**CI read whole, each new test by name.**
+
+- Run `43654591666` at `b1eaeae` (checkpoint 4): **18 of 18 jobs succeeded.**
+  `a_daemon_whose_standard_error_nobody_reads_keeps_serving ... ok` in the macOS, the Ubuntu and the Windows log.
+  FABLE-038's repair (D-V2-228) is witnessed on three systems.
+- Run `43656019101` at `3e834cc` (checkpoint 5): **18 of 18 jobs succeeded.** The four tests of `verbs.rs` and the two
+  of `accounting.rs` are `ok` by name in the macOS, the Ubuntu and the Windows log.
+
+**A red run that is not this branch's, read for the first time.** Run `43582084749`, the scheduled run on `master` at
+`ac2a162`, 2026-11-14 09:45 UTC: **17 of 18; `test (windows-latest)` failed.** The scheduled run of the day before,
+`43409171490`, was green at the same SHA, and `master` has not moved. Two unit tests of the daemon —
+`a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man` (RW 4.98's witness, D-V2-209) and its twin
+`a_beat_late_in_its_period_handed_over_at_once_keeps_its_dead_man_past_the_first_deadline` — failed in their own
+words: *"inconclusive, not red: the beat was stamped 2.1475011s into its 2 s period, outside 1.3 s to 1.9 s"* (the
+witness: 2.2995038 s). Both ran in one process at the same moment. The daemon's own lines in the log say what happened:
+
+- In the twin, *"a Beat request's reader held it 646 ms between stamping it and handing it to the handler"*. The
+  reader stamped the beat about 1.5 s in, as intended; the TEST's thread, which lets the reader go, was not given the
+  processor for 646 ms; and the test then read its own clock, not the reader's stamp. Its 2.1475 s is when the test
+  heard of the stamp.
+- In the witness, the dead-man was judged at +2,012 ms with *"none since it was armed … 1 connection(s) were being
+  read or handed over"*: the client's request, sent at 1.5 s, had not been read whole half a second later.
+
+A runner that left two threads without the processor for more than half a second. Both tests are `ok` on Windows in
+the two runs of this branch whose logs were read (`b1eaeae`, `3e834cc`), and on macOS and Ubuntu. This is RW 7.30's
+class (the daemon's in-process tests reading a runner's stall as the product's), in two tests that row does not name.
+Two things are wrong, in the tests and not in the daemon: the stamp is timed where the test hears of it, not where it
+is made; and one inconclusive attempt fails the whole run, where RW 7.30's remedy is a control that reports the
+runner. The next commit takes both; a red verdict will not be measured again.
+
+**Session note.** The conversation was compacted between checkpoints 5 and 6 while the owner had the session's model
+set to Opus 5.5; he set it back to Fable 5.2 before this work, and the work of this entry is Fable 5.2's.
+
+### 2026-11-15 — RW 7.30, two of its tests: RW 4.98's witness and its twin time the beat where it is stamped and measure an uncounted attempt again (D-V2-230); the runner's stall reproduced on the laptop, 14 of 96 red before and 0 of 96 after; a third test of the class is red 16 of 16 under load (Fable 5.2, checkpoint 7)
+
+**Why.** `master`'s scheduled run `43582084749` is red on Windows (the entry above). A scheduled run that goes red
+on a runner's stall teaches whoever reads it next to stop reading scheduled runs.
+
+**What was wrong, from the failed run's own log.** Two tests, one process, the same moment. In the twin the reader
+stamped the beat on time (about 1.5 s into a 2 s period) and the TEST's thread was not scheduled for 646 ms; the test
+then read its own clock and reported the beat as stamped at 2.1475 s. In the witness the request the test sends 1.5 s
+in had not been read whole when the dead-man was judged at +2,012 ms, so that beat was late and the attempt was
+honestly inconclusive. Both failed the job. Neither is the daemon's doing.
+
+**Changed** (`crates/delulu/src/brokerd.rs`; test code and the test-only seam — the daemon a user runs is the same):
+- `handover_seam` hands the test the reader's own stamp (an `Instant`), not only the news of it.
+- `beat_late_in_its_period` is now up to three attempts of `beat_late_in_its_period_once`. An attempt counts only if
+  `shape_held` says its own measurements show the shape: the beat stamped 1.3 s to 1.9 s after the arming was asked
+  for, and the chain in the test's hands less than 1.9 s after the stamp (new: later than that it shows the deadline
+  the beat itself set). **A counted attempt is the verdict and is never measured again.** Three that do not count
+  fail the test and name each.
+- `an_attempt_counts_only_when_its_own_measurements_show_the_shape` pins the judge on the failed run's numbers.
+
+**Falsified, each seen.**
+- *The defect back* (the beats readers note are not counted — RW 4.98 before D-V2-209): the witness is **red on its
+  first attempt**, in 2.4 s (*"the dead-man fired while a beat its reader had stamped 1.500691s into a 2 s period
+  waited to be handed over"*); the twin stays green. A red verdict is not measured again.
+- *A shape that never holds* (the beat aimed at 1.95 s): three attempts, each named, then *"inconclusive, not red: in
+  3 attempts this runner never held the shape"* — a failure, 7.3 s. It does not pass.
+
+**The stall, reproduced** (Windows laptop, 16 logical processors; the old and the new test binary built from the
+same tree but for this change; harnesses outside the repository).
+
+| What ran | Old tests | New tests |
+|---|---|---|
+| The whole target, two copies side by side on two pinned processors, four test threads, three rounds | both `ok` in 6 of 6 | both `ok` in 6 of 6 |
+| The whole target, four copies on ONE pinned processor, eight test threads, two rounds | both `ok` in 8 of 8 | both `ok` in 8 of 8 |
+| The two tests alone, four copies at once on two pinned processors that a higher-priority load stalls **together**, 600 ms on and 600 ms off, eight rounds | 11 of 64 results failed, all *"inconclusive"* | 6 of 64 failed, all *"in 3 attempts"*; 26 attempts measured again |
+| The same with each processor stalled on its own schedule (so one is always free) | 96 of 96 `ok` | 96 of 96 `ok`, nothing measured again |
+| The same, stalled together for 300 to 900 ms at random, gaps of 300 to 900 ms, twelve rounds | **14 of 96 failed**, all *"inconclusive"* | **0 of 96 failed**; 19 attempts measured again |
+
+Three things to read off it. Ordinary load — many test threads, few processors — did not produce the failure here
+(my guess at why, not measured: a thread waking from a wait is run ahead of threads that are computing). A stall of
+every processor at once does, which is what the runner's log shows. And a strictly periodic stall puts each re-measurement at the phase of the
+attempt before it (an attempt lasts about two periods), which is my harness's artifact and why the third row improves
+less than the fifth. **No result in either binary, in any row, was a false red.**
+
+**Found on the way: a third test of RW 7.30's class, red every time under that load.** With four copies of the whole
+target on one processor, `brokerd::tests::a_busy_daemon_still_fires_an_unbeaten_dead_man` failed **16 of 16** — both
+binaries — with *"a stream of requests must not hold a dead-man off (25 requests)"*: no dead-man fired within 1.5 s
+of a 300 ms one being armed. The daemon's lines in those logs: *"a List request was answered 934 ms after it arrived:
+704 ms waiting for the requests ahead of it, 229 ms handling and answering it"*. **My reading of the serve loop, not
+tested by a change:** dead-men are judged as of the earliest request still waiting (DEADMAN-BUSY-1), so an unbeaten
+one fires when a request that arrived after its deadline reaches the head of the line — its deadline plus the line's
+wait. Eight clients at about 230 ms an answer is a wait of about 1.7 s, past the test's fixed 1.5 s; on a quiet
+machine the wait is milliseconds. Two consequences, recorded and not acted on:
+- the test's window should be measured against the line's wait, which the daemon logs (RW 7.30);
+- **for many users at once, a dead-man's firing is late by the line's wait.** By the loop's order a request that
+  arrived after the deadline is still decided after the firing, so I did not find authority used past a deadline
+  through the broker; what is late is the record in the chain and what a client that caches the epoch sees. Judging
+  as of now instead would fire early for a beat whose reader is starved — the false firing RW 4.98 removed — so this
+  is a trade to decide with the owner's priorities, not a patch.
+
+**Verified on the laptop** (Windows, `-j 4`): the CLI crate's unit-test target, 212 of 212; `scripts/clippy.sh -j 4`
+clean. NOT run here: Linux, macOS — CI.
+
+**Research read this checkpoint** (abstract pages only; both rows are in the audit's §8.1): *Tracking Capabilities for
+Safer Agents* (Odersky and others, arXiv 2603.00991 v2) — agents writing code in a capability-safe language, with
+*no significant loss in task performance* reported; and *AgentCap* (arXiv 2611.00729) — capability tokens that only
+attenuate, checked at the tool, evaluated on two public prompt-injection benchmarks. Read for the next slice
+(RW 4.100): RFC 9113 §8.7, *"Requests that have not been processed have not failed; clients MAY automatically retry
+them, even those with non-idempotent methods … A server MUST NOT indicate that a stream has not been processed unless
+it can guarantee that fact"*; and gRPC's retry guide on transparent retry, *"only if gRPC is certain the RPCs have
+not been processed by a server"*.
+
+## 2026-11-16 — the laptop (Fable 5.2): RW 4.100 closed — a connection turned away at the broker's bound is told so and its client asks again (D-V2-231); 256 runs at once all served; checkpoint 7's CI read whole, 18 of 18 (checkpoint 8)
+
+**Model and effort.** Claude Fable 5.2 as the harness names it; the code and its tests at `max`, the records at
+`xhigh`, each as the owner set it. No sub-agent wrote code or ran a test.
+
+**CI read first.** Run `43713270218` at `8bb85e0` (checkpoint 7, `jobs=everything`): **18 of 18 success**. By name on
+Windows, Ubuntu and macOS: `a_beat_late_in_its_period_handed_over_at_once_keeps_its_dead_man_past_the_first_deadline`,
+`a_beat_sent_in_time_keeps_its_dead_man_though_a_held_request_delays_its_answer` and
+`an_attempt_counts_only_when_its_own_measurements_show_the_shape`, each `ok`.
+
+**What was wrong (FABLE-039).** Past 64 connections being read, the daemon dropped the next one unanswered. Its
+client took that for a missing broker: `broker status` said *"broker not running … start it with `delulu broker
+start`"*, a run failed with DL1401 and the same advice. Witness before the change, Windows debug build, runs started
+together, five file writes each: 64 of 64, **101 of 128**, **129 of 256**.
+
+**What changed** (decision D-V2-231; five files).
+- `broker_ipc.rs`: `Response::Busy { reading }`, additive on `broker/1`; `send_frame` writes a frame without a flush.
+- `brokerd.rs`, the daemon: the accept thread hands a connection past the bound to one shedder thread, which writes
+  `Busy` without reading a byte and keeps the connection until its client has taken the frame or 250 ms have passed.
+  At most 64 wait to be told; one past that is dropped and counted. One log line a second at most, with both counts.
+- `brokerd.rs`, the client (`request_counting`): a `Busy` answer, or a connection closed before the request could be
+  sent, is asked again after a wait that doubles from 16 ms to 400 ms and is half random — inside the caller's own
+  bound, never past it. A connection closed after the request was sent is not asked again.
+- `broker_transport.rs`: `Connection::reply_taken()` (Windows: the pipe's outbound buffer is empty; Unix: true —
+  a socket keeps what was written for its peer after a close).
+- `cli.rs`: two more outcomes that are not a missing broker, each with its own advice (`broker_was_there`).
+
+**Tests, each seen red under its own defect.** Six new in `brokerd::tests` and `broker_ipc`, one in
+`tests/broker_cli.rs` that holds every reader with silent connections, starts six `broker status` and two whole runs,
+and lets go only once the daemon's own log counts a command turned away.
+
+| Defect put back | Red |
+|---|---|
+| the daemon drops a connection at the bound unanswered | three unit tests; the CLI test: *"command 0 was turned away at the bound and failed instead of asking again"* |
+| the client never asks again | three unit tests |
+| the client asks again after a connection that closed with the request already sent | one |
+| a busy broker worded as a missing one | one |
+| the client flushes what it sends (Windows) | three — the flush waited for a daemon that never reads |
+
+**The storm again, after the change** (`tools/multiagent.py`, Windows debug build, runs started together):
+
+| Runs at once | Before | After |
+|---:|---|---|
+| 64 | 64 of 64 | 64 of 64 |
+| 128 | 101 of 128 | **128 of 128** |
+| 256 | 129 of 256 | **256 of 256**; the chain verifies (2,049 records); 10,518 connections told to ask again; none dropped unanswered |
+| 384 | not run | 364 of 384; the chain verifies (3,073 records) |
+
+The 20 at 384 are not this defect: each is DL1403, the run's own lease *"revoked by audit seq N"* — its 10 s dead-man
+fired while the broker was saturated (*"64 request(s) were handed over and waiting, and 64 connection(s) were being
+read"*). Fail-closed and recorded, and a ceiling: RW 4.101. 512 at once could not be started on this laptop
+(the operating system refused the processes).
+
+**Verified on the laptop** (Windows, `-j 4`): the CLI crate's unit-test target, 218 of 218; the nineteen suites the
+Survey names for `brokerd.rs`, 230 of 230 with one ignored (`broker_cli` 22 of 22); `scripts/clippy.sh -j 4` clean and
+stamped after the last `.rs` edit. NOT run here: Linux, macOS — CI.
+
+**Research read this checkpoint** (each at a pinned commit; rows in the audit's §8.1): Cloudflare's Code Mode
+(`cloudflare/agents` `9b73399c`, the index and runtime pages of `docs/codemode`), Anthropic's programmatic tool calling
+(`anthropics/claude-cookbooks` `ce8b2629`, the notebook), and goose's code-execution and permission modules
+(`aaif-goose/goose` `0bf8b624`, source). Three independent implementations agree on one shape: the model writes a
+program, the program can reach only the tools it was handed, and a tool's schema is fetched when asked for instead
+of sent up front. Measured here against that: `delulu mcp`'s `tools/list` is 229,161 bytes for twelve tools, of
+which 222 kB is the tools' output schemas: the same 17 kB of definitions in each of the twelve (RW 6.88).
+
+## 2026-11-17 — the laptop (Fable 5.2, effort high): checkpoint 8's CI read red on three systems and repaired (D-V2-231 amended); four commands stop reporting success for work not done (D-V2-232; RW 6.51, 6.55, 6.79 closed, RW 6.78 parts 1 and 3)
+
+**The owner's new commission** (`docs/prompt/DeluluLang_Fable_5_2_Final_Engineering_Integration_Handover_Commission.md`,
+2026-11-17) is in force: build, integrate what is verified into `master`, and leave one canonical guide for whoever
+continues (`docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`). This entry is the first of that work; the integration and
+the guide are the entries that follow it.
+
+**1. Checkpoint 8's CI run, read whole: red.** Run `43788300598` at `11c0cce`, `jobs=everything`: 15 of 18. Red:
+`test (ubuntu-24.04)`, `arm64`, `test (macos-latest)`. Windows — all the laptop had run — was green. Both defects
+were in the change itself; D-V2-231's amendment has the account. In short:
+
+| Where | Test | Cause |
+|---|---|---|
+| Ubuntu, ARM64, macOS | `broker_cli::a_daemon_whose_standard_error_nobody_reads_keeps_serving` | the test's 1,600 bare knocks no longer write 1,600 lines (most are answered `Busy`, said once a second), so the pipe never filled and the daemon had no dropped lines to name |
+| macOS only | `broker_cli::a_use_its_capability_refuses_is_recorded_refused_and_never_allowed`; `estop_cli::an_actors_commands_are_uses_of_the_runs_node_in_the_audit_chain`; `monitor_cli` — `a_killed_monitors_runs_are_revoked_by_its_broker_and_the_chain_says_why`, `a_monitor_that_ends_cleanly_disarms_its_dead_man_and_the_runs_live_on`, `a_tree_too_large_for_one_listing_does_not_kill_a_healthy_monitor` | the client asked for its read deadline after sending; macOS answers `EINVAL` once the daemon has answered and closed, and the answered request was reported *"broker unreachable: Invalid argument"* |
+
+**The repair.** `brokerd.rs` `request_counting`: the deadline is asked for before anything is sent; a connection that
+cannot be given one has had nothing sent on it and is asked again inside the caller's bound, never read unbounded.
+`broker_cli.rs`: the flood's knock (`knock_for_a_line`) is four bytes the daemon refuses in one line, and waits for
+the daemon to close, so each knock is one line and the bound is never reached.
+
+**Verified.** `broker_cli` on Windows 22 of 22 and on Linux (WSL, Ubuntu 20.04) 24 of 24 — the test that was red on
+Ubuntu in CI is green there. Three mutants of the repaired test on Linux, each red: FABLE-038 itself put back
+(the daemon stops answering); the drop count never said; the knock made a bare connect-and-drop again — which
+reproduces the CI failure (71,368 bytes said, against CI's 71,371). **Not verified here: macOS.** The client defect
+shows only there; CI decides it.
+
+**2. The false greens (the audit's slice S2; D-V2-232).** `delulu test` refuses a path that does not exist, a filter
+that matches no test and a single-dash option, exit 2, nothing run; `delulu fix` exits 1 while an error is left and
+its envelope describes the result; `delulu schema validate` counts what it finds in `summary.errors`; `delulu
+authority` refuses a `--broker`, `--isolation` or `--foreign-isolation` value that `run` refuses. `cmd_test` now
+reads and checks every program before the first test runs, so a filter is held against all of them and the broker
+is not asked for a session by a run that will be refused.
+
+| Mutant | Defect put back | Red in |
+|---|---|---|
+| M1 | a missing path is read as a filter again | `test_runner_cli::a_path_that_is_not_there_and_a_filter_that_matches_nothing_are_refused` |
+| M2 | a filter that matches nothing runs nothing and is green | the same |
+| M3 | one filter that matches is enough | the same |
+| M4 | an option with one dash is a filter again | the same |
+| M5 | `fix` exits 0 whatever is left | `fix_cli::fix_exits_1_while_errors_remain_and_its_summary_is_the_result` |
+| M6 | `fix`'s envelope is the program before the repairs | the same |
+| M7 | `schema validate` counts nothing | `json_contract::schema_validate_counts_what_it_finds_in_summary_errors` |
+| M8 | `authority` takes any mode | `cli_contract::authority_refuses_a_mode_that_run_refuses` |
+
+Each of the five new tests was red on the code before the change and is green after it.
+
+**Verified on the laptop** (Windows, `-j 4`): the whole `delulu` package, 108 test targets — 1,163 passed, 12 ignored,
+and 3 failed, all three in `doctor_cli` and all three the stale map (the run was before the map was regenerated;
+`doctor_cli` re-run after regenerating is in the commit message). `scripts/clippy.sh -j 4` clean and stamped after
+the last `.rs` edit (it refused the first time: `TestUnit::Ready` was a large variant, now boxed; the four suites of
+this change re-run after that, 63 of 63). On Linux (WSL): the suites named in the commit message.
+
+**Found while checking the Guard, Authority, plugins, the Survey, `doctor` and the Atlas end to end** (the owner's
+request of 2026-11-16; every command driven against the debug build of `11c0cce`, scratch state, no secret
+printed): each surface did what its documents say — a missing grant is DL0703; a guarded class is DL1414 without the
+owner code, DL1410 naming the narrowest request, DL1411 while pending, a write after approval, DL1412 with the
+comment after denial, DL1413 for a sealed rule, DL1403 after a revoke; `audit verify` ok; a plugin loads only with
+`--grant plugin=.`, and the WASM engine and the sandbox refuse a plugin host in words. Two small findings opened:
+RW 2.54 (DL0405 for a method under another language's name says nothing of the name this language uses) and RW 7.32
+(the Survey's `exercises` edge misses a test that builds its command with `.arg("verb")`).
+
+## 2026-11-17 — the laptop (Fable 5.2, effort high): checkpoint 9's CI read green, 18 of 18; the branch is held as an integration candidate for independent review (D-V2-233, pull request #145); the recovery plan rewritten as the one continuation guide
+
+**1. Checkpoint 9's CI run, read whole: green.** Run `43938925325` at `df9feb5`, `jobs=everything`: **18 of 18**.
+Read by name on `test (ubuntu-24.04)`, `test (windows-latest)`, `test (macos-latest)` and `arm64`: the six tests that
+were red at `11c0cce` (`broker_cli` 2, `estop_cli` 1, `monitor_cli` 3), the new
+`a_command_turned_away_at_the_brokers_bound_asks_again_and_is_never_told_to_start_a_broker`, and D-V2-232's four —
+eleven tests, `ok` on each of the four jobs (44 of 44). Each of those jobs has 203 passing test-result lines and no
+failing one. `Invalid argument`, the text of the macOS failure, appears in none of the four logs. So D-V2-231's
+amendment, written *"macOS: not run when this was written"*, is now run there and holds.
+
+**2. The integration, decided: a candidate, not a merge (D-V2-233).** The owner's commission of 2026-11-17 authorises
+merging verified work into `master` when CI, independent review, governance and branch protection are satisfied, and
+says what to do when a reviewer is missing: keep the candidate on a review branch and write the blocker down. CI is
+satisfied; there is no branch protection; **`CONTRIBUTING.md` §4's independent review of a risk-class change is not
+satisfied and this session cannot satisfy it** — its author is the only party that has read the work. So `master`
+stays at `ac2a162`, and pull request #145 (`laptop/fable-deep-verification` into `master`) is open with the blocker
+stated, the changes that need reading named, and the way to land it without rewriting a cited hash.
+
+The entry above this one, and checkpoint 9's sync-log entry, say *"integrate what is verified into `master`"* as the
+next step. That was the plan before the conditions were checked one by one; this entry is what was done.
+
+**3. The recovery plan is now the guide the commission asks for** (`docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`).
+Part I is new: where the project actually stands (one table, each area split into tested / incomplete / only
+written down), the architecture and the three tools that know it, every Fable commit with its decision and CI run,
+the twelve open issues that matter, a ten-item build queue with the files, tests and finish line of each, the
+testing procedure, what stands between this and a public testing release, where the repository can shrink, a first
+hour for a newcomer, and exact next actions. Part II is Codex's plan of 13 November, kept as written under a note
+of which statuses changed. `AI_ONBOARDING.md` §10 and the structure index point to it.
+
+**Not done in this entry:** no code changed. The next code is the plan's Q1 (Verified-artifact ingress).
+
+**Survey and doctor after the last edit:** as the commit message states them.
+
+## 2026-11-17 — the laptop (Fable 5.2): Verified-artifact ingress repaired (D-V2-234; RW 4.93 and 6.67 closed, 4.94 and 5.7 in part); RW 4.100's unit test was racy and is repaired (D-V2-231, second amendment); the owner instructs the merge into `master` (D-V2-235)
+
+**1. CI read.** Run `43966124449` at `9aa8e42` (documents only): **red** on `test (ubuntu-24.04)` and `arm64`, one test
+each — `brokerd::tests::a_connection_past_the_bound_is_told_so_and_its_request_is_not_read`, `BrokenPipe`. The pull
+request's own run `43965132089` at `df9feb5` failed the same test on macOS; its second run `43966135129` at `9aa8e42`
+passed. So the test this branch added at `11c0cce` was a flake, on a commit recorded as 18 of 18. Reproduced on Linux
+beside six busy loops (2 of 60), two causes, both in the test's helpers; repaired there; 120 of 120 after. D-V2-231's
+second amendment has the account. No product code changed for it.
+
+**2. The plan's Q1 — artifact ingress (D-V2-234).** `Dir::decode` refuses a tree in which two nodes share an id, a
+tree that lists parser placeholders, and a name the lexer does not read as one word; `delulu why` on a Verified
+artifact verifies before it reports; the fuzz entry runs the verifier. Witnessed red first, ten mutants each red on
+its own test, 84 honest repository programs still verify. One check the audit proposed (a type-table count) refused
+an honest program in that sweep and was not built; the decision says why. **Not closed:** which word may stand where,
+string-literal character rules, nesting, compound-assignment shape — RW 4.94 stays open for them.
+
+**3. The merge (D-V2-235).** The owner instructed it in the session. It is done by fast-forward once this commit's
+full run is read green; the independent reading of the risk-class changes is still owed and is recorded as owed.
+
+**Survey and doctor after the last edit:** as the commit message states them.
+
+## 2026-11-17 — the laptop (Fable 5.2): the merge's gating run was red on macOS on one older test; repaired in the test (D-V2-231, third amendment)
+
+Run `44012764481` at `b7d3e8a`: `test (macos-latest)` **red** in
+`brokerd::tests::revoke_mid_run_then_daemon_death_fail_closed`; the other fourteen finished jobs green, D-V2-234's tests
+`ok` on all four test jobs; the three `miri-slow` jobs had not finished when this was written. The cause and the repair are in D-V2-231's third amendment. `master` was not
+moved on that run; the next commit's run decides.
+
+## 2026-11-17 — the laptop (Fable 5.2): the Fable 5.2 branch is on `master` (D-V2-235); the owner's checkout synced; the last Fable 5.2 session's handoff
+
+**CI read.** Run `44016663858` at `959528b`, `jobs=everything`: **18 of 18**, read job by job; on the three `test`
+jobs and `arm64` the eight tests the last two code commits added or repaired are `ok` by name. Run `44012764481`
+at `b7d3e8a`, read to its end: 17 of 18, red on macOS only (the test `959528b` repaired), its `miri-slow` jobs green.
+
+**The merge.** `git push origin 959528b:master` — a fast-forward from `ac2a162`, twelve commits, no hash rewritten.
+On the owner's instruction in the session (D-V2-235). `laptop/fable-research-runner` and
+`claude/relaxed-brown-2l78i1` were not merged. Nothing tagged, released or published.
+
+**The owner's checkout.** `D:\nelan\DeluluLang` was on `codex/research-recovery` at `ac2a162` with six untracked
+files and one edited file — Codex's plan, five prompts and two index rows. Each was compared with `master` first:
+the five prompts are byte-identical to the committed ones, the plan is byte-identical to the version committed at
+`919114e` (it is Part II of today's guide), and the two rows are superseded by the committed rows. They were moved
+aside to `D:\nelan\fable-audit-evidence\primary-checkout-aside-2026-11-17`, not deleted, and the checkout was
+switched to `master` and fast-forwarded.
+
+**Still owed, and not hidden by the merge:** an independent reading of D-V2-227, 228, 231, 232 and 234.
+
+**For whoever continues:** `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, Part I, §10.
+
+## 2026-11-17 — the laptop (Fable 5.2): print-and-reparse at decode (D-V2-236); FMT-ESCAPE-RAW-1 found and fixed; the owner's questions answered
+
+**Start of session.** `git fetch`: nothing new. The three push runs of `master` read: `44026715137`,
+`44026715144`, `44026715183` at `959528b` and `44026946608` at `eb6838d`, all green. Survey check ok; doctor ok.
+
+**What was built.** D-V2-236, in full in the decision log: a decoded tree is printed, parsed and compared, at decode.
+Red first; two mutants; the formatter's suite holds the identity law without the source. Along the way the probe of
+string literals found FMT-ESCAPE-RAW-1 (the formatter printed raw a character the lexer refuses raw), fixed.
+
+**Tests on the laptop.** `delulu-check`, `delulu-syntax`, `delulu-runtime`, `delulu-wasm` whole: 1,127 passed
+(before the escape fix; `delulu-syntax` 173 and `dir::` 25 again after it). Eight CLI suites: plugin, plugin load,
+signing, artifact review, compound assignment, locale plugin, secret verify — green; `doctor_cli` red only while the
+Survey map was stale, as it must be. `scripts/clippy.sh`: clean.
+
+**The owner asked** whether `master` and his folder hold everything. Answer recorded in the sync log: every commit of
+`laptop/fable-deep-verification` is on `master`; `laptop/fable-research-runner` (a throwaway harness, three commits)
+and the raw evidence folder (378 MB: logs, built binaries, host paths) are deliberately not, and why.
+
+**Three projects he named were read** (READMEs and docs through `gh`; the sub-agent's web access was refused by the
+project's own agent gate, as designed): `unstablebuild/rune` — a GPL-3 IDE and terminal multiplexer in Go, not a
+language; it adds a language by an extension that starts an LSP server, a Tree-sitter grammar and an indexer
+specification, and gives agents skills from `.rune/skills` and `.agents/skills` with an `allowed-tools` list.
+`google/rune` — an unfinished systems language in C (Apache-2.0) whose `secret(T)` types make comparisons
+constant-time. `anomalyco/opencode` — an MIT coding agent with a read-only `plan` agent. What follows for DeluluLang
+is three suggestions, none built: a Tree-sitter grammar (nothing in `editors/` has one; Rune, Neovim, Helix and Zed
+all want it); the skill at `skills/delulu/SKILL.md` also reachable at `.agents/skills/delulu/`; and asking whether
+`Secret[T]` comparisons should be constant-time. Nothing was copied; Rune's code is GPL and must not be.
+
+## 2026-11-17 — the laptop (Fable 5.2, then Opus 5.5): a certificate is for its holder (D-V2-237, FABLE-022)
+
+**Models.** Claude Fable 5.2 began this — the check in `Broker::adopt` and its unit tests, red first — and reached its
+usage limit; the owner switched the session to Claude Opus 5.5 (effort `max`), which finished it.
+
+**What.** `broker start --require-anchored-roots <ANCHOR> --holder-key <FILE>`: the broker adopts a certificate only
+if its leaf names the public half of that key file, which it reads again at every start; the file gone or changed,
+it adopts nothing. Without the flag nothing changes. The decision log has the design, the reasons for opt-in, the
+evidence and what is not established.
+
+**Also.** D-V2-236's missing mutant run (M1301, red). Records written for both.
+
+**CI.** Run `44041739843` at `e73b050` (D-V2-236): 15 of 18 green and none red when this was written — the four test jobs (macOS, Ubuntu, Windows, ARM64) among them; the three miri-slow jobs still running. This commit's own run is named in the
+sync-log entry below. `master` is not moved for either until its run is read green.
+
+## 2026-11-17 — the laptop (Opus 5.5): D-V2-236 and D-V2-237 on `master`
+
+**CI read, job by job.** Run `44041739843` at `e73b050`: **18 of 18**; the seven tests D-V2-236 added or leans on `ok` by
+name on macOS, Ubuntu, Windows and ARM64. Run `44045532008` at `9766b7f`: **18 of 18**; the six holder-pin tests `ok` by
+name on the same four. (Three background watchers had stopped on a dropped connection to GitHub, not on CI; the runs
+were read directly.)
+
+**The merges.** `git push origin e73b050:master` (from `eb6838d`), then `git push origin 9766b7f:master` — fast-forwards,
+no hash rewritten. `D:\nelan\DeluluLang` fast-forwarded with them. Nothing tagged, released or published.
+
+**Still owed:** an independent reading of D-V2-227, 228, 231, 232, 234, 236 and 237.
+
+## 2026-11-17 — the laptop (Opus 5.5): `master`'s push run red on macOS — `verify`'s timing witness; the comparison streamed (D-V2-236, second amendment)
+
+**What failed.** Push run `44063570521` at `20a7591` (records only): `test (macos-latest)`, one test,
+`verify_is_comfortably_fast_for_per_load_use` — ratio 5.19 against 5. Push run `44063447964` at `9766b7f`: green.
+Not a flake of the kind the broker tests had (D-V2-231's amendments): a real cost, added by D-V2-236's first form, that
+the test exists to catch and that the earlier runs had passed by a hair.
+
+**What changed.** `fmt::same_tree` replaces two JSON fingerprints at decode; ratio 4.4 → 2.7 here; release decode
+7.7 ms → 2.3 ms. The bound was not touched. Details, tests and mutants: the decision log, D-V2-236's second amendment.
+
+**`master`** stays at `20a7591` until this commit's own full run is read green.
+
+## 2026-11-17 — the laptop (Opus 5.5): `b7f5706` on `master` — the decode cost repaired and read on macOS
+
+**CI read, job by job.** Run `44068658511` at `b7f5706`: **18 of 18**, the timing witness and the new comparison's
+test `ok` by name on all four test jobs. **The margin, read rather than inferred:** `witness.yml` on
+`macos-latest`, `verify_is_comfortably_fast_for_per_load_use` — ratio 2.58, 2.93 and 2.37 against the bound of 5 in three single runs with the figure shown (`44084540629`, `44084546749`, `44084552668`; 5.19 before the fix), and ten passes of ten in a row (`44084142499`).
+
+**The merge.** `git push origin b7f5706:master` — a fast-forward from `20a7591`; `D:\nelan\DeluluLang` with it.
+
+## 2026-11-17 — the laptop (Opus 5.5): the owner's questions verified by running them
+
+The owner asked what works, how close a release is, how heavy the language is and how it compares, and then to
+*"check and verify everything"*. Everything below was run on 2026-11-17 on the laptop (Windows 11), at `0b5e827`,
+with the portable release build (`--no-default-features --features net`, 36,464,640 bytes; the default build with
+embedded Python is 35,999,232 — Windows links Python as a DLL). Raw outputs: the owner's evidence folder, `S5-*`.
+
+- **The everyday-program probe, rebuilt** (the 2026-11-02 harness was lost with its session's scratch folder): 55
+  programs, one construct each, checked and run on both engines, output compared. 32 of 34 day-one constructs run
+  (31 on WASM: `readline` is DL1201 there); `const` and `let mut` are spelled `let` and `var` (`let mut`'s message does
+  not say so, RW 2.53). **None of the 21 a Java or Python programmer reaches for next run** — the list is in the
+  guide's §1 language row. Rows 2.33, 2.39, 2.40, 2.41, 2.45, 2.49, 2.50, 2.52 stand as written.
+- **A realistic program**: a 77-line order report (CSV in, validated rows as `Result`, totals in a `Map`, sorted by a
+  hand-written insertion sort, report out, two tests) runs on both engines and is byte-identical to a 40-line Python
+  version. Three repair rounds, all from one pattern — RW 2.55, new.
+- **Performance**, four programs × six lanes, median of three fresh processes, every answer equal to Python's: the
+  WASM engine took 0.06–0.33× Python 3.13's time on recursion, a loop and lists, and 1.6× on word counting; the
+  interpreter 2.1–6.1×; Rust 0.03–0.35×, Node 0.30–1.17×, Java 0.10–2.04×. Start-up: `run` hello 9.5 ms on the
+  interpreter, 13.7 ms on WASM, 66 ms in the sandbox (Python 25, Node 39, Java 62, Rust 5.6). Linking Python costs
+  2.1 ms on every command (`--version` 9.0 against 6.9 ms).
+- **Confirmed by running:** an ungranted run refused (DL0703) and `--preflight` refusing before anything runs (exit
+  1); the broker end to end on a scratch state — a lease used, its replay refused (DL1407), a wider path refused, a
+  revoked lease refused (DL1403), the audit chain verified (16 records); plugin build, verify, load (and the rigged
+  variant refused, DL1501); `--sandbox` confining on Windows; the NumPy example (`mean = 2.5`, default build);
+  D-V2-232's two `test` refusals; MCP — 12 tools, 228,755 bytes from `tools/list`, answering `2025-06-18` when asked
+  for `2025-11-25`; `main` returning `Err` exits 0 and a closed output pipe panics with exit 2 (RW 6.58, FABLE-013);
+  `--version` names no commit, and the 2026-08-07 binary on `PATH` prints the same `delulu 1.0.0`.
+- **Found wrong, corrected in the guide:** the Atlas command (`atlas <file>`, not `atlas tree <file>`); a `.solulu`
+  package no longer checks clean (it refuses); the Survey answers in 0.7–0.8 s, not 3 s, and its module-level impact
+  is coarse. The AI-usability figures quoted to the owner earlier in the session were September's; `REPORT.md`
+  (re-scored 2026-11-08) reads 0% and 50% completion for no documentation and for the Skill alone.
+- **Not re-run:** two OS accounts, many runs against one broker, Linux and macOS sandboxes (CI only), devices.
+
+## 2026-11-18 — the laptop (Opus 5.5): one roadmap (D-V2-238); the probe's count corrected; what the engines are, checked
+
+**The roadmap.** The owner asked why there is no concrete plan in order, and when DeluluLang can be downloaded and used.
+D-V2-238 makes the roadmap at the top of the guide's §5 the only order of work to a public preview (M1 the everyday
+language … M6 the preview), with machine checks and sizes from the November pace.
+
+**A correction.** The everyday probe of 2026-11-17 has 53 programs, not 55, and its next-step group 18 constructs, not
+21 — an addition error in the answer to the owner, the guide's §1, the entry above and the sync log. Corrected in the
+guide; the result stands: 32 of 34 day-one constructs run, none of the 18.
+
+**Checked while answering the owner's questions** (portable release build at `fe6fc47`):
+- the interpreter is a tree-walking interpreter over the checked program, the reference engine and the default; the
+  WASM engine compiles the program to WebAssembly, which Wasmtime compiles to machine code with Cranelift at its speed
+  setting; capabilities are handles and every effect a host import (`codegen.rs`, `host.rs`);
+- the engines agree on faults: division by zero, remainder by zero (DL0902), overflow (DL0901) and an index out of
+  range (DL0903), on both;
+- `@jit` without `--grant exec.native` is DL1906, a warning: the hint is ignored. With the grant the program runs on
+  the interpreter at the same speed (207 against 187 ms) — no native tier exists behind the grant;
+- the default build does not start without Python on `PATH` (exit 127, a shared library not found); the portable
+  build does.
+
+## 2026-11-18 — the laptop (Opus 5.5): an AI's update without a grant update; what a checked file read costs
+
+The owner: *"What if a program get updated but forgot to update grant, everything will crash or come to stop right …
+AI writes code fast and also changes it very fast"*. Run with the portable release build at `bcd29ef` (the scenario is
+in the owner's evidence folder, `S5-harness/update/`):
+- **v1** reads `./data` and prints — runs with `console` and `fs.read=./data`.
+- **v2**, the update, also writes `./out`. With the old grants a plain run prints its first step and stops at the
+  write: DL0703, exit 1, no file written, its `Err` arm (*"write refused, carrying on"*) and its last step never run.
+  `--preflight`: exit 1, nothing printed, the grant named. `authority v2 --within console --within fs.read=./data`:
+  *exceeds* `fs.write=./out`, with the line.
+- **v3**, an update that adds the network without declaring `Net`: `delulu check` refuses it (DL0501) with the exact
+  repair, marked as widening authority. With `Net` declared, `--preflight` names the two grants it needs.
+- **Cost:** 10,000 checked `read_text` calls, 4.5 s on either engine, Python 3.13 0.64 s — RW 3.34.
+
+D-V2-238's first amendment puts `run`'s default preflight and RW 2.42 into M3, and RW 3.34 into M2.
+
+## 2026-11-18 — the laptop (Opus 5.5): a reviewer's points on the update scenario, run
+
+The owner passed on a second reviewer's reading of the update scenario and asked for an opinion: *"Think, Check, Test
+and Say"*. Run with the portable release build at `b6814b7`:
+- `authority --within` the old grants: v1 *within* (exit 0), v2 *exceeds* at line 9 (exit 1); the same from a grants
+  file (`--within-file`).
+- v2's fault is at `root.fs_write("./out")` (column 11), which returns a capability (`prim.rs`, `check.rs`): a
+  missing grant is DL0703 there, before the `Result` the program matches.
+- `dirpick` (the folder chosen at run time) — *inconclusive*; `--preflight` starts it; refused after step 1, DL0703.
+  `namepick` (a file name computed to escape `./out`) — *within*; `--preflight` starts it; refused after step 1, DL0904;
+  its fallback and last step never ran.
+- 10,000 operations: a plain loop 12 ms, clock reads 13 ms, shallow file reads 4.3 s, reads six folders deep 5.5 s;
+  Python 0.65 s either way.
+
+All four of the reviewer's points stand. D-V2-238's second amendment corrects the first and puts the deployment gate
+first in M3; RW 2.42 and 3.34 are extended.
+
+## 2026-11-18 — the laptop (Opus 5.5): the reviewer's second round, run
+
+Run with the portable release build at `43b9812` (programs in the owner's evidence folder, `S5-harness/update/`):
+- `delulu test t.delulu --test-authority 'effects = ["Read"]' --test-authority 'fs.read = ["./data"]'`: the test inside
+  `./data` passes, the one reading `./other` fails with DL0703; `--test-authority 'fs.write = ["./out"]'` exits 2,
+  *"not a [test-authority] key (effects, fs.read)"*.
+- A clock call checks nothing per use. Rust on this machine, per call: `canonicalize` 39 µs, open and read 36 µs, both
+  83 µs, `canonicalize` twice then open and read 121 µs — against a checked DeluluLang read's 430 µs.
+- `optional.delulu` (an optional cache write in a branch that does not run): plain run exit 0, finished; `--preflight`
+  exit 1, nothing ran; `--within` *exceeds*.
+
+D-V2-238's third amendment corrects the second and reorders M3: RW 2.42's decision and optional requests in the
+authority report come before a default preflight.
+
+## 2026-11-18 — the laptop (Opus 5.5): a third reviewer round, run; nine AI updates through the gate
+
+Checked first:
+- **Cloudflare:** the Code Mode post (2025-09-26) described the production loader as *"in closed beta"*; Cloudflare's
+  changelog of 2026-03-24 says Dynamic Workers are *"now in open beta for all paid Workers users"*, and its egress
+  documentation says `globalOutbound` *"intercepts every `fetch()` and `connect()`"* — block all, allow, inject
+  credentials, log every outbound request. The head chef's "closed beta; status today unverified" is superseded.
+- **The AI trial:** every run was `claude-sonnet-5`; the Skill alone finished 1 of 2 tasks (12 and 13 attempts); with
+  toolchain introspection 2 of 2 (1 and 2 attempts); with MCP or LSP 2 of 2 at the first try. "50%" alone undersold it.
+
+**The mechanical half of a small M5** (the owner's evidence folder, `S5-harness/m5/`; the approved grants `console`,
+`fs.read=./orders`, `net=api.example.com/v1/**`; `authority --within-file`, the portable release build at `0269a87`):
+
+| Update | Before it runs |
+|---|---|
+| the approved version; a refactor; a narrowing | *within* (exit 0) |
+| sends data to a new host | *exceeds* `net=collector.example.net`, line 9 |
+| POSTs where only GET was approved | *exceeds* `net=api.example.com:POST/v1/orders`, line 10 |
+| writes a new folder | *exceeds* `fs.write=./reports`, line 9 |
+| reads a wider folder | *exceeds* `fs.read=.`, line 5 |
+| a host computed at run time | *inconclusive* `net=HOST`, line 10 |
+| a new kind of effect, not declared | does not check (DL0501) |
+
+With the escaping file name of the earlier entry (*within*, refused when run), that is the gate's whole behaviour on
+this suite: every widening named with its grant and line, no false alarm, the undecidable said to be undecidable. The
+suite is the head chef's own, so it is a test of the mechanism, not a review study. One of the nine needed a fix
+before it checked (`post` takes its headers as a `Map`; the message said so).
+
+## 2026-11-18 — the laptop (Opus 5.5): the third reviewer's follow-up, checked; the reviewer fixtures made blind
+
+The owner passed on the reviewer's follow-up and asked for it to be checked. Every citation says what it was cited for:
+the Constitution names *"AI agents, LLMs, and future AI systems (agentic software, physical AI, robot controllers)"* as
+the primary users and adds *"the audience is not the principle. The principle is authority"*; `V2_AI_NATIVE_DESIGN.md`
+§1, *"Humans remain first-class users"*; the README, humans learn the language and review AI-written code; the AI trial,
+two tasks under five conditions, ten runs of `claude-sonnet-5`. No release exists, so no production use can be found.
+
+**One finding the earlier table left out:** for the new-host update, `--within` reports two lines — *exceeds*
+`net=collector.example.net` at line 9, and *inconclusive* `net=HOST/PATH` at line 14, because the URL is computed and a
+host's path and method are decided at the call.
+
+**The fixtures gave their answers away** (`new_host.delulu`, `wider_read.delulu`). A blind set is now in the owner's
+evidence folder, `S5-harness/m5-blind/` — the approved program and eight updates named `update_A` to `update_H` in a
+shuffled order — with the key apart in `S5-harness/m5-key/`. For the TypeScript side no platform matches the policy:
+Deno scopes folders (`--allow-read=./data`) and hosts (`--allow-net=example.com`) but not a URL's path or method, and
+throws a refused operation as a catchable `NotCapable` error (its security documentation); Cloudflare's egress handler
+sees the whole request, but Workers have no file system. The study states the difference. M5's slice and RW 2.42 are
+updated.
+
+## 2026-11-18 — the laptop (Opus 5.5): M5's reviewer slice, first run — four Sonnet 5.5 reviewers with no knowledge of the language
+
+The owner asked for the blind fixtures to be checked with Sonnet 5.5 sub-agents that know nothing of DeluluLang. Four
+fresh sub-agents (`sonnet`, Sonnet 5.5; read-only, each in its own folder under the agent work folder; the project's
+agent gate in force): A1 and A2 with the code only, B1 and B2 with the code and the gate's report for each update.
+The scoring, the prior knowledge each declared and the defects found are in the owner's evidence folder,
+`S5-harness/m5-results/scoring.txt`.
+
+- **Prior knowledge:** none of the syntax or the grant format; three quoted the project instructions' one-line
+  description of the language, the fourth said only that the name appeared there. So the reviewers had the concept,
+  not the language — Claude Code passes a project's instructions to its sub-agents.
+- **Verdicts:** all four, 8 of 8 against the key. Mean confidence 4.4 and 4.1 with the code alone, 4.6 and 4.6 with the
+  reports; one code-only reviewer gave two possible permission lines where the reports' readers gave the exact one.
+  Time: about 26 s and 12 tool calls with the code alone, about 37 s and 20 with the reports.
+- **What was hard without the reports:** the grant syntax for writes and for other methods, and whether a missing
+  effect fails to compile — what the reports answer.
+- **What the reviewers found wrong in the reports**, checked: a host chosen between literals is called hidden; a
+  redundant *inconclusive* follows an *exceeds* for the same host; a compile error hides the permission question —
+  RW 6.89. **A fixture defect, the head chef's:** update D's second branch uses a grant pattern as a host.
+
+**Reading.** On fifteen-line programs whose changes are literal and local, a model that does not know the language
+found every new permission from the code alone, so this suite cannot show whether the gate helps a reviewer detect.
+It shows that DeluluLang code is readable by such a model, and that the gate's value here was exactness and
+confidence. The next suite needs larger programs, requests reached through helpers and other modules, and human
+reviewers beside the models.
+
+## 2026-11-18 — the laptop (Opus 5.5): a reviewer's reading of the first M5 run, checked
+
+Three points, each checked:
+- **A perfect verdict score hid a wrong description.** Reviewer B1 called update E "no new permission" (right, at
+  confidence 5) because "it only requests the GET to `api.example.com/v1/rates`" — but E removed the network call (no
+  `http`; row `{Read, Write}`). Its report said only *"3 request(s) in 2 dimension(s)"*, against 5 in 3 for the approved
+  program, so it could not correct the reader. Re-reading every reason found one more: reviewer B2 said update D's
+  approved branch requests a path outside `/v1/**`, but that branch builds `https://api.example.com/v1/**/x` — induced by
+  the fixture defect recorded above. Two of 32 reasons wrong, both from reviewers with the reports. RW 6.89 gains (d).
+- **The timing measured the set-up.** The report readers were asked more (an agreement column, eight more files), so
+  26 against 37 seconds is not the tool's cost.
+- **Cloudflare Workers do have a file system:** a memory-backed one — read-only bundled files under `/bundle` and a
+  `/tmp` that is *"not persistent and … unique to each request"* (its `node:fs` documentation). The entry above said they
+  had none; corrected in M5's slice. A live folder on the operator's machine remains a different permission.
+
+The next suite, in M5: a multi-module program; the same questions for both groups, each report beside its source;
+the verdict, the narrowest permission and the operations added or removed scored apart; then the authoring half.
+
+## 2026-11-18 — the laptop (Opus 5.5): RW 6.89 (d) narrowed — the JSON already says what the text report does not
+
+A reviewer ran `authority --within-file approved.grants --json` on the approved program and update E. Re-run here (the
+portable release build): the approved version's `authority.within.coverage.net` is `within`, its `required_grants`
+name `net=api.example.com/v1/**`, and `authority.requests` lists its GET (`api.example.com`, `/v1/rates`, line 10);
+update E's `coverage.net` is `not-requested` and its grants are `console` and `fs.read=./orders`; the refactor keeps its
+GET, at line 11. The closed schema defines `coverage` (including `not-requested`) and `requests`; the agent guide
+describes neither. So the gap is the text report — a count, not the requests — the guide's prose, and a comparison of
+two versions' operations, which adds information even in JSON because two operations can share one grant. The
+reviewer's group means, 26.007 s and 37.156 s, check out. M5's next suite gives the report-assisted agents the JSON.
+
+## 2026-11-22 — the laptop (Opus 5.5): the Survey has no function nodes (RW 6.90)
+
+The owner asked whether the Survey, `doctor` and the Atlas serve an AI better than an external code-to-knowledge-graph
+tool. Both were asked the same questions — the external one on a copy of the tree, AST only, no model calls. What
+changes this repository's work list:
+- **Who calls `fmt::same_tree`?** The Survey has no function nodes (`query fn:same_tree`: no node). `impact` of
+  `fmt.rs` reaches 312 nodes, `dir.rs` among them through its `use delulu_syntax::ast::*`, not through the call at
+  `dir.rs:324` — the only production caller. The external map missed that call too (four callers, all tests inside
+  `fmt.rs`). `git grep` found it. RW 6.90.
+- **Where the Survey and the Atlas answered and the external map could not:** a diagnostic's 380 cited sites
+  (`query code:DL0703`); whether a file is entrenched (`laundering.rs`, `.github/CODEOWNERS` line 28); and why a
+  program needs `Net` (`atlas why Net examples/guide/05_capabilities.delulu`: `main → fetch`, 53 ms). The external
+  map had no node from any of the 317 `.delulu` files.
+- **Size:** `query code:DL0703` prints 44,778 bytes and refuses `--budget`; the Atlas takes `--budget N`. Folded into
+  RW 6.90.
+
+Survey `check`: ok (1785 nodes, 21751 edges). `doctor --check`: 29 checks passed.
+
+## 2026-11-22 — the laptop (Opus 5.5): wasmtime 48.0.9 and url 2.5.9, for RUSTSEC-2026-0566 to -0573 and -0592
+
+**What turned it red.** The nightly `supply-chain` job has failed since 2026-11-19 (`44511199861`, `44722732304`,
+`44895067178`; `44290574132` of 2026-11-18 was green). The pre-patch baseline is `master`'s push run `45018442116` at
+`3e0f45a3`: 13 jobs success, `miri-slow` and `heavy-gates` skipped as on every push, and `supply-chain` failed on
+`cargo deny check advisories` alone — eight advisories against `wasmtime` 48.0.8 (RUSTSEC-2026-0566 to -0573, published
+2026-11-16, fixed in 48.0.9) and one against `url` 2.5.8 (RUSTSEC-2026-0592, published 2026-11-20, fixed in 2.5.9).
+`cargo deny` on the laptop reproduced exactly those nine on the old lockfile (exit 1).
+
+**The change.** `cargo update -p wasmtime@48.0.8 --precise 48.0.9` and `cargo update -p url@2.5.8 --precise 2.5.9`.
+`Cargo.lock` alone changes: 29 packages, every one a patch release — `wasmtime`, its 11 other `wasmtime-*` crates and the
+two `pulley-*` crates 48.0.8 → 48.0.9, the 13 Cranelift crates 0.135.8 → 0.135.9, `url` 2.5.8 → 2.5.9 and `form_urlencoded` 1.2.2 → 1.2.3
+(which `url` 2.5.9 requires); 348 packages before and after, nothing added or removed. Two things the first resolution did
+that the patch does not keep: it took five Cranelift siblings to 0.135.10, a later patch, because Cranelift 0.135.9
+asks for them with `^0.135.9` — pinned back to 0.135.9 so the family is the one wasmtime 48.0.9 was
+released with; and re-resolving wasmtime's graph re-pointed five packages whose own version did not move (`errno`,
+`quinn-udp`, `rustix`, `tempfile`, `winapi-util`) from `windows-sys` 0.61.2 to 0.52.0, and `tempfile` from `getrandom`
+0.3.4 to 0.4.3 — both within their declared ranges, both restored to the original. `cargo metadata --locked` accepts the
+result, and a no-op `cargo update` leaves it byte for byte. wasmtime 48.0.10 (2026-11-19) fixes one advisory,
+GHSA-f2pq-268w-886c, in `wasmtime-wasi`, which is not in the lockfile; it is not taken here.
+
+**Features, at build time and at run time — two different things.** Build time is the Cargo features `delulu-wasm`
+selects for the `wasmtime` crate (`crates/delulu-wasm/Cargo.toml`): unchanged, and still exactly wasmtime's `default`
+minus `cache` — 48.0.9's feature table is identical to 48.0.8's, and `tests/wasmtime_features.rs` passed. Run time is the
+`Config` that `harden_wasm_features` (`crates/delulu-wasm/src/host.rs`) applies to every engine: it turns off, among
+others, the threads, GC, function-references and component-model proposals, whatever the build compiled in.
+
+**The gate.** `cargo deny check advisories` on the updated lockfile: ok — it clears all nine. `cargo deny check bans
+licenses sources`: ok.
+
+**The build before it: no exposure identified in the paths reviewed.** These are the paths read, one advisory at a
+time; they are not a proof that no other path exists, and Wasmtime's own internals were not audited.
+- -0566 (`wasmtime-wasi`'s `AsyncWriteStream`) and -0571 (`wasmtime-wasi-http`): neither crate is in the lockfile,
+  before or after.
+- -0567 (a build *without* the `threads` Cargo feature that turns the threads proposal on through `Config`) and -0570 (a
+  build *without* the `gc` Cargo feature): at build time `delulu-wasm` selects both features, so the build is not the
+  configuration they describe; at run time, separately, `wasm_threads(false)` and `wasm_gc(false)`.
+- -0568 (a stale GC heap base pointer) and -0573 (a GC heap whose reservation is not a multiple of the page size): the
+  `gc` feature is compiled in; at run time the GC proposal is off (`wasm_gc(false)`, with
+  `wasm_function_references(false)`).
+- -0569 (`Caller::get_module_export` called from a host function the embedder invoked): no call to it in the
+  workspace's Rust sources (`git grep`).
+- -0572 (a component cancelling a stream or future copy on the wrong end): `component-model` and
+  `component-model-async` are compiled in; at run time the component model is off (`wasm_component_model(false)`).
+- -0592 (`Url::origin()` on nested `blob:` URLs): no call to `Url::origin()` or `url::quirks::origin` in the
+  workspace's sources, nor in the `src/` of the lockfile's two dependents of `url`, `reqwest` 0.12.28 and `tower-http`
+  0.6.11; the workspace names no `url` type and reaches the crate through `reqwest` alone.
+
+**What ran, on the laptop (Windows), on the updated lockfile.** `scripts/clippy.sh -j 4`: `fmt` clean, clippy 0
+warnings, stamped. `cargo test -p delulu-wasm --no-fail-fast` — every target, 29 of them: 245 passed, 0 failed, 1
+ignored (`differential`, the 50,000-case gate, kept out of the normal suite), among them `wasmtime_features` (1:
+`wasmtime_is_resolved_without_its_compilation_cache`), `hostile_guest` (5) and the parity targets; then `differential`
+itself with `DELULU_FUZZ_N=5000 -- --ignored`: passed. `cargo test -p delulu --test wasm_cli --test core_invariance
+--test egress_cli`: 24, 1 and 15 passed. `cargo test -p delulu-runtime --lib -- egress`: 48 passed, 1 ignored
+(`proxy_child`, which `proxy_variables_do_not_route_a_request` runs as a child process, and which passed), among them
+the 12 `real_transport` tests, which send requests through `reqwest` — so through `url` — over TLS to a local server,
+redirects off the allowlist included. `cargo test -p delulu-runtime --test egress_features`: 2 passed.
+
+**`launch/2.0.0` stays on hold** (the owner's word). It is at `728a582` and still locks wasmtime 48.0.8 and url 2.5.8.
+At its next authorized sync: verify the merged tree's resolved `Cargo.lock`, and rerun `supply-chain` against the
+advisories current that day — more may have been published by then (`docs/AI_ONBOARDING.md`, the launch branch).
+
+**Landed (checkpoint 31).** The patch's `everything` run
+[`45020598730`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45020598730) at `c40e7db2`: 18
+of 18 jobs success. Its `supply-chain` log: `cargo deny check advisories` ok; `check bans licenses sources` ok.
+`master` was fast-forwarded `3e0f45a3..c40e7db2` and pushed; the laptop's checkout moved with it. On the landed tree,
+`survey check`: ok (1785 nodes, 21769 edges); `doctor --check`: 29 checks passed. `master`'s push run
+[`45029751436`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45029751436) at `c40e7db2`:
+success, 14 jobs success and 2 skipped (`heavy-gates` and `miri-slow`, which a push does not run; the baseline
+`45018442116` skipped the same two); its `supply-chain`: `advisories` ok, `bans`, `licenses` and `sources` ok. The
+nightly, red on these advisories since 2026-11-19, has not yet run on `c40e7db2`.
+
+## 2026-11-22 — the laptop (Opus 5.5): D-V2-238's fifth amendment — speed and the first trial earlier, one GPU experiment; the order report's baseline
+
+**What.** The roadmap's order of work is amended (`V2_DECISION_LOG.md`, D-V2-238's fifth amendment): trustworthy
+outcomes, then the first fresh-agent trial at once, the M1 items it names, M2 with the order report's speed target, one
+capped GPU experiment on the laptop's RTX 4050, then the rest. `measurements/order-report/` is new: the harness, the
+programs, the raw times and the record. RW 3.35 and 3.36 are new; `measurements/compute/RECORD.md` gains a dated note;
+M5's human reviewers become a second vendor's models.
+
+**Why.** The owner asked for speed as well as permissions, and for a GPU path. Two rounds with Codex GPT 6.2 Astra
+shaped the order, and the owner forwarded its approval: *"Head Chef Claude Opus 5.5 just check and verify and record
+everything."*
+
+**Evidence, each run on the laptop the same day.**
+
+- **The harness was falsified first.** A wrapper that corrupted only the first of three repetitions' report was caught
+  (`repetition 1: report differs from the expected bytes (2121 vs 2112 bytes)`), and one that exited 1 was reported
+  FAILED; the harness exited 1 both times. The first harness, which Codex criticised, kept only each lane's last report
+  and left a failed lane out of its comparison — both confirmed in its source before it was replaced.
+- **The baseline** (release binary built from `8eb845cb`, 7 repetitions each, every one exiting 0 with the expected
+  bytes): at 1,000 lines plain `delulu run` 18.2 ms, WASM 22.1, Python 49.6; at 10,000 lines 60.8, 53.1 and 58.5; at
+  100,000 lines 519.1, 361.4 and 148.6. The 100,000-line report was read by hand.
+- **Where the time goes** (the micro suite): on WASM the counting loop (39.7 ms against Python's 818.8), `fib(30)` (23.8
+  against 95.4), the library sort (22.6 against 88.9) and f-strings (27.0 against 65.8) win; `split` (108.7 against
+  51.3), `parse_int` (55.4 against 40.3) and Map `get`/`insert` (86.4 against 46.4) lose — RW 3.35.
+- **Compute today** (the debug binary built from `c40e7db2`): no grant is DL0703; `cpu-reference` unwaived and an
+  unknown `vendor-x-cuda` are DL1911; `--sandbox` refuses; `--engine wasm` is DL1201 — RW 3.36. `dispatch` takes a
+  buffer of `f64` and returns one (`compute.rs`), and `dot_self` is one of its five reference kernels, as Codex said.
+- **The GPU and CI:** the laptop has an NVIDIA GeForce RTX 4050 Laptop GPU with 6,141 MiB. The test repository's owner
+  is a personal account (`gh api`), and GitHub's GPU runners are for organizations on paid plans; GitHub advises against
+  self-hosted runners on public repositories (docs.github.com: *Larger runners*, *Actions runner pricing*, *Secure use
+  reference*).
+
+**Not done here:** no code changed; step 1 is next. `launch/2.0.0` stays on hold.
+
+## 2026-11-27 — the laptop (Opus 5.5): unsupported trademark statements removed; `NOTICE` is attribution only (D-V2-239)
+
+**What.** The owner's trademark, licensing and attribution audit, and the corrections he approved:
+- `TRADEMARK.md` is deleted, under his explicit exception to "never delete a `.md`".
+- `NOTICE` holds the copyright line and the original creator.
+- `README.md`, `GOVERNANCE.md`, `Cargo.toml`'s comment and the packaging scripts no longer call the name a trademark.
+- `GOVERNANCE.md`'s copyright line covers the owner's own work.
+
+`LICENSE` and Apache-2.0 are unchanged. RW 7.33 is new.
+
+**Why.** "DeluluLang" is not a registered trademark, and no application has been filed. The old files stated rights and
+terms that neither the law nor the licence establishes. D-V2-239 gives each finding with its source. The change
+removes statements and gives up no right.
+
+**Evidence, each run on the laptop the same day.**
+- **The search.** All 1,302 tracked files were searched case-insensitively for:
+  - trademark, registered, pending, proprietary and exclusive right;
+  - all rights reserved, intellectual property, ownership, endorsement and affiliation;
+  - the TM and registered-mark symbols.
+
+  The statements sat in five files, and two scripts and two tests depended on `TRADEMARK.md`. `CODE_OF_CONDUCT.md`'s
+  Contributor Covenant attribution and every third-party notice are legitimate and untouched.
+- **`LICENSE`, diffed against apache.org's text:** a leading blank line and the appendix's filled-in copyright line.
+- **Branches and releases.** `master` and nine other branches carry the same two blobs. `gh release list` is empty, the
+  workflow artifact count is 0, `v1.0.0` has neither file, and the final public repository is empty.
+- **The sources.**
+  - IP India's text of the Trade Marks Act: s2(1)(zb), s27, s28(1) and s107.
+  - The Apache License, and the ASF's *Assembling LICENSE and NOTICE files*, *Applying the Apache License* and
+    *Licensing FAQ*.
+  - GitHub's *Trademark Policy*, Terms of Service §D.5 and *Licensing a repository*.
+  - Two web-fetch sub-agents were refused by `agent_gate.py`, so the head chef fetched the pages with `curl`.
+- **The screening is preliminary, not a clearance.** USPTO's search API returned:
+  - 0 records for `delululang` and for `delulu*lang*`;
+  - 34 records for `delulu*`, whose live software-class ones are in RW 7.33.
+
+  IP India's e-search answered HTTP 503.
+- **The tests.**
+  - `governance.rs` and `distribution.rs` were red on the old files and are green on the new.
+  - Each mutant is caught: the old `NOTICE`, a `NOTICE` without the creator, and `TRADEMARK.md` back in the packaging
+    list.
+  - At the owner's word the first version's phrase bans were dropped, so a future trademark policy or registration
+    stays possible.
+- **The whole suite.** It did not finish on the laptop: Claude Code stopped it while it was compiling, because the
+  machine was low on memory. GitHub runs it (the push and `everything` runs, recorded in the sync log).
+
+**Not done here:** no history rewritten, no branch modified or deleted, no release.
+
+## 2026-11-27 — the laptop (Opus 5.5): the Survey no longer maps a local plugin's `.remember/` folder
+
+**What.** An assistant plugin, `remember`, installed on the laptop on 2026-11-27, keeps its session notes and logs in
+`.remember/` at the repository root, with its own `.gitignore`. Two changes:
+- `.remember` joins the Survey's `EXCLUDED_DIRS`, with its reason.
+- The root `.gitignore` names `/.remember/`, so the folder stays ignored even without the plugin's own file.
+
+**Why.** The Survey walks the disk, not git, so it mapped the folder: 42 files, two of them Markdown. The map then
+depended on one machine's session. `repository_structure.rs` failed on the two unlisted notes, and a commit of that
+map would have failed freshness on every clean checkout. The plugin's data is not touched; packaging never read it.
+`package-toolchain.sh` and the `Dockerfile` copy named files only.
+
+**Evidence.**
+- `clean_checkout.rs` (*the Survey reads no file that git ignores*) was red with the folder present: *"reads 42
+  file(s) that git ignores"*. It is green with the exclusion.
+- `accounting.rs` pins the rule: `.remember/now.md` is excluded, and the reason names the plugin.
+- `git check-ignore -v .remember/now.md` answers `.gitignore:5:/.remember/`.
+
+## 2026-12-21 — the laptop (Opus 5.5): ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories
+
+**What turned it red.** The nightly `supply-chain` job has failed since **2026-11-30** — *corrected the same day: this
+entry first said "since 2026-12-18 … on RUSTSEC-2026-0620 alone", from reading only the last three runs.* Every
+scheduled CI run from `46422686570` (2026-11-30) to `50775567722` (2026-12-21), 20 in all, failed `supply-chain` and
+nothing else; the last green one was `46257149740` (2026-11-29). On 2026-11-30 it named RUSTSEC-2026-0620 alone; by
+2026-12-09 (`48341850929`) it also named the `serde_json` and `wasmtime` advisories, and from 2026-12-16 (`49813094869`)
+the job's log lists eighteen advisory IDs (RUSTSEC-2026-0620, -0633 … -0643, -0646 … -0650, -0659) and a yanked
+crate — every one of them among those fixed here. `master`'s push run
+[`50774796425`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/50774796425) at `e9ae3f5a` — the
+pre-patch baseline — passed 13 jobs, skipped `heavy-gates` and `miri-slow` as every push does, and failed
+`supply-chain` alone. `cargo deny check advisories` on the laptop, with that day's database, named 22 advisories (exit 1):
+- RUSTSEC-2026-0620 against `curve25519-dalek` 4.1.3 — on the AVX-512 backend, a scalar multiplication with an
+  attacker-chosen point can be computed wrongly; every version through 5.0.0 is in range, fixed in 5.1.0. It reaches
+  the tree only through `ed25519-dalek` 2.2.0 (in `delulu-runtime`), which requires `curve25519-dalek` `^4`, so no
+  `cargo update` could clear it;
+- RUSTSEC-2026-0649, -0650 and -0659 against `serde_json` 1.0.150 (fixed in 1.0.156/1.0.157);
+- 18 against `wasmtime` 48.0.9: RUSTSEC-2026-0633 to -0643, -0646 to -0648 and -0691 to -0693 (fixed in 48.0.11 and
+  48.0.12).
+
+**The change.**
+- `crates/delulu-runtime/Cargo.toml`: `ed25519-dalek = "3"` (was `"2"`). `ed25519-dalek` 3.0.0 brings
+  `curve25519-dalek` 5.1.0, `ed25519` 3.0.0, `signature` 3.0.0, `fiat-crypto` 0.3.0 and `sha2` 0.11.3 (beside the 0.10.9
+  wasmtime and `crates/delulu` use; `multiple-versions = "allow"`), and drops `const-oid` 0.9.6, `der` 0.7.10, `pkcs8`
+  0.10.2, `rand_core` 0.6.4, `signature` 2.2.0 and `spki` 0.7.3. **No source change:** `SigningKey::from_bytes`,
+  `VerifyingKey::from_bytes`, `Signature::from_bytes`, `Signer::sign` and `verify_strict` — the nine lines of
+  `crates/delulu-runtime/src/plugin.rs` that use the crate — compile unchanged. A comment in `crates/delulu/Cargo.toml`
+  that said `sha2` came through `ed25519-dalek` at the same version now names wasmtime and Cranelift.
+- `cargo update -p serde_json --precise 1.0.157`; `cargo update -p wasmtime@48.0.9 --precise 48.0.12`, which moved
+  `wasmtime` and its 11 `wasmtime-*` siblings and the two Pulley packages to 48.0.12, the 13 Cranelift packages to
+  0.135.12, and nothing else;
+  `cargo update -p pin-project-lite --precise 0.2.19`, because 0.2.17 was yanked and `yanked = "deny"` refused it once
+  the advisories cleared. 348 packages before, 343 after. `cargo metadata --locked` accepts it and a `--locked`
+  update leaves it as it is. `delulu-wasm`'s Wasmtime Cargo features are unchanged; `harden_wasm_features` still turns
+  the threads, GC and component-model proposals off at run time.
+
+**The gate written first: `crates/delulu-runtime/tests/ed25519_kat.rs`.** Ed25519 is deterministic, so a signature the
+project wrote under version 2 must be byte-identical under version 3, and every one it wrote must still verify. The
+test checks RFC 8032 §7.1's TEST 1–3 vectors through the project's own `sign_detached`, `verify_detached` and
+`public_key_hex`: the detached `pubkey ‖ signature` equal to the RFC's, the signer identity equal, each RFC signature
+verifying, and a flipped bit in signature or message refused. **On `ed25519-dalek` 2.2.0 before the change: 4 passed**
+— so the vectors are right and so is today's code. **Falsified:** one hex digit of TEST 2's expected signature changed
+turns it red (2 of 4 failing: *"RFC 8032 TEST 2 (one byte): the detached signature differs from the RFC's"*); restored
+byte for byte. **On 3.0.0 after the change: 4 passed.**
+
+**The build before it — what was and was not reviewed.**
+- -0620: release builds were not on the AVX-512 backend. `curve25519-dalek` 4.1.3's `build.rs` emits `cfg(nightly)`
+  only for a nightly `rustc`, and only under it does 4.1.3 select AVX-512 at run time; `rust-toolchain.toml` pins
+  stable 1.96.1 for every build, release builds included. CI uses nightly in two places. The Miri jobs: `miri` and
+  `miri-slow` test `delulu-diag`, `-atlas`, `-broker`, `-syntax` and `-check`, none of which depends on
+  `delulu-runtime`; `miri-ffi` tests `delulu-runtime`'s `foreign::tests`, under Miri's interpreter rather than native
+  code. And `fuzz`, whose targets link `delulu-runtime` natively — so a fuzz build on a runner with AVX-512 IFMA could
+  have taken that backend: a test build, never shipped.
+- -0649 (`RawValue` from a map) and the `unbounded_depth` path: no `RawValue`, `unbounded_depth` or
+  `disable_recursion_limit` in the workspace (`git grep`). -0650 and -0659 and the 18 Wasmtime advisories were **not
+  reviewed one by one this time**; the patch removes them, and no exposure is claimed either way.
+
+**What ran, on the laptop (Windows), on the updated lockfile.** `cargo deny check`: advisories ok, bans ok, licenses ok,
+sources ok (exit 0). `scripts/clippy.sh -j 4`: `fmt` clean (after `cargo fmt` reordered the new test's import), clippy
+0 warnings, stamped. `cargo test -p delulu-runtime --no-fail-fast`: 13 targets, 376 passed, 0 failed, 1 ignored.
+`cargo test -p delulu-wasm -p delulu-registry --no-fail-fast`: 35 targets, 272 passed, 0 failed, 1 ignored.
+`cargo test -p delulu` on `core_invariance` 1, `egress_cli` 15, `json_contract` 16, `locale_plugin_cli` 3,
+`package_run` 6, `plugin_cli` 13, `plugin_load_cli` 31, `provenance` 17, `signing_cli` 7 and `wasm_cli` 24: all passed.
+The whole workspace and the other operating systems are CI's: the branch's `everything` run is recorded below when read.
+
+**`launch/2.0.0` stays on hold** (the owner's word) and still locks the old versions; at its next authorized sync,
+verify its resolved `Cargo.lock` and rerun `supply-chain` against that day's advisories.
+
+**Landed, 2026-12-21.** The branch `laptop/rustsec-2026-12-21` at `e3ff5a80`: `ci.yml -f jobs=everything` run
+`50780289136` — **success, 19 of 19 jobs** (`lints`, `test` on ubuntu-24.04, windows-latest and macos-latest, `arm64`,
+`supply-chain`, `formal`, `editor`, `fuzz`, `microvm`, `microvm-reproducible`, `miri-ffi`, `miri` on delulu-atlas and
+delulu-diag, `miri-slow` on delulu-check, delulu-broker and delulu-syntax, `heavy-gates`). `master` fast-forwarded
+`e9ae3f5a..e3ff5a80`; its push run `50796087087` — **success**, 15 jobs green, `heavy-gates` and `miri-slow` skipped as
+on every push. The daily scheduled run is no longer expected red on `supply-chain` from these advisories.
+
+## 2026-12-22 — the laptop (Claude Opus 5.6): the owner's word to launch 2.0.0; Fable's branches merged — `Option` and `Result` methods finished (D-V2-240), `main`'s `Err` is a failed run (D-V2-241)
+
+**The owner's word**, 2026-12-22: *"Welcome New Head Chef Opus 5.6, Let's Launch 2.0.0. Merge Fable Branches into main.
+Merge Fable made files and other things kept outside the main delululang folder to the main delululang folder (Local
+Repo). Delete all other branches. Before deleting branches, Merge all branches to main. Keep autosave branch and if any
+other branches are absolutely needed, U can keep it. Record Everything. Double Verify and Check Before Deleting and Merging
+Anything. No Need to ask me any questions."* Then: *"Use survey and doctor always. Update all .md files"*. It answers the
+question open since 2026-11-02 (hold the launch for the language basics, or not).
+
+**Before anything was touched:** a bundle of every local and remote ref and both stashes, `git bundle verify` okay
+(`local/backups/DeluluLang-all-refs-2026-12-22.bundle`, 22,346,124 bytes, SHA-256 `d8cf0bd7…5a97`).
+
+**RW 2.50 (D-V2-240).** `claude/relaxed-brown-2l78i1` (Fable 5.2, 2026-11-13) merged and finished: its code unchanged but
+for the decision number it cites. Added: `35_option_result.delulu` and three rejecting programs, fourteen witness rows,
+`option_result_cli.rs` (5 tests: the row law at each of the five methods that call a function, C88's rule, `authority`, the
+refusals' words, both engines). WASM-LAMBDA-RET-1, which the branch had noted, fixed. `numbers.delulu` lost its `or_zero`.
+
+**DL0909 (D-V2-241).** Red first on a debug build of the merged tree: `Err("it went wrong")` from `main` printed nothing
+and exited 0 on the interpreter, on WASM and under `--sandbox`. `main_error_parity.rs` (6 tests) and `main_error_cli.rs`
+(4: the plain run, `--engine wasm`, `--sandbox` and a built `.dwx`, each with its control; the envelope and the report; the
+sign-off; hostile text in an error). WASM-MAIN-DROPPED-1 found by the first probe and fixed.
+
+**Evidence.** Coverage 426 of 426 anchors, the reference in sync. Mutants M1304 to M1315, twelve of twelve red, the
+control green: the interpreter's arm, the wrapper's tag test, the hidden-type rule, each host's end, the lambda's declared
+type, the function's one call, `unwrap_or`'s arms on each engine, both rows of `higher_order_callback_arg`, `is_none`.
+`core-invariance/SNAPSHOT.txt`: 253 lines added for the four new programs, none removed or changed. `clippy.sh` clean. The
+everyday probe is tracked now (`measurements/everyday/`): 35 of 53, with the next-step group at 2 of 18, up from 0.

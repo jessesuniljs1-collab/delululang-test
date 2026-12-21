@@ -359,6 +359,13 @@ pub enum Stmt {
         target: LValue,
         value: Expr,
         span: Span,
+        /// RW 2.34: `Some(op)` when the source wrote `target op= rhs`. The parser has already rewritten it: `value` is
+        /// `target op rhs`, with the target read by a copy of its own (fresh node ids), so every walk of an assignment
+        /// sees the read and the write without knowing the sugar exists. The formatter reads this, to print the statement
+        /// as it was written, and both engines, to find the place before the value runs (`parser.rs`
+        /// `compound_assignment`). Absent from DIR and from every program that does not use it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        compound: Option<BinOp>,
     },
     While {
         cond: Expr,
@@ -446,6 +453,8 @@ pub enum LitKind {
 pub enum UnOp {
     Neg,
     Not,
+    /// RW 2.35: `~n`, every bit of an `Int` flipped — `-n - 1`, so it never faults.
+    BitNot,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -463,6 +472,29 @@ pub enum BinOp {
     Ge,
     And,
     Or,
+    /// RW 2.36: `lo..hi`, the `Int`s from `lo` up to but not including `hi` — a `List[Int]`, the prelude's
+    /// `range(lo, hi)` written as an operator. Empty when `lo >= hi`.
+    Range,
+    /// RW 2.36: `lo..=hi`, the `Int`s from `lo` up to and including `hi`. Empty when `lo > hi`; `hi` may be
+    /// `Int`'s largest value.
+    RangeInclusive,
+    /// RW 2.37: one step of an f-string — `lhs`, a `Str`, followed by the text of `rhs` as `str(rhs)` gives it (the
+    /// checker refuses a secret, a capability or `Root` there as `str` does, DL0604). It has no spelling of its own:
+    /// the parser builds `f"a{x}b"` as `Interp(Interp(Lit("a"), x), Lit("b"))`, its text in literals and each hole an
+    /// operand, so every walk of an expression — effects, authority, the Atlas — sees a hole without knowing f-strings
+    /// exist. The formatter prints the chain back as the f-string.
+    Interp,
+    /// RW 2.35: `a & b`, `a | b`, `a ^ b` — the bitwise AND, OR and exclusive OR of two `Int`s, on their 64 bits in
+    /// two's complement. None of them faults.
+    BitAnd,
+    BitOr,
+    BitXor,
+    /// RW 2.35: `a << n`, `a`'s bits moved left by `n` places, zeros entering on the right and the bits moved past the
+    /// 64th dropped (a shift moves bits; it is not a checked multiplication). `n` is from 0 to 63, DL0908 otherwise.
+    Shl,
+    /// RW 2.35: `a >> n`, `a`'s bits moved right by `n` places, its sign bit copied in on the left (an arithmetic
+    /// shift: `-8 >> 1` is `-4`). `n` is from 0 to 63, DL0908 otherwise.
+    Shr,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

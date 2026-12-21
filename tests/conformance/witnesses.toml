@@ -521,6 +521,12 @@ test = "an_empty_rand_range_is_dl0908_on_both_engines"
 kind = "negative"
 
 [[witness]]
+anchor = "ref.diag.DL0909"
+file = "crates/delulu-wasm/tests/main_error_parity.rs"
+test = "an_err_from_main_is_dl0909_on_both_engines"
+kind = "negative"
+
+[[witness]]
 anchor = "ref.diag.DL1306"
 file = "crates/delulu-runtime/tests/foreign_ffi.rs"
 test = "invalid_utf8_return_is_a_dl1306_fault_not_a_crash"
@@ -988,6 +994,12 @@ kind = "positive"
 anchor = "ref.diag.DL0908"
 file = "crates/delulu-wasm/tests/fault_parity.rs"
 test = "a_one_wide_rand_range_draws_its_one_value_on_both_engines"
+kind = "positive"
+
+[[witness]]
+anchor = "ref.diag.DL0909"
+file = "crates/delulu-wasm/tests/main_error_parity.rs"
+test = "an_ok_and_any_other_answer_from_main_end_the_run_well"
 kind = "positive"
 
 [[witness]]
@@ -2637,6 +2649,374 @@ kind = "positive"
 anchor = "ref.prim.str.slice"
 file = "crates/delulu-check/src/prim_table.rs"
 test = "every_listed_primitive_rejects_a_five_argument_call"
+kind = "negative"
+
+# RW 2.38 (D-V2-223): the math methods' rejecting witnesses, one row per anchor. `arity_column_matches_the_checker_gate`
+# calls each listed primitive with one argument more than its arity and asserts the arity gate's own DL0403 (its exact
+# message), and with exactly its arity and asserts the gate does not fire. The accepting witnesses are
+# `tests/conformance/accept/31_math.delulu`, which uses every one; `int.pow`, `float.max` and `float.sqrt` have
+# hand-written reject programs beside these rows.
+[[witness]]
+anchor = "ref.prim.int.abs"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.min"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.max"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.clamp"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.pow"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.checked_add"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.checked_sub"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.checked_mul"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.checked_div"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.int.checked_rem"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.abs"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.min"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.max"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.clamp"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.sqrt"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.floor"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.ceil"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.round"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.trunc"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.pow"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.sin"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.cos"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.tan"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.asin"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.acos"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.atan"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.atan2"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.exp"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.ln"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.log10"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.is_nan"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.is_finite"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.to_int"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+# RW 2.36 (D-V2-224): `List.step_by(k)`'s rejecting witness. `arity_column_matches_the_checker_gate` calls it with one
+# argument more than its arity and asserts the gate's own DL0403, and with exactly its arity and asserts the gate does not
+# fire. The accepting witness is `tests/conformance/accept/32_ranges.delulu`.
+[[witness]]
+anchor = "ref.prim.list.step_by"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+# RW 2.37 (D-V2-225): the rejecting witnesses of the new `Str` methods and `Float.to_fixed`.
+# `arity_column_matches_the_checker_gate` calls each with one argument more than its arity and asserts the gate's own
+# DL0403, and with exactly its arity and asserts the gate does not fire. The accepting witness of every one is
+# `tests/conformance/accept/33_strings.delulu`.
+[[witness]]
+anchor = "ref.prim.str.ends_with"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.is_empty"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.trim_start"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.trim_end"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.find"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.rfind"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.count"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.repeat"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.pad_left"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.str.pad_right"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.float.to_fixed"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+# RW 2.50 (D-V2-240): the methods of `Option` and `Result`. The table's own arity gate calls each with one
+# argument too many (DL0403) and with exactly its arity.
+[[witness]]
+anchor = "ref.prim.option.is_some"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.option.is_none"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.option.unwrap_or"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.option.map"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.option.and_then"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.option.ok_or"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.is_ok"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.is_err"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.unwrap_or"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.ok"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.err"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.map"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.map_err"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
+kind = "negative"
+
+[[witness]]
+anchor = "ref.prim.result.and_then"
+file = "crates/delulu-check/src/prim_table.rs"
+test = "arity_column_matches_the_checker_gate"
 kind = "negative"
 
 [[witness]]

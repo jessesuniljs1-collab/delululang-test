@@ -1,0 +1,16 @@
+module job
+fn main(root: Root) ! {Read, Write} {
+    let out = root.console()
+    let t = match root.fs_read("./data").read_text("in.txt") {
+        Ok(s) => s.trim()
+        Err(e) => ""
+    }
+    out.println("step 1: read " + t)
+    let w = root.fs_write("./out")
+    let name = if len(t) > 3 { "../other/r.txt" } else { "r.txt" }
+    match w.write_text(name, "x") {
+        Ok(_) => out.println("step 2: wrote")
+        Err(e) => out.println("step 2: write failed, carrying on")
+    }
+    out.println("step 3: finished")
+}

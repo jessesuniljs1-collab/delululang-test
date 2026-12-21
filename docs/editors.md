@@ -18,7 +18,15 @@ transport: stdio
 ## What the server gives you
 
 - **Diagnostics that ARE the compiler's** — same codes, spans, messages, and typed
-  repairs as `delulu check --json`. Nothing is re-derived, nothing drifts.
+  repairs as `delulu check --json`. Nothing is re-derived, nothing drifts. **Inside a package**
+  (a file under the `src/` of the nearest `delulu.toml` above it), a module is checked as its
+  package: the check `delulu check <package-dir>` runs, with every open buffer in place of its
+  file on disk, and every open module of the package republished from it. A diagnostic that lies
+  in the manifest (`DL1009`, an effect it does not allow) or an error in a module no editor has
+  open is shown at the top of each open module, its message naming where it lies
+  (`docs/REMAINING_WORK.md` row 6.72, closed 2026-11-06). Hover and inlay hints still read the
+  file alone: over a name another module exports, hover shows an unsettled type (`'t0`) instead
+  of the name's type (row 6.82); go-to-definition and signature help reach the other module.
 - **Code actions from typed repairs** — an authority-widening repair is ⚠-titled and
   never preferred; a repair a human must decide is never preferred either, and offers
   its edit when it has one (DL0414's rename to `_x`); `authority_widening`/`requires_human`

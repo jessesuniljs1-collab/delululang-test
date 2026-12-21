@@ -7621,3 +7621,2994 @@ and **the laptop was synced on 2026-10-17** — the entry of that day. Were it e
      `41383380395`).
   5. *[laptop]* delete the five branches named under *Redo on the laptop*.
   6. *[laptop]* the launch, only on the owner's word.
+
+### 2026-11-02 — on-demand routine run 19: the broker's Miri back under its cap; `launch/2.0.0` brought current with D-V2-208
+- Session: `https://claude.ai/code/session_01Deh6WBweoRJbs1pF4Fxzw4`   Model: Claude Opus 5.5 (the routine; no fallback
+  notice; no sous-chef). **Effort, read from the run:** `CLAUDE_EFFORT=xhigh` (and `CLAUDE_CODE_EFFORT_LEVEL=xhigh`); the
+  transcript's replies, counted with step 0's command, all `"effort":"xhigh"` (2 at the start of the run). The setup
+  script had run: the 1.96.1 toolchain was installed before the first command (`rustup` reported it unchanged).
+- Branch: `master`, pushed directly (`docs/CLOUD_ROUTINE.md`, *Where a run works*), and the session's branch
+  `claude/peaceful-carson-emptlo` kept at the same commit; `launch/2.0.0` pushed from a worktree. Pull request: none.
+- Base: `eeb9c01` (`master` at the start; its push run `41396824431` green).
+- **The milestone, named before building:** the launch tree's `everything` run green with margin — (a) the broker's Miri
+  back well under its 240-minute cap: `1487163`'s `everything` `41383380395` ran `miri-slow (delulu-broker)` for 3 h 10 min
+  54 s, 8,119 s of it in `path::tests::canonicalization_laws_hold_on_generated_paths` (natively 0.4 s); (b) `launch/2.0.0`
+  brought current with `master` (D-V2-208 and (a) folded, the *Breaking* paragraph judged, criterion 2 re-measured,
+  `LAUNCH-GATES=ok`), its `everything` and release dry run dispatched and read. **Delivered:** `04db8fb` — the laws test
+  and the module's two corpus-pair tests do their work once (a map lookup where law 4 scanned 400 classes for each of
+  20,000 paths; each canonical form made once where both sides of every pair were made afresh), the same inputs and
+  laws, nothing shrunk under Miri: measured under Miri in the VM on a copy, the loop 2.5x and the pairs 1.9x faster;
+  mutants M1072–M1075 red. `728a582` — `launch/2.0.0` holds `master` through `04db8fb`.
+- **Housekeeping:** every run since the last record read green: `eeb9c01`'s push run `41396824431`; `1487163`'s
+  `everything` `41383380395` read to its end — 18 of 18 success (the broker's Miri 3 h 10 min 54 s, `delulu-check`'s 1 h
+  39 min, `delulu-syntax`'s 22 min; arm64 2.89x against 1.48x). The autosave snapshots are those runs 17 and 18 read
+  (`521f2ac`, `242ce03`), each landed. No branch held a commit `master` lacks but `launch/2.0.0`, `autosave/*`,
+  `archive/*` and `rc/*`. The Survey matched the tree (1613 nodes, 18600 edges) and `doctor --check` passed (26 checks).
+  `gh` is installed (not used).
+- Commits on `master`: `04db8fb` (the fix), `329d8b1` (the records), then this entry's closing commit (`--slowest`, the
+  runs read). On
+  `launch/2.0.0`: `728a582`, the merge of `master` `04db8fb` (CHANGELOG folded and judged additive — v1.0.0's primitive
+  table version was 1, so 8 → 9 changes nothing a 1.x artefact meets; CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite
+  `1487163`'s runs; criterion 2 366/366; `scripts/launch-gates.sh` `LAUNCH-GATES=ok`, the merged tree's Rust `master`'s).
+- Files and folders (`git diff --name-status eeb9c01..HEAD`):
+  M `crates/delulu-broker/src/path.rs` (three tests; `Seg` derives an order), `.github/workflows/ci.yml` (`miri-slow`'s
+    comment), `scripts/ci-log-summary.py` (`--slowest N`)
+  M `HANDOFF.md` (§11.5), `docs/CLOUD_ROUTINE.md` (step 5), `docs/REMAINING_WORK.md` (row 5.6),
+    `docs/DELULULANG_V2/V2_LOG.md`, `V2_PHASE_STATUS.md` (row 17), `docs/AI_ONBOARDING.md` (section 10),
+    `docs/CLOUD_SYNC_LOG.md`, `docs/assistant-memory/release-program-progress.md`, `docs/survey/*`
+  On `launch/2.0.0` (`git diff --name-status 1487163..728a582`): `master`'s files above and run 18's, plus
+    `CHANGELOG.md` and the branch's CHECKLIST-2.0.
+  Added, deleted, renamed: nothing.
+- Survey and doctor (after the last edit): in the records commit's message.
+- Verified: the full suite in the VM (`scripts/suite.sh`: `EXIT=0`, 192 binaries, 2,671 passed, 0 failed, 16 ignored,
+  the tree unmoved); `scripts/clippy.sh` clean; mutants M1072–M1075 red, the control green; Miri in the VM on a scratch
+  copy (old 668 s → new 270 s at 2,000 paths; pairs 1,497 → 806 s). **The fix's push run** `41414258769` on `04db8fb`: 14
+  success, 2 skipped (`miri-slow`, `heavy-gates`, a push run's usual); `actors_pingpong` MEASURED on arm64 (2.88x where
+  the machine gave 3.94x, against 1.48x, passed), NOT MEASURED on Ubuntu and Windows (no perfectly parallel work) and
+  macOS (3 hardware threads); disk Ubuntu 82 → 67 GB free, Windows 217 → 202, macOS 93 → 89 GiB, arm64 104 → 91.
+  `launch/2.0.0` `728a582`: `everything` `41416143488` READ: **18 of 18 success** — `miri-slow (delulu-broker)` **2 h 01 min 16 s** (3 h 10 min 54 s on `41383380395`), its tests 7,190 s (11,386 s), the laws test **4,191 s** (8,119 s) and the corpus containment test 283 s (513 s), on a runner as slow as the last (`delulu-check`'s Miri 1 h 43 min against 1 h 39 min; the untouched `netscope::tests::equivalent_net_sets_canonicalize_identically` 769 s against 748 s); `delulu-syntax` 22 min; arm64 `actors_pingpong` 2.96x against 1.48x, passed; disk Windows 144 → 129 GB. Release dry run `41416147296` READ: the four packages success, the release job skipped (no tag). The records commit's push run `41417695534` on `329d8b1`: 14 success, 2 skipped; arm64 2.95x against 1.47x, passed.
+- **Loop engineering:** CLOUD_ROUTINE step 5 — Miri runs in the VM (a nightly with `miri` installs in about a minute; a
+  test of hours is measured on a copy at a tenth of its size, old form against new) and a `miri-slow` job's tests are
+  timed from its own log: `scripts/ci-log-summary.py SAVED_LOG --slowest N` (new this run; on `41383380395`'s broker log
+  it printed the hand count exactly — 223 tests, 11,386 s, the laws test 8,119 s). `HANDOFF.md` §11.5: a test's cost under Miri is not its native cost's shape, and a job near its
+  cap is a finding before it is red.
+- **Redo on the laptop:** delete `laptop/records-0102` (`d75b65b`), `laptop/sandbox-fault-place` (`9a82bf9`),
+  `laptop/unread-repair` (`3543faa`), `claude/peaceful-carson-em21b1` (`1ee12c7`), `claude/peaceful-carson-yl72j8`
+  (`eeb9c01`) and this run's `claude/peaceful-carson-emptlo` from `origin` — each in `master`'s history (`git merge-base
+  --is-ancestor`, this run).
+- For the laptop's memory: `HANDOFF.md` §11.5 (Miri's cost shape; measure a slow Miri test in the VM before choosing a
+  fix).
+- **Open / next, in order** (the inbox for the next session, routine or laptop):
+  1. Cite `launch/2.0.0` `728a582`'s `everything` `41416143488` and release dry run `41416147296` (both read green by
+     this run) in CHECKLIST-2.0 criteria 1, 3, 4 and 8 at the next merge of `master` into `launch/2.0.0`, with the
+     broker's Miri time — 2 h 01 min, the first runner measurement of `04db8fb`'s fix — and bring the launch tree current
+     with this run's closing commit (records and a script; no CHANGELOG section).
+  2. RW 3.24: a compiled form. Design it first (`V2_LOG.md`, on-demand routine run 18: slots alone buy about a tenth; a
+     compiled form pays only if it is total over `interp.rs`, closures and the plugin budget's per-node fuel included).
+  3. The broker's Miri: watch its time on each `everything` and nightly. If it is still over about two hours on a slow
+     runner, the laws test is still the largest (4,191 s on `41416143488`, its 20,000 resolves and 8,100 containment pairs
+     the work itself), then `netscope::tests::equivalent_net_sets_canonicalize_identically` (769 s) and the two
+     `the_order_and_the_meet_…` tests (381 s and 236 s); `delulu-check`'s Miri is the
+     other long job (1 h 28 min to 1 h 40 min).
+  4. *[laptop]* delete the six branches named under *Redo on the laptop*.
+  5. *[laptop]* the launch, only on the owner's word.
+
+### 2026-11-02 — the laptop: synced with runs 17–19; merged branches deleted; the everyday-program probe (RW 1.15, 2.33–2.40) and a tour of every surface (RW 6.50–6.53)
+- Session: `https://claude.ai/code/session_01Deh6WC2VFsycMvHSuMgFXM`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/records-language-gaps`   Pull request: #123 (records only).
+- Base: `9c51b4e`. Synced with runs 17–19, which the owner fired by hand. On `origin`, five branches in `master`'s
+  history were deleted, as run 19's *Redo on the laptop* asked: `claude/peaceful-carson-em21b1`, `-yl72j8` and
+  `-emptlo`, `laptop/records-0102` and `laptop/unread-repair`. Its `laptop/sandbox-fault-place` was already gone. The
+  autosave task was renewed to 2026-11-09 18:17 IST.
+- **What changed:** records only (the V2_LOG entry of this date says why):
+  - the owner's challenge to 2.0's readiness, and the probe that showed he was right: 14 of 39 everyday constructs ran;
+  - RW 1.15, rows 2.33–2.40 and §8 item 7;
+  - the README's *Specified, not built* row;
+  - RW 6.50–6.53, from running every surface;
+  - two lessons in `HANDOFF.md` §11.2.
+- Files and folders (`git diff --name-status 9c51b4e..HEAD`):
+  - M `README.md`, `HANDOFF.md` (§11.2), `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`, `V2_PHASE_STATUS.md`
+    (row 17), `docs/AI_ONBOARDING.md` (section 10), `docs/CLOUD_SYNC_LOG.md`, `docs/assistant-memory/*`,
+    `docs/survey/*`.
+  - A `docs/assistant-memory/readiness-includes-everyday-language.md` and `installed-toolchain-stale-2026-11-02.md`.
+  - Deleted, renamed: nothing.
+- Survey and doctor (after the last edit): in the commit message.
+- For the laptop's memory: `HANDOFF.md` §11.2's two new lessons (already in the laptop's memory).
+- **Open / next, in order** (the inbox for the next session, routine or laptop):
+  1. **The owner's answer** (asked 2026-11-02, unanswered at this entry): hold the 2.0 launch until the language basics
+     land (RW 2.33–2.40; the head chef's recommendation), or launch and add them in 2.x.
+  2. Cite `launch/2.0.0` `728a582`'s `everything` `41416143488` and release dry run `41416147296` in CHECKLIST-2.0
+     criteria 1, 3, 4 and 8 at the next merge of `master` (run 19's item 1, unchanged).
+  3. RW 6.50–6.52: three small CLI fixes, each witnessed red first.
+  4. The language basics, in RW §8 item 7's order, then RW 3.24, a compiled form.
+  5. On the laptop, only on the owner's word: reinstall `delulu` and the VS Code extension from the tree (RW 6.53).
+  6. The launch, only on the owner's word.
+
+### 2026-11-05 — the laptop: the owner's Codex prompt and Codex's strategic review committed; a second RUNNER-DISK-1 death read
+- Session: `https://claude.ai/code/session_01Deh6WC2VFsycMvHSuMgFXM`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/codex-review-docs`   Base: `e97c747`. Records only.
+- **What came in since 2026-11-02:** no commit on `origin/master` and no other branch moved, apart from the autosave
+  task's two snapshots on `origin/autosave/laptop` (`4161879`, `409c822`, 2026-11-04), which hold exactly the two files
+  below. On 2026-11-04 the owner ran Codex (GPT-6 Astra) on the laptop for a read-only research session — one AI at a
+  time; no Claude session was running — and put its prompt and its report into the checkout. Codex made no commit; the
+  working tree was otherwise clean. Two nightlies ran on `e97c747`: `41619070519` (2026-11-03) red — its Ubuntu test
+  job died of a full disk, RUNNER-DISK-1's second death (RW 7.26: the before-suite notice died with the runner, so the
+  margin is unknown) — and `41813603704` (2026-11-04) 18 of 18 green.
+- **What changed:**
+  - the two documents, at the owner's request. The prompt is byte for byte his. In the review, the 69 links the Survey
+    called broken were rewritten: 26 absolute `D:/` links now point into the repository, and 43 links to Codex's scratch
+    files are plain paths. The review gained a note at its top saying exactly that. Nothing else in it was edited, and
+    its findings are not re-verified;
+  - `docs/REPOSITORY_STRUCTURE.md` §5.2 names the two new folders;
+  - RW 7.26 records the second death.
+- Files and folders (`git diff --name-status e97c747..HEAD`):
+  - A `docs/prompt/DeluluLang_Codex_GPT6_Astra_Research_Prompt (1).md` and
+    `docs/review/DeluluLang_Codex_Strategic_Review.md`. The prompt's name keeps the ` (1)`: the review cites that path.
+  - M `docs/REPOSITORY_STRUCTURE.md`, `docs/REMAINING_WORK.md` (7.26), `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`.
+  - Deleted, renamed: nothing.
+- Survey and doctor (after the last edit): in the commit message and the pull request.
+- **Open / next, in order** (the 2026-11-02 list, plus the review):
+  1. **The owner's answer.** Asked on 2026-11-02 whether to hold the 2.0 launch for the language basics: the head chef
+     recommended holding it for a defined set (RW 2.33–2.40 less interfaces, plus a CHECKLIST-2.0 criterion *"an
+     ordinary program can be written"*). Codex's review (§1, §11) also says to hold the public-readiness claim to a
+     small task-completion bar. Still unanswered at this entry.
+  2. Re-run each finding of the review that `REMAINING_WORK.md` does not already hold before it becomes a row. For
+     example, it says a `range` loop runs in the interpreter but fails WASM code generation, and that device APIs are
+     refused under WASM.
+  3. Cite `launch/2.0.0` `728a582`'s `everything` `41416143488` and release dry run `41416147296` in CHECKLIST-2.0
+     criteria 1, 3, 4 and 8 at the next merge of `master` (unchanged).
+  4. RW 6.50–6.52: three small CLI fixes, each witnessed red first.
+  5. The language basics, in RW §8 item 7's order, then RW 3.24, a compiled form.
+  6. On the laptop, only on the owner's word: reinstall `delulu` and the VS Code extension from the tree (RW 6.53).
+  7. The launch, only on the owner's word.
+- **Landed:** `f45c565`, by fast-forward, on the owner's word (*"can u just push it and stop"*) before its CI was read.
+  Read afterwards: PR run `41914869502` and `master`'s push run `41918036687` were green, with 14 jobs passing and
+  `heavy-gates` and `miri-slow` skipped, as on every pull-request and push run.
+
+### 2026-11-05 — the laptop: the owner's prompt for a Claude Code cloud research session committed
+- Session: `https://claude.ai/code/session_01Deh6WB8Y7VsBhJQ8NSU8dW`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Base: `f45c565`. Records only, committed on `master` and pushed at the owner's request (*"push it to test github repo
+  and stop"*). Nothing came in on `origin` since `f45c565`. The autosave snapshot `052c2ce` holds this file alone.
+- **What changed:**
+  - A `docs/prompt/DeluluLang_Claude_Code_Cloud_Strategic_Verification_Prompt.md`: the owner's brief for a later Claude
+    Code cloud session, kept as he wrote it. It is research and a report only, covering:
+    - an independent audit of Codex's review;
+    - competitors;
+    - whether to integrate NVIDIA OpenShell;
+    - the smallest defensible 2.0.
+  - The owner: it is *"not for this session"*, so nothing in it was acted on.
+  - **Corrected on the owner's word** (*"Correct the prompt. Double Verify before making any changes"*), in one place.
+    - Its *Scale* bullet gave the crate count as a bare thirteen. It now says **13 workspace members**: 9 shipped
+      language crates plus 4 tooling crates (`delulu-conform`, `delulu-fuzz`, `delulu-measure`, `delulu-survey`).
+    - Checked against `Cargo.toml`'s members, the 13 directories under `crates/`, each tooling crate's
+      `surface = "tooling"`, the Survey's measured facts, and the review's own doctor reading ("13 workspace members,
+      9 shipped").
+    - The Survey had warned that it read that bare count as shipped language crates. Its other figure, 199k Rust
+      lines, matches the Survey's 199,342 and stands.
+    - The prompt's remaining warning is left as it is: its line 91 names the report the future session is to create
+      under `docs/review/`, and that report does not exist yet.
+  - M `docs/REPOSITORY_STRUCTURE.md` (§5.2's `docs/prompt/` row), `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`.
+  - Deleted, renamed: nothing.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  - The 2026-11-05 list above, unchanged.
+  - This prompt waits for the owner to start that cloud session. A routine run does not take it up.
+
+### 2026-11-05 — a Claude Code cloud session: Claude's independent review of Codex's review; the documents updated from it
+- Session: `https://claude.ai/code/session_01Deh6W9bJdfxAeMARtXU9R9`   Model: Claude Opus 5.5 (configured and last
+  served, read from the session record; no fallback notice). One page-fetch helper read seven public pages during the
+  second pass; nothing else was delegated.
+- Branch: `claude/dazzling-goodall-iaapyw`   Pull request: none, because the owner did not ask for one.
+  `ci.yml` does not run on a push to this branch, so the branch has no CI run yet.
+- Base: `master` `0670e0b`. Nothing came in on `origin` during the session: `git fetch origin` at the start, at the
+  second pass and before this entry. The scheduled routines were read and not changed; both are disabled.
+- **What changed**, in three commits:
+  - `a7f3515`: the owner's research prompt answered with the report
+    `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md` and nothing else;
+  - `43d66f5`: the second pass, on his word (*"Double Verify And Research About Everything Once Again"*):
+    - Codex's 102 commands re-run;
+    - new boundary tests;
+    - findings F12–F18;
+  - this commit, on his word (*"Update other .md files based on"* the report): the report's findings made
+    `REMAINING_WORK.md` rows, and the records brought up to date. Two of the report's claims were corrected first,
+    both noted at its top:
+    - the WASM higher-order gap is the non-generic spelling only;
+    - the "production ready" box is HANDOFF's, not README's.
+- **The records:**
+  - RW: rows 2.41–2.44, 3.25, 4.88–4.92, 6.54–6.66, 7.27 and 7.28 are new; 2.36 and 6.50–6.53 gained re-runs; the
+    header note and §8 item 8 are new;
+  - `V2_LOG.md`: an entry;
+  - `V2_PHASE_STATUS.md`: row 17;
+  - `V2_OPENSHELL_STUDY.md`: §8, upstream at v0.1.7 and the recommendation, which is not a decision;
+  - `HANDOFF.md`: two §11.2 rules and four §11.5 traps;
+  - `AI_ONBOARDING.md`: §10;
+  - `REPOSITORY_STRUCTURE.md`: the `docs/review/` row;
+  - `for-agents.md`: P9-03's approval is a boundary only across OS accounts;
+  - `CONTRIBUTING.md`: the Survey example's 134 → 244, recounted.
+- Files and folders (`git diff --name-status 0670e0b..HEAD`):
+  - A `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md`.
+  - M `CONTRIBUTING.md`, `HANDOFF.md` (§11.2, §11.5), `docs/AI_ONBOARDING.md` (§10), `docs/CLOUD_SYNC_LOG.md`,
+    `docs/REMAINING_WORK.md`, `docs/REPOSITORY_STRUCTURE.md` (§5.2's `docs/review/` row), `docs/for-agents.md`
+    (P9-03), `docs/DELULULANG_V2/V2_LOG.md`, `V2_OPENSHELL_STUDY.md` (§8), `V2_PHASE_STATUS.md` (row 17) and
+    `docs/survey/*`.
+  - Deleted, renamed: nothing. No source, test, configuration, entrenched file or Codex's review changed.
+- Survey and doctor:
+  - at the start (clean tree): `survey check` ok (1618 nodes, 18863 edges); `findings` 0 errors, 7 warnings;
+    `doctor --check` 28 checks passed;
+  - after the last edit: in this commit's message.
+- **Verified:** every new row was run on a release build of `0670e0b` on Linux x86-64, and the three WASM refusals of
+  RW 3.25 were re-run once more before the row was written. Windows and macOS were not run, so each row is expected
+  the same there but not observed. No CI run was dispatched.
+- For the laptop's memory: `HANDOFF.md` §11.2's two new rules and §11.5's four new traps.
+- **Open / next, in order** (the 2026-11-05 laptop list, plus the review):
+  1. **Land this branch:** open a pull request into `master`, read its CI, and merge on green. The branch is records
+     and a generated map only.
+  2. **The owner's answers.** The 2026-11-02 question (hold 2.0 for the language basics) is still unanswered. Both
+     reviews now recommend holding, behind the *ordinary agent utility* bar (RW §8 item 8). The review's §13 adds
+     four more:
+     - adopt the OpenShell verdict (an optional backend, with PS-C frozen);
+     - whether a scope refusal is catchable (RW 2.42);
+     - the exit-code mapping;
+     - RFCs or a recorded unfreeze for the core changes.
+  3. The answer contracts, each witnessed red first: RW 6.50–6.52, 6.54–6.60 and 4.88.
+  4. RW 7.28: bump the OpenShell pin to v0.1.7 and dispatch `openshell.yml` with its runtime witness.
+  5. Cite `launch/2.0.0` `728a582`'s `everything` `41416143488` and release dry run `41416147296` in CHECKLIST-2.0 at the
+     next merge (unchanged); RW 7.27 before the launch.
+  6. The language basics (RW §8 items 7 and 8), then RW 3.24, a compiled form.
+  7. On the laptop, only on the owner's word: reinstall `delulu` and the VS Code extension (RW 6.53). The launch, only
+     on the owner's word.
+
+### 2026-11-05 — the same Claude Code cloud session: the AI-first compiler and execution-pipeline audit; a documentation PR
+- Session: `https://claude.ai/code/session_01Deh6W9bJdfxAeMARtXU9R9`. Model: Claude Opus 5.5, configured and last
+  served, read from the session record. Two sub-agents ran, each Sonnet 5.5 (`claude-sonnet-5-5`, read from their own
+  system prompts): one did primary-source research, one an adversarial code read. Both were read-only on the
+  repository.
+- Branch: `claude/dazzling-goodall-iaapyw`. Base: `master` `0670e0b`, unmoved through the session; the branch also
+  carries this session's earlier commits `a7f3515`, `43d66f5` and `dfb5b62`.
+- Pull request: opened into `master` with this commit, at the owner's request (the prompt above). Its number, its CI
+  run and any merge are recorded in the PR itself, not here.
+- **Why:** the owner's prompt `docs/prompt/DeluluLang_Claude_Cloud_AI_First_Compiler_Pipeline_Audit_Prompt.md` (placed
+  byte for byte, SHA-256 `3dbe437e…`; the upload's `fb63892e-` prefix dropped), and during the session: *"I allow u
+  to suggest any changes that is against current constitution.md, license or any other .md file rules and
+  regulations."*
+- **What changed:** documents and the map only. No `.rs`, test, configuration, manifest, workflow, editor or
+  entrenched file. In detail:
+  - A `docs/review/DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md`, the report;
+  - A the prompt;
+  - A `docs/assistant-memory/owner-may-suggest-rule-changes-2026-11-05.md` and
+    `measure-the-stage-before-removing-it.md`;
+  - M `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md`: a header note and §18, old claim → new
+    observation;
+  - M `docs/REMAINING_WORK.md`: rows 3.26, 3.27, 4.93, 4.94, 5.7 and 6.67–6.70 new; 3.3, 3.25 and 6.58 updated; a
+    header note;
+  - M `docs/for-agents.md`: the signal exception to *"in every outcome"*, and the package caveat on `edit`;
+  - M `INSTALL.md`: the portable build's measured start-up;
+  - M `HANDOFF.md`: §11.1 for the owner's instruction, §11.2 for two lessons;
+  - M `docs/assistant-memory/MEMORY.md`, `docs/AI_ONBOARDING.md` (§8, §10),
+    `docs/DELULULANG_V2/V2_LOG.md`, `V2_PHASE_STATUS.md` (row 17), `docs/REPOSITORY_STRUCTURE.md` (the
+    `docs/prompt/` and `docs/review/` rows), `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`;
+  - deleted, renamed: nothing.
+- **Verified** (the report's §10 and §12):
+  - the provenance build's identity;
+  - the stage harness, the CLI timings and the peak memory;
+  - every earlier finding, re-tested and still open;
+  - seven new defects, each re-run by the head chef;
+  - three probes of mine that were wrong, re-run and recorded as my errors (§17).
+- **CI:** `41929573373` on `0670e0b` read green (14 success, 2 skipped by design). This branch's PR run is recorded in
+  the PR.
+- **For the laptop's memory:** `HANDOFF.md` §11.1 (the owner's instruction) and §11.2 (two lessons), and the two
+  memory notes above.
+- **Redo on the laptop:** `origin/autosave/laptop` `ea8a903` (2026-11-05 06:27 UTC) shows this audit's prompt
+  **untracked** in the laptop's checkout, byte-identical to the committed copy (SHA-256 `3dbe437e…`). Before
+  fast-forwarding `master` there, move that untracked file aside or delete it; otherwise `git pull --ff-only` refuses to
+  overwrite it. It is the same file, so nothing is lost.
+- **Survey and doctor:** at the start, `survey check` ok (1619 nodes, 19143 edges), `findings` 0 errors and 6
+  warnings, `doctor --check` 26 passed. After the last edit: in the commit message.
+- **Open / next, in order:**
+  1. **The PR:** read its CI for the exact head SHA. It lands only after an independent review (`CONTRIBUTING.md` §4
+     rule 3), then by fast-forward (`AI_ONBOARDING.md` §3), never by a merge commit.
+  2. **The owner's answers:**
+     - hold 2.0 for the basics (asked 2026-11-02);
+     - the earlier review's §13 decisions;
+     - the audit's §14 suggestions B1–B8, each a rule change only on his word or a recorded `D-V2-nn`.
+  3. RW 4.93, 4.94, 5.7, 6.67: the DIR and review-surface defects, each witnessed red first.
+  4. RW 6.68, 6.69, 6.58, and the answer contracts (RW 6.50–6.52, 6.54–6.60, 4.88).
+  5. RW 7.28: bump the OpenShell pin. RW 3.26: move Python out of the main binary.
+  6. The language basics (RW §8 items 7 and 8), then RW 3.24 and RW 3.3 (`--engine auto`).
+  7. On the laptop, only on the owner's word: reinstall `delulu` and the VS Code extension (RW 6.53). The launch, only
+     on the owner's word.
+
+### 2026-11-05 — the same Claude Code cloud session: the third verification pass; R-Get found unenforced (RW 4.95)
+- Session: `https://claude.ai/code/session_01Deh6W9bJdfxAeMARtXU9R9`. Model: Claude Opus 5.5. **No sub-agents** (the
+  owner: *"No need to run agents this time"*).
+- Branch: `claude/dazzling-goodall-iaapyw`, fast-forwarded to `master` `6397a98` (the owner's merge of PR #125), then
+  this commit. A pull request into `master` carries it. The owner, this session: *"u can merge, No need to wait for my
+  approval"*. So it lands on a green run of its own head, by fast-forward where the proxy allows. The PR records how.
+- **Why:** the owner's request to *"Double Verify And Research About Everything Once Again"*, against both prompts in
+  `docs/prompt/` and the reports made from them, and to *"Check CI run in master and current branch and make fixes"*.
+- **CI read:**
+  - PR run `41983232404` (`3d6c881`) and `master` push run `41983782231` (`6397a98`): success, 14 jobs each, 2 skipped
+    by design. Recorded on PR #125.
+  - **No red job, so no CI fix was needed.**
+- **What changed** (documents and the map only; no `.rs`, test, configuration, manifest, workflow, editor or entrenched
+  file):
+  - A `docs/assistant-memory/a-rule-is-enforced-where-it-is-called.md`;
+  - M `docs/review/DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md`: §19, the third pass; header and §1 notes;
+    the §12 rows; priority 0 in §15; §17's DIR row; five figures and a citation corrected in place, listed in §19.4;
+  - M `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md`: §19, old claim → new observation; a header
+    note; the first item under §1 action 2; C15's citation;
+  - M `docs/REMAINING_WORK.md`: rows 4.95, 4.96 and 6.71 new; 4.93 driven end to end; a header note;
+  - M `docs/for-agents.md`: annotate a plugin export with its real type until RW 4.95 is fixed;
+  - M `HANDOFF.md` §11.2: *"A rule written as a function is enforced only where something calls it"*;
+  - M `docs/AI_ONBOARDING.md` §10, `docs/assistant-memory/MEMORY.md`, `docs/DELULULANG_V2/V2_LOG.md`, this file and
+    `docs/survey/*`;
+  - deleted, renamed: nothing.
+- **Verified:**
+  - the audit's 71 probes replayed: 71 identical;
+  - the seven defects re-witnessed, RW 4.93 through `plugin verify`;
+  - every cited source line re-read;
+  - RW 4.95, 4.96 and 6.71 each run twice: the escape, then its control or the honest form.
+- **For the laptop's memory:** `HANDOFF.md` §11.2's new lesson and the memory note above.
+- **Open / next, in order:**
+  1. **RW 4.95:** enforce R-Get at `p.get`. The checker hands each site's `F` to the runtime, and `plugin_get` calls
+     `r_get_verified`/`r_get_contained`. Its two witnesses go red first, then mutants. RW 4.96 rides with it.
+  2. RW 4.93, 4.94, 5.7 and 6.67 (DIR and review surfaces), then 6.68, 6.69 and 6.71.
+  3. As before: the owner's answers; the answer contracts; RW 7.28; RW 3.26; the language basics; the launch only on his
+     word.
+
+### 2026-11-05 — the same Claude Code cloud session: the hidden-complexity audit (RW 3.28, 3.29, 6.72–6.74)
+- Session: `https://claude.ai/code/session_01Deh6W9bJdfxAeMARtXU9R9`. Model: Claude Opus 5.5. **No sub-agents.**
+- Branch: `claude/dazzling-goodall-iaapyw`, at `master` `35f1a2d` (PR #126's fast-forward), then this commit. A pull
+  request into `master` carries it. The owner, this session: *"u can merge, No need to wait for my approval"*. It
+  lands on a green run of its own head, by fast-forward. The PR records how.
+- **Why:** the owner's prompt
+  `docs/prompt/DeluluLang_Claude_Code_Hidden_Human_Centric_Complexity_Audit_Prompt.md`, added here byte for byte. It
+  asks for hidden human-centric complexity and avoidable costs on an AI's task path, measured and double-verified.
+  Also: *"Check CI run in master and current branch and make fixes"*.
+- **CI read:** `master` push run `41990062363` and PR run `41988110890`, both on `35f1a2d`: success. **No red job, so
+  no CI fix was needed.**
+- **What changed** (documents and the map only; no `.rs`, test, configuration, manifest, workflow, editor or entrenched
+  file):
+  - A `docs/prompt/DeluluLang_Claude_Code_Hidden_Human_Centric_Complexity_Audit_Prompt.md`;
+  - A `docs/review/DeluluLang_Hidden_Complexity_AI_First_Experience_Audit.md`;
+  - A `docs/assistant-memory/a-fast-path-must-see-what-the-slow-path-sees.md`;
+  - M `docs/REMAINING_WORK.md`: rows 3.28, 3.29, 6.72, 6.73 and 6.74 new; 3.26, 6.60, 6.62 and 6.69 amended; a header
+    note;
+  - M `docs/for-agents.md`: the LSP's package caveat; the `DELULU_HOME` row corrected (theme, locale and catalogs come
+    from `$HOME/.delulu`); a budget stop's empty stdout; zero tests exit 0; MCP does not honour cancellation;
+  - M `docs/review/DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md` §20 and
+    `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md` §20: dated amendments;
+  - M `HANDOFF.md` §11.2: *"A fast path must see what the slow path sees"*;
+  - M `docs/AI_ONBOARDING.md` §10, `docs/REPOSITORY_STRUCTURE.md` (`docs/prompt/`, `docs/review/`),
+    `docs/assistant-memory/MEMORY.md`, `docs/DELULULANG_V2/V2_LOG.md`, this file and `docs/survey/*`;
+  - deleted, renamed: nothing.
+- **Verified:**
+  - every new row witnessed on the binary named in it, with a control where one applies;
+  - RW 4.95 and 6.69 re-run;
+  - every cited source line re-read;
+  - after the last edit:
+    - survey build: 1627 nodes, 19439 edges, 0 errors, 6 warnings (the six standing ones);
+    - survey check: ok;
+    - doctor --check: ok, 28 checks passed;
+    - the nine document-gate targets: 64 passed, 0 failed;
+    - delulu-survey's suite: 74 passed, 0 failed.
+- **For the laptop's memory:** `HANDOFF.md` §11.2's new lesson and the memory note above.
+- **Open / next, in order:**
+  1. **RW 4.95:** R-Get at `p.get`, unchanged (it still holds), with RW 4.96.
+  2. **RW 6.72 with 6.69:** the package-blind fast paths (one cause); then RW 3.28, 3.29, 6.73 and 6.74, each red
+     first. The audit's §7 gives each its proof and stop condition.
+  3. RW 4.93, 4.94, 5.7 and 6.67, then 6.68 and 6.71.
+  4. As before: the owner's answers (the audit's §9 adds five); the answer contracts; RW 7.28; RW 3.26 and 3.27 (the
+     audit's P2); the language basics; the launch only on his word.
+
+### 2026-11-05 — the same Claude Code cloud session: the hidden-complexity audit's second pass (RW 4.97, 6.75–6.81)
+- Session: `https://claude.ai/code/session_01Deh6W9bJdfxAeMARtXU9R9`. Model: Claude Opus 5.5.
+- **Sub-agents:** three Sonnet 5.5 (`claude-sonnet-5-5`): a verifier, a code reviewer and a researcher. Every finding was
+  re-run by the head chef before it was written.
+- Branch: `claude/dazzling-goodall-iaapyw`, from `master` `5fb865c` (PR #127's fast-forward):
+  - `f439c6f`: README and the user-facing pages, pushed first because a stop hook asked for the working changes to be
+    committed;
+  - then this commit.
+
+  A pull request carries both. The owner, this session: *"u can merge, No need to wait for my approval"*. They land by
+  fast-forward on a green run.
+- **Why:** the owner asked for a double verification of the three reviews and every prompt in `docs/prompt/`. He also
+  asked for README and the other documents, CI on `master` and the branch with fixes, a check of the repository's code,
+  and web research.
+- **CI read:**
+  - `master` push run `42015437785` on `5fb865c`: **red**, in `test (windows-latest)`, `monitor_cli`'s
+    `a_long_chain_does_not_kill_a_healthy_monitor` (RW 7.25). The same commit's PR run `42012298873` was green, and the
+    commit is documents only.
+  - Read: the monitor was alive and the daemon hearing; a `ListPage` waited 1,879 ms in the broker's queue when the
+    500 ms dead-man fired. RW 7.25 now records that.
+  - The failed job, re-run once: queued at 11:27 UTC, attempt 2; its result is recorded on this pass's pull request and in the next sync-log entry.
+  - Scheduled run `42009076387` on `35f1a2d`: 16 of 18 jobs green (`heavy-gates` included); `miri-slow` (check, broker)
+    still running when read.
+- **What changed** (documents and the map only; no `.rs`, test, configuration, manifest, workflow or entrenched file):
+  - M `README.md`: RW 4.95 under the opening sentence; RW 6.72 in "In your editor"; `run --json`'s envelope; a
+    `docs/review/` row; a sixth "worth knowing" item;
+  - M `docs/GETTING_STARTED.md` §12, `docs/editors.md`, `editors/vscode/README.md`: RW 6.72;
+  - M `docs/QUESTIONS.md` §3.2: RW 4.95 and 4.96;
+  - M `docs/for-agents.md`: "cannot drift" scoped to a loose file; the sandbox's answer gaps (RW 6.75, 3.29);
+  - M `docs/review/DeluluLang_Hidden_Complexity_AI_First_Experience_Audit.md`: §11 (second pass) and the in-place
+    corrections in §11.4;
+  - M `docs/review/DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md` §20 and
+    `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md` §20: dated addenda;
+  - M `docs/REMAINING_WORK.md`:
+    - new: 4.97, 6.75, 6.76–6.81;
+    - 3.29 corrected and raised; 3.26's memory corrected;
+    - 7.25: the Windows red's evidence;
+    - a header note;
+  - M `HANDOFF.md` §11.3: three environment facts (child RSS from C; the 22 GB test build; the broker socket path);
+  - A `docs/assistant-memory/measure-child-memory-from-c.md`, M `docs/assistant-memory/MEMORY.md`;
+  - M `docs/AI_ONBOARDING.md` §10, `docs/DELULULANG_V2/V2_LOG.md`, this file, `docs/survey/*`;
+  - deleted, renamed: nothing. Scratch build caches (22 GB, 1.3 GB) were deleted from scratch, not from the repository.
+- **Verified:**
+  - RW 4.93, 4.94, 4.95, 6.67, 6.69 and 6.70 re-witnessed;
+  - 71-probe ledger: 65 identical, 6 explained;
+  - every sub-agent finding re-run (F12 and part of F10 in source);
+  - the MCP spec's status and the Wasmtime and Rust versions read from primary sources;
+  - after the last edit: survey build 1629 nodes, 19499 edges, 0 errors, 6 warnings (the standing six); survey check ok; doctor --check ok, 28 checks passed; the nine document-gate targets 64 passed, 0 failed; delulu-survey's suite 74 passed, 0 failed.
+- **For the laptop's memory:** `HANDOFF.md` §11.3's three facts and the memory note above.
+- **Open / next, in order:**
+  1. **RW 4.95** (R-Get), with RW 4.96; and **RW 4.97**, a small fix that refuses unknown options in the signing
+     commands.
+  2. RW 6.72 with 6.69 (package-blind fast paths); RW 3.29 (now under `hostile-agent`), 6.75 and 6.77 (outcome
+     contracts); RW 3.28, 6.73, 6.74 and 6.76.
+  3. RW 7.25: say whether a monitor's beat can wait behind a slow request, then fix or widen the witness.
+  4. RW 6.78–6.81, then 4.93, 4.94, 5.7, 6.67, 6.68, 6.71.
+  5. As before: the owner's answers (the audit's §9); RW 7.28; RW 3.26 and 3.27; the language basics; consider moving
+     the Rust pin (1.96.1) towards 1.99.1 in its own change; the launch only on his word.
+
+### 2026-11-05 — the same Claude Code cloud session: #128 landed; the CI it waited on, read
+
+- Session: https://claude.ai/code/session_01Deh6W9bJdfxAeMARtXU9R9   Model: Claude Opus 5.5
+- Branch: `claude/dazzling-goodall-iaapyw`   Pull request: the one that carries this entry   Merged: by fast-forward on
+  a green run, under the owner's word (*"u can merge, No need to wait for my approval"*)
+- Base: `be40a92` (`master`, after #128)
+- Commits: one records commit (this entry).
+- **#128 landed:** its run `42020534572` was read to its end, 14 of 14 jobs green (`heavy-gates` and `miri-slow`
+  skipped, as on every pull request). `master` was fast-forwarded `5fb865c` → `be40a92`, after checking that it had not
+  moved. The merge record is on #128.
+- **CI read:**
+  - `master`'s push run `42015437785` (`5fb865c`): the red `test (windows-latest)` job (RW 7.25) was re-run once.
+    **Attempt 2 (job `127217198088`) passed**, 11:27–11:47 UTC. RW 7.25 says so: red twice, green on the next run each
+    time, cause still not known.
+  - The scheduled run `42009076387` (`35f1a2d`): **18 of 18 green**, `heavy-gates` and the three `miri-slow` jobs
+    included (`delulu-check` 1 h 34 min, `delulu-broker` 1 h 14 min, `delulu-syntax` 16 min).
+- **The laptop's autosave:** `origin/autosave/laptop`'s newest snapshot (`6ad586a`, 10:07 UTC) adds only
+  `docs/prompt/DeluluLang_Claude_Cloud_AI_First_Compiler_Pipeline_Audit_Prompt.md` and
+  `docs/prompt/DeluluLang_Claude_Code_Hidden_Human_Centric_Complexity_Audit_Prompt.md`, each byte-identical to
+  `master`'s. There is nothing to recover. No other pull request is open.
+- Files and folders (`git diff --name-status be40a92..HEAD`):
+  M `docs/REMAINING_WORK.md` (RW 7.25's status and its re-run)
+  M `docs/AI_ONBOARDING.md` (§10: #128 landed; the counters' last pull request)
+  M `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` (this entry), `docs/survey/*` (regenerated)
+  Nothing added, deleted or renamed; no code, test, configuration, workflow or entrenched file.
+- Survey and doctor (after the last edit): `survey check` ok; `survey findings` 0 errors, 6 warnings (the standing
+  six); `doctor --check` ok, 28 checks passed. The nine document-gate targets were run as well.
+- Verified: the CI runs above, read; the Survey and `doctor` on `be40a92` before the fast-forward (check ok, 1629 nodes,
+  19499 edges; findings 0 errors, 6 warnings, 37 notes; `doctor --check` ok, 28 checks passed).
+- Redo on the laptop: nothing.
+- For the laptop's memory: nothing new.
+- Open / next: unchanged from the previous entry. RW 4.95 comes first, with 4.96 and 4.97 (the security fixes). Then
+  RW 6.72 with 6.69 (package-blind fast paths), then 3.28, 3.29, 6.73–6.77 (outcome contracts), then 7.25, 6.78–6.81 and
+  the rest of that list. The owner's answers are still open (the language basics; the reviews' decisions), and the
+  launch waits for his word.
+
+### 2026-11-05 — the laptop: synced after the cloud session; its reviews re-run on Windows; RW 7.25's reading corrected
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-7-25-records`   Base: `master` `1414a58`. Nothing came in on `origin` after it; no other AI's commit
+  landed while this one worked.
+- **The sync:** `master` fast-forwarded `0670e0b` → `1414a58` (PRs #125–#129, the cloud session's three reviews and the
+  records made from them, documents and the map only). Every PR and push run of theirs was read green, and so was the
+  scheduled run `42009076387` (18 of 18). The owner's two prompts, untracked here, were byte-identical to `master`'s and
+  were moved aside, not deleted, before the fast-forward. Survey check ok (1629 nodes, 19505 edges); `doctor --check` 29
+  passed.
+- **The reviews' rows, re-run on Windows** (the owner: *"Verify and learn more"*), on a release build of `1414a58` with its
+  commit injected, and the same day's debug build. The rows had said Windows was not observed. Not recorded in the rows
+  yet:
+  - **Reproduced:** 4.95, 4.97, 3.28, 3.25, 6.73, 6.75, 6.77, 6.58 (*"The pipe is being closed (os error 232)"*), 6.60,
+    6.51, 6.78, 6.79, 6.72, 6.81, 6.74, 6.76, 6.69, 6.80 (a CRLF file left with mixed line endings), 4.88, 6.55, 2.42,
+    2.37, 4.96, 6.71, 6.50, 6.57, 6.53.
+  - **Not reproduced: RW 3.29.** On the release build, `--sandbox-profile hostile-agent` and `--sandbox --limits mem`
+    down to 256 MiB give DL0905. Windows' job limit counts committed memory, and the 781 MiB stack is only reserved. The
+    debug build's guest did overflow its stack, its report saying `stopped_by: memory`.
+  - **Wider than recorded:** RW 6.70. Two skins do ship (`scripts/package-toolchain.sh` puts `morphs/` beside `bin/`),
+    and `./morphs` is searched first, so a file in the working directory shadows a shipped skin. A `compact-ai` program
+    printed `tick` once in one directory and three times in another, under a skin that swapped the aliases of `if` and
+    `while`; no report names the skin used.
+  - **Smaller:** RW 6.54's hint names the program's device; its `DIM=LO..HI` shape omits `heartbeat_ms`. RW 4.96: a grant
+    with limits is refused first, in words naming a Verified plugin. `delulu lsp` ignores its arguments (`mcp` refuses
+    them); a fix should still accept `--stdio`.
+- **RW 7.25 corrected** (the owner pasted an independent analysis, then: *"Correct the records first, then build the
+  deterministic witness"*). Its Windows reading had said the monitor was still running, the daemon was hearing, and the
+  cause narrowed to a broker queue. None of these follows: the exit status was read after the monitor printed *"ended"*;
+  no deaf interval says only that the hearing thread looked; the 1,879 ms `ListPage` was the test's own listing, timed
+  from its reader's stamp to the handler, and not ordered against the firing. Five accepted beats are a count, not a
+  time. The historical cause of neither red is established. One broker-side path is known from source (a beat stamped
+  and not yet handed over is not counted), and a fix that waits on active readers was withdrawn: overlapping incomplete
+  connections could hold a dead-man off for ever.
+- Files and folders (`git diff --name-status 1414a58..HEAD`): M `docs/REMAINING_WORK.md` (RW 7.25), `docs/AI_ONBOARDING.md`
+  (§10), `docs/review/DeluluLang_Hidden_Complexity_AI_First_Experience_Audit.md` (a dated correction beside §11.1 and a
+  note at its top), `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` (this entry) and `docs/survey/*`. Nothing
+  added, deleted or renamed; no code.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  1. The deterministic witness of RW 7.25's stamp-to-hand-over window, and timing for each beat, on its own branch.
+  2. Then coordinate complete, authenticated beats with the expiry decision, with counter-tests: incomplete connections,
+     invalid keys and unrelated traffic must not keep a silent monitor alive.
+  3. Record the Windows re-runs above in their rows.
+  4. Otherwise the 2026-11-05 list stands: RW 4.95 first, with 4.96 and 4.97; the owner's answers; the launch only on his
+     word.
+
+### 2026-11-05 — the laptop: RW 4.98 witnessed; a dead-man's firing and a monitor's end now name their beats
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-7-25-witness`, stacked on `laptop/rw-7-25-records` (#130, the records correction), which lands first.
+  Base `master` `1414a58`; nothing came in on `origin` meanwhile.
+- **Why:** the owner's order: *"Correct the records first, then build the deterministic witness. Do not implement the
+  proposed reader-count fix as written."*
+- **What changed:**
+  - `crates/delulu/src/brokerd.rs`:
+    - the reader's stamp-to-hand-over window behind a test-only seam (`handover_seam`, `#[cfg(test)]`);
+    - the witness `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man` (a beat stamped about 1.5 s into a
+      2 s period, held past the first deadline), red 10 of 10 and `#[ignore]`d until the fix;
+    - its twin `a_beat_late_in_its_period_handed_over_at_once_keeps_its_dead_man_past_the_first_deadline`, the same beat
+      handed over at once, green 6 of 6: the witness can pass. Its first form (0.7 ms in, read at 2.8 s) could not, and
+      was corrected before it landed;
+    - its control `the_hand_over_seam_holds_one_beat_of_one_daemon`;
+    - `broker.log` lines: a fired dead-man's last beats and what was waiting (`BeatTimes`), and a reader slow to stamp or
+      hand over (`reader_delays`);
+    - their unit test `a_readers_delays_and_a_firings_beats_are_named`;
+    - `fire_deadmen` now returns the nodes it fired.
+  - `crates/delulu/src/monitor_cmd.rs`: a watch ending on an error with a dead-man armed names its last beats and its
+    longest turn (`SentBeat`, `progress_line`); unit test `a_monitor_names_its_last_beats_and_its_longest_turn`.
+  - `crates/delulu/tests/monitor_cli.rs`: `a_watch_held_outside_the_daemon_lets_its_dead_man_fire` now requires both
+    lines, and prints them.
+  - Records: RW 4.98 (new) and RW 7.25 (its next step), `CHANGELOG.md`, `HANDOFF.md` §11.2 (*"A stamp is not a hand-over,
+    and a flaky red's reading is not its cause"*), `AI_ONBOARDING.md` §10 (M1080; RW 4.98 in the order), `V2_LOG.md`,
+    this entry and `docs/survey/*`.
+- Files and folders (`git diff --name-status 7dc9162..HEAD`): M `crates/delulu/src/brokerd.rs`,
+  `crates/delulu/src/monitor_cmd.rs`, `crates/delulu/tests/monitor_cli.rs`, `CHANGELOG.md`, `HANDOFF.md`,
+  `docs/AI_ONBOARDING.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/survey/*`. Nothing added, deleted or renamed. No entrenched file.
+- **Verified on the laptop (Windows):**
+  - `cargo test -p delulu --bin delulu`: 199 passed, 1 ignored;
+  - `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8, all passed;
+  - mutants M1076–M1080 each red;
+  - `scripts/clippy.sh -j 4` clean.
+
+  The whole suite is CI's.
+- Survey and doctor (after the last edit): in the commit message.
+- **For the laptop's memory:** `HANDOFF.md` §11.2's new lesson.
+- **Open / next:**
+  1. Land #130, then this branch, each on a green run.
+  2. RW 4.98's fix: coordinate complete, authenticated beats with the judgment (never "while any reader is active"),
+     with counter-tests for incomplete connections, a wrong key and unrelated traffic; un-ignore the witness.
+  3. Record the Windows re-runs of the reviews' rows (the entry before this one).
+  4. Otherwise the 2026-11-05 list stands: RW 4.95 first, with 4.96 and 4.97; the owner's answers; the launch only on his
+     word.
+
+### 2026-11-05 — the laptop: RW 4.98 closed (D-V2-209), with counter-tests
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-4-98-fix`, stacked on `laptop/rw-7-25-witness` (#131). Base `master` `7dc9162` (#130 landed);
+  nothing else came in on `origin`.
+- **Why:** the owner's sequence for RW 7.25, steps 3 and 4: coordinate complete, authenticated beats with the judgment;
+  counter-tests for incomplete connections, invalid keys and unrelated traffic.
+- **What changed:**
+  - `crates/delulu-broker/src/deadman.rs`: `Broker::deadman_heard` and its unit test.
+  - `crates/delulu/src/brokerd.rs`:
+    - a beat read whole is stamped and noted under one lock (`HeardBeats`, `note_beat`, bounded at 1,024);
+    - the loop fixes `as_of` and takes the notes under it, then applies them;
+    - the witness is un-ignored;
+    - the two counter-tests and the bound's test.
+  - Records:
+    - `V2_DECISION_LOG.md` D-V2-209;
+    - RW 4.98 closed, and RW 7.25 notes it, its own cause still unknown;
+    - `CHANGELOG.md`;
+    - `AI_ONBOARDING.md` §10 (D-V2-209, M1085);
+    - `V2_LOG.md`, this entry, `docs/survey/*`.
+- Files and folders (`git diff --name-status 126fc4e..HEAD`): M `crates/delulu-broker/src/deadman.rs`,
+  `crates/delulu/src/brokerd.rs`, `CHANGELOG.md`, `docs/AI_ONBOARDING.md`, `docs/REMAINING_WORK.md`,
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+  Nothing added, deleted or renamed; no entrenched file.
+- **Verified on the laptop (Windows):**
+  - the `delulu` binary's tests: 204 passed, 0 ignored;
+  - `delulu-broker`: 256 passed;
+  - `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8;
+  - mutants M1081–M1085 each red (M1081 is the withdrawn reader-count fix, caught by the incomplete-connections test);
+  - `scripts/clippy.sh -j 4` clean.
+
+  CI runs the whole suite, and `miri-slow` runs `delulu-broker`'s Miri nightly.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  1. Land #131 (the witness and timing), then this branch, each on a green run.
+  2. Record the Windows re-runs of the reviews' rows (the 2026-11-05 laptop sync entry).
+  3. Otherwise the 2026-11-05 list stands: RW 4.95 first, with 4.96 and 4.97; the owner's answers; the launch only on his
+     word.
+
+### 2026-11-05 — the laptop: the independent review of #131 and #132 — four findings fixed (D-V2-209 amended)
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-4-98-review`   Base: `master` `ab10583` (#132 landed). Nothing else came in on `origin`.
+- **Why:** the owner pasted an independent review (source reading and in-memory models; it ran nothing). It made four
+  findings, and each was confirmed in the source before it was fixed:
+  1. the loop's beat timing was unbounded (P1);
+  2. a beat refused DL1406 for its protocol version was noted, and kept a dead-man alive (P2);
+  3. *answered* was timed before the reply was written (P2);
+  4. the monitor could lose its timing behind a stuck beater (P2).
+- **What changed:**
+  - `crates/delulu/src/brokerd.rs`:
+    - the version gate before noting;
+    - `BeatTime` with `handled` and `written`;
+    - `BeatTimes` keeps armed dead-men's beats only, prunes, and is bounded at 256 nodes;
+    - a beat is recorded after its answer is written;
+    - a test-only view of the loop's table (`beat_times_seam`);
+    - two red-before witnesses, and the unit test extended.
+  - `crates/delulu/src/monitor_cmd.rs`: `SentBeats`, beats noted when sent, progress printed before the beater is joined;
+    its unit test extended.
+  - Records:
+    - RW 4.98 amended, and D-V2-209 amended;
+    - `CHANGELOG.md`;
+    - `HANDOFF.md` §11.2 (*"A witness of a bound checks every state, not only the last"*);
+    - `AI_ONBOARDING.md` §10 (M1090);
+    - `V2_LOG.md`, this entry, `docs/survey/*`.
+- Files and folders (`git diff --name-status ab10583..HEAD`): M `crates/delulu/src/brokerd.rs`,
+  `crates/delulu/src/monitor_cmd.rs`, `CHANGELOG.md`, `HANDOFF.md`, `docs/AI_ONBOARDING.md`, `docs/REMAINING_WORK.md`,
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+  Nothing added, deleted or renamed; no entrenched file.
+- **Verified on the laptop (Windows):**
+  - the witnesses for findings 1 and 2 red before the fix and green after;
+  - mutants M1086–M1090 each red. M1087 survived the first form of finding 1's witness, which was then strengthened;
+  - `delulu` binary 206 passed; `delulu-broker` 256; `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8;
+  - `scripts/clippy.sh -j 4` clean.
+
+  Not witnessed by a test, as the V2_LOG entry explains: the write timed after the write, and the progress printed
+  before the join.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  1. Land this branch on a green run.
+  2. Read the next scheduled run's `miri-slow` for `delulu-broker` on the dead-man code (not yet run on `ab10583`).
+  3. RW 7.25 stays open. Its next red names its path in the job log.
+  4. Then as before: the Windows re-runs of the reviews' rows into their rows; RW 4.95 first with 4.96 and 4.97; the
+     owner's answers; the launch only on his word.
+
+### 2026-11-06 — the laptop: RW 4.98's two unwitnessed orders witnessed; Miri and RW 7.25's test dispatched
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-4-98-orders`   Base: `master` `31b1692` (#133 landed; its PR run `42083936108` and push run
+  `42087864563` each 14 + 2 skipped, read green). Nothing else came in on `origin`.
+- **Why:** the owner: *"continue working, Finish this thing completely and verify. Run monitor to check on CI runs."*
+- **What changed:**
+  - `crates/delulu/src/brokerd.rs`: a test-only seam holding a beat's answer before it is written (`answer_seam`), and
+    `a_beats_answer_is_timed_when_it_is_written` (M1091 red).
+  - `crates/delulu/src/monitor_cmd.rs`: the watch's end as one function, `end_the_watch` (say the progress, stop the
+    beater, join it), and `a_watch_says_its_progress_before_it_waits_for_a_stuck_beater` (M1092 red).
+  - Records: RW 4.98 and D-V2-209's amendment (both orders now witnessed); `AI_ONBOARDING.md` §10 (M1092); `V2_LOG.md`;
+    this entry; `docs/survey/*`.
+- Files and folders (`git diff --name-status 31b1692..HEAD`): M `crates/delulu/src/brokerd.rs`,
+  `crates/delulu/src/monitor_cmd.rs`, `docs/AI_ONBOARDING.md`, `docs/REMAINING_WORK.md`,
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+  Nothing added, deleted or renamed.
+- **CI dispatched on `master` `31b1692`, watched by a monitor:**
+  - `miri-slow`: `42093191962`;
+  - RW 7.25's test through `witness.yml`: Windows `42093261520`, `42093278446`, `42093295263`; macOS `42093310306`,
+    `42093323509`, `42093337696`.
+
+  Results in the next entry.
+- **Verified on the laptop (Windows):**
+  - the `delulu` binary 208 passed; `monitor_cli` 23, `broker_cli` 20, `estop_cli` 8;
+  - mutants M1091 and M1092 red;
+  - `scripts/clippy.sh -j 4` clean.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:** land this on a green run; read the dispatched runs to their end and record them; RW 7.25 stays open
+  unless a run reads it.
+
+### 2026-11-06 — the laptop: RW 4.98's CI evidence read to its end (Miri green); RW 7.25's test six of six
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-7-25-ci-evidence`   Base: `master` `125d36f` (#134 landed: PR run `42094208050`, push run
+  `42097929801`, each 14 + 2 skipped, read green). Nothing else came in on `origin`.
+- **Why:** the owner: *"Finish this thing completely and verify. Run monitor to check on CI runs."* The dispatched runs
+  were watched by monitors and read to their end.
+- **CI read:**
+  - **`miri-slow`, run `42093191962` on `31b1692`: success.**
+    - `delulu-broker`: 1 h 25 min; 222 passed, 0 failed, 2 ignored; every `deadman::tests` test passed, D-V2-209's
+      among them.
+    - `delulu-check` 1 h 36 min; `delulu-syntax` 16 min.
+  - **RW 7.25's test via `witness.yml` on `31b1692`: six of six green**, each log showing the test run and its
+    measurement:
+    - Windows: `42093261520`, `42093278446`, `42093295263`;
+    - macOS: `42093310306`, `42093323509`, `42093337696`.
+- Files and folders (`git diff --name-status 125d36f..HEAD`): M `docs/REMAINING_WORK.md` (RW 7.25, RW 4.98),
+  `docs/AI_ONBOARDING.md` (§10), `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. No code.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  1. RW 7.25 stays open: when it is next red, read both timing lines in that job's log before naming a cause.
+  2. Then the 2026-11-05 list:
+     - the Windows re-runs of the reviews' rows, into their rows;
+     - RW 4.95 first, with 4.96 and 4.97;
+     - the owner's answers;
+     - the launch, only on his word.
+
+### 2026-11-06 — the laptop: RW 7.25 re-run as it failed and reproduced; timing on one clock; memory pushed
+- Session: `https://claude.ai/code/session_01Deh6WC4dF9kSoeMiqyCBx6`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `laptop/rw-7-25-repeat`   Base: `master` `fddb1f6` (#135 landed; its PR run `42108805025` and push run
+  `42112445483` each 14 + 2 skipped, read green). Nothing else came in on `origin`.
+- **Why:** the owner: *"Push everything to GitHub repo. Why isn't it solved yet"*, *"Search web about this thing"*, and
+  *"Add notes for next sessions and cloud sessions. Update .md files. Finish this thing. We have to continue actual
+  development and improvements to DeluluLang also according to the review files also, That's more important"*.
+- **What changed:**
+  - `.github/workflows/witness.yml`: `repeat` and `stress` inputs. A repeated run prints the CPUs, the Windows scanner's
+    status, and on macOS the low-priority throttle, the step's disk I/O policy and any launchd `ProcessType`.
+  - `crates/delulu/src/brokerd.rs` (`Moment`) and `crates/delulu/src/monitor_cmd.rs` (`Turn`, `Progress`): both timing
+    lines on one wall clock; the monitor's turns step by step, its ending turn apart, its longest sleep. Witnesses in
+    `monitor_cmd`, `brokerd` and `monitor_cli`; mutants M1093–M1098 red.
+  - `docs/assistant-memory/`: the laptop's notes since 2026-11-05 (seven new, two updated, the index, the README's dated
+    refresh).
+  - Records: RW 7.25; `HANDOFF.md` §11.1 (the owner's priority: development first) and §11.2 (re-run a flake the way it
+    failed); `AI_ONBOARDING.md` §10 (RW 7.25, M1098, #135); `CHANGELOG.md`; `V2_LOG.md`; this entry; `docs/survey/*`.
+  - **The cloud routine** (the owner: *"Update claude code cloud routine (scheduled task) about new development and review
+    files and what we are gonna build in DeluluLang. Let the routine remain paused"*):
+    - `docs/CLOUD_ROUTINE.md` step 4 item 2 now carries what the reviews say DeluluLang builds next and in what order,
+      ahead of the release program;
+    - the routine `trig_01HFG6usfzmDAPQigiDu9DLq` gained one paragraph, WHAT TO BUILD NOW, by API at 03:06 UTC, with the
+      rest of its prompt unchanged;
+    - it was read back still paused (`enabled: false`).
+- Files and folders: the pull request's `git diff --name-status fddb1f6..HEAD`. Added: seven
+  `docs/assistant-memory/*.md` notes. Nothing deleted or renamed.
+- **CI read:**
+  - Round 1 (whole `monitor_cli`, `master`'s code): 64 of 64 green. Windows `42146850780` (20) and `42146857227` (12,
+    three busy loops); macOS `42146863757` (20) and `42146870039` (12, two busy loops). Windows runners: real-time
+    scanner off.
+  - Round 2: macOS `42148279292` 150 of 150 green; **macOS `42148295822` red at run 9 of 150** (two busy loops, five
+    CPUs). The daemon heard every beat at once; the monitor sent none for 1,852 ms (RW 7.25 has the numbers).
+  - The laptop: 15 of 15; 30 of 30 beside 16 busy loops.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next — the next session's inbox (laptop, cloud or another AI):**
+  1. **Development comes first** (the owner, 2026-11-06; `HANDOFF.md` §11.1). Work the order in `AI_ONBOARDING.md` §10,
+     taken from the reviews in `docs/review/`:
+     - RW 4.95 (R-Get: `p.get` never calls `r_get_verified`) first, with 4.96 and 4.97;
+     - then the package-blind fast paths, RW 6.72 with 6.69, and RW 3.28, 3.29, 6.73 and 6.74.
+  2. **Read the RW 7.25 runs still out, and record them in RW 7.25** (a red: read the monitor's progress line and
+     `broker.log`'s "was judged at" line in the failure output; the step that held the watch is named there):
+     - round 2: Windows `42148221551`, `42148230468`, `42148239197`, `42148250027`; macOS `42148266268`, `42148287472`;
+     - round 3, on `d3da12b`: macOS `42153802328`, `42153809227`, `42153816861`; Windows `42153823661`, `42153830411`.
+
+     Then measure the macOS launchd lead: dispatch any repeated `witness.yml` run on macOS and read the printed policy.
+     Name no cause before a red's step line says it.
+  3. The Windows re-runs of the reviews' rows, into the rows themselves (`docs/assistant-memory/windows-verification-2026-11-05.md`).
+  4. Still with the owner: his answer on holding 2.0, and the reviews' open decisions. The launch happens only on his word.
+
+### 2026-11-06 — on-demand routine run 20: RW 4.95, 4.96 and 4.97 closed (D-V2-210 to D-V2-212); PR #136 landed; RW 7.29 found
+- Session: `https://claude.ai/code/session_01Deh6WADFripHmdEgmnBcCo`   Model: Claude Opus 5.5 (the routine; no fallback
+  notice; no sous-chef). **Effort, read from the run:** `CLAUDE_EFFORT=xhigh` (and `CLAUDE_CODE_EFFORT_LEVEL=xhigh`); the
+  transcript's replies, counted with step 0's command, all `"effort":"xhigh"` (2 at the start of the run). The setup
+  script had run: the 1.96.1 toolchain was installed before the first command (`rustup` installed only the cross targets).
+- Branch: `master`, pushed directly (`docs/CLOUD_ROUTINE.md`, *Where a run works*); the code first went to the session's
+  branch `claude/peaceful-carson-qprliy` for its runner reads. Pull request: none.
+- Base: `fddb1f6` (`master` at the start; its push run `42112445483` green). `gh` is installed (`/usr/local/bin/gh`); CI
+  was read with the MCP tools and `curl`.
+- **Housekeeping:**
+  - **PR #136** (`laptop/rw-7-25-repeat`, five commits, the laptop's RW 7.25 instrument and the routine's new work order):
+    its PR run `42154648068` 14 + 2 skipped green; verified in the VM (`brokerd`/`monitor_cmd` unit tests 73 passed,
+    `monitor_cli` 26 passed); landed by fast-forward to `d53bf4e`, whose push run `42158064500` was read green (14 + 2
+    skipped).
+  - `origin/autosave/laptop`'s newest snapshot (03:07 UTC, base `1769bd5`) is identical to `d53bf4e`
+    (`git diff origin/autosave/laptop d53bf4e` empty): nothing unfinished.
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1629 nodes, 19575 edges)`; `ok: 26 check(s) passed`.
+  - Merged branches: the git proxy deleted none of them (`Everything up-to-date`) except `laptop/sandbox-fault-place`.
+    Still on `origin`, each in `master`'s history: `claude/dazzling-goodall-iaapyw`, `laptop/rw-4-98-fix`,
+    `laptop/rw-4-98-orders`, `laptop/rw-4-98-review`, `laptop/rw-7-25-ci-evidence`, `laptop/rw-7-25-records`,
+    `laptop/rw-7-25-repeat`, `laptop/rw-7-25-witness` — for the laptop.
+- **The milestone, named before building:** RW 4.95 closed end to end — R-Get enforced at `p.get` in the host, in a
+  plugin's own interpreter and in a package — with RW 4.96 (the class a program asks for reaches `load`) and RW 4.97 (the
+  signing commands refuse an unknown option); each witnessed red first, fixed, mutant-tested, the full suite green, recorded,
+  pushed to `master` and its push run read. **Delivered:**
+  - `cb33630` — the fix. The checker records each `p.get` site's settled `F` and class and each `load` site's class by node
+    id (`CheckResult::plugin_gets`, `plugin_loads`); `delulu run` wires both (`Interp::with_plugin_sites`); `plugin_get`
+    calls `r_get_verified` before it hands out the callable and refuses a site with no checked `F`; a plugin's own sites
+    are checked against the replay of its code (`dir::verify_checked`, `VerifiedPlugin::plugin_gets`); a `Plugin[Contained]`
+    request is refused at `load` as one; `OWN_OPTION_PARSERS` (six commands) refuse every option their usage does not
+    document, and the usage names `sign --key-name`, `publish --registry`, `keygen --dangerously-allow-insecure-perms`.
+    Seven new tests (five R-Get, one Contained request, one signing).
+  - this records commit — `explain E-PLUGIN` names R-Get at run time; README, `QUESTIONS.md`, `for-agents.md` and
+    `STAGE6_PLUGINS_GUIDE.md` no longer call RW 4.95 open; RW 4.95–4.97 closed, RW 7.25 read, RW 7.29 added; D-V2-210 to
+    D-V2-212; `CHANGELOG.md`; `V2_LOG.md`; `V2_PHASE_STATUS.md`; `AI_ONBOARDING.md` §10; `CLOUD_ROUTINE.md` step 4 and its
+    branch note; `HANDOFF.md` §11.2 (two lessons); `docs/survey/*`.
+- Files and folders (`git diff --name-status fddb1f6..HEAD`, after #136's): M `crates/delulu-check/src/check.rs`,
+  `crates/delulu-check/src/dir.rs`, `crates/delulu-check/src/lib.rs`, `crates/delulu-runtime/src/interp.rs`,
+  `crates/delulu-runtime/src/plugin.rs`, `crates/delulu/src/cli.rs`, `crates/delulu/src/run_cmd.rs`,
+  `crates/delulu-diag/src/codes.rs`, `crates/delulu/tests/plugin_load_cli.rs`, `crates/delulu/tests/signing_cli.rs`,
+  `README.md`, `CHANGELOG.md`, `HANDOFF.md`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/QUESTIONS.md`, `docs/REMAINING_WORK.md`, `docs/for-agents.md`, `docs/design/STAGE6_PLUGINS_GUIDE.md`,
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/DELULULANG_V2/V2_PHASE_STATUS.md`,
+  `docs/survey/*`. Nothing added, deleted or renamed; no entrenched file (`STAGE6_PLUGINS_GUIDE.md` is not).
+- **Verified:**
+  - every witness red before its fix: the five R-Get tests by stash on the old code (*"RAN 1"*, *"READ the file's
+    contents"*, DL0907, the file written, *"RAN 1"*); RW 4.96 and 4.97 by hand on the old binary, then by mutant;
+  - mutants M1099–M1110: all red but **M1106** (the `get`-time class guard alone), which survives by design behind
+    `load`'s refusal — M1105, removing both, is red; control green;
+  - `scripts/clippy.sh -j 4` clean after the last `.rs` edit;
+  - the full suite (`scripts/suite.sh`, on `cb33630`): 192 targets, 2,691 passed, 0 failed, 16 ignored, `EXIT=0`; after the
+    records' `codes.rs` edit, the explain and document gates again (in the commit message);
+  - `witness.yml` on `cb33630`: Windows `42160558260` and macOS `42160561227`, `plugin_load_cli` 31 of 31 and `signing_cli`
+    7 of 7 each, every new test named in the log.
+- **RW 7.25's runs** (the inbox's item 2), read: round 2 — Windows `42148221551` (150/150) and `42148250027` (100/100, three
+  busy loops) and macOS `42148266268` and `42148287472` green; Windows `42148239197` red at run 60 of 100 in RW 7.25's test
+  (three busy loops, before the step timing; its numbers in the row); Windows `42148230468` red in another test. Round 3, on
+  `d3da12b`: macOS `42153802328`, `42153809227` and Windows `42153823661` green; macOS `42153816861` red in that other test;
+  Windows `42153830411` cancelled at `witness.yml`'s 90-minute job limit, no run red before it (its annotations hold only
+  the limit). **RW 7.29 is new** — that other test, red in two shapes (its row).
+- Survey and doctor (after the last edit): in the commit message.
+- Redo on the laptop: nothing for the milestone. Delete the merged branches listed above.
+- For the laptop's memory: `HANDOFF.md` §11.2 — *a guard that reads the usage text inherits every mention in it*; *a rule
+  written and unit-tested is enforced only where a program's path calls it*.
+- **Open / next:**
+  1. **CI of this run, read:** `master`'s push run `42162246455` on `d49e2d0` — success, 14 + 2 skipped (arm64 pingpong
+     MEASURED 2.83x, bar 1.48x); OpenShell `42162246404` success. The push run of the follow-up commit that wrote this line
+     is unread here: read it first.
+  2. **RW 7.29 first** (a monitor that may report a fired dead-man as a clean end): make a failed chain read end the watch
+     as a failure, witnessed by a seam red first; then have the test print the node's state and `broker.log` when the
+     monitor does not end.
+  3. RW 7.25 stays open: name no cause before a red's step line. A Windows repeat must fit `witness.yml`'s 90-minute limit
+     (`42153830411` was cancelled by it).
+  4. Then the reviews' order (`AI_ONBOARDING.md` §10): the package-blind fast paths, RW 6.72 with 6.69, then RW 3.28, 3.29,
+     6.73 and 6.74; then the outcome contracts (6.75, 6.77, then 6.76, 6.78–6.81); and on.
+  5. The Windows re-runs of the reviews' rows, into the rows (`docs/assistant-memory/windows-verification-2026-11-05.md`).
+  6. Still the owner's: holding 2.0, and the reviews' open decisions. `launch/2.0.0` stays prepared, not launched; it does
+     not yet hold D-V2-210 to D-V2-212 (D-V2-210 refuses a program that typed an export narrower than it is — judge it
+     against the *Breaking* paragraph at the next merge).
+
+### 2026-11-06 — the same session, at the owner's word: the red CI runs explained; RW 7.29's fail-open closed (D-V2-213)
+- Session: `https://claude.ai/code/session_01Deh6WADFripHmdEgmnBcCo`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The owner, live: *"CI Runs failed … Search web … What about that CI run fails"*.
+- Branch: `master` (fast-forwarded to `b1d7d44` once its suite was green); the code first went to
+  `claude/peaceful-carson-qprliy` for its runner reads. Base: `7cf3321`.
+- **What the red runs were:** none on `master` — its three push runs of the day were green. They were the laptop's repeat
+  runs on `laptop/rw-7-25-repeat`: macOS `42148295822` and Windows `42148239197` (RW 7.25's test), Windows `42148230468` and
+  macOS `42153816861` (RW 7.29's), Windows `42153830411` cancelled at the 90-minute limit. Each reading is in `V2_LOG.md`.
+- **What changed:** `b1d7d44` — `crates/delulu/src/monitor_cmd.rs` (`ending_of_a_node_gone`: a watch whose node is gone ends
+  clean only on a revocation the chain names, or a TTL's end; its unit witness), `crates/delulu/tests/monitor_cli.rs`
+  (RW 7.29's test prints the node's state and `broker.log` at each failure; a TTL's end stays clean); then this records
+  commit — RW 7.29, D-V2-213, `CHANGELOG.md`, `V2_LOG.md`, `AI_ONBOARDING.md` §10 (D-V2-213, M1116), this entry,
+  `docs/survey/*`.
+- Files and folders (`git diff --name-status 7cf3321..HEAD`): M `crates/delulu/src/monitor_cmd.rs`,
+  `crates/delulu/tests/monitor_cli.rs`, `CHANGELOG.md`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/survey/*`.
+  Nothing added, deleted or renamed.
+- **Verified:** the witness red on the old ending; mutants M1111–M1115 red, M1116 survives (recorded in RW 7.29);
+  `scripts/clippy.sh` clean; the full suite on `b1d7d44` 192 targets, 2,693 passed, 0 failed, 16 ignored; `witness.yml`
+  Windows `42168550190` and macOS `42168552718` green, every new test named.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  1. **Read:** the repeats — Windows ×90 `42168555302` and macOS ×120 `42168558046` — both green (210 runs, no red).
+     `master`'s push run `42169915249` on `fbd6fc6`: attempt 1 red on macOS only — three `brokerd::tests` in one runner stall
+     (RW 7.30, new) — and attempt 2, re-run once, green on every job. The follow-up records commit `ff5826b`: push run
+     `42173629005` green (14 + 2 skipped). The push run of the commit that wrote this line is the next session's first read.
+     The session stopped here at the owner's word (*"Session limit about to hit. Record and push everything. Then stop"*).
+  2. RW 7.25 and 7.29 stay open: their next red prints the daemon's side; read its `broker.log` before naming a cause.
+     RW 7.30: give the daemon tests a control for the runner (D-V2-47's pattern), never a longer bound.
+  3. Then as the entry before: the reviews' order — RW 6.72 with 6.69, then RW 3.28, 3.29, 6.73 and 6.74 — and on.
+
+### 2026-11-06 — the laptop: routine run 20 read; RW 6.72 and 6.69 closed — the language server and `edit` check a module as its package (D-V2-214)
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The owner: *"Continue cooking and improving DeluluLang The lang of Future. I did run claude routine once,
+  Check that. … Did that CI thing fixed and all green now"*, then *"check last run routine"*.
+- Branch: `laptop/package-fast-paths` → a pull request into `master`. Base: `a2afa97`.
+- **Housekeeping:**
+  - The routine's last run (`cse_01Deh6WADFripHmdEgmnBcCo`, fired 03:33 UTC, `ROUTINE_RUN_STATUS_SUCCEEDED`, then the
+    owner's live follow-ups in the same session until 06:42 UTC) — read through `list_runs`, `get` and its log: it landed
+    PR #136, closed RW 4.95–4.97 and RW 7.29, recorded RW 7.30, and stopped clean. The routine reads back
+    `enabled: false`.
+  - CI: `master`'s push run `42176177682` on `a2afa97` green (14 + 2 skipped); the scheduled run `42201603964` green.
+  - Branches: the nine the routine listed for the laptop (`claude/dazzling-goodall-iaapyw`,
+    `claude/peaceful-carson-qprliy`, `laptop/rw-4-98-fix`, `-orders`, `-review`, `laptop/rw-7-25-ci-evidence`,
+    `-records`, `-repeat`, `-witness`) each confirmed an ancestor of `origin/master`, then deleted from `origin`.
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1636 nodes, 19657 edges)`; `ok: 29 check(s) passed`.
+- **The milestone:** RW 6.72 with 6.69 — the reviews' next item. Delivered: `check_package_overlaid` (`delulu check DIR`
+  with unsaved texts in place of files); the language server checks a module of a package as the package and republishes
+  every open module; `edit` checks and attributes as the package and refuses an id of another package. RW 6.82 added
+  (hover, inlay hints and completion still read one file — measured, `'t0` over an imported name).
+- Files and folders (`git diff --name-status a2afa97..HEAD`): M `CHANGELOG.md`, `HANDOFF.md`, `README.md`,
+  `crates/delulu-check/src/deps.rs`, `crates/delulu-check/src/lib.rs`, `crates/delulu-check/src/package.rs`,
+  `crates/delulu/src/cli.rs`, `crates/delulu/src/edit.rs`, `crates/delulu/src/lsp.rs`, `crates/delulu/tests/edit_cli.rs`,
+  `crates/delulu/tests/lsp_cli.rs`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/GETTING_STARTED.md`,
+  `docs/REMAINING_WORK.md`, `docs/editors.md`, `docs/for-agents.md`, `editors/vscode/README.md`, `docs/survey/*`. Nothing
+  added, deleted or renamed; no entrenched file.
+- **Verified:** both CLI witnesses red on the old code by stash, green now; four unit tests; mutants M1117–M1133 all red,
+  control green; `scripts/clippy.sh -j 4` clean. The laptop's full suite (`scripts/suite.sh`) did not run: Claude Code stopped it for low memory while it compiled, before a test ran (one `rustc` had already failed to start, `STATUS_DLL_INIT_FAILED`), and its leftover `cargo`/`rustc` were stopped. By the owner's rule of 2026-10-19 the suite runs on GitHub instead: this pull request's run, read to its end before landing.
+- Survey and doctor (after the last edit): in the pull request.
+- For the laptop's memory: `HANDOFF.md` §11.2's *a fast path must see what the slow path sees* now says how it closed —
+  give the fast path the slow path itself.
+- **Open / next:**
+  1. **This pull request's CI**, then land it by fast-forward and read the push run.
+  2. RW 6.82 (the rest of the language server inside a package) when the LSP is next touched; otherwise the reviews'
+     order goes on: RW 3.28, 3.29, 6.73 and 6.74; then the outcome contracts (6.75, 6.77, then 6.76, 6.78–6.81).
+  3. RW 7.25, 7.29 and 7.30 wait for their next red (`broker.log` and the step timing first).
+  4. Still the owner's: holding 2.0 and the reviews' open decisions; `launch/2.0.0` stays prepared, not launched, and
+     does not hold D-V2-210 to D-V2-214 (D-V2-214 refuses an `edit` id with another package's name, or none).
+
+### 2026-11-06 — the laptop: PR #137 landed (its CI read); RW 3.28 closed — every `main` the checker accepts runs on WASM and as a `.dwx` (D-V2-215)
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The owner, meanwhile: *"Did that CI thing fixed and all green now for windows and macos. Have u started
+  developing and improving DeluluLang based on the review .md files"* — answered: `master` green on both; yes, in the
+  reviews' order.
+- Branch: `laptop/wasm-main-shapes` → a pull request into `master`. Base: `39bd4e9`.
+- **PR #137, read to its end:** run `42215257901` on `73be776` red in one test on all four test jobs (`message_spacing`:
+  a flattened continuation in `edit.rs`, written through a heredoc); `39bd4e9` fixed it; run `42217993993` green (14 + 2
+  skipped); landed by fast-forward; push run `42221003168` on `39bd4e9` green (14 + 2 skipped).
+- **The milestone:** RW 3.28 — a wrapper in the WASM host's shape for every `main` the interpreter runs (D-V2-215).
+- Files and folders (`git diff --name-status 39bd4e9..HEAD`): M `CHANGELOG.md`, `HANDOFF.md`, `README.md`,
+  `crates/delulu-wasm/src/codegen.rs`, `crates/delulu/tests/wasm_cli.rs`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/REMAINING_WORK.md`, `docs/survey/*`. Nothing added, deleted or renamed; no entrenched file. README's list of the
+  reviews' open defects corrected: 4.97 had closed with run 20 and still read as open.
+- **Verified:** `crates/delulu/tests/wasm_cli.rs` `every_main_shape_runs_on_wasm_and_as_a_dwx_as_on_the_interpreter` — seven shapes (`fn main()`, `-> Int`, `-> Str`, `-> Bool` by a string comparison, a list, `(root: Root) -> Int`, `(root: Root)`), each run on the interpreter, on `--engine wasm` and as a built `.dwx`, the three alike — red on the old code (`no_root on --engine wasm: error[DL0904]: expected 0 arguments, got 1`) and green now; the unit test `a_main_the_host_cannot_call_is_refused_at_its_name` (codegen.rs, the unchecked path). Mutants M1134–M1140 all red (M1140, the wrapper's index after `__str_eq`, by the `-> Bool` shape alone); control green. Every `delulu-wasm` test target, `wasm_cli`, `examples_run` and `corpus_cli` green on the laptop. `scripts/clippy.sh -j 2` clean. The full suite: this pull request's run.
+- Survey and doctor (after the last edit): in the pull request.
+- **Open / next:**
+  1. **This pull request's CI**, then land it by fast-forward and read the push run.
+  2. The reviews' order: RW 3.29 (a deep recursion under a capped address space aborts instead of DL0905 —
+     `hostile-agent` triggers it), then 6.73 and 6.74; then the outcome contracts (6.75, 6.77, then 6.76, 6.78–6.81).
+  3. RW 6.82 when the language server is next touched; RW 7.25, 7.29 and 7.30 wait for their next red.
+  4. Still the owner's: holding 2.0 and the reviews' open decisions; `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-06 — the laptop: PR #138 landed (its CI read); RW 3.29 closed — a deep recursion is DL0905 under a capped address space and under `hostile-agent` (D-V2-216)
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The owner: *"Continue cooking and improving DeluluLang The lang of Future till limit hits"*.
+- Branch: `laptop/stack-ladder` → a pull request into `master`. Base: `5c69eed`.
+- **PR #138, read to its end:** run `42223778436` on `5c69eed` green (14 jobs, plus `miri-slow` and `heavy-gates`
+  skipped); landed by fast-forward. Its push run: in the next entry.
+- **The milestone:** RW 3.29. The interpreter's stack walks a ladder, every interpreter's bound fits the stack granted,
+  and a guest's stack fits half its OS memory ceiling (D-V2-216). New: RW 3.30, unmeasured.
+- **Witnesses on the old code:** branch `laptop/stack-ladder-witness` (`9471585`), the two tests alone, never to be
+  merged. `witness.yml` `42225556840` (`cli_contract`, ubuntu-24.04) and `42225562026` (`sandbox_run_cli`,
+  ubuntu-24.04) were both red, *"has overflowed its stack"*. The Windows sandbox witness was red on the laptop.
+- **A low-memory stop:** Claude Code stopped two background tasks on the laptop: the PR #138 watcher and the first
+  mutant run, after M1141. The tree was checked, and M1142's leftover change to `guest.rs` was restored. M1142–M1147 were
+  re-run one call at a time, in the foreground, once the owner said to continue.
+- Files and folders (`git diff --name-status 5c69eed..HEAD`): M `CHANGELOG.md`, `HANDOFF.md` (§11.2: *a stack reserved
+  is not a stack you can use*), `README.md`, `crates/delulu-runtime/src/interp.rs`, `crates/delulu-runtime/src/lib.rs`,
+  `crates/delulu/src/ceiling.rs`, `crates/delulu/src/guest.rs`, `crates/delulu/src/main.rs`,
+  `crates/delulu/tests/cli_contract.rs`, `crates/delulu/tests/sandbox_run_cli.rs`, `docs/AI_ONBOARDING.md`,
+  `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/DELULULANG_V2/V2_PHASE_STATUS.md`, `docs/REMAINING_WORK.md`, `docs/survey/*`.
+  Nothing added, deleted or renamed; no entrenched file.
+- **Verified on the laptop (Windows):**
+  - `sandbox_run_cli` `a_deep_recursion_under_the_hostile_agent_ceiling_is_dl0905_not_an_overflow` was red on the old
+    code and is green now;
+  - `delulu-runtime` `the_ladder_runs_on_the_largest_stack_granted_and_records_it` is green;
+  - mutants M1141–M1147 were all red, and the control green;
+  - `scripts/clippy.sh -j 2` was clean.
+- **The full suite** and the Linux witnesses with the fix are this pull request's run.
+- Survey and doctor (after the last edit): in the pull request.
+- **Open / next:**
+  1. **This pull request's CI**, then land it by fast-forward and read the push run; delete
+     `laptop/stack-ladder-witness`.
+  2. The reviews' order: RW 6.73 (a missing grant refused only when the program reaches it) and 6.74 (MCP cannot
+     cancel a call); then the outcome contracts (6.75, 6.77, then 6.76, 6.78–6.81).
+  3. RW 3.30: measure on Linux before any fix. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and
+     7.30 wait for their next red.
+  4. Still the owner's: holding 2.0 and the reviews' open decisions; `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-06 — the laptop: RW 6.73 closed — a refusal for one grant names every grant the run lacks; `run --preflight` (D-V2-217)
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef).
+- Branch: `laptop/missing-grants` → a pull request into `master`. Base: `e9a8974` (RW 3.29, PR #139; this one lands
+  after it).
+- **PR #139's first run, read:** `42235807959` on `56069fd` was red in `lints` alone. On 64-bit Linux, clippy refused
+  `lim.rlim_cur as u64` in `ceiling.rs` as an unnecessary cast; the Windows clippy never compiles that line. Every other
+  job was green (13 more; `miri-slow` and `heavy-gates` skipped). `e9a8974` allows the lint on that one function, with
+  the reason (`rlim_t` is 32 bits on a 32-bit target). Its run is the next to read.
+- **The milestone:** RW 6.73 (D-V2-217).
+  - A DL0703 refusal names every grant the text shows the run lacks: `missing_grants` on the envelope and in the report,
+    a secondary span at each call, and one line of flags.
+  - `run --preflight` refuses before anything runs, on the ordinary run and under `--sandbox`.
+  - On `--engine wasm` the report now records its fault.
+- **New:** RW 6.83 (a sandboxed run refused before its guest starts writes no report).
+- Files and folders (`git diff --name-status e9a8974..HEAD`): M `CHANGELOG.md`, `README.md`,
+  `crates/delulu/src/cli.rs`, `crates/delulu/src/guest.rs`, `crates/delulu/src/run_cmd.rs`,
+  `crates/delulu/src/schema.rs`, `crates/delulu/tests/cli_contract.rs`, `docs/AI_ONBOARDING.md`,
+  `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/DELULULANG_V2/V2_PHASE_STATUS.md`, `docs/REMAINING_WORK.md`,
+  `docs/for-agents.md`, `docs/survey/*`. Nothing added, deleted or renamed; no entrenched file.
+- **Verified on the laptop (Windows):**
+  - the two new `cli_contract` tests were red on the old code and are green now;
+  - mutants M1148–M1155 were all red, and the control green;
+  - `delulu`'s unit tests and `cli_contract`, `json_contract`, `completions_cli`, `sandbox_modes_cli`,
+    `message_spacing`, `cli`, `examples_run`, `package_run`, `grants_cli` and `plugin_load_cli` are green;
+  - `scripts/clippy.sh -j 2` was clean.
+- **The full suite:** the pull request's run.
+- Survey and doctor (after the last edit): in the pull request.
+- **Open / next:**
+  1. PR #139's CI, then this pull request's; land each by fast-forward and read the push runs. Delete
+     `laptop/stack-ladder-witness`.
+  2. The reviews' order: RW 6.74 (MCP cannot cancel a call), then the outcome contracts: RW 6.75 with 6.83, then 6.77,
+     6.76 and 6.78–6.81.
+  3. RW 3.30: measure on Linux before any fix. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and
+     7.30 wait for their next red.
+  4. Still the owner's: holding 2.0 and the reviews' open decisions, now including whether `--preflight` becomes the
+     default for `--sandbox` runs. `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-06 — the laptop: RW 6.74 closed — MCP calls run beside the reader, a cancel is honoured, each tool declares its `outputSchema` (D-V2-218)
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The owner asked *"are language basics being currently built for DeluluLang"*. Answered: not yet, they
+  come after the outcome contracts and the rest of the reviews' order, unless he moves them up; 2.0's hold is his.
+- Branch: `laptop/mcp-cancel` → a pull request into `master`. Base: `e6d4785` (RW 6.73, PR #140, on top of #139; this
+  lands after both).
+- **The milestone:** RW 6.74 (D-V2-218).
+  - `tools/call` runs on a pool of four workers, and `ping`, `initialize` and `tools/list` are answered at once.
+  - `notifications/cancelled` kills the call's child and sends no reply.
+  - Each CLI tool declares `outputSchema` from `delulu schema`.
+  - Fixed with it: the `chain` schema now describes `capabilities[].requested_computed`.
+- Files and folders (`git diff --name-status e6d4785..HEAD`): M `CHANGELOG.md`, `README.md`,
+  `crates/delulu/src/mcp.rs`, `crates/delulu/src/schema.rs`, `crates/delulu/tests/mcp_cli.rs`,
+  `crates/delulu/tests/schema_cli.rs`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/DELULULANG_V2/V2_PHASE_STATUS.md`,
+  `docs/REMAINING_WORK.md`, `docs/for-agents.md`, `docs/survey/*`. Nothing added, deleted or renamed; no entrenched
+  file.
+- **Verified on the laptop (Windows):**
+  - the two new `mcp_cli` tests and the `schema_cli` chain check were red on the old code and are green now;
+  - mutants M1156–M1161 were all red, and the control green;
+  - `mcp_cli`, `schema_cli` and `atlas_chain` are green;
+  - `scripts/clippy.sh -j 2` was clean.
+- **The full suite:** the pull request's run.
+- Survey and doctor (after the last edit): in the pull request.
+- **Open / next:**
+  1. PRs #139 → #140 → this one, each landed by fast-forward on a green run, and its push run read. Delete
+     `laptop/stack-ladder-witness`.
+  2. The outcome contracts: RW 6.75 with 6.83, then 6.77, 6.76 and 6.78–6.81. Or the language basics first, if the owner
+     says so.
+  3. RW 3.30: measure on Linux first. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and 7.30 wait for
+     their next red.
+  4. Still the owner's: holding 2.0 for the language basics, and the reviews' open decisions (`--preflight` as the
+     default for `--sandbox` among them). `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-06 — the laptop: #139 and #140 landed; RW 6.75 closed (D-V2-219); the owner: the language basics first (D-V2-220)
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef).
+- **The owner, during the work:** *"Build basics first for DeluluLang. If u are building something big now finish that
+  first and document it properly. Update all docs and claude code routine. After each build, write and run programs
+  and softwares of varying complexities and test and verify and fix it. U can and u should remove, edit, delete, change
+  codes whenever needed, Anyway history of code changes will be github."* RW 6.75 was finished and recorded first.
+  Then the order was rewritten everywhere it is kept: `docs/CLOUD_ROUTINE.md` step 4, `docs/AI_ONBOARDING.md` §10,
+  `HANDOFF.md` §11.1, `docs/REMAINING_WORK.md` §8 item 7 and `README.md`, recorded as D-V2-220. The language basics now
+  come first, each followed by programs of varying size written, run on both engines and fixed.
+- **PRs #139 (RW 3.29) and #140 (RW 6.73), read and landed:**
+  - `42239453176` on `e9a8974` and `42239809792` on `e6d4785`: each 14 jobs success and 2 skipped;
+  - one fast-forward of `master`, `5c69eed..e6d4785`;
+  - `laptop/stack-ladder-witness` deleted, never merged;
+  - the push run on `e6d4785` is next to read.
+- Branch: `laptop/sandbox-faults` → a pull request into `master`. Base: `4da14d5` (RW 6.74, PR #141, still in CI; this
+  lands after it).
+- **The milestone:** RW 6.75 (D-V2-219).
+  - The guest's goodbye carries its fault: an optional field of `Done`, with the protocol version and a faultless
+    goodbye's bytes unchanged.
+  - The host checks it: a registered code, bounded words, a span inside the program, and the guest's label.
+  - It is reported in the `--json` envelope and the report, and a sandboxed DL0703 carries `missing_grants`.
+- **New:** RW 6.84, a guest that ends without a goodbye.
+- Files and folders (`git diff --name-status 4da14d5..HEAD`): M `CHANGELOG.md`, `HANDOFF.md`, `README.md`,
+  `crates/delulu-runtime/src/channel.rs`, `crates/delulu/src/guest.rs`, `crates/delulu/tests/sandbox_run_cli.rs`,
+  `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/DELULULANG_V2/V2_PHASE_STATUS.md`, `docs/REMAINING_WORK.md`,
+  `docs/for-agents.md`, `docs/survey/*`. Nothing added, deleted or renamed; no entrenched file.
+- **Verified on the laptop (Windows):**
+  - two new `sandbox_run_cli` tests, red on the old code and green now;
+  - two unit tests (`guest.rs`, `channel.rs`);
+  - mutants M1162–M1172 all red, and the controls green;
+  - all twelve `sandbox_*` targets, `guest_cli`, `schema_cli` and `delulu-runtime`'s 316 unit tests green;
+  - `scripts/clippy.sh -j 2` clean.
+- **The full suite:** the pull request's run.
+- Survey and doctor (after the last edit): in the pull request.
+- **Open / next:**
+  1. PR #141, then this pull request: land each on green by fast-forward, and read the push runs.
+  2. **The language basics, in D-V2-220's order:** compound assignment (RW 2.34) first, then math and the checked forms
+     (2.38), ranges (2.36), strings (2.37), bitwise (2.35), methods (2.33), tuples, sets and comprehensions (2.39),
+     argv and exit code (2.40), JSON (2.41). After each: programs of varying size, written, run and fixed.
+  3. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  4. RW 3.30: measure on Linux first. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and 7.30 wait for
+     their next red.
+  5. Still the owner's: whether 2.0 waits for the basics; the reviews' open decisions. `launch/2.0.0` stays prepared,
+     not launched.
+
+### 2026-11-06 — the laptop: the first language basic, compound assignment (RW 2.34), WORK IN PROGRESS; the session stops at the owner's word
+- Session: `https://claude.ai/code/session_01Deh6W8J1oEL2jHXY2PLdMv`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The owner: *"Head Chef, 97% current session usage used. Commit and push and record everything"*, so the
+  slice is committed as it stands, as work in progress. **Do not land it before the items below are done.**
+- Branch: `laptop/basics-compound`, WIP, no pull request yet. Base: `18ea4e4` (PR #142, RW 6.75).
+- **In flight on GitHub, to read first:**
+  - PR #141 (RW 6.74, run `42242082216`);
+  - PR #142 (RW 6.75 and D-V2-220, its run started at push);
+  - `master`'s push run on `e6d4785` (`42244557954`).
+
+  Land #141, then #142, by fast-forward on green, and read their push runs.
+- **The routine's prompt** (`trig_01HFG6usfzmDAPQigiDu9DLq`) was updated by the API at 15:44 UTC: its *WHAT TO BUILD
+  NOW* is the basics first (D-V2-220). It was read back `enabled: false`, still paused.
+- **What the WIP does (RW 2.34):**
+  - **Lexer.** `+=`, `-=`, `*=`, `/=` and `%=` are new tokens (`token.rs` `PlusEq`…`PercentEq`; `lexer.rs`
+    `op_or_compound`).
+  - **Parser.** `parser.rs` `compound_assignment` rewrites `t op= e` into `Stmt::Assign { target: t, value: t' op e }`.
+    `t'` is a re-read with fresh node ids (`reread`). The statement keeps `compound: Some(op)`, serde-default and
+    skipped when absent, so DIR bytes are unchanged for every other program.
+  - **Formatter.** `fmt.rs` prints it back as written.
+  - **Refusal.** A target whose index holds a call is refused with DL0207 *"bind the index first"*. Evaluating it once is
+    the row's remainder.
+  - **Walkers.** The three exhaustive walkers gained `..`.
+- **Verified so far (the laptop, by hand):**
+  - every operator, on a local, a field, a list index and a string;
+  - the interpreter equals Python's answer (`6 abc 42 6 21`);
+  - locals and fields agree on `--engine wasm` and as a built `.dwx` (`6 abc 6 385`);
+  - `fmt` keeps `+=` as written;
+  - the call-in-index refusal reads as above.
+- **The owner's program step, started:** `crates/delulu/tests/programs/` holds `counter.delulu` (interp and wasm) and
+  `word_stats.delulu` (interp), each with its `.out`. Both match by hand. Still to write: a few-hundred-line program
+  (a ledger was planned), and `crates/delulu/tests/programs_cli.rs`, which runs every program on its engines against
+  its `.out`.
+- **NOT done yet, in order:**
+  1. `programs_cli.rs`, and the large program;
+  2. parser, lexer and fmt unit tests (fresh ids unique; `a+=b` lexes as one token; `->` unchanged; the refusal; fmt
+     round trip);
+  3. witness red: the probe's `x += 2` was DL0202 on the old code;
+  4. mutants;
+  5. regenerate `docs/reference/tokens.md` (`delulu-conform --reference`, its `--check-reference` gate will fail
+     until then);
+  6. the suites `delulu-syntax`, `delulu-check`, `delulu-runtime` and `delulu-wasm`, core-invariance and the
+     conformance corpus;
+  7. records: the 2.34 row, a D-V2, CHANGELOG, the docs' language pages;
+  8. then the pull request.
+- **Found, to record as rows:**
+  - A list inside a record field cannot be written in place, even through a `var`: `p.ys[0] = …` and
+    `var ys = p.ys; ys[0] = …` are both DL1604 *"through a `val` receiver"*. Python and Java allow it, so this is a
+    basics gap.
+  - On `--engine wasm`, `range` and assignment to a list index are DL1201 (RW 3.25's parity).
+- Survey and doctor: run at the commit (the pre-commit hook requires the Survey fresh).
+- **Open / next:**
+  1. The CI and landings above.
+  2. Finish RW 2.34 by the list above, then the next basics in D-V2-220's order (2.38 math, 2.36 ranges, …), each with
+     programs of varying size.
+  3. Still the owner's: whether 2.0 waits for the basics. `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-08 — on-demand routine run 21: #141 and #142 landed; RW 2.34 closed — compound assignment, the place found before the right side runs (D-V2-221); RW 3.31 fixed
+- Session: `https://claude.ai/code/session_01Deh6WCA4RKRoMk3K5X98Ew`   Model: Claude Opus 5.5 (the routine; no fallback
+  notice; no sous-chef). **Effort, read from the run:** `CLAUDE_EFFORT=xhigh` (and `CLAUDE_CODE_EFFORT_LEVEL=xhigh`); the
+  transcript's replies, counted with step 0's command: 2 at the start of the run, 414 at the time of writing, all
+  `"effort":"xhigh"`. The setup script had run: the 1.96.1 toolchain was there before the first command.
+- Branch: `master`, pushed directly (`docs/CLOUD_ROUTINE.md`, *Where a run works*). The code also went to the session's
+  branch `claude/peaceful-carson-yjtqjc` for its runner reads. Pull request: none.
+- Base: `e6d4785` (`master` at the start; its push run `42244557954` and the nightly `42360205816` green). `gh` is
+  installed (`/usr/local/bin/gh`); CI was read with the MCP tools and `curl`.
+- **Housekeeping:**
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1636 nodes, 19845 edges)`; `ok: 26 check(s)
+    passed`.
+  - **PR #141** (RW 6.74, `4da14d5`) and **PR #142** (RW 6.75 and D-V2-220, `18ea4e4`): PR runs `42242082216` and
+    `42245539476`, each 14 + 2 skipped green. Their new targets were green in the VM (`mcp_cli` 5, `sandbox_run_cli` 23,
+    `schema_cli` 5). Both landed by one fast-forward of `master` to `18ea4e4`, and GitHub marked both merged.
+  - **That push run, `42466462209`, was red in two download steps**, every test job green: `formal`'s *Fetch TLA+ tools*
+    and `microvm`'s *The pinned Firecracker*, each HTTP 504 five times from GitHub's release downloads at 09:16 UTC.
+    The failed jobs were re-run once (attempt 2): `microvm` passed. `formal` passed the TLA+ fetch and got 504 on the
+    Lean toolchain's download (`github.com/leanprover/lean4/releases`, 09:38 UTC). It is GitHub's outage, not a commit's.
+  - `origin/autosave/laptop`'s newest snapshot (`edd469f`, 2026-11-06 15:47 UTC, on `laptop/sandbox-faults`) is the work
+    in progress's own early draft: its `lexer.rs` and `token.rs` are identical to `2015f28`'s, and its `parser.rs` and
+    `ast.rs` are a subset. Nothing unfinished.
+  - Merged branches: the git proxy deleted none (`Everything up-to-date`, and `fetch --prune` lists them still). On
+    `origin`, each in `master`'s history: `laptop/mcp-cancel`, `laptop/sandbox-faults`, `laptop/missing-grants`,
+    `laptop/package-fast-paths`, `laptop/stack-ladder`, `laptop/wasm-main-shapes`; and `laptop/basics-compound` once this
+    run's commits land. `laptop/stack-ladder-witness` holds only its superseded witness (`9471585`), and the laptop
+    meant to delete it. All are for the laptop, with this run's own `claude/peaceful-carson-yjtqjc` (in `master` since
+  `555f33d`; its deletion was refused the same way).
+- **The milestone, named before building:** RW 2.34 closed end to end. That meant finishing the laptop's work in progress
+  `2015f28`: witnessed red, unit tests, conformance witnesses, the program step's harness and programs on both engines,
+  mutants, the full suite, records, pushed to `master` and its push run read. **Delivered:**
+  - **A defect in the work in progress, found by probing it before building on it.** The rewrite `t op= e` → `t = t op e`
+    read the target, ran the right side, then walked the place again. Its comment called that unobservable while the
+    target held no call. On its binary, a right side that moved a name the target reads split the read from the write:
+    - `ys[xs[0]] += bump(xs)`, with `bump` setting `xs[0]`, read `ys[0]` and wrote `ys[5]` (`10 11`; Python `11 60`);
+    - a closure assigning `i` in `ys[i] += f()` behaved the same;
+    - so did `swap(h)` giving `h` a new leaf in `h.leaf.n += swap(h)` (`5 6`; Python `6 100`), on both engines.
+
+    Both engines now find the place before the right side runs: `Interp::place` and `store`, and `compile_field_assign`'s
+    `place_first`. A plain `=` is unchanged.
+  - **D-V2-221** records the meaning (Python's order) and its choice: a target holding a call is refused (DL0207, *bind
+    the index first*), not run once.
+  - **The program step (D-V2-220)** lives in `crates/delulu/tests/programs/`, run by the new `programs_cli`. Each program
+    runs on the engines its first line names, prints exactly its `.out`, and must be canonically formatted. The programs:
+    `oneliner`, `counter`, `word_stats` (now on both engines), `receipt` (an everyday utility), `histogram` (the
+    interpreter: RW 3.32), and `ledger` (385 lines, both engines). Each answer was checked by hand or against Python.
+    They found:
+    - **RW 3.31**, fixed: WASM refused `None` compared with an `Option` of a record (`compile_operands`);
+    - **RW 2.45**: a record held in a list or an `Option` cannot be written through its binding;
+    - **RW 2.46**: a `let` can be reassigned, while DL0207's explanation says it cannot;
+    - **RW 3.32**: WASM refuses an assignment to a list's index.
+  - **Tests.** Every new test was red before its fix, or under its mutant:
+    - `compound_assign_cli` (5: every operator on both engines, the moved place, the refusal, the long form's codes and
+      faults on both engines, `fmt`);
+    - the syntax crate's 6 (the lexer; the parser's operators, precedence, fresh ids, refusals and DIR bytes; `fmt` as
+      written, flat too). The formatter's fuzz gate now generates compound forms;
+    - conformance: `tests/conformance/accept/compound_assignment.delulu` and two DL0207 rejects;
+    - `match_parity`'s RW 3.31 test, and `programs_cli` (3).
+  - DL0207's explanation names the compound refusal. `docs/reference/tokens.md` was regenerated, and `core_invariance`
+    blessed: 9 NEW cases, 173 lines added, none removed.
+- Commits:
+  - `2015f28` RW 2.34 (work in progress), the laptop's, landed with this run's;
+  - `95610bd` RW 2.34: compound assignment finished — the place found before the right side runs; RW 3.31 (WASM None);
+  - the records commit after it: this entry, D-V2-221, the rows, CHANGELOG, V2_LOG, V2_PHASE_STATUS, README,
+    `AI_ONBOARDING.md` §10, `CLOUD_ROUTINE.md`, `HANDOFF.md` §11.2, the Stage 1 grammar, the core-invariance snapshot
+    and the regenerated map.
+- Files and folders (`git diff --name-status 18ea4e4..HEAD` once the records commit lands; the WIP's are with them):
+  M `crates/delulu-check/src/check.rs`, `crates/delulu-check/src/rcap_check.rs` (the WIP: the walkers' `..`),
+  `crates/delulu-diag/src/codes.rs` (DL0207's explanation), `crates/delulu-runtime/src/interp.rs` (`place`, `store`),
+  `crates/delulu-syntax/src/{ast,fmt,lexer,parser,token}.rs`, `crates/delulu-wasm/src/codegen.rs` (`place_first`,
+  `compile_operands`), `crates/delulu-wasm/tests/match_parity.rs`;
+  A `crates/delulu/tests/compound_assign_cli.rs`, `crates/delulu/tests/programs_cli.rs`, `crates/delulu/tests/programs/`
+  (six programs and their `.out`), `tests/conformance/accept/compound_assignment.delulu`,
+  `tests/conformance/reject/DL0207_compound_invalid_target.delulu`,
+  `tests/conformance/reject/DL0207_compound_target_holds_a_call.delulu`;
+  M `docs/reference/tokens.md`, `tests/core-invariance/SNAPSHOT.txt`, `CHANGELOG.md`, `HANDOFF.md`, `README.md`,
+  `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/REMAINING_WORK.md`,
+  `docs/design/STAGE1_SPECIFICATION.md` (not entrenched — the Survey's `query` names no ENTRENCHED),
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `V2_LOG.md`, `V2_PHASE_STATUS.md`, `docs/survey/*`. Nothing deleted or
+  renamed; no entrenched file; no new markdown file.
+- **Verified:**
+  - the witness: `x += 2` is DL0202 and DL0207 on `18ea4e4`'s binary and prints `3` now; the three moved-place probes
+    were red on the work in progress's binary;
+  - mutants M1173–M1185, all red, the control green;
+  - `scripts/clippy.sh -j 4` clean after the last `.rs` edit (stamp `192ad3e`);
+  - **the full suite** (`scripts/suite.sh`, on `95610bd`): 194 targets, 2,725 passed, 1 failed, 16 ignored. The one
+    failure was `core_invariance`, reading the nine NEW answers of the three new conformance files, and it was blessed
+    after the suite (additions only). It passes, and so do the document gates after the records (in the records
+    commit's message);
+  - `delulu-conform --coverage` 100%, `--check-reference` in sync;
+  - **witness runs on `95610bd`**, each read in its log:
+    - macOS `42468201660`: `compound_assign_cli` 5, `conformance` 4, `programs_cli` 3;
+    - Windows `42468199807`: the same three targets, 5, 4 and 3;
+    - Windows `42468203474`: `match_parity` 5, the RW 3.31 test among them;
+    - Windows `42468205288`: `delulu-syntax` lib `compound`, 6.
+- Survey and doctor (after the last edit): in the records commit's message.
+- Redo on the laptop: nothing for the milestone. Delete the merged branches listed above.
+- For the laptop's memory: `HANDOFF.md` §11.2 has two new lessons. *A rewrite that copies an expression is right only
+  where nothing runs between the copies*; and *a basic's programs find what its unit tests cannot*. `docs/CLOUD_ROUTINE.md`
+  gained three: a download-step red is GitHub's; push a witness branch without `-u`; a basic's programs probe the basic.
+- **Open / next:**
+  1. **CI of this run, read:** `master`'s push run `42469265379` on `555f33d` (the records commit; `95610bd` had no run of
+     its own, being pushed with it) had 12 jobs green at its first attempt, every test job among them (arm64 ping-pong
+     MEASURED 2.77x against a bar of 1.48x; macOS, Ubuntu and Windows NOT MEASURED, as always on those runners), and two
+     red in download steps, HTTP 504 from GitHub's release downloads. Re-run: `microvm` green at attempt 2 (its KVM tests
+     on this run's code); `formal` red again at attempt 2 (*Fetch TLA+ tools*, 504 at 10:17 UTC). So `formal` waits for
+     GitHub: re-run `42469265379`'s failed jobs and read `formal` green; it checks `docs/design/models`, which this run
+     did not touch. RW 7.31 (new) is why one outage can red it: its TLA+ jar is `latest`, unpinned and unverified. The
+     push run of the follow-up commit that wrote this item is unread here: read it first.
+  2. **RW 2.46 next** (a basic, and a defect). A `let` can be reassigned, while DL0207's explanation says it cannot.
+     First measure how many repository programs reassign a `let`; then refuse it with DL0207 (a D-V2, marked breaking if
+     any did), or correct the explanation.
+  3. Then the basics in D-V2-220's order: math and the checked forms (2.38), ranges (2.36), strings (2.37), bitwise (2.35),
+     methods (2.33), tuples and sets (2.39), argv and exit code (2.40), JSON (2.41). Each gets its programs in
+     `crates/delulu/tests/programs/`, run by `programs_cli` on both engines. RW 2.45 (records in a list) and RW 3.32
+     (WASM index stores) are basics too: take each when a basic's programs need it, or before methods (2.33), which will
+     lean on writing a record's fields.
+  4. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  5. RW 3.30: measure on Linux first. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and 7.30 wait for
+     their next red.
+  6. Still the owner's: whether 2.0 waits for the basics, and the reviews' open decisions. `launch/2.0.0` stays prepared,
+     not launched. It does not hold D-V2-210 onward.
+
+### 2026-11-08 — the laptop: RW 7.31 closed (#143 landed); RW 2.46 and RW 2.47 built — only a `var` is reassigned (D-V2-222); stopped at the owner's word, its PR's CI unread
+- Session: `https://claude.ai/code/session_01Deh6WBwz9UFPRQQi19Ruym`   Model: Claude Opus 5.5 (no fallback notice; no
+  sous-chef). The session stopped at the owner's word: *"Head Chef, 97% current session usage used. Commit and push
+  and record everything"*.
+- **Start.** On-demand routine run 21's commits (`95610bd`, `555f33d`, `459e410`) came in, and the master was
+  fast-forwarded to them. They are Claude's, from the routine. It is `enabled: false` again, and its last run
+  `SUCCEEDED` at 10:25 UTC. `master` was red only in `formal`'s *Fetch TLA+ tools* (GitHub's 504s). Re-running push run
+  `42471331754`'s failed job turned it green at attempt 2.
+- **RW 7.31, closed. PR #143 (`9697738`)** pins the TLA+ jar to v1.7.4 and checks it by SHA-256. It caches the jar and
+  the Lean tarball by version. PR run `42481037795`: 14 jobs green, 2 skipped, `formal`'s new steps green. It landed by
+  fast-forward of `master` to `9697738`, and GitHub marked it merged. **`master`'s push run on `9697738` is unread.**
+- **RW 2.46 and RW 2.47, built. Branch `laptop/basics-let-var`, a pull request into `master`.** D-V2-222 has the
+  meaning, the measurement, the classification and the evidence.
+  - **2.46.** Only a `var` is assigned. A `let`, a parameter, a loop's variable and a pattern's binding are DL0207,
+    naming which. A `let` carries the exact repair `let-to-var`, which `delulu fix` applies. DL0207's explanation and
+    the Skill are corrected.
+  - **The measurement.** No product program reassigns a `let`. Models' programs in the AI pilot did, so that record is
+    re-scored (c1 50% → 0%, c2 100% → 50%), with the published numbers kept in `METHODOLOGY.md`.
+  - **2.47.** A pattern's binding of plain data is `val`, so `Some(v) => { p.x = v }` checks. The new `gradebook`
+    program found it.
+  - **Programs:** `gradebook` (an everyday utility) and `inventory` (303 lines). Both run on both engines, and their
+    answers were checked against Python and by hand.
+- **Verified (laptop):**
+  - the witness, red before and green after;
+  - `delulu-check` 273 tests;
+  - the targets `fix_cli` (new test), `programs_cli` 3, `ai_usability` 3, `skill` 5 and `core_invariance` (blessed: 11
+    NEW cases, 262 lines added, none removed);
+  - `delulu-conform --check-reference` in sync, `--coverage` 100%;
+  - mutants M1186–M1200: 14 red, M1194 survives (an unreachable fallback, which refuses), the control green;
+  - a scan of every Rust string literal: no other embedded program reassigns a `let`;
+  - the `delulu-syntax`, `-diag`, `-runtime`, `-wasm` and `-conform` suites: exit 0, every result `ok`, 0 failed.
+- **NOT verified here:** the `delulu` crate's other targets were not run on the laptop.
+
+  The PR's CI runs everything. **Land only on its green.**
+- Files: M `crates/delulu-check/src/{check,lib,rcap_check}.rs`, `crates/delulu-diag/src/codes.rs`,
+  `crates/delulu/tests/fix_cli.rs`, `skills/delulu/SKILL.md`,
+  `measurements/ai-usability/{METHODOLOGY.md,REPORT.md,results.json}`, `tests/core-invariance/SNAPSHOT.txt`,
+  `CHANGELOG.md`, `docs/REMAINING_WORK.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/DELULULANG_V2/{V2_DECISION_LOG,V2_LOG}.md`,
+  `docs/survey/*`; A `crates/delulu/tests/programs/{gradebook,inventory}.{delulu,out}`,
+  `tests/conformance/accept/var_and_let.delulu`,
+  `tests/conformance/reject/DL0207_{let_reassigned,parameter_assigned,loop_variable_assigned}.delulu`. Nothing deleted;
+  no entrenched file.
+- **Open / next:**
+  1. Read `master`'s push run on `9697738` (#143) and this branch's PR run. On green, land the PR by fast-forward and
+     read its push run. On red, fix (an embedded test program reassigning a `let` gets `var`).
+  2. Records still to write once it lands:
+     - `AI_ONBOARDING.md` counters: D-V2-222, M1200, #143 last merged;
+     - the `V2_PHASE_STATUS.md` line;
+     - `HANDOFF.md` §11.2, the lesson: *a rule the documentation states and no pass reads is a defect in both*.
+  3. The next basics in D-V2-220's order: 2.38 math, 2.36 ranges, 2.37 strings, 2.35 bitwise, 2.33 methods. RW 3.32
+     (WASM index stores) and RW 2.45 (records in a list) when a basic's programs need them.
+  4. Still the owner's: whether 2.0 waits for the basics. `launch/2.0.0` stays prepared, not launched.
+
+## 2026-11-08 (late) — the laptop: #144 landed (RW 2.46/2.47); RW 2.38 math methods built, NOT finished (`laptop/basics-math`)
+
+**Landed.** PR #144's first run (42484005320) was red on the four test jobs at one test: `fix_cli`'s repair sweep had no
+case for the new `let-to-var` repair. `10ba5d7` adds it; run **42500706096 green on every job** (heavy-gates and
+miri-slow skipped as on every PR); fast-forwarded to `master` = `10ba5d7`. `master`'s push run on `9697738` (#143) read
+green (42483076544). The push run on `10ba5d7` is unread.
+
+**Built on `laptop/basics-math` (a work-in-progress commit — not a PR, not verified by a suite).** RW 2.38, the third
+basic: math as METHODS on `Int` and `Float` (D-V2-223 to be written), because a prelude function name is refused as a
+declaration (C11) and `tests/conformance/accept/01_pure.delulu`, `22_module_items.delulu`, `23_foreign_block.delulu`
+and `docs/book/samples/08_foreign.delulu` declare `fn abs`, `fn max`, `fn sqrt`, `fn cos`.
+- `Int`: `abs`, `min`, `max`, `clamp`, `pow`, `checked_add/sub/mul/div/rem` (→ `Option[Int]`). `abs`/`pow` past the
+  range DL0901; a negative exponent and `clamp(lo > hi)` DL0908.
+- `Float`: `abs`, `min`, `max` (IEEE 754-2019 minimumNumber/maximumNumber), `clamp`, `sqrt`, `floor`, `ceil`, `round`
+  (half away from zero), `trunc`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `ln`, `log10`,
+  `is_nan`, `is_finite`. Transcendentals are the `libm` crate (already in the tree via Wasmtime), so every OS prints the
+  same digits; `1.0.exp()` prints `2.7182818284590455`, one ulp above e.
+- `prim.rs` `call_int_method`/`call_float_method`; checker `method_sig` arms + `prim_receiver_label`; `PRIM_TABLE` 92 →
+  124, `PRIM_TABLE_VERSION` 10; WASM `delulu:math.int_method`/`float_method` host imports running the interpreter's own
+  functions (a fault refuses and traps); `is_nan`/`is_finite` compiled in the guest.
+- Witnessed by hand on the laptop: every answer and every fault (DL0901 `abs`/`pow`, DL0908 `pow(-1)`/`clamp`) identical
+  on both engines, location and exit code included. `prim_table` tests 11/11. New program `math_table.delulu` + `.out`
+  (both engines agree). `scripts/clippy.sh` clean.
+
+**Open / next (the next AI's inbox):**
+1. Read `master`'s push run on `10ba5d7`. Then the records #144 left: `docs/AI_ONBOARDING.md` counters (D-V2-222, M1200,
+   last merged #144), `V2_PHASE_STATUS.md`, and `HANDOFF.md` §11.2's lesson *"a rule the documentation states and no
+   pass reads is a defect in both"*.
+2. Finish RW 2.38 on `laptop/basics-math`: `tests/conformance/witnesses.toml` (entrenched — 64 rows, two per new
+   anchor, as D-V2-208's; an `ENTRENCHED_CHANGE_RECORD.md` entry), `delulu-conform --reference` (primitives.md),
+   `--coverage`; DL0908's explanation (it says one operation faults so); `crates/delulu-wasm/tests/math_parity.rs` (each
+   fault on both engines; the law *`checked_op` is `None` exactly where `op` faults*); runtime unit tests; mutants; more
+   programs (loan schedule, geometry, statistics); the Skill and reference docs; D-V2-223, CHANGELOG, REMAINING_WORK 2.38;
+   the suite on GitHub (`ci.yml -f jobs=everything`), then a PR.
+3. Findings from this slice, to row in `REMAINING_WORK.md`: **FMT-FLOAT-EXP-1** `delulu fmt` rewrote `1.0e-300` as a
+   300-digit decimal (`fmt.rs` `lit_text` prints the value, not the source spelling); **`str` of a Float** of large or tiny
+   magnitude prints every digit (`exp(100.0)` → 44 digits) — RW 2.37's number formatting; **a line beginning with `+`**
+   does not continue the expression, even inside parentheses (DL0202/DL0201) — a trailing operator does.
+4. Then the basics: 2.36 ranges, 2.37 strings, 2.35 bitwise, 2.33 methods, 2.39, 2.40, 2.41.
+
+Survey and doctor: in the commit below.
+
+### 2026-11-09 — on-demand routine run 22: RW 2.38 closed — math and the checked forms, finishing the laptop's work in progress (D-V2-223); FMT-MATCH-ARM-1 and FMT-FLOAT-EXP-1 fixed
+- Session: `https://claude.ai/code/session_01Deh6WA4md6A8ZzhJsUXfRf`   Model: Claude Opus 5.5 (the routine; no fallback
+  notice; no sous-chef). **Effort, read from the run:** `CLAUDE_EFFORT=xhigh`; the transcript's replies, counted with
+  step 0's command, were 2 at the start, all `"effort":"xhigh"`. The setup script had run: the 1.96.1 toolchain was there
+  before the first command.
+- Branch: `master`, pushed directly (`docs/CLOUD_ROUTINE.md`, *Where a run works*). The code also went to the session's
+  branch `claude/peaceful-carson-r464uq` for its runner reads. Pull request: none.
+- Base: `10ba5d7` (`master` at the start). `gh` is installed (`/usr/local/bin/gh`);
+  CI was read with the MCP tools and `curl`.
+- **Housekeeping:**
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1661 nodes, 20052 edges)`; `ok: 26 check(s)
+    passed`.
+  - CI: `master`'s push run `42502667684` on `10ba5d7` (#144) green on every job. The nightly `42468762269` on `18ea4e4`
+    was red only in `formal`'s *Fetch TLA+ tools* (HTTP 504 from GitHub's release downloads), which RW 7.31 (`9697738`)
+    has since pinned and cached.
+  - Branches ahead of `master`: `laptop/basics-math` (`ee207ce`, the laptop's work in progress on RW 2.38 — this run's
+    milestone, landed with its commits); `laptop/stack-ladder-witness` (`9471585`, its superseded witness, recorded
+    before); `autosave/laptop`'s newest snapshot `4271780` (16:57 UTC on 2026-11-08, on `laptop/basics-math`) is older
+    than `ee207ce` and its code a subset of it, so nothing was unfinished beyond the commit.
+- **The milestone, named before building:** RW 2.38 closed end to end — the laptop's math methods finished: witness rows
+  and the reference, parity tests on both engines, unit tests, mutants, the programs of D-V2-220's step, the full suite,
+  records, pushed to `master` and its push run read. **Delivered:**
+  - **Probed before building on.** Every answer and fault of `ee207ce` agreed on both engines, through closures,
+    generics, record fields, chains and effectful arguments (evaluated in order). Two gaps, both fixed:
+    - `int(x)` saturates silently (a NaN is `0`), so `Float.to_int()`, the checked conversion, was added (`None` for a
+      NaN, an infinity or a magnitude of 2^63 or more), the same two exact comparisons on both engines;
+    - **the untyped WASM compile** (`compile_module`, how a Verified plugin is recompiled from its DIR) refused every math
+      method: its import was decided from the checker's node types, which that entry does not pass. Witnessed red; a
+      receiver with no type is now decided by the method's name.
+  - **The refusals teach the spelling** (AI-first): `abs(x)`, `max(a, b)` and `sqrt(x)` are DL0301 saying `x.abs()`,
+    `a.max(b)`, `x.sqrt()`; `n.sqrt()` on an `Int` is DL0405 saying `float(n).sqrt()`. Both read the primitive table.
+  - **D-V2-223** records the meanings: methods rather than prelude functions (C11, and four repository programs declare
+    `abs`, `max`, `sqrt` or `cos`); the law of the checked forms; `round` half away from zero; IEEE 754-2019
+    `minimumNumber`/`maximumNumber`; `libm`'s digits on every OS, which are not always the correctly rounded ones
+    (`1.0.exp()` is one ulp above e).
+  - **The program step (D-V2-220):** `hypotenuse` (a one-liner), `loan` (an everyday utility: an annuity schedule in
+    whole cents, `checked_mul` and `to_int` guarding it) and `weather` (303 lines: statistics, wind vectors,
+    great-circle distances, a least-squares trend, fixed-point output) on both engines, with the laptop's `math_table`.
+    `loan` and `weather` match an independent Python implementation line for line. They found:
+    - **FMT-MATCH-ARM-1**, fixed: `delulu fmt` printed a `match` that is another arm's value on one line, its block arms
+      joined by `;` (700 characters in `loan.delulu`). Five gated files carried it and were reformatted, and the
+      Getting Started guide's quotation of one;
+    - **FMT-FLOAT-EXP-1** (the laptop's finding), fixed: a literal below 1e-4 or from 1e16 up prints with an exponent;
+    - **RW 2.48** (new): `1e300` is refused with errors that never say `1.0e300`;
+    - **RW 2.49** (new; the laptop's finding, re-run): a line beginning with `+` does not continue, even in parentheses;
+    - **RW 2.37**: `str` of a tiny or huge `Float` prints every digit (added to its evidence).
+  - **Docs:** the Skill (and its stale *"no collection method compiles to WebAssembly"*, which RW 3.4 overtook),
+    `docs/for-agents.md` and `GETTING_STARTED.md` teach the math surface; DL0908's explanation names `pow` and `clamp`.
+- Commits: `ee207ce` (the laptop's work in progress, landed with this run's); `79431e4` RW 2.38 finished (the code, the
+  tests, the programs, the reformatted files); the records commit after it (this entry, D-V2-223, the entrenched record,
+  the rows, CHANGELOG, V2_LOG, V2_PHASE_STATUS, README, `AI_ONBOARDING.md`, `CLOUD_ROUTINE.md`, `HANDOFF.md` §11.2, the
+  regenerated map).
+- Files and folders (`git diff --name-status 10ba5d7..HEAD`, the work in progress's among them):
+  A `crates/delulu-wasm/tests/math_parity.rs`, `crates/delulu/tests/programs/{hypotenuse,loan,math_table,weather}.{delulu,out}`,
+  `tests/conformance/accept/31_math.delulu`, `tests/conformance/reject/{DL0301_math_function_spelling,
+  DL0401_float_max_int_argument,DL0401_int_pow_float_exponent,DL0403_float_sqrt_extra_arg,DL0405_int_has_no_float_method}.delulu`;
+  M `Cargo.lock`, `crates/delulu-runtime/Cargo.toml`, `crates/delulu-runtime/src/interp.rs`, `crates/delulu-runtime/src/prim.rs`, `crates/delulu-check/src/{check,dir,lib,prim_table}.rs`,
+  `crates/delulu-diag/src/codes.rs`, `crates/delulu-syntax/src/fmt.rs`, `crates/delulu-wasm/src/{codegen,host}.rs`,
+  `docs/book/samples/10_actuate_errors.delulu`, `examples/guide/03_errors.delulu`, `examples/numpy_mean.delulu`,
+  `examples/plugin_shout/host.delulu`, `measurements/federation-demo/sat-federated.delulu`, `skills/delulu/SKILL.md`,
+  `tests/conformance/witnesses.toml` (**entrenched**: `ENTRENCHED_CHANGE_RECORD.md`'s 2026-11-09 entry),
+  `tests/core-invariance/SNAPSHOT.txt`, `docs/reference/{README,coverage,primitives}.md`, `docs/for-agents.md`,
+  `docs/GETTING_STARTED.md`, `CHANGELOG.md`, `HANDOFF.md`, `README.md`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/REMAINING_WORK.md`, `docs/design/ENTRENCHED_CHANGE_RECORD.md`,
+  `docs/DELULULANG_V2/{V2_DECISION_LOG,V2_LOG,V2_PHASE_STATUS}.md`, `docs/survey/*`. Nothing deleted or renamed; no new
+  markdown file.
+- **Verified:**
+  - witnessed red before each fix: the untyped compile, FMT-MATCH-ARM-1, FMT-FLOAT-EXP-1;
+  - mutants M1201–M1219 and M1206b (M1206 re-run on clippy's form of its line): 20, all red, each control green;
+  - `scripts/clippy.sh -j 4` clean after the last `.rs` edit; `scripts/check-other-os.sh` clean on all five targets;
+  - the touched crates' suites: 57 targets, 1,151 passed, 0 failed;
+  - **the full suite** (`scripts/suite.sh`, on `79431e4`): 195 targets, 2,749 passed, 0 failed, 16 ignored, `EXIT=0`,
+    the tree unmoved;
+  - `delulu-conform --coverage` 100% (399 of 399), `--check-reference` in sync; `core_invariance` blessed (15 NEW cases,
+    333 lines added; one line changed, a citation the reformat moved);
+  - the two-engine differential (`cargo test -p delulu-wasm --release --test differential -- --ignored`, 50,000
+    programs): green, 126 s;
+  - **witness runs on `79431e4`**, each read in its log: macOS `42573357598` and Windows `42573361021` (`conformance`
+    4, `core_invariance` 1, `programs_cli` 3); macOS `42573364076` and Windows `42573366942` (`math_parity` 5); Windows
+    `42573369648` and macOS `42573372582` (`delulu-runtime` `math_tests` 7, `libm`'s digits among them).
+- Survey and doctor (after the last edit): in the records commit's message.
+- Redo on the laptop: nothing for the milestone. Delete the merged branches: `laptop/basics-math` (in `master` once this
+  lands), `laptop/basics-let-var`, `laptop/basics-compound`, `laptop/rw-7-31-formal-pin`, `laptop/mcp-cancel`,
+  `laptop/sandbox-faults`, `laptop/missing-grants`, `laptop/package-fast-paths`, `laptop/stack-ladder`,
+  `laptop/wasm-main-shapes`, `laptop/stack-ladder-witness` (superseded), `claude/peaceful-carson-yjtqjc` and this run's
+  `claude/peaceful-carson-r464uq`, if the git proxy refuses this run's deletions.
+- For the laptop's memory: `HANDOFF.md` §11.2 has three new lessons (*a rule the documentation states and no pass reads
+  is a defect in both*, #144's; *a feature decided by the checker's types needs its untyped path tested*; *a basic's
+  programs test the toolchain as well as the basic*). `docs/CLOUD_ROUTINE.md`'s program-step paragraph gained the last
+  two as steps.
+- **Open / next:**
+  1. **CI of this run, read:** `master`'s push run `42575366656` on the records commit `0213077` (it carries `ee207ce` and
+     `79431e4`): success, 14 jobs green and `heavy-gates` and `miri-slow` skipped as on every push; arm64's ping-pong
+     MEASURED 2.88x against a bar of 1.48x, macOS, Ubuntu and Windows NOT MEASURED, as always on those runners. The push
+     run of the follow-up commit that wrote this item is unread here: read it first. Branch deletion: this session's
+     permission policy refused `git push origin --delete` as destructive, so every merged branch above is the laptop's.
+  2. **The next basics, in D-V2-220's order:** ranges (2.36), strings (2.37, with the `Float` formatting in its
+     evidence), bitwise (2.35), methods on a program's own types (2.33), tuples and sets (2.39), argv and exit code
+     (2.40), JSON (2.41). RW 2.48 and 2.49 (both small, the lexer and the parser) fit beside strings. RW 3.32 (WASM index
+     stores) and RW 2.45 (records in a list) when a basic's programs need them, or before methods (2.33).
+  3. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  4. RW 3.30: measure on Linux first. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and 7.30 wait for
+     their next red.
+  5. Still the owner's: whether 2.0 waits for the basics, and the reviews' open decisions. `launch/2.0.0` stays
+     prepared, not launched; it does not hold D-V2-210 onward.
+
+### 2026-11-10 — on-demand routine run 23: RW 2.36 closed — ranges, a `for` that counts without a list, and every free builtin reads its arguments (D-V2-224)
+- Session: `https://claude.ai/code/session_01Deh6W9FSJH8uDnwDHLfofA`   Model: Claude Opus 5.5 (the routine; no fallback
+  notice; no sous-chef). **Effort, read from the run:** `CLAUDE_EFFORT=xhigh`; the transcript's replies, counted with
+  step 0's command at the start, were 2, both `"effort":"xhigh"`, and at the close 611, every one `"effort":"xhigh"`.
+  The setup script had run: the 1.96.1 toolchain was there before the first command.
+- Branch: `master`, pushed directly (`docs/CLOUD_ROUTINE.md`, *Where a run works*). The code also went to the session's
+  branch `claude/peaceful-carson-klplez` for its runner reads. Pull request: none.
+- Base: `0ff6f5c` (`master` at the start). `gh` is installed (`/usr/local/bin/gh`); CI was read with the MCP tools and
+  `curl`.
+- **Housekeeping:**
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1677 nodes, 20203 edges)`; `ok: 26 check(s)
+    passed`.
+  - CI since run 22, all read green: the push run `42578548200` on `0ff6f5c` (14 jobs, 2 skipped; arm64's ping-pong
+    MEASURED 2.95x against a bar of 1.48x, the others NOT MEASURED), the nightly `42604091047` (18 jobs; arm64 2.85x,
+    macOS 1.96x against 1.32x) and the release dry run `42623379628`.
+  - Branches ahead of `master`: none new. `autosave/laptop`'s newest snapshot is still `4271780` (2026-11-08 16:57 UTC),
+    older than and a subset of `ee207ce`, which run 22 landed; the rest were recorded before.
+- **The milestone, named before building:** RW 2.36 closed end to end — `lo..hi` and `lo..=hi` over the prelude's
+  `range`, its arguments checked, ranges on both engines (RW 3.25's first construct), a `for` over one building no list,
+  a range too long to hold DL0908 rather than an abort; the formatter, the docs, conformance, the program step, tests,
+  mutants, the full suite and the records; pushed to `master` and its push run read. Its probes widened it by one
+  defect class, closed with it: eleven more free builtins never read their arguments. **Delivered:**
+  - **Witnessed before building** (a debug build of `0ff6f5c`): `0..3` DL0201; `range(0, 3)` DL1201 on WASM;
+    `range(1.5, "x")` and `range(1)` were `[]`, `range(0, 3, 9)` dropped its third; `range(0, 10^12)` aborted the
+    interpreter (SIGABRT, exit 134, *memory allocation of 40000000000000 bytes failed*) and `range(-MAX, MAX)` panicked
+    (*capacity overflow*); 16 of 16 wrong builtin calls ran (`str(1, 2)` printed `1`, `len(m)` of a `Map` was 0).
+  - **The basic:** `lo..hi`, `lo..=hi` (below arithmetic, above comparison, never chained; `...` refused with both
+    spellings), a `List[Int]`; a counting `for` on both engines, `..=` reaching `Int`'s end; at most 2^28 values as a
+    list, DL0908 past it in the same words on both engines; `List.step_by(k)`; `for _ in 0..n`.
+  - **The class:** `builtin_arity` (DL0403) and the argument types of `len`, `parse_int`, `parse_float` and `push`
+    (DL0401); `len` of a `Map` counts its pairs; a drift test calls every prelude builtin with one argument too many.
+  - **WASM:** `range`, ranges and the counting `for`; `step_by` host-side; the free `len(x)` and `push(xs, v)`;
+    `Cap[Console].print` (DL1201 until now), with `println`'s trace and custody. Each new import follows every older one
+    and is decided from the syntax, so other modules are byte-identical and the untyped entry agrees.
+  - **D-V2-224** records the meanings; DL0908's explanation names ranges and `step_by`; the Skill, `GETTING_STARTED.md`,
+    `docs/for-agents.md` and the Stage 1 grammar teach them.
+  - **The program step (D-V2-220):** `squares` (one line), `calendar` (Python's `calendar` line for line) and `numbers`
+    (367 lines, every basic so far, an independent Python implementation line for line), on both engines. They found
+    WASM's missing `print`, `len` and `push` and the unparsed `for _` (all fixed), **RW 2.50** (`Option`/`Result` have no
+    methods), **RW 2.51** (a builder's list is `val`; a list replaced in a loop cannot be returned), **RW 6.85** (a
+    parse error in a `for` head cascades), and RW 2.37's unquoted strings in a list's text.
+- Commits: `7a6f5f2` RW 2.36 (the code, the tests, the programs, the conformance files and row, the reference);
+  ``3329c00` the snapshot blessed, the docs taught, `conformance_parity`'s overturned case moved`; the records commit after it (this entry, D-V2-224, the entrenched record, the rows, CHANGELOG, V2_LOG,
+  V2_PHASE_STATUS, README, `AI_ONBOARDING.md`, `CLOUD_ROUTINE.md`, `HANDOFF.md` §11.2, the regenerated map).
+- Files and folders (`git diff --name-status 0ff6f5c..HEAD`):
+  A `crates/delulu-wasm/tests/range_parity.rs`, `crates/delulu/tests/ranges_cli.rs`,
+  `crates/delulu/tests/programs/{calendar,numbers,squares}.{delulu,out}`, `tests/conformance/accept/32_ranges.delulu`,
+  `tests/conformance/reject/{DL0101_range_three_dots,DL0201_range_chained,DL0401_len_of_an_int,DL0401_range_float_bound,
+  DL0403_builtin_extra_argument,DL0403_range_with_a_step}.delulu`;
+  M `crates/delulu-syntax/src/{ast,fmt,lexer,parser,token}.rs`, `crates/delulu-check/src/{check,dir,lib,prim_table,rcap_check}.rs`,
+  `crates/delulu-runtime/src/{interp,prim}.rs`, `crates/delulu-wasm/src/{codegen,host}.rs`,
+  `crates/delulu-wasm/tests/{refusal_trace_parity,conformance_parity}.rs`, `crates/delulu-diag/src/codes.rs`,
+  `tests/conformance/witnesses.toml` (**entrenched**: `ENTRENCHED_CHANGE_RECORD.md`'s 2026-11-10 entry),
+  `tests/core-invariance/SNAPSHOT.txt`, `docs/reference/{README,coverage,primitives,tokens}.md`, `skills/delulu/SKILL.md`,
+  `docs/GETTING_STARTED.md`, `docs/for-agents.md`, `docs/design/STAGE1_SPECIFICATION.md`, `CHANGELOG.md`, `HANDOFF.md`,
+  `README.md`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/REMAINING_WORK.md`,
+  `docs/design/ENTRENCHED_CHANGE_RECORD.md`, `docs/DELULULANG_V2/{V2_DECISION_LOG,V2_LOG,V2_PHASE_STATUS}.md`,
+  `docs/survey/*`. Nothing deleted or renamed; no new markdown file.
+- **Verified:**
+  - witnessed red before each fix: the range probes and the sixteen builtin calls above, on `0ff6f5c`; WASM's `print`,
+    `len` and `push` and `for _`, by the programs, before their fixes;
+  - mutants M1220–M1229 and M1231–M1245: 25, all red, the control green;
+  - `scripts/clippy.sh -j 4` clean after the last `.rs` edit; `scripts/check-other-os.sh` clean on all five targets;
+  - the touched crates' suites (`delulu-check`, `delulu-syntax`, `delulu-runtime`): green before the full suite;
+  - **the full suite, first run** (`scripts/suite.sh`, the working tree after `7a6f5f2` with the snapshot blessed and
+    the docs patched): 197 targets, 2,769 passed, **1 failed**, 16 ignored, `EXIT=101`, the tree unmoved. The failure was
+    `conformance_parity`'s `fragment_external_programs_are_compile_errors`, which held `len(range(0, 5))` refused on
+    WASM — the premise this milestone overturns. Its case is now RW 3.25's `if`-without-`else` arm, still refused, and
+    the old program is held compiling on both entries and printing `5`;
+  - **the full suite, on the final tree** (`scripts/suite.sh`, `3329c00`): 197 targets, 2,770 passed, 0 failed, 16 ignored, `EXIT=0`, the tree unmoved;
+  - `delulu-conform --coverage` 100% (400 of 400), `--check-reference` in sync; `core_invariance` blessed: 17 NEW cases (`32_ranges.delulu` and the six new rejects), 382 lines added, none removed or changed — no answer the core gave before moved;
+  - the two-engine differential (50,000 programs, `--release`): green, 159 s;
+  - **witness runs on `7a6f5f2`**, each read in its log: macOS `42770837951` and Windows `42770841584` (`conformance` 4,
+    `programs_cli` 3, `ranges_cli` 5); macOS `42770845536` and Windows `42770849696` (`range_parity` 5,
+    `refusal_trace_parity` 3).
+- Survey and doctor (after the last edit): in the records commit's message.
+- Redo on the laptop: nothing for the milestone. Delete the merged branches (each checked in `master`'s history with
+  `git merge-base --is-ancestor` at the end of this run; the proxy refused this run's deletion): `laptop/basics-compound`,
+  `laptop/basics-let-var`, `laptop/basics-math`, `laptop/mcp-cancel`, `laptop/missing-grants`, `laptop/package-fast-paths`,
+  `laptop/rw-7-31-formal-pin`, `laptop/sandbox-faults`, `laptop/stack-ladder`, `laptop/wasm-main-shapes`,
+  `claude/peaceful-carson-r464uq`, `claude/peaceful-carson-yjtqjc` and this run's `claude/peaceful-carson-klplez`; and
+  `laptop/stack-ladder-witness` (one commit `master` lacks, superseded, recorded before).
+- For the laptop's memory: `HANDOFF.md` §11.2 has two new lessons (*a builtin whose arguments no pass reads gives wrong
+  answers, not refusals*; *a basic's programs find the engine's gaps, not only the basic's*). `docs/CLOUD_ROUTINE.md`'s
+  program-step paragraph gained them as steps, with how a mutant that could hang or fill the VM is written.
+- **Open / next:**
+  1. **CI of this run, read:** `master`'s push run `42776213089` on the records commit `d572c9c` (it carries `7a6f5f2` and
+     `3329c00`): success, 14 jobs green and `heavy-gates` and `miri-slow` skipped as on every push; arm64's ping-pong
+     MEASURED 2.79x against a bar of 1.48x, macOS, Ubuntu and Windows NOT MEASURED, as always on those runners. The push
+     run of the follow-up commit that wrote this item is unread here: read it first. Branch deletion: the git proxy
+     refused `git push origin --delete laptop/basics-compound` (*the remote end hung up unexpectedly*, the branch still
+     there), so every merged branch below is the laptop's.
+  2. **The next basics, in D-V2-220's order:** strings (2.37, with RW 2.48 and 2.49 beside them and the unquoted
+     strings in a list's text), bitwise (2.35), methods on a program's own types (2.33), tuples and sets (2.39), argv
+     and exit code (2.40), JSON (2.41). RW 2.50 (`Option`/`Result` methods, its own D-V2 first) and RW 2.51 (a builder's
+     list fresh, an rcap decision) fit before methods (2.33); RW 6.85 with the parser's next touch; RW 3.32 and 2.45 when
+     a basic's programs need them.
+  3. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  4. RW 3.25's two remaining constructs (a function-typed parameter, an `if` without `else` as an arm). RW 3.30: measure
+     on Linux first. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and 7.30 wait for their next red.
+  5. Still the owner's: whether 2.0 waits for the basics, and the reviews' open decisions. `launch/2.0.0` stays
+     prepared, not launched; it does not hold D-V2-210 onward.
+
+### 2026-11-10 — the laptop: synced with routine runs 22 and 23; run 23's follow-up push run read green; the merged branches deleted on `origin` and locally
+- Session: `https://claude.ai/code/session_01Deh6WAQG9TRkvtHZJobPiq`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `master`, pushed directly (records only, as the routine's records commits are). Pull request: none.
+- Base: `bc0cc78`. The laptop's `master` was at `459e410`, 11 behind `origin/master`; `git fetch origin --prune`, then a
+  fast-forward to `bc0cc78` (runs 22 and 23's commits, each carrying its run's session link — the routine's, not
+  another AI's). Nothing local was unpushed and the tree was clean. `laptop/basics-math` `ee207ce`, the laptop's work in
+  progress, was in `master`'s history: run 22 finished it (RW 2.38, D-V2-223).
+- **CI read:** the push run `42779161529` on `bc0cc78` — run 23's follow-up records commit, which its entry left unread —
+  success, 14 jobs green and 2 skipped (`heavy-gates` and `miri-slow`, as on every push). On the same commit the
+  scheduled runs `42801445421` (success) and `42806761636` (skipped) were listed, not opened.
+- **Deleted on `origin`**, as run 23's *Redo on the laptop* asked — each checked with `git merge-base --is-ancestor
+  <branch> origin/master` after the fetch, none with an open pull request; `git push origin --delete` exited 0 and
+  `git ls-remote --heads origin` no longer lists them: `claude/peaceful-carson-klplez`, `claude/peaceful-carson-r464uq`,
+  `claude/peaceful-carson-yjtqjc`, `laptop/basics-compound`, `laptop/basics-let-var`, `laptop/basics-math`,
+  `laptop/mcp-cancel`, `laptop/missing-grants`, `laptop/package-fast-paths`, `laptop/rw-7-31-formal-pin`,
+  `laptop/sandbox-faults`, `laptop/stack-ladder` and `laptop/wasm-main-shapes`.
+- **Kept on `origin`**, each holding commits `master` lacks: `launch/2.0.0` (58; prepared, not launched),
+  `autosave/laptop` (172), `autosave/laptop-dl-launch` (56), `autosave/dogfood` (13), `archive/superseded-2026-10-26`
+  (6), `rc/1.0.0-drill` (1) and `laptop/stack-ladder-witness` (1; superseded, recorded before).
+- **Deleted locally** with `git branch -d`, which refuses a branch not merged: the ten local copies of the branches
+  above, and six whose `origin` branches were deleted before — `laptop/rw-4-98-fix`, `laptop/rw-4-98-orders`,
+  `laptop/rw-4-98-review`, `laptop/rw-7-25-ci-evidence`, `laptop/rw-7-25-records` and `laptop/rw-7-25-witness`. Left
+  locally: `master`, `launch/2.0.0` (its worktree `D:/nelan/dl-launch`), `laptop/stack-ladder-witness` and
+  `rc/1.0.0-drill`; the two stashes are kept.
+- Files and folders (`git diff --name-status bc0cc78..HEAD`): M `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing
+  added, deleted or renamed.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:** run 23's list above stands, its item 1 now done (the push run read, the branches deleted). Read this
+  commit's push run first; then the next basic, strings (RW 2.37), in D-V2-220's order.
+
+### 2026-11-10 — the laptop: `c0a6802`'s push run read green; the disks cleaned at the owner's word (`D:\nelan` 234 → 5.3 GB, WSL's disk 37.9 → 13.4 GB)
+- Session: `https://claude.ai/code/session_01Deh6WAAasPJsutd663um69`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `master`, pushed directly (records only). Pull request: none.
+- Base: `c0a6802` = `origin/master` after `git fetch origin --prune`; nothing new had landed.
+- **CI read:** the push run `42817477299` on `c0a6802` (the previous entry's commit, which it left unread) — success,
+  14 jobs green and 2 skipped (`heavy-gates` and `miri-slow`, as on every push).
+- **The cleanup.** The owner: *"Why size of "D:\nelan" delululang files and folders are 234 GB … when same GitHub repo
+  download … is just 7.9 MB. Delete all unwanted things. From C drive and other places also … Check wsl and others.
+  Make a .md file and log everything deleted. Verify everything before deleting"*. Recorded in full in
+  `docs/maintenance/DISK-CLEANUP-2026-11-10.md`: `cargo clean` of `DeluluLang\target` (214.8 GiB), `dl-launch\target`
+  (18.1 GiB; the worktree kept) and `fuzz\target`; 64,724 test-scratch entries (1.71 GB) from Windows' temp folder;
+  24 spent `.exe` (0.90 GB) from an old scratchpad; in WSL five cargo caches, two labs' caches, three clones verified
+  against `D:` (`dl-studyc`, `dl-dogfood`, `delulu-src-img`), `dogfood-bin`, the unpacked kernel build tree and
+  2,303 `/tmp` entries. No `.md` was deleted that is not kept elsewhere byte for byte (each checked). Then
+  `delulu` and `delulu-survey` rebuilt on Windows and into WSL's warm cache, `fstrim`, `wsl --shutdown`, `diskpart`
+  compact. `D:` free 16.5 → 235.5 GB; `C:` free 108.0 → 131.5 GB.
+- **Found, not changed:** WSL has no `/dev/kvm` (`kvm_amd: SVM not supported by CPU 3` although `.wslconfig` sets
+  `nestedVirtualization=true`) — the microVM tests cannot run in WSL until it returns. WSL 2.6.1 calls
+  `autoMemoryReclaim` and `sparseVhd` unknown under `[wsl2]` (they belong under `[experimental]`).
+- Files and folders (`git diff --name-status c0a6802..HEAD`): A `docs/maintenance/DISK-CLEANUP-2026-11-10.md`;
+  M `docs/REPOSITORY_STRUCTURE.md` (its §5 row), `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing deleted or
+  renamed.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:** unchanged from the entry above — read this commit's push run first; then the next basic, strings
+  (RW 2.37), in D-V2-220's order. For the owner: whether to restore `/dev/kvm` in WSL (a Windows-side setting).
+
+### 2026-11-10 — the laptop: `1c2d85c`'s push run read green; WSL's `/dev/kvm` restored (Windows update KB5127936)
+- Session: `https://claude.ai/code/session_01Deh6W8XoWUPrjihjND5NtX`   Model: Claude Opus 5.5 (the laptop, after a
+  Windows restart; no fallback notice; no sous-chef).
+- Branch: `master`, pushed directly (records only). Pull request: none.
+- Base: `1c2d85c` = `origin/master` after `git fetch origin --prune`; nothing new had landed.
+- **CI read:** the push run `42826851198` on `1c2d85c` (the entry above's commit) — success, 14 jobs green and 2
+  skipped (`heavy-gates` and `miri-slow`, as on every push).
+- **`/dev/kvm`:** the owner, *"Fix the /dev/kvm issue in WSL"*. Cause: Windows' 2026-10 cumulative update KB5127648
+  (here since 2026-10-19) breaks nested virtualization for WSL on AMD (microsoft/WSL#41917); not Memory Integrity, which
+  was on while KVM worked. Fix: KB5127936 (2026-10-28 Preview, 25H2 → 26200.9818) from the Microsoft Update Catalog,
+  hash- and signature-checked, installed with DISM; after the owner's restart WSL shows `svm` on 4 of 4 CPUs, `Nested
+  features: 0x4a0000`, `/dev/kvm`, and the ordinary user's `KVM_CREATE_VM` succeeds. Recorded in full in
+  `docs/maintenance/DISK-CLEANUP-2026-11-10.md`. The `--cfg delulu_kvm` tests can run in WSL again; its microVM images
+  are still stale (rebuild before the gated microVM tests).
+- Files and folders (`git diff --name-status 1c2d85c..HEAD`): M `docs/maintenance/DISK-CLEANUP-2026-11-10.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing added, deleted or renamed.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:** read this commit's push run first; then the next basic, strings (RW 2.37), in D-V2-220's order.
+
+### 2026-11-10 — the laptop: the microVM images rebuilt in WSL (reproducible), every KVM test green on them
+- Session: `https://claude.ai/code/session_01Deh6W8XoWUPrjihjND5NtX`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `master`, pushed directly (records only). Pull request: none.
+- Base: `e349208` = `origin/master` after `git fetch origin`; nothing new had landed.
+- **The owner: *"rebuild the microVM images and run the KVM tests"*.** With `/dev/kvm` back (the entry above), from a
+  fresh ext4 clone of `e349208`: `check-reproducible.sh` — two clean builds, identical bytes (kernel `f19758e4…`,
+  initramfs `7fc8b289…`, guest `cba376cd…`), 470 s — installed as `~/microvm-image-a` and `-b`. On image A:
+  `microvm_cli` 10 of 11 as the ordinary user plus the as-root jailer test as root (WSL's `sudo` wants a password, so
+  `sudo -n` refused it as the ordinary user), `microvm_criterion8` 1 of 1, `sandbox probe` L2 present (boot 1340 ms),
+  `redteam/probe.sh` and `redteam/hostile.sh` every expectation held. On image B: the ten non-root lifecycle tests and
+  criterion 8. Full record: `docs/maintenance/DISK-CLEANUP-2026-11-10.md`. Nothing in the code changed.
+- **For the laptop's next KVM run:** `DELULU_MICROVM_IMAGE=~/microvm-image-a DELULU_FIRECRACKER=~/bin/firecracker
+  RUSTFLAGS="--cfg delulu_kvm" CARGO_TARGET_DIR=~/delulu-kvm-target cargo test -p delulu --test microvm_cli --test
+  microvm_criterion8 -- --test-threads=2` from `~/delulu-src-img` (pull it first); the as-root test by running the built
+  `microvm_cli-*` binary as root. An image is stale once the guest/host channel changes — rebuild it then.
+- Files and folders (`git diff --name-status e349208..HEAD`): M `docs/maintenance/DISK-CLEANUP-2026-11-10.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing added, deleted or renamed.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:** read this commit's push run first; then the next basic, strings (RW 2.37), in D-V2-220's order.
+
+### 2026-11-10 — on-demand routine run 24: RW 2.37 closed — strings: f-strings, `s[i]`, the everyday `Str` table, `to_fixed` and a `Float`'s text (D-V2-225), with RW 2.48
+- Session: `https://claude.ai/code/session_01Deh6W9FCexh2kSmSS7acgF`   Model: Claude Opus 5.5 (the routine; no fallback
+  notice; no sous-chef). **Effort, read from the run:** `CLAUDE_EFFORT=xhigh`; the transcript's replies, counted with
+  step 0's command at the start, were 2, both `"effort":"xhigh"`, and before the records commit 520, every one
+  `"effort":"xhigh"`. The setup script had run: the 1.96.1 toolchain was there before the first command.
+- Branch: `master`, pushed directly (`docs/CLOUD_ROUTINE.md`, *Where a run works*), as a fast-forward of the session's
+  branch `claude/peaceful-carson-ahal3y`, which carried the code first for its runner reads. Pull request: none.
+- Base: `58f9d6b5` (`master` at the start). `gh` is installed (`/usr/local/bin/gh`); CI was read with the MCP tools and
+  `curl`. `cargo-deny` 0.20.2 installed in the VM (not needed: no lockfile change).
+- **Housekeeping:**
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1693 nodes, 20394 edges)`; `ok: 26 check(s)
+    passed`.
+  - CI since the laptop's last entry: the push run `42839085241` on `58f9d6b5` — success. The four entries before it
+    each read their predecessor's push run green (`42817477299`, `42826851198`, `42835298991`).
+  - Branches: after `git fetch --unshallow --prune`, none ahead of `master` but the kept ones the laptop recorded
+    (`launch/2.0.0`, `autosave/*`, `archive/*`, `rc/1.0.0-drill`, `laptop/stack-ladder-witness`). `autosave/laptop`'s
+    newest snapshot is still `4271780` (2026-11-08), landed by run 22.
+- **The milestone, named before building:** RW 2.37 closed end to end — f-string interpolation (each hole checked and
+  printed as `str` is, DL0604 for a secret), `s[i]` with a defined fault, the missing methods and `Float.to_fixed`,
+  `str` of a `Float` with an exponent outside 1e-4..1e16, on both engines; with RW 2.48's DL0104 words; conformance,
+  docs, programs, mutants, the full suite, runner witnesses and records; pushed to `master` and its push run read.
+  **Delivered:**
+  - **Witnessed before building** (a debug build of `58f9d6b5`, both engines): `f"hello {name}"` DL0201, `s[1]` DL0405,
+    `find`/`ends_with`/`repeat`/`pad_left`/`trim_start`/`to_fixed` DL0405, `str(100.0.exp())` 44 digits, `1e300` DL0201.
+  - **The basic** (D-V2-225): `f"…{expr}…"` as `BinOp::Interp` over the core (every walk of an expression sees a hole;
+    a plain string keeps its meaning); `s[i]`; `find`, `rfind`, `count`, `ends_with`, `repeat`, `pad_left`, `pad_right`,
+    `trim_start`, `trim_end`, `is_empty`, `Float.to_fixed` (`PRIM_TABLE` 126 → 137, version 12), bounded at 2^28 bytes;
+    `num::float_text`, one text of a `Float` for the formatter and `str`; RW 2.48's DL0104.
+  - **WASM:** one lowering for `str(x)` and a hole; `delulu:str.str_find`; `delulu:math.float_to_fixed`; `s[i]` through
+    `str_method` with arguments in the method's order and faults trapping; and the scalar `match` (DL1201 until now).
+  - **The program step (D-V2-220):** `banner` (one line), `wrap` (an everyday wrapper/justifier; Python's `textwrap`
+    and an independent implementation, 73 lines) and `logreport` (346 lines, every basic so far; an independent Python
+    implementation, 42 lines), on both engines. They found WASM's missing `match` on a `Str` (fixed), **RW 6.86** (the
+    formatter leaves a long `+` chain or a long method receiver on one line), and a `<error>` name in RW 6.85's class.
+- Commits: `53e1b85f` RW 2.37 (the code, the tests, the programs, the conformance files and rows, the reference, the
+  snapshot, the docs taught); the records commit after it (this entry, `V2_LOG.md`, the regenerated map).
+- Files and folders (`git diff --name-status 58f9d6b5..HEAD`):
+  A `crates/delulu-wasm/tests/strings_parity.rs`, `crates/delulu/tests/strings_cli.rs`,
+  `crates/delulu/tests/programs/{banner,logreport,wrap}.{delulu,out}`, `tests/conformance/accept/33_strings.delulu`,
+  `tests/conformance/reject/{DL0101_fstring_single_brace,DL0102_fstring_unterminated,DL0104_float_without_fraction,
+  DL0201_fstring_format_spec,DL0202_fstring_empty_hole,DL0401_str_pad_fill_type,DL0405_str_index_write,
+  DL0604_fstring_secret_hole}.delulu`;
+  M `crates/delulu-syntax/src/{ast,fmt,lexer,num,parser,token}.rs`, `crates/delulu-check/src/{check,dir,prim_table,rcap_check}.rs`,
+  `crates/delulu-runtime/src/{interp,prim,value}.rs`, `crates/delulu-wasm/src/{codegen,host}.rs`,
+  `crates/delulu/tests/programs/math_table.out`, `tests/conformance/witnesses.toml` (**entrenched**:
+  `ENTRENCHED_CHANGE_RECORD.md`'s 2026-11-10 entry for it), `tests/core-invariance/SNAPSHOT.txt`,
+  `docs/reference/{README,coverage,primitives,tokens}.md`, `skills/delulu/SKILL.md`, `docs/GETTING_STARTED.md`,
+  `docs/for-agents.md`, `docs/design/STAGE1_SPECIFICATION.md`, `CHANGELOG.md`, `HANDOFF.md`, `README.md`,
+  `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/REMAINING_WORK.md`,
+  `docs/design/ENTRENCHED_CHANGE_RECORD.md`, `docs/DELULULANG_V2/{V2_DECISION_LOG,V2_LOG,V2_PHASE_STATUS}.md`,
+  `docs/survey/*`. Nothing deleted or renamed; no new markdown file.
+- **Verified:**
+  - witnessed red before each fix: the nine probes above on `58f9d6b5`; WASM's `match` on a `Str` by `wrap.delulu`;
+  - mutants M1246–M1273: 28, all red after two witnesses were added for the first run's two survivors (M1250, M1273);
+    each control green;
+  - `scripts/clippy.sh -j 4` clean after the last `.rs` edit; `scripts/check-other-os.sh` clean on all five targets;
+  - **the full suite** (`scripts/suite.sh`, `53e1b85f`): 199 targets, 2,797 passed, 0 failed, 16 ignored, `EXIT=0`, the
+    tree unmoved;
+  - `delulu-conform --coverage` 100% (411 of 411), `--check-reference` in sync; `core_invariance` blessed: 9 NEW cases,
+    517 lines added, none removed or changed; `math_table.out`'s five exponent-range lines re-blessed (D-V2-225's
+    measure);
+  - the two-engine differential (50,000 programs, `--release`): green, 154 s;
+  - **witness runs on `53e1b85f`**, each read: macOS `42875662948` and Windows `42875669189` (`conformance`,
+    `core_invariance`, `programs_cli`, `strings_cli`), macOS `42875675405` and Windows `42875681473` (`strings_parity`
+    7), Windows `42875686840` and macOS `42875693790` (`delulu-syntax` `lib`) — all six green.
+- Survey and doctor (after the last edit): in the records commit's message.
+- Redo on the laptop: nothing for the milestone. Delete this run's branch `claude/peaceful-carson-ahal3y` on `origin` if
+  this run's own deletion is refused (its tip is in `master`'s history once the fast-forward lands).
+- For the laptop's memory: `HANDOFF.md` §11.2 has two new lessons (*a witness of one trigger must hold the other
+  triggers off*; *measure an answer that moves on the repository's own outputs first*). `docs/CLOUD_ROUTINE.md` gained
+  the first as a step, and the formatter's long-line shapes (RW 6.86) as advice for a program's data.
+- **Open / next:**
+  1. **CI of this run, read:** `master`'s push run `42879398946` on the records commit `cfea31cc` (it carries
+     `53e1b85f`): success, 14 jobs green and `heavy-gates` and `miri-slow` skipped as on every push; arm64's ping-pong
+     MEASURED 2.79x against a bar of 1.48x, macOS, Ubuntu and Windows NOT MEASURED, as always on those runners. The push
+     run of the follow-up commit that wrote this item is unread here: read it first.
+  2. **The next basics, in D-V2-220's order:** bitwise (2.35), methods on a program's own types (2.33), tuples, sets,
+     keyed sorting and comprehensions (2.39), argv, environment, exit code and sleep (2.40), JSON (2.41, with the
+     unquoted list text D-V2-225 kept), then interfaces (2.33, 2.9) and RW 3.24. RW 2.50 (`Option`/`Result` methods) and
+     RW 2.51 fit before methods (2.33); RW 2.49 (a line beginning with an operator inside brackets — a lexer bracket
+     stack is the likely shape) and RW 6.86 (the formatter's long lines) when the parser or the formatter is next
+     touched; RW 6.85 with the parser's next touch; RW 3.32 and 2.45 when a basic's programs need them.
+  3. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  4. RW 3.25's two remaining constructs (a function-typed parameter, an `if` without `else` as an arm). RW 3.30: measure
+     on Linux first. RW 6.82 when the language server is next touched. RW 7.25, 7.29 and 7.30 wait for their next red.
+  5. Still the owner's: whether 2.0 waits for the basics, and the reviews' open decisions. `launch/2.0.0` stays
+     prepared, not launched; it does not hold D-V2-210 onward.
+
+### 2026-11-12 — a Claude Code cloud session (Fable 5.2, the routine's prompt): RW 2.35's bitwise operators built on both engines, WORK IN PROGRESS on `claude/eloquent-brown-7i7fhs`; stopped at the owner's word
+- Session: `https://claude.ai/code/session_01Deh6WBdGG7Ni78MxEdJHK6`   Model: **Claude Fable 5.2** (`claude-fable-5-2`), the
+  model the owner's prompt named (*"Fable 5.2 at xhigh effort"*). Read from the run: `get_session` gave
+  `claude-fable-5-2` as the configured, the set and the last served model, and every reply in the transcript carries
+  `"model":"claude-fable-5-2"`. No fallback notice; no sous-chef. **Effort, read from the run:** `CLAUDE_EFFORT=xhigh`;
+  the transcript's replies were 3 at the start and 232 before these records, every one `"effort":"xhigh"`.
+- **What kind of session.** Not a fire of the routine: the owner opened it from the desktop app with the routine's
+  prompt rewritten for Fable 5.2. `trig_01HFG6usfzmDAPQigiDu9DLq` was read with `get_trigger`: still Opus 5.5,
+  `enabled: false`, last fired 2026-11-10 17:23 UTC (run 24). So the next routine fire is still run 25.
+- **Stopped at the owner's word**, 04:31 UTC, mid-slice: *"Wrap up and record and push everything to test repo."* The
+  slice was at the WASM engine when it came. The workspace was brought to a compiling, linted state, committed as one
+  work-in-progress commit and pushed; nothing else was started.
+- Branch: `claude/eloquent-brown-7i7fhs`   Pull request: none (a work in progress is not one)   Merged: **no. `master`
+  is not moved** (`6c156b2c`).
+- Base: `6c156b2c` (`master` at the start).
+- Commits: `e13eb21a` WIP RW 2.35: bitwise operators on Int, both engines (not finished); the records commit after it
+  (this entry, `V2_LOG.md`, the regenerated map). **A correction:** `e13eb21a`'s message counts 25 answers and eight
+  refusals probed by hand. The counts are 21 and seven, each listed under *Verified* below; the message stays as it
+  was pushed.
+- **Housekeeping (02:56 → about 03:40 UTC):**
+  - `git fetch --unshallow --prune`. `master` = `origin/master` = `6c156b2c`. No branch held unlanded work:
+    `claude/peaceful-carson-ahal3y` is `master`'s tip; `autosave/laptop`'s newest snapshot is still `4271780`
+    (2026-11-08, landed by run 22); `laptop/stack-ladder-witness`, `launch/2.0.0`, `autosave/*`, `archive/*` and
+    `rc/1.0.0-drill` are the kept ones.
+  - Survey and doctor at the start: `ok: the Survey matches the tree (1710 nodes, 20572 edges)`; `ok: 26 check(s)
+    passed`. The 1.96.1 toolchain and 335 crate archives were there; `target/` was not, so the first build was a clean
+    one. About 28 GB free.
+  - **CI read:** `master`'s push run `42883429963` on `6c156b2c` (run 24's unread one): success, 14 jobs green and
+    `heavy-gates` and `miri-slow` skipped; arm64's ping-pong MEASURED 2.93x against a bar of 1.48x, macOS, Ubuntu and
+    Windows NOT MEASURED. The nightly `43001793269` on `6c156b2c` (2026-11-11): success, 18 of 18, arm64 2.86x.
+    Nothing red; nothing to fix.
+  - `gh` is installed; CI was read with `curl`, `scripts/ci-annotations.py` and the MCP tools.
+  - **Branch deletion refused:** `git push origin --delete claude/peaceful-carson-ahal3y` ended `send-pack: unexpected
+    disconnect`, and the branch is still listed after `fetch --prune`. Not worked around: the laptop's.
+- **The milestone that was named** (not reached): RW 2.35 closed end to end. **What exists instead** is its code on
+  both engines, probed by hand, with one crate's tests.
+- **Witnessed red before building** (a debug build of `6c156b2c`, the interpreter and `--engine wasm` alike): `6 & 3`
+  DL0101 *unexpected character `&` (did you mean `&&`?)*; `6 | 3` DL0201; `6 ^ 3` and `~5` DL0101; `1 << 4` and
+  `256 >> 4` DL0202; `x &= 3` DL0101; `x <<= 4` DL0202; `0b101` and `0o17` DL0201 *expected `)`, found identifier
+  `b101`*; and `delulu fmt` rewrote `str(0xFF + 1_000)` as `str(255 + 1000)`, exit 0 (**FMT-INT-BASE-1**).
+- **Built in `e13eb21a`** (the design; it becomes D-V2-226 when the slice lands):
+  - **Six operators on `Int`,** on its 64 bits in two's complement: `&`, `|`, `^`, `~`, `<<`, `>>`, as
+    `BinOp::{BitAnd, BitOr, BitXor, Shl, Shr}` and `UnOp::BitNot`. Binary operators, so every walk of an expression
+    sees their operands (D-V2-224's reason for `..`).
+  - **Precedence,** loosest first: `||`, `&&`, `==`, `<`, a range, `|`, `^`, `&`, the shifts, `+`, `*`, a prefix
+    operator. It is Rust's and Python's order: every bitwise operator binds tighter than a comparison (`x & 1 == 0` is
+    `(x & 1) == 0`, never C's reading), looser than arithmetic (`1 << n - 1` is `1 << (n - 1)`), and tighter than a
+    range (`0..1 << n`). Each is left-associative.
+  - **A shift moves bits.** `<<` drops the bits moved past the 64th and is not a checked multiplication (`1 << 63` is
+    `Int`'s smallest value, no DL0901); `>>` copies the sign in (`-8 >> 1` is `-4`). A count outside 0 to 63 is
+    **DL0908**, in the same words on both engines (`prim::shift`, `prim::shift_count_fault`), never a count taken
+    modulo 64. `&`, `|`, `^` and `~` cannot fault. No new code.
+  - **The compound forms** `&=`, `|=`, `^=`, `<<=` and `>>=`, by RW 2.34's rewrite and its rules.
+  - **`0b` and `0o` literals** beside `0x`. A whole word is one literal: a digit the base lacks is DL0104 naming it
+    (`0b102`), and a literal past `Int`'s largest is DL0104 in any base, saying to write `1 << 63` or `~` (a literal is
+    a value, never read as a negative number).
+  - **The formatter** prints the new levels and `~`, and an `Int` literal as it was written — its base and its `_`
+    grouping, the base's letter in lower case — wherever a literal stands (FMT-INT-BASE-1 fixed). The spelling travels
+    beside the tree by the literal's span (`IntSpellings`, set for one `format_source` call), because the AST and DIR
+    hold a literal's value. The fmt fuzz generator writes the new shapes.
+  - **Refusals that teach,** all existing codes: two `Bool`s under `&`, `|` or `^` (DL0401 naming `&&`, `||`, `!=`); a
+    `Float` operand (DL0401, `int(x)`); `!n` on an `Int` (DL0401, `~`); `~b` on a `Bool` (DL0401, `!`); and a
+    statement that begins with a binary operator after a line break (DL0202: *end the line above with the operator*),
+    the first thing a writer stacking flags with a leading `|` meets. RW 2.49 itself stays open.
+  - **WASM:** `i64.and`, `i64.or`, `i64.xor`; `~` as `xor -1`; a shift checks its count first (unsigned, so a negative
+    one too) and records the interpreter's DL0908 through `delulu:math.shift_fault`, then traps. The import is decided
+    from the syntax and placed after every other.
+- Files and folders (`git diff --name-status 6c156b2c..HEAD`): M `crates/delulu-syntax/src/{ast,fmt,lexer,parser,token}.rs`,
+  `crates/delulu-check/src/check.rs`, `crates/delulu-runtime/src/{interp,prim}.rs`,
+  `crates/delulu-wasm/src/{codegen,host}.rs`, `docs/reference/tokens.md` (regenerated), `HANDOFF.md`,
+  `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/REMAINING_WORK.md`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/survey/*`. Nothing added, deleted or renamed; no new markdown file.
+- **Verified — and this is all of it:**
+  - `cargo test -p delulu-syntax --lib` after the last `.rs` edit: 170 passed, 0 failed, 1 ignored. New in it: the
+    lexer's two tests (each token and the longest-token rule; `0b`/`0o`/`0x` values and their eleven refusals), the
+    parser's `bitwise_tests` (6: every level against its neighbours both ways round, by the tree's shape), the
+    formatter's two (the parentheses each level needs; a literal keeps its base in a value, a pattern, an index, a flat
+    block and an f-string's hole), and the fuzz gate over the new shapes.
+  - **By hand on both engines, 21 answers, each equal to Python 3's:** `6 & 3`, `6 | 3`, `6 ^ 3`, `~5`, `1 << 4`,
+    `256 >> 4`; `-8 >> 1`, `-1 >> 63`, `1 << 63`, `-1 << 1`, `~0`, `~(-1)`; `0xFF & 0b1010_1010`, `0o17 | 0x10`, `a ^ a`
+    of `Int`'s largest; a chain of all five compound forms (12); `1 << 2 + 1` (8), `5 & 3 == 1` (true),
+    `1 | 2 ^ 3 & 4` (3), `(0..1 << 3).len()` (8); and FNV-1a 32 of two bytes, masked to 32 bits (1748694682).
+  - **Faults, by hand:** `1 << 64`, `8 >> -1` and `x <<= 70` are DL0908 with the same words on both engines, exit 1,
+    and the line printed before the fault is kept on both.
+  - **Refusals, by hand, seven:** the five DL0401 and DL0202 forms above, `0b102` and `0xFFFF_FFFF_FFFF_FFFF`. And
+    `delulu fmt` keeps `0xFF00`, `0b1010_1010` and `0o17` and prints `m |= 0b1010_1010 << 2`.
+  - `scripts/clippy.sh -j 4` clean after the last `.rs` edit (one finding fixed first, `sliced_string_as_bytes`).
+    `delulu-conform --check-reference` in sync; `--coverage` 411 of 411.
+- **NOT verified, not written:** no test in `delulu-check`, `delulu-runtime`, `delulu-wasm` or `delulu` names the new
+  operators; no existing test target but `delulu-syntax`'s was run on this tree; no conformance file; no program; no
+  document teaches them; no mutant; `scripts/check-other-os.sh`, the full suite and the two-engine differential did
+  not run. Open / next item 1 lists each.
+- Survey and doctor (after the last edit): in the records commit's message.
+- **CI:** `ci.yml` (`jobs=everything`) was dispatched at `e13eb21a`: run **`43156380681`**, in progress when this was
+  written, **unread**. It is the three-OS reading of what the half-built slice breaks. Its Miri jobs run for hours.
+  **Read at 05:04 UTC (the follow-up commit):** 15 of its 18 jobs were complete, every one success: `test` on Ubuntu,
+  macOS and Windows and `arm64` (the whole existing suite, on the work in progress), `lints`, `formal`,
+  `supply-chain`, `editor`, `fuzz`, `heavy-gates` (the job that runs the two-engine differential), `microvm`,
+  `microvm-reproducible`, `miri` (`delulu-diag`, `delulu-atlas`) and `miri-ffi`. arm64's ping-pong MEASURED 2.89x
+  against a bar of 1.49x; macOS, Ubuntu and Windows NOT MEASURED. **So the half-built slice breaks no existing test
+  on any runner.** Still running then, unread: `miri-slow` for `delulu-check`, `delulu-syntax` (it interprets the new
+  lexer, parser and formatter tests) and `delulu-broker`.
+- Redo on the laptop: delete `claude/peaceful-carson-ahal3y` on `origin` (in `master`'s history). Nothing else.
+- For the laptop's memory: `HANDOFF.md` §11.2 has one new lesson (*a fix to one arm of a function asks the question
+  of its other arms*, FMT-INT-BASE-1) and §11.3 one fact (a session on Fable 5.2). `docs/CLOUD_ROUTINE.md` step 9 says
+  how a slice stopped at the owner's word is left.
+- **Open / next, in order:**
+  1. **Finish RW 2.35 from `claude/eloquent-brown-7i7fhs`** (start there: it is `master` plus its commits). Its run
+     `43156380681` is green on the 15 jobs read above; read its three `miri-slow` jobs first, then:
+     - **tests, each witnessed red on `6c156b2c` or by a mutant:** `delulu-check` (typing, and the five refusals'
+       words); `delulu-runtime` (`prim::shift` against `i64`'s own shifts for every count 0 to 63, and the counts
+       outside); a `bitwise_parity` target in `delulu-wasm` (answers and faults word for word on both engines,
+       through BOTH compile entries, `compile_checked` and the untyped `compile_module`; a module with no shift
+       byte-identical to `6c156b2c`'s, and one with `&` alone importing nothing new); a `bitwise_cli` target in
+       `delulu`; the differential's generator (`crates/delulu-wasm/src/gen.rs`) taught the operators and the shift
+       fault, then `cargo test -p delulu-wasm --release --test differential -- --ignored`;
+     - **conformance:** an accept file and rejects (a bad binary digit, an `Int` literal past the largest in hex, two
+       `Bool`s, a `Float` operand, a line beginning with `|`, a compound target holding a call); `core_invariance`
+       blessed and its diff read (new cases only); no witness row is needed while no primitive is added;
+     - **the explanations** in `crates/delulu-diag/src/codes.rs`: DL0908 names the operations that fault so and does
+       not name a shift yet; DL0104 could name the three bases;
+     - **the programs (D-V2-220's step):** a one-liner, an everyday utility and a few-hundred-line program using every
+       basic so far, on both engines, each answer checked against Python, each run through `delulu fmt` with its
+       diff read. They decide what is still missing. Candidates seen while building, none built: an unsigned shift
+       (`>>>`); wrapping arithmetic, which a 64-bit hash needs (a 32-bit one works by masking, as the FNV probe did);
+       bit counts (`count_ones`, `leading_zeros`); an `Int`'s text in another base and its parse (`parse_int` reads
+       base 10 only). Build what the programs need, or row it;
+     - **docs:** the Skill, `GETTING_STARTED.md`, `for-agents.md`, `STAGE1_SPECIFICATION.md` (tokens and the
+       precedence table), `README.md`, `CHANGELOG.md`; D-V2-226 from the design above; `REMAINING_WORK.md` 2.35;
+       `V2_PHASE_STATUS.md`; `ENTRENCHED_CHANGE_RECORD.md` only if a witness row is added;
+     - **mutants from M1274:** each token's longest-match rule; each pair of neighbouring levels swapped; `~`; each
+       compound form's operator; the count's bound (63 against 64, and a negative count); left against right;
+       `shr_s` against `shr_u` on WASM and the interpreter's sign; the fault's `left` flag; each refusal; the
+       formatter's base kept, its letter lowered, a decimal untouched, and the spellings put back after a call;
+     - `scripts/check-other-os.sh`, `scripts/suite.sh`, runner witnesses on macOS and Windows for the new tests, then
+       the fast-forward to `master` on a read green run.
+  2. Delete `claude/peaceful-carson-ahal3y` on `origin` (the laptop; this session's deletion was refused).
+  3. **The next basics, in D-V2-220's order:** methods on a program's own types (2.33), tuples, sets, keyed sorting
+     and comprehensions (2.39), argv, environment, exit code and sleep (2.40), JSON (2.41), then interfaces (2.33,
+     2.9) and RW 3.24. RW 2.50 and 2.51 fit before methods. RW 2.49's grammar half and RW 6.85 are still open with the
+     parser's next touch; RW 6.86 with the formatter's; RW 3.32 and 2.45 when a basic's programs need them.
+  4. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  5. RW 3.25's two remaining constructs. RW 3.30: measure on Linux first. RW 6.82 when the language server is next
+     touched. RW 7.25, 7.29 and 7.30 wait for their next red.
+  6. Still the owner's: whether 2.0 waits for the basics, and the reviews' open decisions. `launch/2.0.0` stays
+     prepared, not launched; it does not hold D-V2-210 onward. The documents still name Opus 5.5 as the head chef;
+     whether Fable 5.2 is now the routine's model too is his to say (the trigger was not changed).
+
+### 2026-11-12 — the laptop: synced (routine run 24; the Fable 5.2 cloud session's branch); every run read green; the models and the effort made the owner's choice: the repository's effort pin removed, the routine's prompt updated
+- Session: `https://claude.ai/code/session_01Deh6W821P8QQeR4mbW1xdE`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice). Effort, read from the run: `CLAUDE_EFFORT=xhigh` (the session started while the repository still pinned it).
+  One web-fetch agent was started to read Claude Code's effort documentation. `agent_gate.py` refused both of its page
+  reads, so it did nothing, and the documentation was read through a search instead.
+- Branch: `master`, pushed directly (settings and records). Pull request: none.
+- Base: `6c156b2` = `origin/master` after `git fetch origin`. The laptop was fast-forwarded from `58f9d6b` over routine run
+  24's three commits (`53e1b85`, `cfea31c`, `6c156b2`: RW 2.37 strings, D-V2-225).
+- **The owner: *"Sync and stop. Also I did started a claude code cloud session (Not Routine) with fable 5.2 at xhigh
+  effort. I will be using different models as Head Chef or Sous Chef or Agents for building delululang. Also now for all
+  cloud routine runs it is showing xhigh effort, How can I change the effort for routine runs. Update docs and ur memory
+  files. Update routine prompt and settings."*** With three screenshots of the routine's cloud environment, asking
+  whether it needs updating.
+- **What came in.**
+  - **Routine run 24** (Opus 5.5, 2026-11-10) on `master`, as above.
+  - **The owner's cloud session on Fable 5.2** (2026-11-12, `session_01Deh6WBdGG7Ni78MxEdJHK6`), on
+    `claude/eloquent-brown-7i7fhs`. It pushed RW 2.35 (bitwise) as work in progress (`e13eb21`) and two records commits
+    (`39f1ca2`, `d4f1b42`). It stopped at the owner's word, did not merge and did not move `master`. **Its sync-log entry
+    is on that branch and lands with the slice.**
+  - `autosave/laptop`'s newest snapshot is `4271780` (2026-11-08), older than `master`'s last laptop commit, so there
+    was nothing to recover.
+  - Stashes: the same two.
+- **CI read, every run success:**
+  - **`58f9d6b`'s push run `42839085241`** (the previous laptop entry's unread run): 14 green, 2 skipped.
+  - `6c156b2`'s push run `42883429963`: 14 green, 2 skipped.
+  - The nightly runs on `6c156b2`: `43001793269` (2026-11-11) and `43201695604` (2026-11-12), 18 of 18 each.
+  - **The Fable session's branch run `43156380681`** (`ci.yml`, everything, at `e13eb21`) is **complete: 18 of 18
+    success.** The three `miri-slow` jobs its entry left unread finished green: `delulu-check` at 05:45, `delulu-syntax`
+    at 06:17 and `delulu-broker` at 06:34 UTC.
+- **Branch deleted:** `claude/peaceful-carson-ahal3y` on `origin`. Its tip `6c156b2` is `master`'s, checked with
+  `merge-base --is-ancestor` just before. Run 24 and the Fable session had both left it for the laptop.
+- **Why every run showed `xhigh`.**
+  - Since 2026-10-19, `.claude/settings.json` had set `env.CLAUDE_CODE_EFFORT_LEVEL=xhigh`, besides `effortLevel` and
+    `modelSettings`.
+  - That variable outranks `/effort`, `--effort` and both settings keys (Claude Code's model-configuration
+    documentation, read through a search on 2026-11-12).
+  - So every session that opened this repository ran at `xhigh` whatever was picked: laptop, routine and cloud.
+  - The routine's cloud environment also carries `CLAUDE_CODE_EFFORT_LEVEL=xhigh` (the owner, 2026-10-23).
+- **Changed.**
+  - **Settings:** `.claude/settings.json` lost all three effort keys; the SessionStart hook is kept. Nothing in the
+    repository pins a model or an effort now. A laptop session follows the owner's own `~/.claude/settings.json` and
+    `/effort`.
+  - **The routine's prompt** was updated by the API at 15:54 UTC. Its first paragraph now says the model and the effort
+    are the owner's: a run reads both from itself, records them, signs its commits with that model, and never changes
+    them. Removed: *"Work at maximum depth: Opus 5.5 at xhigh effort"* and *"if either is not xhigh, or the model is not
+    Opus 5.5, say so"*. The rest is word for word. Read back unchanged: `enabled: false`, model `claude-opus-5-5`,
+    environment `env_012Mxeiw6zvfyxPy9ZEEFf3p`, cron `25 */4 * * *`.
+  - **The documents:**
+    - `AGENTS.md`: the first bullet of *Running sub-agents*.
+    - `CLAUDE.md`: *Roles*, and the routine bullet.
+    - `docs/CLOUD_ROUTINE.md`: a new *Models and effort*; the old *Effort* paragraphs marked as history; *Models*;
+      step 0.
+    - `HANDOFF.md`: a new §11.1 bullet, and §11.3's *Models*.
+    - `docs/AI_ONBOARDING.md` §8: the instruction of 2026-11-12, and the sous-chef line.
+
+    Each edit stays clear of the Fable branch's hunks (`HANDOFF.md` near lines 939 and 1033, the onboarding file's
+    387–400, `CLOUD_ROUTINE.md`'s 314 and 666).
+- **How the owner changes a routine run's effort now** (also in `docs/CLOUD_ROUTINE.md`, *Models and effort*):
+  - **Where:** claude.ai → Scheduled → the routine → Edit → Cloud environment → Default's pencil → Environment
+    variables. Edit the line `CLAUDE_CODE_EFFORT_LEVEL=xhigh`.
+  - **Levels:** `low`, `medium`, `high`, `xhigh` or `max`. With `auto`, or the line deleted, the model's default
+    applies. A level the model lacks runs as the highest one below it.
+  - **Scope:** the line also holds every interactive cloud session in Default at that level, and `/effort` cannot
+    lower it from inside.
+  - **A different level for each:** give the routine its own environment (the same setup script, its own line),
+    select it as the routine's *Cloud environment*, and delete the line from Default.
+  - **The routine's model:** its own setting, in the same Edit dialog.
+- **The cloud environment, from the owner's screenshots:**
+  - **Setup script:** matches `rust-toolchain.toml`'s pin (1.96.1). No change.
+  - **Network access** Full, **network secrets** none, **repositories** none (each session names its own). No change
+    needed.
+  - **Environment variables:** the one line, now the routine's only effort lever.
+- Files and folders (`git diff --name-status 6c156b2..HEAD`): M `.claude/settings.json`, `AGENTS.md`, `CLAUDE.md`,
+  `HANDOFF.md`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/assistant-memory/cloud-routine-on-demand-2026-10-17.md`, `docs/assistant-memory/agent-usage-rule-2026-09-17.md`,
+  `docs/survey/*`. Nothing added, deleted or renamed.
+- Survey and doctor: at the start, `ok: the Survey matches the tree (1710 nodes, 20572 edges)`; after the last edit,
+  in the commit message.
+- For the laptop's memory: a new memory, *models and effort are the owner's choice (2026-11-12)*; the routine's memory
+  and the agent rule updated to match.
+- **Open / next:**
+  1. Read this commit's push run.
+  2. **Finish RW 2.35 from `claude/eloquent-brown-7i7fhs`.** Its own sync-log entry, on that branch, is the list. Its
+     run `43156380681` is now read whole: 18 of 18 green. When it is merged, this file and `docs/survey/*` need the
+     usual hand merge (both sides appended, the map regenerated). The other files this commit touched merge cleanly.
+  3. After 2.35, the next basics in D-V2-220's order: methods on a program's own types (2.33), tuples, sets, keyed
+     sorting and comprehensions (2.39), argv, environment, exit code and sleep (2.40), JSON (2.41), then interfaces
+     (2.33, 2.9) and RW 3.24, with run 24's notes (RW 2.50 and 2.51 before methods; RW 2.49, 6.85 and 6.86 with the
+     parser's or the formatter's next touch). Then the outcome contracts and the rest of the reviews' order.
+  4. Still the owner's:
+     - whether 2.0 waits for the basics (`launch/2.0.0` stays prepared, not launched);
+     - the routine's model and effort, and whether it gets its own cloud environment;
+     - when the routine is switched on.
+
+### 2026-11-12 — the laptop: RW 2.35 closed — bitwise operators (D-V2-226), finished from the Fable 5.2 session's branch and landed
+- Session: `https://claude.ai/code/session_01Deh6W821P8QQeR4mbW1xdE`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice). One web-fetch agent earlier in the session (refused by `agent_gate.py`, did nothing); no sous-chef for this
+  slice.
+- **The owner: *"Head chef, finish bitwise (RW 2.35) on the Fable 5.2 session's branch. Then stop."***
+- Branch: `claude/eloquent-brown-7i7fhs` — the Fable 5.2 session's (`e13eb21`, `39f1ca2`, `d4f1b42`), worked on locally
+  as `laptop/rw-2-35`, `master` (`8481bcf`) merged into it (`5287805`; only the Survey's files and this log conflicted —
+  both entries kept, the map regenerated), then the finishing commit(s) below. Pushed to that branch, CI read, then
+  `master` fast-forwarded to it. Pull request: none (a fast-forward, as the routine lands).
+- Base: `8481bcf` = `origin/master`; nothing else had landed.
+- Commits: `5287805` (the merge of `master`), then the slice with these records (named in the follow-up records commit,
+  which also records its CI).
+- **What the milestone delivered** — RW 2.35 closed end to end; `V2_LOG.md`'s entry of this date and D-V2-226 hold it
+  in full:
+  - **Two corrections to the branch:** a refusal for `b & b`, `~b` or `!n` drew a second error in a condition or an
+    `Int` result (now poisoned, D-V2-19: one refusal); and `fmt` printed `(x & 1) == 0` as `x & 1 == 0` (now a bitwise
+    or shift operator beside any different binary operator is parenthesized, `fmt::operand_min`).
+  - **Tests:** `prim::shift_tests` (2), `crates/delulu-wasm/tests/bitwise_parity.rs` (6), `crates/delulu/tests/bitwise_cli.rs`
+    (5); the differential's generator draws the operators; conformance `accept/34_bitwise` and eight rejects;
+    `core_invariance` 9 NEW cases, none removed.
+  - **The programs:** `rgb` (one line), `chmod` (222 lines, interpreter alone — RW 3.33), `ipcalc` (421 lines, every
+    basic so far, both engines), each equal to Python.
+  - **Docs:** the Skill, `GETTING_STARTED.md`, `docs/for-agents.md`, `STAGE1_SPECIFICATION.md`, `README.md`,
+    `CHANGELOG.md`, `codes.rs`'s DL0104 and DL0908, D-V2-226, `REMAINING_WORK.md`, `V2_PHASE_STATUS.md`, `V2_LOG.md`,
+    `HANDOFF.md` §11.2 (two lessons), `docs/AI_ONBOARDING.md` and `docs/CLOUD_ROUTINE.md` (the work order and counters).
+  - **New rows:** RW 2.52 (character codes, another base, bit counts, `>>>`, wrapping), RW 2.53 (`let mut`), RW 3.33 (a
+    module-level `let` on WASM).
+- **Verified** (in full in `V2_LOG.md`'s entry): `prim::shift_tests`, `bitwise_parity`, `bitwise_cli`, `programs_cli`,
+  `conformance`, `core_invariance` (unblessed), `strings_cli`, `book`, `examples_run`, `cli` and `delulu-syntax`'s
+  170 green; the five changed crates' whole suites 1,173 passed, 0 failed; the differential 50,000 programs, 0
+  mismatches; mutants M1274–M1295, 22, all red, control green; `scripts/clippy.sh -j 4` clean; `delulu-conform`
+  in sync, coverage 411 of 411; WASM bytes unchanged for the 29 programs that compile without this surface.
+  `scripts/check-other-os.sh` not run (no OS `cfg` touched; CI covers macOS and Windows).
+- **CI, read** (the follow-up records commit):
+  - The branch's `ci.yml` run **`43268255520`** (`everything`, at the slice's commit `c50d50b`): 15 of 18 jobs
+    complete, every one success — `test` on Ubuntu, macOS and Windows, `arm64`, `lints`, `editor`, `formal`, `fuzz`,
+    `heavy-gates` (the CI's own two-engine differential), `microvm`, `microvm-reproducible`, `supply-chain`, `miri`
+    (`delulu-diag`, `delulu-atlas`) and `miri-ffi`. Its three `miri-slow` jobs (`delulu-check`, `delulu-syntax`,
+    `delulu-broker`) were still running, **unread**: they run for hours.
+  - On those 15, `master` was fast-forwarded `8481bcf..c50d50b`. **`master`'s push run `43272181862` on `c50d50b`:
+    success, 14 jobs green**, `heavy-gates` and `miri-slow` skipped as on every push.
+  - `claude/eloquent-brown-7i7fhs` deleted on `origin` once landed (its tip `c50d50b`, an ancestor of `master`, checked
+    with `merge-base --is-ancestor` just before); the local `laptop/rw-2-35` too.
+- Files and folders (`git diff --name-status 8481bcf..HEAD`, the branch's own included; 47 paths): M `CHANGELOG.md`,
+  `HANDOFF.md`, `README.md`, `skills/delulu/SKILL.md`, `crates/delulu-check/src/check.rs`, `crates/delulu-diag/src/codes.rs`,
+  `crates/delulu-runtime/src/{interp,prim}.rs`, `crates/delulu-syntax/src/{ast,fmt,lexer,parser,token}.rs`,
+  `crates/delulu-wasm/src/{codegen,gen,host}.rs`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/DELULULANG_V2/{V2_DECISION_LOG,V2_LOG,V2_PHASE_STATUS}.md`, `docs/GETTING_STARTED.md`, `docs/REMAINING_WORK.md`,
+  `docs/design/STAGE1_SPECIFICATION.md`, `docs/for-agents.md`, `docs/reference/tokens.md`, `docs/survey/*`,
+  `tests/core-invariance/SNAPSHOT.txt`; A `crates/delulu-wasm/tests/bitwise_parity.rs`, `crates/delulu/tests/bitwise_cli.rs`,
+  `crates/delulu/tests/programs/{rgb,chmod,ipcalc}.{delulu,out}`, `tests/conformance/accept/34_bitwise.delulu` and eight
+  files in `tests/conformance/reject/` (named in `V2_LOG.md`). Nothing deleted or renamed; no new markdown file.
+- Survey and doctor (after the last edit): in the commit message.
+- For the laptop's memory: `HANDOFF.md` §11.2 — *a refusal is witnessed in every place its value can stand*; *a
+  formatter's "needed parentheses" are the parser's, not the reader's*.
+- **Open / next:**
+  1. **Read first:** run `43268255520`'s three `miri-slow` jobs (they interpret the new lexer, parser and formatter
+     tests, `delulu-check`'s and `delulu-broker`'s), and the push run of the records commit that closes this entry.
+  2. **The next basic, in D-V2-220's order:** RW 2.50 (`Option`/`Result` methods) and RW 2.51 first, then methods on a
+     program's own types (2.33); then tuples, sets, keyed sorting and comprehensions (2.39), argv, environment, exit code
+     and sleep (2.40), JSON (2.41), interfaces (2.33, 2.9) and RW 3.24. RW 2.52 when a basic's programs need it; RW 3.33
+     soon (a program's named constants run on the interpreter alone until it closes); RW 2.53 with the parser's next
+     touch, beside RW 2.49 and 6.85; RW 6.86 with the formatter's.
+  3. Then the outcome contracts (RW 6.83, 6.77, 6.84, 6.76, 6.78–6.81) and the rest of the reviews' order.
+  4. RW 3.25's two remaining constructs; RW 3.30 (measure on Linux first); RW 6.82 with the language server's next
+     touch; RW 7.25, 7.29 and 7.30 wait for their next red.
+  5. Still the owner's: whether 2.0 waits for the basics, and the reviews' open decisions. `launch/2.0.0` stays
+     prepared, not launched.
+
+### 2026-11-13 — the laptop: RW 2.35's CI read whole — run `43268255520` 18 of 18 green, its three `miri-slow` jobs included; `cb4c4c8`'s push run green
+- Session: `https://claude.ai/code/session_01Deh6W9U2poMk8ErqtkiHve`   Model: Claude Opus 5.5 (the laptop; no fallback
+  notice; no sous-chef).
+- Branch: `master`, pushed directly (records only). Pull request: none.
+- Base: `cb4c4c8` = `origin/master` after `git fetch origin`; nothing new had landed, and no `claude/*` branch is open.
+- **The owner: *"Enable monitor to watch the run"*, then *"record it"*.** The entry above left run `43268255520`'s three
+  `miri-slow` jobs unread (its *Open / next* item 1). Watched to the end and read:
+  - **`ci.yml` run `43268255520`** (`everything`, at the slice's commit `c50d50b`): **completed, success, 18 of 18
+    jobs.** The three that were running: `miri-slow (delulu-syntax)` success at 18:50:53 UTC, `miri-slow
+    (delulu-broker)` success at 19:09:29 UTC, `miri-slow (delulu-check)` success at 19:14:19 UTC (2026-11-12). Miri
+    interpreted the new lexer, parser and formatter tests, and `delulu-check`'s, on the finished slice.
+  - **`master`'s push run `43275912122` on the records commit `cb4c4c8`:** success, 14 jobs green, `heavy-gates` and
+    `miri-slow` skipped as on every push.
+  - So every CI run on RW 2.35 is read and green: the branch run whole, and `master`'s push runs `43272181862`
+    (`c50d50b`) and `43275912122` (`cb4c4c8`).
+- Start of session: `ok: the Survey matches the tree (1727 nodes, 20756 edges)`; `doctor --check` `ok: 29 check(s)
+  passed`.
+- Files and folders (`git diff --name-status cb4c4c8..HEAD`): M `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing added,
+  deleted or renamed. Nothing in the code changed.
+- Survey and doctor (after the last edit): in the commit message.
+- **Open / next:**
+  1. Read this commit's push run.
+  2. The rest is the entry above's *Open / next* from item 2: RW 2.50 and 2.51, then methods on a program's own types
+     (2.33), and on in D-V2-220's order; RW 3.33 soon; RW 2.52 and 2.53 when their basics come; then the reviews'
+     order. Still the owner's: whether 2.0 waits for the basics; `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-13 — on-demand routine run 25 (Fable 5.2): RW 2.50's `Option` and `Result` methods built on both engines, WORK IN PROGRESS on `claude/relaxed-brown-2l78i1`; stopped at the owner's word
+- Session: `https://claude.ai/code/session_01Deh6WAE8CVi2MJ3Ky9jaBh`   Model: **Claude Fable 5.2** (`claude-fable-5-2`,
+  the routine's setting; no fallback notice; no sous-chef). Effort, read from the run: `CLAUDE_EFFORT=high`,
+  `CLAUDE_CODE_EFFORT_LEVEL=high` in the environment, and the transcript's `"effort":"high"` on every reply counted at
+  the start (3 of 3). The level is the one the environment's line names.
+- **The owner, mid-run: *"Wrap up and push everything"*.** So this run stopped inside its milestone, by
+  `docs/CLOUD_ROUTINE.md`'s *A slice stopped at the owner's word, mid-build*: one `WIP` commit that compiles and passes
+  `scripts/clippy.sh`, then these records, both on the session's branch. **`master` is not moved** (`ac2a162`).
+- Branch: `claude/relaxed-brown-2l78i1`. Pull request: none. Base: `ac2a162` = `origin/master` after `git fetch`.
+- Commits: `d5e647d` (the WIP slice), then this records commit.
+- **Housekeeping, done before the slice:**
+  - `git fetch` (unshallowed): `master` at `ac2a162`, nothing new; no `claude/*` branch ahead of it.
+    `origin/autosave/laptop`'s newest snapshot is of 2026-11-08, older than the laptop's commits of 2026-11-12 and 13
+    on `master`: nothing to recover. `laptop/stack-ladder-witness` (one commit, RW 3.29's witness alone, landed in
+    revised form) is as before.
+  - **`ac2a162`'s push run `43302145758`: read, success** (the previous entry's *Open / next* item 1). `gh` is
+    installed in this VM (`/usr/local/bin/gh`); CI was read with `curl` and the GitHub MCP tools.
+  - Start of session: `ok: the Survey matches the tree (1727 nodes, 20757 edges)`; `doctor --check` `ok: 26 check(s)
+    passed`.
+- **The milestone named:** RW 2.50 closed end to end — total, pure methods on `Option` and `Result` on both engines
+  (D-V2-227). **It is not finished.** What follows says exactly where it stands.
+- **Witnessed red first** (a debug build of `ac2a162`): `half(8).unwrap_or(0)`, `.is_some()`, `.is_none()`, `.map(…)`,
+  `.and_then(half)` on an `Option[Int]` and `.is_ok()`, `.is_err()`, `.unwrap_or(7)`, `.ok()` on a `Result[Int, Str]`
+  were each DL0405 *type `Option[Int]` has no method `unwrap_or`* (and so on), on both engines.
+- **What `d5e647d` holds:**
+  - **The decision, taken but not yet written into `V2_DECISION_LOG.md`** (the code's comments cite it as D-V2-227):
+    fourteen methods, every one total and pure, built as prelude over the core (rows of the primitive table; no
+    change to `DELULU_CORE.md`, no new `DL` code). `Option[T]`: `is_some()`, `is_none()`, `unwrap_or(default)`,
+    `map(f)`, `and_then(f)`, `ok_or(err)`. `Result[T, E]`: `is_ok()`, `is_err()`, `unwrap_or(default)`, `ok()`,
+    `err()`, `map(f)`, `map_err(f)`, `and_then(f)`. **No `unwrap`, no `expect`:** nothing faults on `None` or `Err`,
+    and `o.unwrap()` stays DL0405, now saying what to write (`unwrap_or`, `match`, `?`, or the question first). A value
+    argument (`unwrap_or`'s default, `ok_or`'s error) is evaluated whichever variant the receiver is, after the
+    receiver, as any argument is. A function is called at most once, for the one variant its method names. A method's
+    result has its type's default reference capability, as every method's has (`List.get`, `Map.get`); so
+    `o.unwrap_or([])` of a list is `val` — RW 2.51 (a)'s shape, left to RW 2.51.
+  - **The checker** (`check.rs`): the two `method_sig` arms; `callback_result` and `expect_callback_shape` (an
+    `and_then` function that answers a plain value is refused by the kind's name, not by an inference variable);
+    `higher_order_callback_arg` names the five that call a function, so R-4 joins the function's row at the call and
+    a function whose row is not known is refused (C88's rule); `prim_receiver_label` names `option` and `result`, so
+    the arity gate reads their rows; `faulting_unwrap_spelling` for the DL0405 words.
+  - **The primitive table** (`prim_table.rs`): 14 rows, `count_is_pinned` 137 → 151, both receivers bound in its
+    sweeps; `PRIM_TABLE_VERSION` 12 → 13 (`dir.rs`).
+  - **The interpreter:** `prim::call_variant_method` (the nine first-order methods) and, beside `List.map` in
+    `eval_method`, the three that call a function.
+  - **The WASM engine** (`codegen.rs`): `compile_option_method` and `compile_result_method`, in the guest, no import —
+    a tag test, the function inlined in the one branch that calls it. A cell of the variant a method does not read
+    (a `None` through `map`, an `Err` through `map` or `and_then`, an `Ok` through `map_err`) is handed on, not
+    copied: its bytes are the same at the call's type.
+  - **The instruments:** `delulu-fuzz`'s `HIGHER_ORDER` list and its bare-type-parameter family carry the five new
+    call sites (its emits-every-shape test names them); the differential's console generator draws a line through
+    the methods (`gen_option_method`), and `conformance_parity` counts each form.
+  - **Tests:** `crates/delulu-wasm/tests/option_result_parity.rs`, 5 tests: every answer on both engines against the
+    one worked by hand (36 cases); a function runs once for its variant and an argument either way (16 cases, seen by
+    what they print); a cell handed on reads as the call's type; both compile entries give the same bytes; a function
+    of a `Unit` payload is refused on WASM in words and the rest of a `Result[Unit, E]` compiles.
+- **Verified in the VM, on `d5e647d`'s tree:**
+  - `scripts/clippy.sh -j 4` clean (stamped); `cargo fmt --all` run.
+  - `option_result_parity` 5 passed; `delulu-check --lib prim_table` 11 passed; `delulu-fuzz`'s tests 5 passed;
+    `conformance_parity`'s `random_console_programs_match_across_engines` passed (2,000 programs, the new counters
+    held).
+  - A fuzz campaign, `cargo run --release -p delulu-fuzz -- 20000 20260804`: `generated=20000 accepted=12830
+    rejected=7170 unexpected_rejections=0`, *SOUND: no trace escaped its row across 12102 executed programs*.
+  - **Probed by hand on both engines, each answer checked by hand, the two outputs identical:** a 40-line behaviour
+    program (payloads of every scalar, a record, a list, a sum, a capability, a nested `Option`; chains; `==` and
+    `str` of what the methods make); a configuration loader chaining `ok_or`, `?`, `and_then` and `map`; a generic
+    `first_or[T]`; a `Result[Unit, IoErr]` from `write_text`.
+  - **The row law, by hand:** a function declared pure that hands an effectful function to `Option.map`,
+    `Option.and_then`, `Result.map`, `Result.and_then` or `Result.map_err` is DL0501, each of the five; a bare type
+    parameter handed to `map` is DL0401 (*its effect row must be known here*).
+  - **The refusals, by hand:** `unwrap`, `expect` (DL0405 with its words); a default of another type (DL0401); a
+    missing or surplus argument (DL0403, the gate's `` `option.unwrap_or` expects 1 argument(s)``); a function of the
+    wrong parameter type or count; `and_then` with a function answering a plain value, the other kind, or another
+    error type.
+- **NOT verified, NOT done — the branch is red on these until they are:**
+  - `delulu-conform -- --coverage` reports **14 gaps** (the new `ref.prim.option.*` and `ref.prim.result.*` anchors
+    have no accepting program and no witness rows), so the conformance gates fail; `docs/reference/` is not
+    regenerated, so `--check-reference` fails.
+  - **The full suite was not run.** No mutant was run. `scripts/check-other-os.sh` was not run (no OS `cfg` touched).
+  - No `D-V2-227` entry, no `CHANGELOG.md`, no documentation, no programs, no CLI test file.
+- **CI:** `ci.yml` dispatched at the branch with `jobs=everything`, run **`43389262361`** on `d5e647d` — **queued,
+  unread.** Expect it red at least on the conformance coverage and reference gates above.
+- **Found on the way (not yet rows):**
+  - **WASM refuses a function with a `Unit` parameter** (`fn f(u: Unit) -> Int` is DL1201 *a call to `f` (not a
+    compilable function)*; older than this slice), so `and_then` or `map` with a function over a `Result[Unit, E]`'s
+    `Ok` is DL1201 *a function applied to a payload of Unit*. The interpreter runs both. Record as RW 3.34.
+  - **WASM refuses a function value whose body ends in a bare `Ok(…)`** where no type is expected:
+    `r.and_then(fn(x: Int) -> Result[Float, Bad] { Ok(float(x)) })` is DL1201 *a call to `Ok` (not a compilable
+    function)*, though the lambda writes its result type; `if … { Ok(n) } else { Err("small") }` in the same place
+    compiles. The inlined function's declared result type is not used as the type its body is compiled at. Witness
+    it, then fix it or record it as a row; the parity test avoids the shape for now.
+  - An f-string hole cannot hold a string literal (`f"{parse_int(\"7\")}"` is DL0101): known and deliberate or a
+    gap, to be checked against RW 2.37's record.
+- Files and folders (`git diff --name-status ac2a162..HEAD`): M `crates/delulu-check/src/{check,dir,prim_table}.rs`,
+  `crates/delulu-fuzz/src/danger.rs`, `crates/delulu-runtime/src/{interp,prim}.rs`,
+  `crates/delulu-wasm/src/{codegen,gen}.rs`, `crates/delulu-wasm/tests/conformance_parity.rs`,
+  `docs/AI_ONBOARDING.md`, `docs/CLOUD_ROUTINE.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/REMAINING_WORK.md`, `docs/survey/*`; A `crates/delulu-wasm/tests/option_result_parity.rs`. Nothing deleted
+  or renamed; no new markdown file.
+- Survey and doctor (after the last edit): in the commit message.
+- Loop engineering: none this run (stopped before step 8). One lesson for the next: `delulu-fuzz` takes no `--help`
+  — any first argument that is not a number starts the default 100,000-program campaign; its arguments are
+  `ITERATIONS SEED`.
+- **Open / next, in order:**
+  1. **Finish RW 2.50 from `claude/relaxed-brown-2l78i1`** (read run `43389262361` first):
+     a. conformance: `tests/conformance/accept/35_option_result.delulu` naming the 14 anchors, reject programs for the
+        refusals above, the 14 negative rows in `tests/conformance/witnesses.toml`
+        (`arity_column_matches_the_checker_gate`) with their `ENTRENCHED_CHANGE_RECORD.md` entry, then
+        `delulu-conform -- --reference` and `--coverage` (425 of 425 expected);
+     b. `crates/delulu/tests/option_result_cli.rs`: the row law for each of the five with its control, C88's shape,
+        one diagnostic for a non-function, the DL0405 words, the arity gate — each was probed by hand, none is a test;
+     c. the two WASM findings above (witness, fix or row);
+     d. mutants from **M1296**: each entry of `higher_order_callback_arg`, each tag test and branch of the two WASM
+        functions, each arm of `call_variant_method`, the interpreter's `calls` table, the two receiver labels;
+     e. the three programs on both engines (a one-liner, an everyday utility, a few-hundred-line program using every
+        basic so far), `delulu fmt` read on each; `numbers.delulu`'s `or_zero` becomes `unwrap_or`;
+     f. docs: the Skill, `GETTING_STARTED.md`, `docs/for-agents.md`, `STAGE1_SPECIFICATION.md`, `README.md`,
+        `CHANGELOG.md`; **D-V2-227** in `V2_DECISION_LOG.md`; `V2_PHASE_STATUS.md`; the counters in
+        `docs/AI_ONBOARDING.md` (the last decision, the last mutant, 425 anchors);
+     g. the full suite, the differential by hand (`cargo test -p delulu-wasm --release --test differential --
+        --ignored`), `core_invariance` read, then the runners, then `master` by fast-forward on green.
+  2. Then RW 2.51 (an rcap decision first), then methods on a program's own types (2.33), and on in D-V2-220's
+     order; RW 3.33 soon; RW 2.52 and 2.53 when their basics come; then the reviews' order.
+  3. Still the owner's: whether 2.0 waits for the basics; `launch/2.0.0` stays prepared, not launched.
+
+### 2026-11-14 — the laptop: Fable 5.2's deep-verification commission, session 1 — research only, on `laptop/fable-deep-verification`
+- Session: `https://claude.ai/code/session_01Deh6W7uQFcBocBtPCa9htW`, continued as
+  `https://claude.ai/code/session_01Deh6WAKuTEjsuxTwsw1FJc`.   Model: Claude Fable 5.2 as the harness names it, effort `max`
+  as the owner set it.
+- Branch: `laptop/fable-deep-verification` (its own worktree, `D:\nelan\dl-fable-audit`; the owner's checkout stayed on
+  `codex/research-recovery` with Codex's uncommitted documents untouched).   Pull request: none.   Merged: not yet, and not to be
+  merged without the owner's word.
+- Base: `ac2a162`
+- Commits: `git log --oneline ac2a162..origin/laptop/fable-deep-verification`.
+- Files and folders: A `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (the rolling audit), A
+  `docs/review/fable-deep-verification-state.json` (the resume state), A
+  `docs/prompt/DeluluLang_Fable_5_2_Multi_Session_Deep_Verification_Commission.md` (the owner's commission, as he wrote it),
+  M `docs/REPOSITORY_STRUCTURE.md` (the two directory rows name the new files), M `docs/CLOUD_SYNC_LOG.md`, M `docs/survey/*`.
+  No code, test, workflow or normative document changed.
+- Survey and doctor: at the start, clean worktree `ok: the Survey matches the tree (1727 nodes, 20757 edges)` and
+  `ok: 28 check(s) passed`; the owner's checkout exit 1 on the map's freshness alone (untracked documents). After the last
+  edit: in the commit message.
+- Verified: everything in the audit's sections 2 to 6, each marked executed, source, CI or not run. CI read: `43409171490`
+  18 of 18 green; `43302145758` green; `43389262361` red on two generated-file tests only.
+- For the laptop's memory: `wsl.exe -- bash -lc '<script>'` from Git Bash expands the script's `$` variables in an outer shell
+  first and runs in the Windows working directory; run WSL work from a script file with absolute paths.
+- **Open / next, in order:**
+  1. The owner's: whether Codex's recovery plan and the two other prompts are committed (they are still untracked on the laptop),
+     and whether a coding session is authorised for slice S1 (the audit's section 11).
+  2. The next research session: the state file's three commands.
+  3. Read this branch's CI run before any merge.
+
+### 2026-11-14 — the laptop: Fable 5.2, checkpoint 2 — the research part closed; the plan and three prompts committed as found
+- Session: `https://claude.ai/code/session_01Deh6W9tXE8pfGqMtS8oiaX` (the same conversation as the entry above, continued).
+  Model: Claude Fable 5.2 as the harness names it, effort `max` as the owner set it.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base: `ac2a162`; the branch's first commit is `b3142a1`.
+- The owner's second instruction of the day, `docs/prompt/DeluluLang_Fable_5_2_Engineering_Architecture_Continuation_Prompt.md`,
+  **authorises bounded, tested code changes on this non-default branch** (no merge, tag, release or default-branch change) and
+  asks for the two Fable branches to be reconciled first. Reconciled: both start at `ac2a162`, neither contains the other;
+  `laptop/fable-research-runner` (`fd79554`) holds one workflow and four research files and no crate change — a harness, never
+  to be merged; this branch is the working branch. The matrix is in the audit's section 2 and in the state file.
+- Files and folders: M `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (rewritten since `b3142a1`: T2 to T8
+  executed, the two-account custody test, the platform matrix, the queue, section 13 opened), M
+  `docs/review/fable-deep-verification-state.json`, A `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` (Codex's plan, **byte for byte
+  as found untracked on the laptop**, SHA-256 `86a26292…fb1d`), A
+  `docs/prompt/DeluluLang_Codex_Research_Consolidation_and_Recovery_Prompt.md` (`ac236d0e…2324`), A
+  `docs/prompt/DeluluLang_Fable_5_2_Independent_Reality_Check.md` (`e8e2860e…989f`), A
+  `docs/prompt/DeluluLang_Fable_5_2_Engineering_Architecture_Continuation_Prompt.md` (`5b5e851b…fcd3`), M
+  `docs/REPOSITORY_STRUCTURE.md` (their rows), M `docs/CLOUD_SYNC_LOG.md`, M `docs/survey/*`. No code, test or workflow.
+- Why the plan is committed now: the owner's continuation names it the standing queue and asks for it to be updated rather than
+  a second roadmap written. The laptop's untracked copies are identical to these and were not touched.
+- Survey and doctor after the last edit: `wrote docs/survey/ — 1734 nodes, 20911 edges, 47 discrepancies (0 error, 10 warning)`;
+  `ok: the Survey matches the tree (1734 nodes, 20911 edges)`; `ok: 28 check(s) passed`. Two of the warnings are new and are the
+  count heuristic reading the plan's line 124 (file counts of the whole tree against the Rust-file count); left as written.
+- Verified since the entry above: the two-account custody matrix (28 of 31 steps as expected; FABLE-022), the release dry run
+  `43508844764` (four package jobs green), the portable archive built and installed on the Windows laptop by `INSTALL.md`'s own
+  block, a loopback HTTPS control for network grants (eight of eight), the WSL packaging failure under Python 3.8 (FABLE-032).
+  CI on `b3142a1`: run `43506016428`, 18 of 18.
+- **Open / next, in order:** the code slices of the plan's queue, on this branch, each its own commit with a witness that fails
+  first; then the Survey's architecture views. The audit's section 13 lists what has landed.
+
+### 2026-11-14 — the laptop: Fable 5.2, checkpoint 3 — the first code slice: a run's report is proved before the run and never lost quietly (RW 6.77, RW 6.83; D-V2-227)
+- Session: `https://claude.ai/code/session_01Deh6W9qF2oxkvTVET8c51r` (the conversation of the two entries above, continued
+  after a compaction). Model: Claude Fable 5.2 as the harness names it, effort `max` as the owner set it. No sub-agent
+  wrote code or ran a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base of this entry: `919114e`. Nothing new on `origin/master` (`ac2a162`) or any `origin/claude/*` branch at the fetch.
+- **What changed for a user:** `run --report-out F` and `--trace-out F` are refused before the program starts when `F`
+  cannot be written (exit 2, nothing ran). A report or trace lost after the run is exit 1 with *the program ran* —
+  it was exit 2 on the ordinary route and exit 0 on the sandboxed one. A refused run's report carries what refused it,
+  and a sandboxed run refused before its guest starts writes a report at all. `CHANGELOG.md` has the entry.
+- Files and folders: M `crates/delulu/src/run_cmd.rs`, M `crates/delulu/src/guest.rs`, M `crates/delulu/src/cli.rs`,
+  M `crates/delulu/tests/json_contract.rs` (three tests), M `crates/delulu/tests/sandbox_run_cli.rs` (four tests),
+  M `docs/for-agents.md` ([agents.json-envelope]), M `CHANGELOG.md`, M `docs/DELULULANG_V2/V2_DECISION_LOG.md`
+  (D-V2-227), M `docs/DELULULANG_V2/V2_LOG.md`, M `docs/REMAINING_WORK.md` (6.77 and 6.83 closed; 6.87 new),
+  M `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (section 13.1, Appendix B),
+  M `docs/review/fable-deep-verification-state.json`, M `docs/CLOUD_SYNC_LOG.md`, M `docs/survey/*`. No file added,
+  deleted or renamed; no workflow, no entrenched file.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227` and RW `6.87`. `origin/claude/relaxed-brown-2l78i1`
+  (RW 2.50, unfinished) has neither; whoever finishes it takes the next ones.
+- **Not edited on purpose:** `docs/DELULULANG_V2/V2_PHASE_STATUS.md`. Its release row is one 15 KB line that `master`
+  also edits; a sentence added here would conflict on merge. The sentence belongs to the merge.
+- Tests on the laptop (Windows, `-j 4`): `json_contract` 15 of 15 and `sandbox_run_cli` 26 of 26 on the final code;
+  `scripts/clippy.sh -j 4` clean and stamped after the last `.rs` edit; before the last two edits, the 22 targets that
+  use `--report-out` or `--trace-out` (253 passed, 11 gated microVM tests ignored). Each new test was red first or
+  falsified: the record is `V2_LOG.md`'s entry of this date.
+- **Not run on the laptop:** the two Linux-only tests (`/dev/full`), the rest of the workspace suite, macOS. CI at this
+  commit is dispatched after the push (`ci.yml`, `jobs=everything`); its result is the next entry's first line, and
+  nothing here says green until it is read.
+- Survey and doctor after the last edit: `wrote docs/survey/ — 1734 nodes, 20951 edges, 47 discrepancies (0 error,
+  10 warning)`; `ok: the Survey matches the tree (1734 nodes, 20951 edges)`; `findings`: 0 errors, the ten warnings of
+  checkpoint 2 unchanged; `doctor --check` as the commit message states it.
+- A rule not kept, recorded: the Survey's `impact` was asked after the edits, not before (111 nodes for each of the
+  two modules: the crate and its 109 test nodes).
+- Research since the entry above (private notes; the decision table is the next checkpoint's): three more repositories
+  the owner named, read at pinned commits — cloudflare/security-audit-skill `c1c8a8c1`, anthropics/oss-scanner
+  `2084acae`, google/cybernetic-agent-governance-engine `f0ca9f4d`.
+- **Open / next, in order:** (1) read this commit's CI run and record it; (2) a multi-agent experiment — many runs at
+  once against one broker, the owner's stated first users being several agents and machines at the same time;
+  (3) the competitor decision table in the audit; (4) the Survey's architecture views, slice 1; (5) RW 6.87 and the
+  recovery plan's next truthful-outcome rows (`test` with a missing path, `fix --dry-run`, `schema validate`).
+
+### 2026-11-15 — the laptop: Fable 5.2, checkpoint 4 — many runs at once: the broker holds at 64, no longer stops behind an unread standard error (FABLE-038, D-V2-228), and sheds requests past 64 (FABLE-039, open); the competitor decision table
+- Session: `https://claude.ai/code/session_01Deh6W9qF2oxkvTVET8c51r` (the conversation of the entry above, continued).
+  Model: Claude Fable 5.2 as the harness names it, effort `max` as the owner set it. No sub-agent wrote code or ran a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base of this entry: `4f2af3f`. Nothing new on `origin/master` (`ac2a162`) at the last fetch.
+- **CI of the entry above** (`4f2af3f`, run `43625167177`, `ci.yml` with `jobs=everything`): **15 of 18 jobs succeeded
+  when this was written** — `test` on Ubuntu, macOS and Windows, `lints`, `arm64`, `heavy-gates`, `formal`, `fuzz`,
+  `microvm`, `microvm-reproducible`, `supply-chain`, `editor`, `miri-ffi`, and `miri` for two crates. The three
+  `miri-slow` jobs were still running. **Not yet read:** the Ubuntu job's log (GitHub releases a job's log when the
+  whole run ends), so the two Linux-only `/dev/full` tests are confirmed by the job's result, not yet by their names.
+  Neither is said to be green here; the next entry reads the run whole.
+- **What changed for a user:** a foreground broker started by something that does not read its standard error keeps
+  serving (it stopped for good after about 19 lines on Windows). `CHANGELOG.md` has the entry, and names the limit that
+  is still there: more than 64 simultaneous requests are shed.
+- Files and folders: M `crates/delulu/src/brokerd.rs` (the log writer; 24 call sites), M
+  `crates/delulu/tests/broker_cli.rs` (one test, two helpers), M `CHANGELOG.md`, M
+  `docs/DELULULANG_V2/V2_DECISION_LOG.md` (D-V2-228), M `docs/DELULULANG_V2/V2_LOG.md`, M `docs/REMAINING_WORK.md`
+  (4.99 found and closed, 4.100 new and open), M `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md`
+  (section 8.1, the decision table for the projects the owner named; section 13.2; FABLE-038 to FABLE-040; Appendix B),
+  M `docs/review/fable-deep-verification-state.json`, M `docs/CLOUD_SYNC_LOG.md`, M `docs/survey/*`. No file added,
+  deleted or renamed; no workflow, no entrenched file.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227`, `D-V2-228`; RW `6.87`, `4.99`, `4.100`.
+- Tests on the laptop (Windows, `-j 4`): the new test red without the writer and green with it; the binary's 211 unit
+  tests and seven suites that use the daemon, 293 passed, cargo exit 0; `scripts/clippy.sh -j 4` clean and stamped
+  after the last `.rs` edit. The experiment's numbers are `V2_LOG.md`'s entry of this date.
+- **Not run on the laptop:** Linux, macOS, Miri for this change; the load experiment on any system but this one. CI at
+  this commit is dispatched after the push; nothing here says green for it.
+- Survey and doctor after the last edit: as the commit message states them.
+- Mistakes of mine recorded where they happened: a harness that did not read the daemon's standard error (it found
+  FABLE-038, and for a while I blamed the broker alone, then the harness alone); a here-document that halved the
+  backslashes of a pipe name in the new test.
+- **Open / next, in order:** (1) read run `43625167177` whole, then this commit's run, and record both; (2) the
+  Survey's architecture views, slice 1 — the commission's next item, and `impact` answering *"the crate and its 109
+  tests"* for any module is the first thing it has to improve; (3) RW 4.100 (a busy answer at the bound, a client that
+  asks again) — its own decision, a wire change; (4) RW 6.87 (`--signoff`) and the plan's next truthful-outcome rows;
+  (5) the three small items of the audit's section 8.1 (version identity, `llms.txt`, a standalone audit verifier).
+
+### 2026-11-15 — the laptop: Fable 5.2, checkpoint 5 — architecture slice 1, first part: the commands are in the map and an edge says whether it was read or inferred (D-V2-229); the report slice's CI read whole, 18 of 18
+- Session: `https://claude.ai/code/session_01Deh6W9qF2oxkvTVET8c51r` (the conversation of the entry above, continued).
+  Model: Claude Fable 5.2 as the harness names it, effort `max` as the owner set it. No sub-agent wrote code or ran a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base of this entry: `b1eaeae`. Nothing new on `origin/master` (`ac2a162`) at the last fetch.
+- **CI read since the entry above.** Run `43625167177` at `4f2af3f` (checkpoint 3): **completed, 18 of 18 jobs
+  succeeded.** The Ubuntu job's log read by name: the two Linux-only `/dev/full` tests and the five others, all
+  `ok`; 201 test binaries `ok`, none failed. Run `43654591666` at `b1eaeae` (checkpoint 4): **in progress** when this
+  was written — 11 of 18 jobs succeeded, the three `test` jobs, `arm64` and the three `miri-slow` jobs still
+  running. Nothing here says green for it.
+- **What changed for a user:** `cargo run -p delulu-survey -- query verb:run` answers which module handles a command
+  and which test suites drive it; `impact mod:<path> --depth 2` reaches a module's commands and their suites instead
+  of every test in the crate; `--json` answers carry `via.confidence`. `docs/survey/README.md` says how to read it.
+- Files and folders: **A** `crates/delulu-survey/src/verbs.rs`, **A** `crates/delulu-survey/tests/verbs.rs`, **A**
+  `crates/delulu-survey/tests/accounting.rs`; M `crates/delulu-survey/src/lib.rs`, `answers.rs`, `main.rs`, `diff.rs`,
+  `render.rs`; M `docs/survey/README.md`; M `CHANGELOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md` (D-V2-229),
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (section 13.3),
+  `docs/review/fable-deep-verification-state.json`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing deleted or
+  renamed; no workflow, no entrenched file; no crate but the Survey.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227` to `D-V2-229`; RW `6.87`, `4.99`, `4.100`.
+- Tests on the laptop (Windows, `-j 4`): the Survey's suite (81 tests) and its consumers in the CLI crate (45);
+  `scripts/clippy.sh -j 4` clean and stamped after the last `.rs` edit. Each new test was seen red under a deliberate
+  defect — `V2_LOG.md`'s entry of this date names each.
+- Survey and doctor after the last edit: as the commit message states them. One new warning, left as written: the
+  recovery plan's line 124 counts the Rust files as they were; the tree has three more since.
+- **Open / next, in order:** (1) read run `43654591666` whole (the new broker test on three systems), then this
+  commit's run; (2) the rest of architecture slice 1 — classify the 276 `other` files by role, CI workflows and their
+  jobs as nodes; (3) slice 2 — the layered views generated from the map, `doctor`'s line for the selected binary
+  against the checkout, the dogfood exercise; (4) RW 4.100, RW 6.87 and the plan's next truthful-outcome rows;
+  (5) the three small items of the audit's section 8.1.
+
+### 2026-11-15 — the laptop: Fable 5.2, checkpoint 6 — the architecture's dogfood exercise held by a test; the CI of checkpoints 4 and 5 read whole, 18 of 18 each; `master`'s scheduled run of 14 November found red on Windows (two timing tests, inconclusive)
+- Session: `https://claude.ai/code/session_01Deh6W9qF2oxkvTVET8c51r` (the conversation of the entry above, continued
+  after a compaction). Model: Claude Fable 5.2 as the harness names it, effort `max` as the owner set it; the
+  compaction itself ran while he had the model set to Opus 5.5. No sub-agent wrote code or ran a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base of this entry: `3e834cc`. Nothing new on `origin/master` (`ac2a162`) at the last fetch.
+- **CI read since the entry above, whole and by name.** Run `43654591666` at `b1eaeae` (checkpoint 4): **18 of 18**;
+  `a_daemon_whose_standard_error_nobody_reads_keeps_serving ... ok` on macOS, Ubuntu and Windows. Run `43656019101`
+  at `3e834cc` (checkpoint 5): **18 of 18**; the four `verbs` tests and the two `accounting` tests `ok` on the same
+  three systems.
+- **`master`'s scheduled run `43582084749` (at `ac2a162`, 2026-11-14 09:45 UTC) is RED: 17 of 18, `test
+  (windows-latest)` failed.** Nobody had read it. The day before, the scheduled run at the same SHA was green. Two
+  RW 4.98 timing tests in `brokerd::tests` failed as *"inconclusive, not red"* on a runner that left two threads
+  without the processor for over half a second (the daemon's own lines: a reader held 646 ms; a request not read whole
+  at +2,012 ms). RW 7.30's class. `V2_LOG.md`'s entry of this date has the reading. Not fixed in this commit.
+- **What changed for a user:** nothing a user runs. One test: the Survey's map is walked from `verb:run` to the
+  checker, both engines and the broker, each hop cited and opened.
+- Files and folders: M `crates/delulu-survey/tests/verbs.rs`; M `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (section 13.3, Appendix B),
+  `docs/review/fable-deep-verification-state.json`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*` (regenerated). Nothing
+  added, deleted or renamed; no workflow, no entrenched file.
+- Tests on the laptop (Windows, `-j 4`): the Survey's suite, 82 of 82; `scripts/clippy.sh -j 4` clean and stamped
+  after the last `.rs` edit. The new test was seen red under a deliberate defect (every handler attributed to
+  `cli.rs`).
+- Survey and doctor after the last edit: as the commit message states them.
+- **Open / next, in order:** (1) the two RW 4.98 tests — time the stamp where it is made, and measure an inconclusive
+  attempt again without ever re-measuring a red one (RW 7.30); (2) RW 4.100 — a busy answer at the bound and a client
+  that asks again, the owner's *"multiple of these users … at the same time"*; (3) the rest of architecture slice 1 —
+  roles for the 276 `other` files, CI workflows and their jobs as nodes; (4) slice 2 — the layered views, `doctor`'s
+  line for the selected binary against the checkout; (5) RW 6.87 and the plan's next truthful-outcome rows; (6) the
+  three small items of the audit's section 8.1.
+
+### 2026-11-15 — the laptop: Fable 5.2, checkpoint 7 — RW 7.30 for RW 4.98's two timing tests: the beat is timed where it is stamped and an uncounted attempt is measured again (D-V2-230); the runner's stall reproduced, 14 of 96 red before and 0 of 96 after; checkpoint 6's CI read whole, 18 of 18
+- Session: `https://claude.ai/code/session_01Deh6WBfcuEFDhVPAwyDEVf` (the same conversation; the harness gave it a new
+  link when the owner sent his instruction again). Model: Claude Fable 5.2 as the harness names it; effort `max`
+  for the work of this entry up to the records, `xhigh` from the records on, each as the owner set it. No sub-agent
+  wrote code or ran a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base of this entry: `bb2cfb1`. Nothing new on `origin/master` (`ac2a162`) at the last fetch.
+- **CI read since the entry above, whole and by name.** Run `43678784062` at `bb2cfb1` (checkpoint 6): **18 of 18**;
+  `a_newcomer_walks_from_a_command_to_the_checker_both_engines_and_the_broker ... ok` on Windows, Ubuntu and macOS.
+  `master`'s scheduled run of today, `43703463838` at `ac2a162`: **success** — green, red, green on three days at
+  one commit.
+- **What changed for a user:** nothing a user runs. Two tests of the daemon stop failing a run for a runner's stall,
+  and cannot pass by it either.
+- Files and folders: M `crates/delulu/src/brokerd.rs` (the test-only seam and the tests module; the serve loop is
+  untouched); M `docs/DELULULANG_V2/V2_DECISION_LOG.md` (D-V2-230), `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/REMAINING_WORK.md` (RW 7.30's row), `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (sections
+  8.1, 13.3, 13.4, both appendices), `docs/review/fable-deep-verification-state.json`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/survey/*` (regenerated). Nothing added, deleted or renamed; no workflow, no entrenched file.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227` to `D-V2-230`; RW `6.87`, `4.99`, `4.100`.
+- Tests on the laptop (Windows, `-j 4`): the CLI crate's unit-test target, 212 of 212; `scripts/clippy.sh -j 4` clean
+  and stamped after the last `.rs` edit. Falsified both ways and reproduced under a stall — `V2_LOG.md`'s entry of
+  this date has the table.
+- Survey and doctor after the last edit: as the commit message states them.
+- **Open / next, in order:** (1) RW 4.100 — the broker answers a connection it turns away at its bound (*busy, not
+  read*) and the client asks again; drafted, not built: the wire variant is additive, and the precedent for *"not
+  processed, so safe to send again"* is RFC 9113 §8.7; (2) the rest of RW 7.30 — `a_busy_daemon_still_fires_an_unbeaten_dead_man`
+  is red 16 of 16 with four copies of the target on one processor, and the row now says how; (3) the rest of
+  architecture slice 1, then slice 2; (4) RW 6.87 and the plan's next truthful-outcome rows; (5) the three small items
+  of the audit's section 8.1. **For the owner to weigh, not for an agent to patch:** under load a dead-man's firing is
+  late by the wait of the broker's line (`V2_LOG.md`, this date).
+
+### 2026-11-16 — the laptop: Fable 5.2, checkpoint 8 — RW 4.100 closed: a connection turned away at the broker's bound is told so and its client asks again (D-V2-231); 256 runs at once all served; checkpoint 7's CI read whole, 18 of 18
+- Session: `https://claude.ai/code/session_01Deh6WAghMMJCHyVXNeR7Aj` (the same work, continued; the harness gave it a
+  new link). Model: Claude Fable 5.2 as the harness names it; effort `max` for the code and its tests, `xhigh` for
+  the records, each as the owner set it. No sub-agent wrote code or ran a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none.   Merged: no.
+- Base of this entry: `8bb85e0`. Nothing new on `origin/master` (`ac2a162`) at the last fetch.
+- **CI read since the entry above, whole and by name.** Run `43713270218` at `8bb85e0` (checkpoint 7): **18 of 18**;
+  RW 4.98's witness, its twin and `an_attempt_counts_only_when_its_own_measurements_show_the_shape`, each `ok` on
+  Windows, Ubuntu and macOS.
+- **What changed for a user:** past 64 requests at once a command is served instead of failing with *"start it with
+  `delulu broker start`"* while the broker runs. Three failures that are not a missing broker now say what they are.
+- Files and folders: M `crates/delulu/src/broker_ipc.rs`, `broker_transport.rs`, `brokerd.rs`, `cli.rs`;
+  M `crates/delulu/tests/broker_cli.rs`; M `CHANGELOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md` (D-V2-231),
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/REMAINING_WORK.md` (4.100 closed; 4.101 and 6.88 opened),
+  `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (sections 8.1, 13.2, 13.5, both appendices),
+  `docs/review/fable-deep-verification-state.json`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*` (regenerated). Nothing
+  added, deleted or renamed; no workflow, no entrenched file.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227` to `D-V2-231`; RW `6.87`, `6.88`, `4.99`, `4.100`,
+  `4.101`.
+- Tests on the laptop (Windows, `-j 4`): the CLI crate's unit-test target, 218 of 218; the nineteen suites the Survey
+  names for `brokerd.rs`, 230 passed and 1 ignored; `scripts/clippy.sh -j 4` clean and stamped after the last `.rs`
+  edit. Five mutants, each red in its own tests — `V2_LOG.md`'s entry of this date has the table.
+- Survey and doctor after the last edit: as the commit message states them.
+- **Open / next, in order:** (1) RW 6.88 — `delulu mcp`'s `tools/list` is 229 kB, nearly all of it definitions no
+  tool's answer refers to; (2) the false greens of the audit's slice S2 (`test` on a path that matches nothing,
+  `fix`, `schema validate`); (3) RW 4.101 — measure the saturated broker with a release build and on Linux before
+  choosing a remedy; (4) the rest of RW 7.30; (5) the rest of architecture slice 1, then slice 2; (6) the three
+  small items of the audit's section 8.1. **For the owner to weigh:** who is heard first when the broker is full
+  (RW 4.101's second option).
+
+### 2026-11-17 — the laptop: Fable 5.2, checkpoint 9 — checkpoint 8's CI read RED on Ubuntu, ARM64 and macOS and repaired (D-V2-231 amended); the false greens of `test`, `fix`, `schema validate` and `authority` closed (D-V2-232)
+- Session: `https://claude.ai/code/session_01Deh6WBsbizoPFQGzvU4SmL` (the same work, continued under the owner's
+  commission of 2026-11-17, `docs/prompt/DeluluLang_Fable_5_2_Final_Engineering_Integration_Handover_Commission.md`).
+  Model: Claude Fable 5.2 as the harness names it; effort `high`, as the owner set it. No sub-agent wrote code or ran
+  a test.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: none yet.   Merged: no.
+- Base of this entry: `11c0cce`. Nothing new on `origin/master` (`ac2a162`) at the fetch that began the session.
+- **CI read since the entry above, whole and by name.** Run `43788300598` at `11c0cce` (checkpoint 8): **15 of 18 —
+  RED** on `test (ubuntu-24.04)`, `arm64` and `test (macos-latest)`. One test on the two Linux jobs; six on macOS
+  (`broker_cli` 2, `estop_cli` 1, `monitor_cli` 3). Both causes were in checkpoint 8's own change and both are
+  repaired here; `V2_LOG.md`'s entry of this date names every test and its cause. **`11c0cce` must not be merged or
+  built on by itself: on macOS its client reports an answered request as an unreachable broker.**
+- **What changed for a user:** a mistyped path or filter given to `delulu test` is refused (exit 2) where it was a
+  green run of nothing; `delulu fix` exits 1 while an error is left; `schema validate` counts its failure;
+  `authority` refuses a mode `run` refuses. `docs/for-agents.md` says each.
+- Files and folders: M `crates/delulu/src/brokerd.rs`, `cli.rs`, `fix.rs`, `schema.rs`;
+  M `crates/delulu/tests/broker_cli.rs`, `cli_contract.rs`, `fix_cli.rs`, `json_contract.rs`, `test_runner_cli.rs`;
+  M `docs/for-agents.md`, `CHANGELOG.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md` (D-V2-231 amended, D-V2-232),
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/REMAINING_WORK.md` (6.51, 6.55, 6.79 closed; 6.78 parts 1 and 3 done; 2.54
+  and 7.32 opened), `docs/review/DeluluLang_Fable_5_2_Deep_Verification_Audit.md` (section 13.6),
+  `docs/review/fable-deep-verification-state.json`, `docs/REPOSITORY_STRUCTURE.md` (the `docs/prompt/` row and the
+  recovery plan's), `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*` (regenerated).
+  A `docs/prompt/DeluluLang_Fable_5_2_Final_Engineering_Integration_Handover_Commission.md` — the owner's commission
+  of 2026-11-17, committed as he wrote it (it was untracked in the laptop's primary checkout). Nothing deleted or
+  renamed; no workflow, no entrenched file.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227` to `D-V2-232`; RW `6.87`, `6.88`, `4.99`, `4.100`,
+  `4.101`, `2.54`, `7.32`.
+- Tests: on the laptop (Windows, `-j 4`) the whole `delulu` package, 108 targets, 1,163 passed and 12 ignored, the
+  three `doctor_cli` failures being the map not yet regenerated; on Linux (WSL) the suites the commit message names;
+  eleven mutants (eight for D-V2-232, three for the repaired FABLE-038 test), each red. `scripts/clippy.sh -j 4` clean
+  and stamped after the last `.rs` edit. **macOS: CI only.**
+- Survey and doctor after the last edit: as the commit message states them.
+- **Open / next, in order:** (1) read this commit's CI run whole — the five macOS tests above by name; (2) on green,
+  integrate the branch into `master` as the owner's commission of 2026-11-17 authorises, recording exactly what was
+  and was not independently reviewed; (3) rewrite `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` as the one guide for
+  whoever continues; (4) then code, in the order that guide gives.
+
+### 2026-11-17 — the laptop: Fable 5.2, checkpoint 10 — checkpoint 9's CI read GREEN (18 of 18); the branch held as an integration candidate for independent review (D-V2-233, pull request #145), `master` not moved; the recovery plan rewritten as the one continuation guide
+- Session: `https://claude.ai/code/session_01Deh6W7reoWHo3LdCNCuzka` (the same work, continued after a context
+  compaction; the link changed with it). Model: Claude Fable 5.2 as the harness names it; effort `high`, as the owner
+  set it. No sub-agent wrote, ran or reviewed anything.
+- Branch: `laptop/fable-deep-verification` (worktree `D:\nelan\dl-fable-audit`).   Pull request: **#145** into
+  `master`, open.   Merged: **no — held, see below.**
+- Base of this entry: `df9feb5`. Nothing new on `origin/master` (`ac2a162`) at the fetch that preceded this entry.
+- **CI read since the entry above, whole and by name.** Run `43938925325` at `df9feb5` (checkpoint 9): **18 of 18**.
+  On the three `test` jobs and `arm64`: the six tests red at `11c0cce`, the bound's own test, and D-V2-232's four are
+  `ok` by name on each (44 of 44); 203 passing test-result lines per job, none failing; the macOS failure's text
+  appears nowhere.
+- **What was merged, pushed, kept local, blocked — in the commission's words:**
+  - *Merged into `master`:* **nothing.**
+  - *Pushed:* everything, to `origin/laptop/fable-deep-verification`. Pull request #145 opened.
+  - *Kept local:* nothing but raw evidence outside the repository (`D:\nelan\fable-audit-evidence`).
+  - *Blocked:* the merge, on **`CONTRIBUTING.md` §4 items 2 and 3 — a risk-class change needs a sponsor who is not
+    its author and who has read it.** D-V2-232 (exit codes; `STABILITY.md` §1) and D-V2-231 (the broker's wire and
+    client) are in a risk class; nobody but their author has read them. The owner's commission says a missing
+    reviewer means a review branch and a written blocker, not a merge. D-V2-233 has the conditions one by one.
+- **What changed for a user:** nothing in the product. `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` is now the one
+  guide: Part I (status, architecture, the Fable commits and their CI, open issues, the build queue, testing, release
+  gates, simplification, onboarding, next actions) and Part II (Codex's plan of 13 November, kept as written).
+- Files and folders: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` (Part I new; Codex's text is Part II, unchanged but
+  for its title line, which Part II's heading replaces), `docs/DELULULANG_V2/V2_DECISION_LOG.md` (D-V2-233),
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/AI_ONBOARDING.md` (§10 points to the guide), `docs/REPOSITORY_STRUCTURE.md`
+  (one row), `docs/review/fable-deep-verification-state.json`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`
+  (regenerated). Nothing added, deleted or renamed; no code, no workflow, no entrenched file.
+- **Numbers taken on this branch, for whoever merges:** `D-V2-227` to `D-V2-233`; RW `6.87`, `6.88`, `4.99`, `4.100`,
+  `4.101`, `2.54`, `7.32`.
+- Tests: none needed a re-run for a documents-only commit beyond the two that read documents — the Survey's freshness
+  test and `doctor_cli` — which the commit message reports. This commit's full CI run is dispatched after the push
+  and is **not read when this is written**.
+- Survey and doctor after the last edit: as the commit message states them.
+- **Open / next, in order:** (1) the owner: pull request #145 — a second party's reading, or his change to the rule;
+  (2) read this commit's CI run to its end and write it into the guide's §3 table; (3) the guide's Q1, Verified-artifact
+  ingress, red-first in `crates/delulu-check/src/dir.rs` — the guide's §10 says where to start; (4) then Q3 and Q4.
+  **Start from this branch, not from `master`**, until #145 lands.
+
+### 2026-11-17 — the laptop: Fable 5.2, checkpoint 11 — Verified-artifact ingress (D-V2-234); RW 4.100's flaky unit test repaired (D-V2-231, second amendment); the owner instructs the merge into `master` (D-V2-235)
+- Session: `https://claude.ai/code/session_01Deh6WBJXdWAMcbyNesiiix` (the same work; the link changed again). Model:
+  Claude Fable 5.2 as the harness names it; effort `high`, then `medium`, as the owner set it. No sub-agent.
+- Branch: `laptop/fable-deep-verification`.   Pull request: #145.   Merged: **by fast-forward, on the owner's
+  instruction in the session, once this commit's full CI run is read green** — the entry after this one says that it
+  happened and names the run.
+- Base of this entry: `9aa8e42`. Nothing new on `origin/master` (`ac2a162`).
+- **CI read since the entry above.** Run `43966124449` at `9aa8e42`: **RED** on `test (ubuntu-24.04)` and `arm64` —
+  one test, this branch's own, a flake (also red on macOS in the pull request's run `43965132089` at `df9feb5`).
+  Repaired in the test; the product did not change.
+- **What changed for a user:** a Verified plugin whose tree the compiler could never have built is refused at decode
+  (DL1504); `delulu why` on a `.dpx` verifies before it answers.
+- Files: M `crates/delulu-check/src/dir.rs`, `fuzz.rs`; M `crates/delulu-syntax/src/lexer.rs`;
+  M `crates/delulu/src/cli.rs`, `brokerd.rs` (tests only); M `crates/delulu/tests/plugin_cli.rs`; M `CHANGELOG.md`,
+  `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `V2_LOG.md`,
+  `docs/REMAINING_WORK.md` (4.93 and 6.67 closed; 4.94 and 5.7 in part), `docs/review/fable-deep-verification-state.json`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Nothing added, deleted or renamed; no workflow, no entrenched file.
+- **Numbers taken:** `D-V2-227` to `D-V2-235`.
+- Tests: Windows — `delulu-check`, `delulu-syntax`, `delulu-runtime`, `delulu-wasm` whole and six CLI suites, 60
+  targets, 1,217 passed; the broker's unit tests. Linux (WSL) — the repaired test 120 of 120 beside six busy loops,
+  the `brokerd::` module green. Ten mutants for D-V2-234, each red. macOS, ARM64, Miri: this commit's CI run.
+- **Still owed:** an independent reading of D-V2-227, 228, 231, 232 and 234 (D-V2-235 says the merge does not
+  replace it).
+- **Open / next, in order:** the recovery plan's §10.
+
+### 2026-11-17 — the laptop: Fable 5.2, checkpoint 11b — the gating run `44012764481` at `b7d3e8a` read so far: macOS red on one older broker unit test, fourteen jobs green, three `miri-slow` jobs still running; repaired in the test (D-V2-231, third amendment); `master` not moved yet
+- Session and model as the entry above.   Branch: `laptop/fable-deep-verification`.   Merged: not yet.
+- Files: M `crates/delulu/src/brokerd.rs` (one test), `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- Tests: the `brokerd::` unit module on Windows, green. macOS: this commit's CI run.
+- **Open / next:** read this commit's full run; on green, fast-forward `master` (D-V2-235) and sync the owner's checkout.
+
+### 2026-11-17 — the laptop: Fable 5.2, checkpoint 12 — MERGED: `master` fast-forwarded to `959528b` on the owner's instruction (D-V2-235); the owner's checkout synced; handoff
+- Session: `https://claude.ai/code/session_01Deh6WBJXdWAMcbyNesiiix`. Model: Claude Fable 5.2; effort `medium`, as the
+  owner set it. No sub-agent.
+- Branch: `master`.   Pull request: #145 (closed by the fast-forward).   Merged: **yes.**
+- **CI read.** Run `44016663858` at `959528b`: **18 of 18**, job by job; the eight new or repaired tests `ok` by name on
+  macOS, Ubuntu, Windows and ARM64. Run `44012764481` at `b7d3e8a` finished 17 of 18 (macOS, the test `959528b` repaired).
+- **Merged, pushed, kept local, blocked:** *merged* — `laptop/fable-deep-verification`, twelve commits, into
+  `master` by fast-forward; *pushed* — everything; *kept local* — raw evidence only
+  (`D:\nelan\fable-audit-evidence`), and the files moved aside from the owner's checkout (there too); *blocked* —
+  nothing. *Not merged, on purpose* — `laptop/fable-research-runner`, `claude/relaxed-brown-2l78i1`.
+- Files in this records commit: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/AI_ONBOARDING.md`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/review/fable-deep-verification-state.json`,
+  `docs/survey/*`. Documents only.
+- **To sync another machine:** `git fetch origin && git switch master && git merge --ff-only origin/master`.
+- **Still owed:** an independent reading of D-V2-227, 228, 231, 232, 234 (the guide's §4 item 5).
+- **Open / next:** the guide's §10 — first its Q1 remainder (print-and-reparse), then Q3 and Q4. The push run of this
+  records commit on `master` is to be read by whoever comes next; it changes documents only.
+
+### 2026-11-17 — the laptop: Fable 5.2, checkpoint 13 — print-and-reparse at decode (D-V2-236), FMT-ESCAPE-RAW-1; PUSHED TO THE BRANCH ONLY, its CI run NOT YET READ
+- Session: `https://claude.ai/code/session_01Deh6W8tdA5yEh54KPAr36F`. Model: Claude Fable 5.2; effort as the owner
+  set it. One sub-agent call (web reading) was refused by the agent gate and did nothing.
+- Branch: `laptop/fable-deep-verification`, one commit ahead of `master` (`eb6838d`).   Merged: **no.** The session's
+  usage limit arrived before the commit's CI run could finish.
+- **CI read at the start:** `master`'s push runs `44026715137`, `44026715144`, `44026715183` (`959528b`) and
+  `44026946608` (`eb6838d`): green.
+- **What changed for a user:** a Verified plugin is refused (DL1504) unless its tree, printed as text, parses back to
+  itself; `delulu fmt` no longer refuses a file whose string holds an escaped bidirectional or line-break character.
+- Files: M `crates/delulu-check/src/dir.rs`; M `crates/delulu-syntax/src/fmt.rs`, `lexer.rs`; M `CHANGELOG.md`,
+  `docs/AI_ONBOARDING.md`, `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `V2_LOG.md`, `docs/REMAINING_WORK.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/review/fable-deep-verification-state.json`,
+  `docs/survey/*`. Nothing added, deleted or renamed; no workflow, no entrenched file.
+- **Numbers taken:** `D-V2-236`; mutants M1296, M1297. Next free: `D-V2-237`, M1298.
+- Tests: Windows only — see the `V2_LOG.md` entry. Linux, macOS, ARM64, Miri: the CI run dispatched at this commit.
+- **The owner's question — is everything on `master` and in `D:\nelan\DeluluLang`?** Every commit of
+  `laptop/fable-deep-verification` up to `eb6838d`: yes, and the folder is on `master` at `eb6838d`. **Not there, on
+  purpose:** (1) this entry's commit, until its run is read; (2) `laptop/fable-research-runner` — a throwaway CI
+  harness, recorded "never merge" when it was made; its findings are in the audit; (3) `D:\nelan\fable-audit-evidence`
+  — 378 MB of raw logs, built binaries and host paths, which the commission says to keep out of public commits; what
+  matters from it is cited in the audit and the decision log; (4) `claude/relaxed-brown-2l78i1`, the routine's
+  unfinished RW 2.50. The worktree `D:\nelan\dl-fable-audit` is a second checkout of the same repository, nothing more.
+- **Is everything in the two prompts done? No.** Done: the integration and merge, the canonical guide, truthful
+  execution (D-V2-232), artifact ingress (D-V2-234, 236). Part done: broker concurrency (RW 4.100). Not done:
+  certificate-holder binding (FABLE-022 — needs the owner's decision), the language fundamentals list, the generated
+  architecture views, repository simplification beyond the guide's section 8 list. The guide's sections 4, 5 and 10
+  say which and in what order.
+- **Open / next — the next AI's inbox, in order:**
+  1. `gh run list -R jessesuniljs1-collab/delululang-test --branch laptop/fable-deep-verification --limit 3`; read
+     the `jobs=everything` run of this commit to its end, job by job. Green: `git push origin <this commit>:master`,
+     then in `D:\nelan\DeluluLang`: `git fetch origin && git merge --ff-only origin/master`. Red: fix forward on the
+     branch; do not merge.
+  2. Add a mutant for FMT-ESCAPE-RAW-1 (drop the lexer-list arm of `escape_str`; the new test must go red).
+  3. Then the guide's section 10 from its step 3 (Q3, Q4).
+
+### 2026-11-17 — the laptop: checkpoint 14 — a certificate is for its holder (D-V2-237, FABLE-022); PUSHED TO THE BRANCH ONLY
+- Session: `https://claude.ai/code/session_01Deh6W8tdA5yEh54KPAr36F`. Models: Claude Fable 5.2, then — at its usage
+  limit, by the owner's switch — Claude Opus 5.5 at effort `max`. No sub-agent.
+- Branch: `laptop/fable-deep-verification`: `e73b050` (D-V2-236) and this commit, both ahead of `master` (`eb6838d`).
+  Merged: **no** — each lands by fast-forward once its own full CI run is read green.
+- **CI read since the entry above:** run `44041739843` at `e73b050`: 15 of 18 green and none red when this was written — the four test jobs (macOS, Ubuntu, Windows, ARM64) among them; the three miri-slow jobs still running.
+- **What changed for a user:** `broker start --require-anchored-roots <ANCHOR> --holder-key <FILE>` — a certificate
+  issued to another key is refused (DL1415); `doctor` gains a "certificate holder" line in strict mode.
+- Files: M `crates/delulu-broker/src/cert.rs`, `tree.rs`; M `crates/delulu/src/brokerd.rs`, `cli.rs`, `doctor.rs`;
+  M `crates/delulu/tests/federation_cli.rs`; M `CHANGELOG.md`, `docs/DEPLOYMENT.md`, `docs/AI_ONBOARDING.md`,
+  `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `V2_LOG.md`,
+  `docs/REMAINING_WORK.md` (new row 4.102), `docs/CLOUD_SYNC_LOG.md`, `docs/review/fable-deep-verification-state.json`,
+  `docs/survey/*`. Nothing added, deleted or renamed; no workflow; no entrenched file.
+- **Numbers taken:** `D-V2-237`; mutants M1298 to M1301. Next free: `D-V2-238`, M1302.
+- Tests: Windows — see the decision. Linux, macOS, ARM64, Miri: this commit's CI run.
+- **Open / next — the next AI's inbox, in order:**
+  1. Read run `44041739843` (`e73b050`) to its end; green: `git push origin e73b050:master`.
+  2. Read this commit's `jobs=everything` run (`gh run list -R jessesuniljs1-collab/delululang-test --branch
+     laptop/fable-deep-verification -L 3`) to its end; green: fast-forward `master` to it. Then in
+     `D:\nelan\DeluluLang`: `git fetch origin && git merge --ff-only origin/master`. Red: fix forward on the
+     branch; never merge red.
+  3. Repeat the audit's T5 two-account steps with `--holder-key` (the guide's §5 Q2).
+  4. The guide's §10 from its step 3 (Q3, Q4).
+
+### 2026-11-17 — the laptop: checkpoint 15 — MERGED: `master` fast-forwarded to `e73b050` (D-V2-236) and `9766b7f` (D-V2-237); the owner's checkout synced
+- Session: `https://claude.ai/code/session_01Deh6W8tdA5yEh54KPAr36F`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master`.   Merged: **yes** — `eb6838d..e73b050` on run `44041739843` (18 of 18), `e73b050..9766b7f` on run
+  `44045532008` (18 of 18), each read job by job, the new tests `ok` by name on all four test jobs.
+- Files in this records commit: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` (the rows that described the two
+  commits as pending now describe them as done), `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`,
+  `docs/review/fable-deep-verification-state.json`, `docs/survey/*`. Documents only.
+- **To sync another machine:** `git fetch origin && git switch master && git merge --ff-only origin/master`.
+- **Still owed:** an independent reading of D-V2-227, 228, 231, 232, 234, 236 and 237 (the guide's §4 item 5).
+- **Open / next — the next AI's inbox, in order:**
+  1. Read the push run of this records commit on `master` (documents only).
+  2. Repeat the audit's T5 two-account steps with `--holder-key` (the guide's §5 Q2, RW 4.102).
+  3. The guide's §10 from its step 3: §5 Q3 (one outcome for every way a run ends), then Q4 (arguments and JSON).
+
+### 2026-11-17 — the laptop: checkpoint 16 — `master`'s push run red on macOS (`verify`'s timing witness); fixed (D-V2-236, second amendment); PUSHED TO THE BRANCH ONLY
+- Session: `https://claude.ai/code/session_01Deh6W8tdA5yEh54KPAr36F`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `laptop/fable-deep-verification`, one commit ahead of `master` (`20a7591`).   Merged: **no** — on its green
+  run, by fast-forward.
+- **CI read since the entry above:** push run `44063447964` at `9766b7f`: green (14 run, 2 skipped by design). Push run
+  `44063570521` at `20a7591`: **RED** — `test (macos-latest)`, `dir::tests::verify_is_comfortably_fast_for_per_load_use`,
+  ratio 5.19 against 5: D-V2-236's decode cost, not a flake.
+- **What changed for a user:** decoding a Verified artifact costs about what it did before D-V2-236 (2.3 ms for a 13 KB
+  program, release build), with every check D-V2-236 added still made.
+- Files: M `crates/delulu-syntax/src/fmt.rs` (`same_tree`, its test, the laws), `crates/delulu-check/src/dir.rs` (one
+  call); M `CHANGELOG.md`, `HANDOFF.md` (§11.5, one bullet), `docs/AI_ONBOARDING.md`,
+  `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/review/fable-deep-verification-state.json`, `docs/survey/*`. Nothing added, deleted or
+  renamed; no workflow, no entrenched file.
+- **Numbers taken:** mutants M1302, M1303. Next free: `D-V2-238`, M1304.
+- **Open / next — the next AI's inbox, in order:**
+  1. Read this commit's `jobs=everything` run to its end (`gh run list -R jessesuniljs1-collab/delululang-test --branch
+     laptop/fable-deep-verification -L 3`), the timing witness's ratio on macOS included (it prints it). Green:
+     `git push origin <this commit>:master`, then `git fetch origin && git merge --ff-only origin/master` in
+     `D:\nelan\DeluluLang`. Red: fix forward on the branch; never raise the bound.
+  2. Repeat the audit's T5 two-account steps with `--holder-key` (RW 4.102).
+  3. The guide's §10 from its step 3 (Q3, then Q4).
+
+### 2026-11-17 — the laptop: checkpoint 17 — MERGED: `master` fast-forwarded to `b7f5706` (D-V2-236, second amendment); the owner's checkout synced
+- Session: `https://claude.ai/code/session_01Deh6W8tdA5yEh54KPAr36F`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master`.   Merged: **yes** — `20a7591..b7f5706` on run `44068658511` (18 of 18), read job by job.
+- **The macOS margin** (`witness.yml`, `macos-latest`, the timing witness): ratio 2.58, 2.93 and 2.37 against the bound of 5 in three single runs with the figure shown (`44084540629`, `44084546749`, `44084552668`; 5.19 before the fix), and ten passes of ten in a row (`44084142499`).
+- Files in this records commit: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/review/fable-deep-verification-state.json`, `docs/survey/*`. Documents only.
+- **To sync another machine:** `git fetch origin && git switch master && git merge --ff-only origin/master`.
+- **Still owed:** an independent reading of D-V2-227, 228, 231, 232, 234, 236 and 237.
+- **Open / next — the next AI's inbox, in order:**
+  1. Read the push run of this records commit on `master` (documents only; its macOS job runs the timing witness again).
+  2. Repeat the audit's T5 two-account steps with `--holder-key` (RW 4.102).
+  3. The guide's §10 from its step 3: §5 Q3 (one outcome for every way a run ends), then Q4 (arguments and JSON).
+
+### 2026-11-17 — the laptop: checkpoint 18 — the guide's and the onboarding brief's stale lines made true (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W7mcSsKhQtbrx8RAxz`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **Why:** answering the owner's questions about the state of the project, lines were found that D-V2-236 and D-V2-237
+  had made untrue and their records commits had not touched: the guide's §1 (the Guard row; the closing verdict),
+  §2 (the diagram's note on DIR), §3 (what is owed an independent reading), §10 (the state, CI read from the old
+  branch, and a one-hour task already done); `AI_ONBOARDING.md`'s counters (last decision D-V2-208 and D-V2-226 —
+  it is D-V2-237; pull request #144 — it is #145), its DIR work item (done) and which queue governs (the guide's §5).
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/AI_ONBOARDING.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** unchanged from checkpoint 17 — T5 with `--holder-key`; then the guide's §10 from its step 3.
+
+### 2026-11-17 — the laptop: checkpoint 19 — the owner's questions verified by running them; the guide corrected; RW 2.55 (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W7mcSsKhQtbrx8RAxz`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the probe, the benchmarks, the realistic program and the feature checks in the `V2_LOG.md` entry of this
+  date; the guide's §1, §2 and §4 lines they found wrong; RW 2.55 (an empty container filled in a loop meets three
+  refusals in a row).
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the language basics are the gap the owner is right about — see the guide's §1 language row; the
+  queue is the guide's §5 and the owner's word on its order.
+
+### 2026-11-18 — the laptop: checkpoint 20 — one roadmap to a public preview (D-V2-238); the probe's count corrected (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W7mcSsKhQtbrx8RAxz`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the roadmap at the top of the guide's §5 (M1 to M6) is the only order of work until the preview; the
+  guide's §10 and `AI_ONBOARDING.md` point at it. The probe's numbers corrected: 53 programs and 18 next-step
+  constructs (the entry above said 55 and 21).
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/AI_ONBOARDING.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Numbers taken:** `D-V2-238`. Next free: `D-V2-239`, M1302.
+- **Open / next — the next AI's inbox:** the roadmap's M1, item 0: commit the everyday probe under
+  `measurements/everyday/` (copy it from the owner's evidence folder, `S5-harness/probe.py`), then item 1, RW 2.50.
+
+### 2026-11-18 — the laptop: checkpoint 21 — an AI's update without a grant update, run; RW 3.34; the roadmap amended (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the scenario and the measurement in the `V2_LOG.md` entry of this date; D-V2-238, first amendment (M2 and
+  M3 gain an item each); RW 3.34, a checked file read at about seven times Python's cost.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** unchanged — the roadmap's M1, item 0 (commit the everyday probe), then item 1 (RW 2.50).
+
+### 2026-11-18 — the laptop: checkpoint 22 — a reviewer's points run and adopted; D-V2-238, second amendment (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; M3 now opens with the deployment gate; RW 2.42 covers acquisition; RW
+  3.34 narrowed to file access.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** unchanged — the roadmap's M1, item 0, then item 1 (RW 2.50).
+
+### 2026-11-18 — the laptop: checkpoint 23 — the reviewer's second round run and adopted; M3 reordered (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; D-V2-238, third amendment; RW 2.42 (optional and required work) and RW
+  3.34 (not the canonicalization) extended.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+  `V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** unchanged — the roadmap's M1, item 0, then item 1 (RW 2.50).
+
+### 2026-11-18 — the laptop: checkpoint 24 — a third reviewer round run; nine AI updates through the gate; M5's first slice may run early (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; D-V2-238, fourth amendment (M5's reviewer slice may run beside M1).
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the roadmap's M1, item 0, then item 1 (RW 2.50); M5's reviewer slice whenever reviewers are found.
+
+### 2026-11-18 — the laptop: checkpoint 25 — the reviewer's follow-up checked; blind fixtures for M5's reviewer slice (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; M5's reviewer slice now names the blind set and the TypeScript policy
+  difference; RW 2.42 gains Deno's catchable refusal as a precedent.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the roadmap's M1, item 0, then item 1 (RW 2.50); M5's reviewer slice with the blind set, when
+  reviewers are found.
+
+### 2026-11-18 — the laptop: checkpoint 26 — M5's reviewer slice, first run (four Sonnet 5.5 sub-agents); RW 6.89 (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. **Four
+  sub-agents, `sonnet` (Sonnet 5.5)**, read-only, in the agent work folder; none wrote to the repository.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; M5's slice records its first run; RW 6.89, the gate's report.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the roadmap's M1, item 0, then item 1 (RW 2.50); M5's reviewer slice, a harder suite with human
+  reviewers.
+
+### 2026-11-18 — the laptop: checkpoint 27 — a reviewer's reading of the first M5 run, checked; corrections (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; M5's slice corrected (Workers' file system) and its next suite
+  specified; RW 6.89 (d), a *within* answer that only counts.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the roadmap's M1, item 0, then item 1 (RW 2.50); M5's next suite as specified.
+
+### 2026-11-18 — the laptop: checkpoint 28 — RW 6.89 (d) narrowed; M5's next suite uses the JSON (documents only)
+- Session: `https://claude.ai/code/session_01Deh6W9zQBqvWNhPeJ9Pzcm`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date.
+- Files: M `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the roadmap's M1, item 0, then item 1 (RW 2.50); M5's next suite as specified.
+
+### 2026-11-22 — the laptop: checkpoint 29 — RW 6.90, the Survey has no function nodes (documents only)
+- Session: `https://claude.ai/code/session_01Deh6WAJQfWJ7d6KY1rW1UJ`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `master` (documents only).   Merged: **yes**.
+- **What:** the `V2_LOG.md` entry of this date; RW 6.90.
+- Files: M `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** the roadmap's M1, item 0, then item 1 (RW 2.50); M5's next suite as specified; RW 6.90.
+
+### 2026-11-22 — the laptop: checkpoint 30 — wasmtime 48.0.9 and url 2.5.9, for RUSTSEC-2026-0566 to -0573 and -0592
+- Session: `https://claude.ai/code/session_01Deh6WAJQfWJ7d6KY1rW1UJ`. Model: Claude Opus 5.5, effort `max`. No sub-agent.
+- Branch: `laptop/rustsec-wasmtime-48.0.9-url-2.5.9`, landed on `master` by fast-forward only once its `everything` run
+  is green; that run and `master`'s push run are recorded in the entry after this one.
+- **What:** the `V2_LOG.md` entry of this date. Pre-patch baseline: run `45018442116`, red on `supply-chain` alone.
+- Files: M `Cargo.lock`, `CHANGELOG.md`, `docs/AI_ONBOARDING.md`, `docs/DELULULANG_V2/V2_LOG.md`,
+  `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added, deleted, renamed: nothing.
+- **Open / next:**
+  1. `launch/2.0.0` stays on hold. At its next authorized sync, verify its resolved `Cargo.lock` and rerun
+     `supply-chain` against the advisories current that day (`docs/AI_ONBOARDING.md`, the launch branch).
+  2. The roadmap's M1, item 0, then item 1 (RW 2.50); M5's next suite as specified; RW 6.90.
+
+### 2026-11-22 — the laptop: checkpoint 31 — the dependency patch landed; master's push run read; the owner works alone
+- Session: `https://claude.ai/code/session_01Deh6WBWp5CCA2ThsJLgwm8`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads
+  `xhigh`). No sub-agent.
+- **The patch's run:** `45020598730` (`ci.yml`, `jobs=everything`) at `c40e7db2`: 18 of 18 jobs success,
+  `supply-chain` among them.
+- **Landed:** `master` fast-forwarded `3e0f45a3..c40e7db2` (checkpoint 30's commit, unchanged) and pushed.
+  `master`'s push run [`45029751436`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45029751436)
+  at `c40e7db2`: success, 14 jobs success and 2 skipped (`heavy-gates` and `miri-slow`, which a push does not run; the
+  baseline `45018442116` skipped the same two); its `supply-chain`: `advisories` ok, `bans`, `licenses` and `sources`
+  ok. The nightly, red on these advisories since 2026-11-19, has not yet run on `c40e7db2`.
+- **`HANDOFF.md` §11.1** gains the owner's word of this date: he works alone, so every tester and reviewer is an AI.
+- Files: M `HANDOFF.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added, deleted,
+  renamed: nothing.
+- **Open / next:**
+  1. `launch/2.0.0` stays on hold. At its next authorized sync, verify its resolved `Cargo.lock` and rerun
+     `supply-chain` against the advisories current that day (`docs/AI_ONBOARDING.md`, the launch branch).
+  2. The roadmap's M5 asks for *"human reviewers beside the models"*, and the owner has none (§11.1, this date).
+     Amend D-V2-238 so that a second vendor's models sit beside them, with the owner as the operator.
+  3. The roadmap's M1, item 0, then item 1 (RW 2.50); M5's next suite as specified; RW 6.90.
+
+### 2026-11-22 — the laptop: checkpoint 32 — D-V2-238's fifth amendment; the order report's baseline; RW 3.35, 3.36
+- Session: `https://claude.ai/code/session_01Deh6WBWp5CCA2ThsJLgwm8`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `xhigh`). No sub-agent.
+- **What:** the `V2_LOG.md` entry of this date — the roadmap's order amended (speed and the first agent trial earlier,
+  one capped GPU experiment before the preview, reviewers from two vendors), the order report's single-machine
+  baseline with a falsified harness, RW 3.35 and 3.36, and a dated note in `measurements/compute/RECORD.md`. Checkpoint
+  31's *Open / next* item 2 (M5's human reviewers) is answered by the amendment.
+- Files: added `measurements/order-report/` (`RECORD.md`, `bench.py`, `results.json`, `programs/orders.delulu`,
+  `programs/orders.py`, `programs/micro/` — nine programs and their Python twins); M
+  `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`, `docs/REMAINING_WORK.md`,
+  `measurements/compute/RECORD.md`, `docs/REPOSITORY_STRUCTURE.md`, `docs/AI_ONBOARDING.md`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Deleted, renamed: nothing.
+- **Open / next:**
+  1. Step 1 of the amended order: the probe under `measurements/everyday/`; `main`'s `Err`, directly or through `?`,
+     a diagnostic and exit 1 on both engines and under `--sandbox`; the orders starter propagating its failures; the
+     successful case verified too. Then step 2, the fresh-agent trial, before any other language feature.
+  2. `launch/2.0.0` stays on hold. At its next authorized sync, verify its resolved `Cargo.lock` and rerun
+     `supply-chain` against the advisories current that day (`docs/AI_ONBOARDING.md`, the launch branch).
+
+### 2026-11-27 — the laptop: checkpoint 33 — unsupported trademark statements removed; `NOTICE` is attribution only (D-V2-239)
+- Session: `https://claude.ai/code/session_01Deh6W8nQ6oFC8ECFUYGFVV`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `xhigh`).
+  Two web-fetch sub-agents ran, and `agent_gate.py` refused both; nothing of theirs was used.
+- **What:** the `V2_LOG.md` entry of this date — the owner's legal audit, D-V2-239 and RW 7.33. He approved the
+  corrections, the deletion and the commit. His audit instructions stay outside the repository.
+- Files: deleted `TRADEMARK.md`. Modified:
+  - the legal files: `NOTICE`, `README.md`, `GOVERNANCE.md`, `Cargo.toml`, `CHANGELOG.md`;
+  - the scripts and tests: `scripts/package-toolchain.sh`, `scripts/third-party-notices.py`,
+    `crates/delulu/tests/governance.rs`, `crates/delulu/tests/distribution.rs`;
+  - the records: `docs/REPOSITORY_STRUCTURE.md`, `HANDOFF.md`, `docs/AI_ONBOARDING.md`,
+    `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, `docs/assistant-memory/delulu-licensing-intent.md`,
+    `docs/assistant-memory/MEMORY.md`, `docs/REMAINING_WORK.md`, `docs/DELULULANG_V2/V2_DECISION_LOG.md`,
+    `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`.
+
+  Added, renamed: nothing.
+- **Open / next:**
+  1. Read and record this commit's CI: the `everything` run on its branch, the release dry run and `master`'s push run.
+  2. Carry D-V2-239 to the live branches through their normal sync, never by rewriting them. That means
+     `launch/2.0.0` (on hold) before any launch, and `claude/relaxed-brown-2l78i1` before it merges.
+  3. RW 7.33: clear the name before any branding, and fix the `delulu-lang` metadata, both before the release.
+  4. Unchanged from checkpoint 32: step 1 of D-V2-238's amended order, then step 2. `launch/2.0.0` stays on hold.
+
+### 2026-11-27 — the laptop: checkpoint 34 — the Survey no longer maps `.remember/`
+- Session: `https://claude.ai/code/session_01Deh6W8nQ6oFC8ECFUYGFVV`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `xhigh`). No sub-agent.
+- **What:** the second `V2_LOG.md` entry of this date. It is a separate commit, at the owner's word.
+- Files: modified `crates/delulu-survey/src/lib.rs`, `crates/delulu-survey/tests/accounting.rs`, `.gitignore`,
+  `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`. Added, deleted, renamed: nothing.
+- **Open / next:** checkpoint 33's.
+
+### 2026-12-21 — the laptop: checkpoint 35 — disk cleanup: 98 GiB freed, DeluluLang only
+- Session: `https://claude.ai/code/session_01Deh6W8ZwzxY8wThp1LuEvT`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `high`). No sub-agent.
+- **What:** at the owner's word, the DeluluLang-only disk cleanup recorded in `docs/maintenance/DISK-CLEANUP-2026-12-21.md`:
+  `cargo clean` in `D:\nelan\DeluluLang` (49.7 GiB) and in the worktree `D:\nelan\dl-fable-audit` (35.4 GiB; the
+  worktree kept); 2,272 empty test-scratch folders in Windows' Temp; WSL's `delulu-kvm-target`, `delulu-gnu-target`,
+  `fable-audit-s1/dl/target`, the spent clone `delulu-src-img` and 160 `/tmp` scratch entries (13.1 GB); `ext4.vhdx`
+  compacted 50.2 → 35.1 GiB. `D:` free 42.6 → 119.5 GiB, `C:` free 65.2 → 86.7 GiB. WSL folders that are
+  not DeluluLang's were left alone. Before the work could start, the PreToolUse gate
+  had to be restored: its script had lived in an emptied Temp scratchpad (`HANDOFF.md` §11.5).
+- **Survey and doctor:** at the start, `survey check` *ok: the Survey matches the tree (1807 nodes, 21817 edges)* and
+  `doctor --check` *ok: 29 check(s) passed*. After the last edit: `survey build` *1808 nodes, 21826 edges, 49
+  discrepancies (0 error, 11 warning)* — the 11 warnings the same as at the start; `check` *ok: the Survey matches the
+  tree*; `doctor --check` *ok: 29 check(s) passed*; `cargo test -p delulu --test repository_structure` 6 of 6 passed.
+- Files: added `docs/maintenance/DISK-CLEANUP-2026-12-21.md`. Modified `docs/REPOSITORY_STRUCTURE.md`, `HANDOFF.md`,
+  `docs/CLOUD_SYNC_LOG.md` and `docs/survey/*`. Deleted, renamed: nothing tracked.
+- **Open / next:** unchanged from checkpoint 33 (step 1 of D-V2-238's amended order; `launch/2.0.0` stays on hold).
+  The Linux caches were not rebuilt; the first WSL or KVM run rebuilds them.
+
+### 2026-12-21 — the laptop: checkpoint 36 — ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories
+- Session: `https://claude.ai/code/session_01Deh6W8ZwzxY8wThp1LuEvT`. Model: Claude Opus 5.5 (`CLAUDE_EFFORT` reads `high`). No sub-agent.
+- **What:** the `V2_LOG.md` entry of this date, at the owner's word (*"Patch it"*). `supply-chain` was red on
+  RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3, only reachable through `ed25519-dalek` 2) and, by today's database, on
+  three `serde_json` and 18 `wasmtime` advisories and a yanked `pin-project-lite`. A new known-answer test pins Ed25519
+  signing to RFC 8032 across the upgrade: green on 2.2 before, falsified, green on 3.0 after.
+- Files: added `crates/delulu-runtime/tests/ed25519_kat.rs`. Modified `Cargo.lock`, `crates/delulu-runtime/Cargo.toml`,
+  `crates/delulu/Cargo.toml` (a comment), `CHANGELOG.md`, `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md` and
+  `docs/survey/*`. Deleted, renamed: nothing.
+- **Open / next:** read the branch's `everything` run to its end; on green, fast-forward `master` and read its push run;
+  record both. `launch/2.0.0` (on hold) still locks the old versions.
+
+### 2026-12-21 — the laptop: checkpoint 37 — checkpoint 36 landed on `master`, both runs read
+- Session: `https://claude.ai/code/session_01Deh6W8ZwzxY8wThp1LuEvT`. Model: Claude Opus 5.5. No sub-agent.
+- **What:** branch `laptop/rustsec-2026-12-21` `everything` run `50780289136`: success, 19/19 jobs (heavy-gates and
+  every Miri job included). `master` fast-forwarded `e9ae3f5a..e3ff5a80` and pushed; push run `50796087087`: success,
+  15 jobs green, heavy-gates and miri-slow skipped as on every push. Recorded in the `V2_LOG.md` entry's *Landed* paragraph.
+- Files: modified `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added, deleted, renamed: nothing.
+- **Open / next:** read the next daily scheduled run on `master` (it should pass `supply-chain`). `launch/2.0.0` (on
+  hold by the owner's word) still locks the old versions: at its next authorized sync, verify its `Cargo.lock` and
+  rerun `supply-chain`. The branch `laptop/rustsec-2026-12-21` is merged and can stay as history.
+
+### 2026-12-21 — the laptop: checkpoint 38 — disk cleanup, second pass (26.4 GiB cache, 147 Temp folders)
+- Session: `https://claude.ai/code/session_01Deh6WAUNBzyR3svbNKHeiY`. Model: Claude Opus 5.5. No sub-agent.
+- **What:** at the owner's word (*"Disk cleanup again … Delete only things related to delululang"*), the section
+  *Second pass, the same evening* of `docs/maintenance/DISK-CLEANUP-2026-12-21.md`. `cargo clean` removed the Windows
+  `target` the afternoon's patch tests had regrown (26.4 GiB, 19,813 files; tagged, no `.md`); a guarded script removed
+  147 spent test-scratch folders from Temp (311,240 bytes; every stem traced; three `.md`, each the tracked tier-4
+  README's blob). WSL: nothing DeluluLang's to delete (no cache, no user-owned `/tmp` scratch). Rebuilt `delulu` and
+  the Survey. `D:\nelan` 29.5 → 6.0 GB; `D:` free 97.9 → 119.5 GiB.
+- Session start: `survey check` ok (1809 nodes, 21840 edges); `doctor --check` 29 passed.
+- Files: modified `docs/maintenance/DISK-CLEANUP-2026-12-21.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`. Added,
+  deleted, renamed: nothing tracked.
+- **Open / next:** unchanged from checkpoint 37 (read the next daily scheduled run; `launch/2.0.0` on hold).
+- **Then, at the owner's word, the WSL disk compacted** (`fstrim` → `wsl --shutdown` → `diskpart compact vdisk`,
+  elevated): `ext4.vhdx` 37,691,064,320 → 37,690,015,744 bytes — nothing to reclaim, WSL unchanged since the morning's
+  compaction; WSL restarted with its files in place. Recorded in the same section of the cleanup record.
+- **Then `C:`, at the owner's word:** deleted three `delulu.exe` crash dumps of 2026-08 (1.64 GB), the two
+  `starve_channel_frozen*.exe` in Temp (now traced: `delulu-runtime` test binaries of 2026-10-23, their paths embedded)
+  and three `guest-runtime` copies whose executables `cargo clean` had removed (239 MB) — 1.93 GB, `C:` free
+  93.66 → 95.58 GB. Kept: the current build's guest copy, the autosave files, `.delulu`, the installed `delulu`, the
+  transcripts and memory, Claude Code's temp folder, the toolchains and the owner's own files. Push runs read: `64ca9a97` → `50800879723` success; `582854db` → `50832674438` success
+  (15 jobs, heavy-gates and miri-slow skipped as on every push).
+
+### 2026-12-21 — the laptop: checkpoint 39 — correction: the nightly CI was red since 2026-11-30, not 2026-12-18
+- Session: `https://claude.ai/code/session_01Deh6WAUNBzyR3svbNKHeiY`. Model: Claude Opus 5.5. No sub-agent.
+- **What:** asked whether the patch is fixed and anything related remains, the scheduled runs were read further back:
+  all 20 scheduled CI runs from `46422686570` (2026-11-30) to `50775567722` (2026-12-21) failed `supply-chain` and
+  nothing else (the last green: `46257149740`, 2026-11-29); RUSTSEC-2026-0620 alone at first, the `serde_json` and
+  `wasmtime` advisories by 2026-12-09, eighteen IDs and a yanked crate from 2026-12-16 — every one among those
+  `e3ff5a80` fixed. The `V2_LOG.md` entry's *What turned it red* paragraph said "since 2026-12-18 … alone"; corrected in
+  place, marked as corrected. `cargo deny check` on `master`, with tonight's database: advisories ok, bans ok, licenses
+  ok, sources ok. The scheduled run `50797358117` on `e3ff5a80` was `release.yml`'s (success), not CI's.
+- Files: modified `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** read the first scheduled CI run on the patched `master` (cron `0 3 * * *`). Three branches still lock
+  the vulnerable versions (`curve25519-dalek` 4.1.3, `serde_json` 1.0.150, `wasmtime` 48.0.8, `pin-project-lite`
+  0.2.17): `launch/2.0.0` (on hold by the owner's word), `claude/relaxed-brown-2l78i1` (RW 2.50 WIP — take `master`'s
+  `Cargo.lock` when it is merged) and `laptop/fable-deep-verification` (merged, kept as history). Exposure of the
+  `serde_json` and `wasmtime` advisories in builds before the patch was not reviewed one by one (the entry says so).

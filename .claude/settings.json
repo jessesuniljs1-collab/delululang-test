@@ -1,14 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "effortLevel": "xhigh",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "xhigh"
-    }
-  },
-  "env": {
-    "CLAUDE_CODE_EFFORT_LEVEL": "xhigh"
-  },
   "hooks": {
     "SessionStart": [
       {
@@ -17,7 +8,7 @@
           {
             "type": "command",
             "timeout": 60,
-            "command": "git fetch -q origin; git log --oneline -n 20 HEAD..origin/main; git branch -r --list origin/claude/* origin/autosave/*"
+            "command": "git fetch -q origin; git log --oneline -n 20 HEAD..origin/master; git branch -r --list origin/claude/* origin/autosave/*"
           }
         ]
       }

@@ -177,7 +177,7 @@ fn newest_input() -> String {
             let name = p.file_name().and_then(|s| s.to_str()).unwrap_or_default().to_string();
             if p.is_dir() {
                 // The generated map is an OUTPUT; including it would always name itself.
-                if name != "target" && name != ".git" && name != "survey" {
+                if !matches!(name.as_str(), "target" | ".git" | "survey" | "local" | ".remember") {
                     walk(&p, best);
                 }
             } else if matches!(p.extension().and_then(|s| s.to_str()), Some("rs") | Some("md") | Some("toml") | Some("delulu")) {
