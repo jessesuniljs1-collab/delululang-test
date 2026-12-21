@@ -10431,3 +10431,19 @@ Survey and doctor: in the commit below.
   93.66 → 95.58 GB. Kept: the current build's guest copy, the autosave files, `.delulu`, the installed `delulu`, the
   transcripts and memory, Claude Code's temp folder, the toolchains and the owner's own files. Push runs read: `64ca9a97` → `50800879723` success; `582854db` → `50832674438` success
   (15 jobs, heavy-gates and miri-slow skipped as on every push).
+
+### 2026-12-21 — the laptop: checkpoint 39 — correction: the nightly CI was red since 2026-11-30, not 2026-12-18
+- Session: `https://claude.ai/code/session_01Deh6WAUNBzyR3svbNKHeiY`. Model: Claude Opus 5.5. No sub-agent.
+- **What:** asked whether the patch is fixed and anything related remains, the scheduled runs were read further back:
+  all 20 scheduled CI runs from `46422686570` (2026-11-30) to `50775567722` (2026-12-21) failed `supply-chain` and
+  nothing else (the last green: `46257149740`, 2026-11-29); RUSTSEC-2026-0620 alone at first, the `serde_json` and
+  `wasmtime` advisories by 2026-12-09, eighteen IDs and a yanked crate from 2026-12-16 — every one among those
+  `e3ff5a80` fixed. The `V2_LOG.md` entry's *What turned it red* paragraph said "since 2026-12-18 … alone"; corrected in
+  place, marked as corrected. `cargo deny check` on `master`, with tonight's database: advisories ok, bans ok, licenses
+  ok, sources ok. The scheduled run `50797358117` on `e3ff5a80` was `release.yml`'s (success), not CI's.
+- Files: modified `docs/DELULULANG_V2/V2_LOG.md`, `docs/CLOUD_SYNC_LOG.md`, `docs/survey/*`.
+- **Open / next:** read the first scheduled CI run on the patched `master` (cron `0 3 * * *`). Three branches still lock
+  the vulnerable versions (`curve25519-dalek` 4.1.3, `serde_json` 1.0.150, `wasmtime` 48.0.8, `pin-project-lite`
+  0.2.17): `launch/2.0.0` (on hold by the owner's word), `claude/relaxed-brown-2l78i1` (RW 2.50 WIP — take `master`'s
+  `Cargo.lock` when it is merged) and `laptop/fable-deep-verification` (merged, kept as history). Exposure of the
+  `serde_json` and `wasmtime` advisories in builds before the patch was not reviewed one by one (the entry says so).

@@ -13918,8 +13918,13 @@ map would have failed freshness on every clean checkout. The plugin's data is no
 
 ## 2026-12-21 — the laptop (Opus 5.5): ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories
 
-**What turned it red.** The nightly `supply-chain` job has failed since 2026-12-18 (`50262739870`, `50467446488`,
-`50604620211`) on RUSTSEC-2026-0620 alone, and `master`'s push run
+**What turned it red.** The nightly `supply-chain` job has failed since **2026-11-30** — *corrected the same day: this
+entry first said "since 2026-12-18 … on RUSTSEC-2026-0620 alone", from reading only the last three runs.* Every
+scheduled CI run from `46422686570` (2026-11-30) to `50775567722` (2026-12-21), 20 in all, failed `supply-chain` and
+nothing else; the last green one was `46257149740` (2026-11-29). On 2026-11-30 it named RUSTSEC-2026-0620 alone; by
+2026-12-09 (`48341850929`) it also named the `serde_json` and `wasmtime` advisories, and from 2026-12-16 (`49813094869`)
+the job's log lists eighteen advisory IDs (RUSTSEC-2026-0620, -0633 … -0643, -0646 … -0650, -0659) and a yanked
+crate — every one of them among those fixed here. `master`'s push run
 [`50774796425`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/50774796425) at `e9ae3f5a` — the
 pre-patch baseline — passed 13 jobs, skipped `heavy-gates` and `miri-slow` as every push does, and failed
 `supply-chain` alone. `cargo deny check advisories` on the laptop, with that day's database, named 22 advisories (exit 1):
