@@ -560,3 +560,29 @@ fn send_a_pinned_value_in_a_declared_field_is_pinned() {
     rejects_with(&format!("module m\n{lib}type In {{ n: Int, h: l }}\ntype H {{ at: List[In] }}\n{actor}"), "DL1601");
     accepts(&format!("module m\n{lib}type H = Held(Int) | More(H, H) | No\n{actor}"));
 }
+
+/// RECOVER-VAL-1 (D-V2-256): what others hold is not made one's own by `recover`. A constant was written through one, by a
+/// function whose row was empty.
+#[test]
+fn recover_does_not_lift_what_is_shared() {
+    rejects_with(
+        "module m\nlet K: List[Int] = [1]\nfn grow() {\n  let w: iso List[Int] = recover { K }\n  push(w, 2)\n}\n",
+        "DL1603",
+    );
+    let f = |body: &str| format!("module m\nfn f(v: val List[Int]) {{\n  {body}\n}}\n");
+    rejects_with(&f("let w: iso List[Int] = recover { v }\n  push(w, 2)"), "DL1603");
+    rejects_with(&f("let w: ref List[Int] = recover { v }\n  push(w, 2)"), "DL1603");
+    accepts(&f("let w: val List[Int] = recover { v }\n  let _n = len(w)"));
+    accepts(&f("let w: iso List[Int] = recover { [len(v)] }\n  push(w, 2)"));
+    accepts("module m\nfn f(s: Str) -> iso Str { recover { s } }\n");
+}
+
+/// LOOP-COND-1 (D-V2-256): a loop's condition is of every iteration.
+#[test]
+fn a_consume_in_a_loops_condition_is_carried() {
+    let eat = "fn eat(x: iso List[Int]) -> Bool { len(x) < 3 }\n";
+    let f = |w: &str| format!("module m\n{eat}fn f() {{\n  var x: iso List[Int] = recover {{ [] }}\n  {w}\n}}\n");
+    rejects_with(&f("while eat(consume x) { }"), "DL1602");
+    rejects_with(&f("while len(x) < 3 { let _b = eat(consume x) }"), "DL1602");
+    accepts(&f("while len(x) < 3 { push(x, 1) }\n  let _b = eat(consume x)"));
+}

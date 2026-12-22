@@ -606,12 +606,15 @@ impl<'a> Pass<'a> {
                 self.check_write(target, vk, *span);
             }
             Stmt::While { cond, body, .. } => {
-                self.walk_expr(cond);
                 // Loop-carried consume: a consume anywhere in the body kills the binding for
                 // every LATER iteration, so an outer binding consumed in the body is dead at
                 // body entry — every in-body use (including the consume itself, which would
                 // re-consume a dead binding) and every post-loop use gets DL1602.
+                //
+                // The condition is of every iteration too: `while eat(consume x) { }` handed on the same `iso` each time, and
+                // one the body consumed was read by the next condition (LOOP-COND-1, D-V2-256).
                 let mut carried = Vec::new();
+                consumed_free_in_expr(cond, &mut HashSet::new(), &mut carried);
                 consumed_free_names(body, &mut HashSet::new(), &mut carried);
                 for (name, site) in &carried {
                     if let Some(b) = self.lookup_mut(name) {
@@ -620,6 +623,7 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
+                self.walk_expr(cond);
                 self.walk_block_with_tail(body, None, false);
             }
             Stmt::For { var, iter, body, .. } => {
@@ -1579,6 +1583,18 @@ impl<'a> Pass<'a> {
                 // `val`.
                 if self.node_types.get(&e.id()).is_some_and(|t| holds_fn(t, self.table)) && !proven_val(k) {
                     return K::Unknown;
+                }
+                // Nor does it make its own what others already hold: `recover { K }` of a constant, or of a `val` binding, was an
+                // `iso`, and what was written through it was read through the `val` (RECOVER-VAL-1, D-V2-256).
+                let scalar =
+                    matches!(self.node_types.get(&e.id()), Some(Type::Int | Type::Float | Type::Bool | Type::Str | Type::Unit));
+                if let (
+                    false,
+                    K::Known(shared @ (Rcap::Val | Rcap::Tag | Rcap::Box_))
+                    | K::Unaliased(shared @ (Rcap::Val | Rcap::Tag | Rcap::Box_)),
+                ) = (scalar, k)
+                {
+                    return K::Known(shared);
                 }
                 K::Unaliased(target.unwrap_or(Rcap::Iso))
             }

@@ -1201,7 +1201,10 @@ fn hop(
     if !transport.available() {
         return Err(Reason::NoClient);
     }
-    let special_ok = policy.allow_special.iter().any(|p| crate::prim::host_matches(&t.host, delulu_broker::netscope::host_of(p)));
+    // SPECIAL-PATH-1 (D-V2-256): the whole entry, its methods and its path too. Its host alone was read, so
+    // `net.special=internal/health` beside `net=internal` opened every path of a private address.
+    let special_ok = delulu_broker::netscope::judge_all(&policy.allow_special, method, &t.host, t.path())
+        == delulu_broker::netscope::Verdict::Allow;
     // The NAME first: `localhost` and the metadata names are special whatever they resolve to.
     if let Some(class) = crate::netclass::special_use_class(&t.host) {
         if !special_ok {

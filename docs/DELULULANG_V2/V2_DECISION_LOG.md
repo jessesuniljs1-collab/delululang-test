@@ -8049,3 +8049,24 @@ found file scopes, URLs, handles and frames holding. Each fix has a test that fa
 5. **PINNED-FIELD-1.** A library's handle in a declared field could be sent to an actor: it checked, and the run stopped as a
    checker bug. DL1601. One captured by a function is still found only by the run, which refuses it (RW 2.60).
 6. **A package's loader** refuses a second `effect` of one name, and a library named as a builtin type, as a file's does.
+
+## D-V2-256 — A grant is its whole entry, and what is shared stays shared — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the thirteenth pre-launch reading. The reader of the language, who followed the grammar's statements, expressions and
+patterns through the checker, the capability pass, the report and the interpreter, found **no way for a secret, an effect or an
+authority to get through**, as the one before had. The reader of the broker found item 1, and found no path by which a node of
+the grant tree holds more than its parent.
+
+1. **SPECIAL-PATH-1.** `net.special=internal/health` beside `net=internal` opened every path of a private address: the special-use
+   grant was read by its host alone. It is read whole, by its methods and its path.
+2. **RECOVER-VAL-1.** `recover { K }` of a constant, or of a `val` binding, was an `iso`, and writing through it changed what the
+   `val` promised would not change. It keeps what it is, and to store it where writing is allowed is DL1603.
+3. **LOOP-COND-1.** A `consume` in a `while` loop's condition was judged once and ran every time. DL1602, as in the body.
+4. **The audit chain for a person:** `audit tail` and `query` say the operation, its method and why it was refused, and a value
+   with a space in it is in quotes, so a file's name cannot add a field to its line. `--json` was exact.
+5. A `net` rule in an IPv6 spelling no URL may have is refused as dead; a mint that asks for a device is covered by a permit
+   that names it.
+
+**Open and recorded, none of them an escape past a grant:** a sensor's read does not ask the custody, so a revocation reaches it
+only through the device's lease (RW 4.105); a mint's permit is not asked for effects and its uses are not counted (RW 4.106);
+`break` or `continue` as the value of an arm, and an `iso` given again in a loop's body, are refused (RW 2.61).

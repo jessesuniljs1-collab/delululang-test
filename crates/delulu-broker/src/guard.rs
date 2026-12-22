@@ -254,8 +254,10 @@ pub fn dead_pattern_reason(class: GuardClass, pattern: &str) -> Option<String> {
     // capital was stored, shown as active, and matched nothing.
     if class == GuardClass::Net {
         let host = pattern.strip_prefix("*.").unwrap_or(pattern);
-        let v6 =
-            host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).is_some_and(|h| h.parse::<std::net::Ipv6Addr>().is_ok());
+        let v6 = host
+            .strip_prefix('[')
+            .and_then(|h| h.strip_suffix(']'))
+            .is_some_and(|h| h.parse::<std::net::Ipv6Addr>().is_ok_and(|ip| ip.to_string() == h));
         let name = !host.is_empty()
             && !host.starts_with('.')
             && !host.ends_with('.')
@@ -1288,7 +1290,8 @@ fn mint_within_subset(subset: &GuardSubset, auth: &Authority) -> bool {
             }
         }
     }
-    true
+    // A device is in the child's authority as a host is, and was not asked for: any permit at all covered it (D-V2-256).
+    auth.scopes.device.keys().all(|name| covered_in(GuardClass::Device, name))
 }
 
 #[cfg(test)]

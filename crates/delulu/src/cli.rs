@@ -10397,6 +10397,15 @@ fn audit_dir_from(state_dir: Option<std::ffi::OsString>, home: Option<std::ffi::
 /// `--json` is exact without it.
 fn render_audit_record(r: &delulu_broker::AuditRecord) -> String {
     use delulu_diag::terminal_line;
+    // A value with a space in it is in quotes, or the program's file name `a  actor=root` was a field of the line's (D-V2-256).
+    let field = |v: &str| {
+        let v = terminal_line(v);
+        if v.contains([' ', '"', '\t']) {
+            format!("\"{}\"", v.replace('"', "\\\""))
+        } else {
+            v.into_owned()
+        }
+    };
     let mut s = format!(
         "seq {:>5}  {}  {:<10} {:<5}",
         r.seq,
@@ -10405,14 +10414,20 @@ fn render_audit_record(r: &delulu_broker::AuditRecord) -> String {
         terminal_line(&r.decision)
     );
     if let Some(a) = &r.actor_node {
-        s.push_str(&format!("  actor={}", terminal_line(a)));
+        s.push_str(&format!("  actor={}", field(a)));
     }
     if let Some(t) = &r.target {
-        s.push_str(&format!("  target={}", terminal_line(t)));
+        s.push_str(&format!("  target={}", field(t)));
     }
     // P9-05, D-V2-169: the path a network use asked of its host — the program chose it, so it is escaped as the target is.
     if let Some(p) = r.authority.as_ref().and_then(|a| a.get("url_path")).and_then(|p| p.as_str()) {
-        s.push_str(&format!("  path={}", terminal_line(p)));
+        s.push_str(&format!("  path={}", field(p)));
+    }
+    // What was done, and why it was not: a DELETE printed as a GET did, and a write as a read.
+    for key in ["op", "method", "refused_by", "reason"] {
+        if let Some(v) = r.authority.as_ref().and_then(|a| a.get(key)).and_then(|v| v.as_str()) {
+            s.push_str(&format!("  {key}={}", field(v)));
+        }
     }
     s
 }
