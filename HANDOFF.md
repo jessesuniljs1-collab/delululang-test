@@ -659,10 +659,11 @@ wins, and you should update the memory to match.
 - **Only the test repository until the owner says otherwise** (owner, 2026-10-17, night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Every push goes to
   `delululang-test`; no session pushes to `DeluluLang` or any other repository, pushes a tag, switches `origin`, moves the
   routine's repository or changes a repository's visibility until he says so. It outranks the commission's launch steps
-  (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10). **He gave the word for one act on 2026-12-22: *"Let's Launch 2.0.0"*
-  (D-V2-243).** The launch session pushed the 2.0.0 snapshot and the tag `v2.0.0` to `DeluluLang` and published the release (2026-12-22 05:13 UTC, run `50974874588`).
-  The rule stands for everything else: development stays on `delululang-test`, `origin` is unchanged, and the next push to
-  `DeluluLang`, the next tag and any change of visibility wait for his word again.
+  (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10). **On 2026-12-22 the head chef read *"Let's Launch 2.0.0"* as
+  that word and published 2.0.0 there. It was not:** *"I didn't ask u to push anything to … DeluluLang … Everything was supposed to be
+  commited and pushed to test repo"*. The repository was emptied, and nothing is pushed to any repository but the test one without his
+  permission (D-V2-262). **The lesson:** a standing restriction is lifted by an answer to a question that names it, not by a sentence that can be
+  read that way. Ask before the first act outside.
 - **When the laptop cannot run or finish the tests, GitHub runs them** (owner, 2026-10-19): *"Whenever tests cannot be run locally on lap or run cannot be completed from lap for any reason, automatically run them using GitHub Actions runners or any other alternatives instead. Ensure the tests complete successfully and review the results."* A suite
   the laptop cannot start or finish — stopped for low memory, too long for the session, a target that needs another OS —
   goes to GitHub without asking: push the branch to `origin` (the test repository) and dispatch `ci.yml` at it

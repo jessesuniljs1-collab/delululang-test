@@ -1,7 +1,7 @@
 # The cloud routine — how DeluluLang develops itself when the laptop is away
 
-**The routine works on `delululang-test`, `master`, before and after the 2.0.0 launch (D-V2-243).** The public repository
-`DeluluLang` holds releases only, one snapshot commit each, pushed at the owner's word. No routine run pushes there.
+**The routine works on `delululang-test`, `master`, and nowhere else (D-V2-262).** The public repository
+`DeluluLang` is empty until the owner permits a push. No routine run pushes there.
 
 **Since 2026-10-17: on demand (D-V2-146).** The owner, 2026-10-17: *"Create a new claude code cloud routine like last
 time, I will be running it occasionally whenever I can't use my laptop. Let it be paused at start, I will start it
@@ -372,7 +372,7 @@ another OS, and then takes about seven minutes itself (run 5).
    images (no KVM in the VM), the VS Code test on Windows, and every launch step (configuring the public repository, the
    fresh-history push, the tag, `RELEASES=on`, publishing) — each named in *Open / next* as the laptop's. When nothing a
    VM can do is left, go on to items 4–7 below.
-   **The launch branch is gone: 2.0.0 is released and `master` is 2.0.0 (D-V2-243).** What follows is how
+   **The launch branch is gone, and `master` is 2.0.1, prepared and not released (D-V2-262).** What follows is how
    `launch/2.0.0` was kept current, for the next release that needs a branch of its own (on-demand run 1, release procedure step 1): `git worktree add
    ../launch-wt launch/2.0.0` with its own target (the worktree's default `target/`: the pre-commit hook looks for the
    Survey's binary there, so an exported `CARGO_TARGET_DIR` elsewhere fails it); `git merge --no-ff origin/master`; fold

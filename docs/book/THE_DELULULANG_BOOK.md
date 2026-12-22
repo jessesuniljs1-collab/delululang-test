@@ -1543,8 +1543,8 @@ true (every `--json` answer validated against a closed schema); **the sandbox** 
 holding no authority, in a jailed process on all three systems and in its own kernel under Firecracker
 on Linux (this chapter's list above called the microVM launch "not built"; V2 built it); budgets on
 every run, as an authority dimension a delegation can only narrow; a real network client; plugins
-loaded at run time; the standard library; the agent surfaces of Chapter 13; a release workflow (its
-first release, 2.0.1, is archives for four targets, each checksummed, attested and installed as a gate); and an
+loaded at run time; the standard library; the agent surfaces of Chapter 13; a release workflow (archives
+for four targets, each checksummed and installed as a gate; none is published yet); and an
 external launcher (`--sandbox-backend external:CMD`, level 3, whose wall is reported as unmeasured).
 `V2_PHASE_STATUS.md` is the one-page answer to "where is it now".
 
@@ -1558,8 +1558,8 @@ Ordered by what would most change the language's usefulness, not by ease:
 3. **Mechanize Delulu Core.** The soundness argument is design-level and test-enforced; a
    machine-checked core is what would make the strongest claims safe to state without hedging.
 4. **Widen the WASM backend** past its measured fragment, or retire the parity claim to match it.
-5. **Widen distribution.** 2.0.1 is released as archives with checksums and build attestations on
-   the project's Releases page; there is no registry or package-manager entry, and a signed
+5. **Distribute.** 2.0.1 is prepared as archives with checksums and build attestations, and not
+   published; there is no registry or package-manager entry, and a signed
    Verified-class package channel is still to be decided.
 6. **A signed Verified-class hardware adapter**, which is what the specification describes and what a
    real deployment would require.

@@ -11,10 +11,9 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
-## [2.0.1] — 2026-12-22
+## [2.0.1] — 2026-12-22 — prepared, not released
 
-The first release to download. 2.0.0 was published the same day and withdrawn (D-V2-261). This is 2.0.0 with its two packaging limits and its
-security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
+Not published (D-V2-262). This is 2.0.0 with its two packaging limits and its security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
 
 ### Fixed
 
@@ -39,7 +38,7 @@ security alerts fixed. No program that 2.0.0 accepts is refused, but for the mor
 - **How a release is built:** every action and image is pinned to a commit or a digest, pip checks hashes, a release uses no shared cache, each
   workflow starts with read-only rights, and CodeQL and Dependabot are configured.
 
-## [2.0.0] — 2026-12-22 — withdrawn, use 2.0.1
+## [2.0.0] — 2026-12-22 — taken down the same day
 
 **Breaking** (D-V2-149) — each can stop a 1.x program, driver or deployment: a hardware driver must print `READY` before
 its first command (RW 4.19); an ordinary `run` is held to 1 GiB of memory and five minutes of processor time unless
@@ -112,8 +111,7 @@ through a generic function, a function value or a constructor (2.56). One bit a 
 `Declassify`: whether the function given to `Secret.map` failed, and how long it took. The name "DeluluLang" has had no professional
 clearance (7.33). `docs/REMAINING_WORK.md` has every open item.
 
-**History.** 2.0.0 is the first release from the public repository, `jessesuniljs1-collab/DeluluLang`, whose history
-starts here. Commit hashes and CI run ids cited below, and in every record, refer to the development repository,
+**History.** 2.0.0 was public for some hours on 2026-12-22 and was removed (D-V2-262). Commit hashes and CI run ids cited below, and in every record, refer to the development repository,
 `jessesuniljs1-collab/delululang-test` (D-V2-153, D-V2-243).
 
 The sections below are V2's development record, newest first, exactly as each was written when its change landed.

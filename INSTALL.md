@@ -6,6 +6,8 @@ a build at the exact moment they were deciding whether to bother.
 
 ## 1. From a release archive — no Rust toolchain needed
 
+**No release is published yet** (D-V2-262). Until one is, `scripts/package-toolchain.sh` makes this archive from the source.
+
 The shortest path. An archive is built for four targets — `x86_64-unknown-linux-gnu`,
 `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin` and `x86_64-pc-windows-msvc` — and comes with a
 `.sha256` beside it. The Linux archives need glibc 2.28 or newer (Debian 10, Ubuntu 20.04, RHEL 8; 2.0.0's needed 2.39) and the

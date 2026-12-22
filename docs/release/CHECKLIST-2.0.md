@@ -7,7 +7,7 @@ are correct."* This page is that gate for 2.0.0, the first published release (D-
 **MET** only when a named test, a read CI run or a recorded command says so — never because it looks done.
 
 **Companion:** [`CHECKLIST-1.0.md`](CHECKLIST-1.0.md) — the 1.0 gate, which refused once before it said yes. 1.0.0 was
-tagged and never distributed; 2.0.0 is the first release anyone can download.
+tagged and never distributed; 2.0.0 was public for some hours on 2026-12-22 and was removed (D-V2-262).
 
 Status vocabulary: **MET** / **PENDING** (decided at the launch, by the step named) / **NOT MET**.
 
@@ -45,11 +45,12 @@ round, and D-V2-259 says why the tag was not moved for them.
 **Published 2026-12-22 05:13 UTC:** <https://github.com/jessesuniljs1-collab/DeluluLang/releases/tag/v2.0.0>. Downloaded again without an
 account, its checksum right.
 
-**Withdrawn the same day** at the owner's word, and replaced by 2.0.1 (D-V2-260, D-V2-261). The links above no longer open.
+**Removed the same day** at the owner's word: he had not asked for a push to `DeluluLang` (D-V2-262). The links above no longer open, and
+steps 4 to 10 wait for his permission.
 
 ## Release procedure
 
-**He gave his word for steps 4 to 9 on 2026-12-22** (*"Let's Launch 2.0.0"*, D-V2-243). Step 10 is not run: `origin`, the routine
+*(Not in force: D-V2-262.)* **He gave his word for steps 4 to 9 on 2026-12-22** (*"Let's Launch 2.0.0"*, D-V2-243). Step 10 is not run: `origin`, the routine
 and every repository's visibility stay as they are. *Before:* steps 4–10 waited for it (2026-10-17, night: *"Only push to and use
 test repo until I tell u to change. Do not change repo, unless told by me"*).
 

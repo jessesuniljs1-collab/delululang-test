@@ -70,8 +70,8 @@ digest. The full texts are in the files each line names, and the head chef's who
 
 | Never | Why / where |
 | --- | --- |
-| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (releases only; 2.0.0 is there) without his word for that push (D-V2-243). |
-| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). 2.0.0 was launched at the owner's word of 2026-12-22; the next release, tag or push to `DeluluLang` waits for his next one (D-V2-243). |
+| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (emptied on 2026-12-22) without his permission for that push: ask, and wait for the answer (D-V2-262). |
+| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). A release, a tag or a push to `DeluluLang` waits for the owner's permission, asked for by name (D-V2-262). |
 | Put CI's skip token (the bracketed word *skip* followed by *ci*) in a commit message. | It silently skips the push run, so nothing is tested. |
 | Write the word the owner banned: *graph* and *ify* as one word. | It may appear in no file, commit, branch or product surface. Check every diff with `grep -ci 'graph''ify'` before committing. |
 | Delete a `.md` file. | Move a superseded document to `docs/archive/`. |
@@ -283,8 +283,8 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 
 ## 10. Where the project stands (2026-12-22) — the newest sync-log entry supersedes this
 
-- **2.0.1 is released** (D-V2-260), and 2.0.0 withdrawn (D-V2-261), from `github.com/jessesuniljs1-collab/DeluluLang`, at the owner's word. That repository
-  holds releases only. Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
+- **Nothing is released.** 2.0.1 is prepared here (D-V2-260). `github.com/jessesuniljs1-collab/DeluluLang` was emptied at the owner's word on
+  2026-12-22 and waits for his permission (D-V2-262). Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
 - **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
 - **Independent readings before the launch found holes in the checker, the engines and the package layer, closed in 2.0.0
   or listed** (D-V2-244 to D-V2-258). A run is held to its program's checked effects since (ROW-GATE-1). Among them: an

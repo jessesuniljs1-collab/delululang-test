@@ -10655,3 +10655,15 @@ Survey and doctor: in the commit below.
 - **After it, on `master`:** the packaging fix and its gate, the glibc floor in `INSTALL.md`, four crates and the extension's lock file updated.
 - **Open / next:** read this commit's CI and a release dry run (its macOS job is the packaging fix's witness); read `two-accounts` run
   `50979165474` and the first nightly `ci.yml`; RW 7.34 and 7.35. A 2.0.1 with the macOS examples waits for the owner's word.
+
+### 2026-12-22 — the laptop: checkpoint 43 — 2.0.1 prepared, the history cleaned, `DeluluLang` emptied
+- Session: `https://claude.ai/code/session_01Deh6WA7Ajjuti8V5sXXF1a`. Model: Claude Opus 5.6.
+- **`DeluluLang` is empty** (D-V2-262). **Never push there, tag or release without the owner's permission for that repository, by name.**
+- **The history** of `delululang-test` was rewritten once at his word (D-V2-261). A checkout from before it must be cloned again, never merged.
+- **2.0.1** (D-V2-260): the whole suite on the laptop, 2,921 passed, 0 failed, 15 ignored, 200 binaries; the release dry run `50992755885`, four targets, the
+  Linux archives installed on glibc 2.28 too; CI `everything` `50992761838` at `11f1d721`: every job but `miri-slow` read green so far.
+- **Red, and why:** `master`'s run `50990912381` at `3d1ea598`, the Survey's map stale in that one rewritten commit; fresh since `afb39c62`.
+- **CodeQL** (first runs): 56 findings, 49 of them in tests; the other 7 read, none real. **Dependabot** asks once a month; its first ten pull requests closed.
+- **Branches on `origin`:** `master` and `autosave/laptop`. `autosave/dogfood` and `autosave/laptop-dl-launch` deleted at his word.
+- **Open / next:** read `miri-slow` of `50992761838` and `master`'s newest run; the owner's answers on dismissing the 7 findings and on turning Dependabot alerts on
+  here; then his permission, if he gives it, to release 2.0.1.

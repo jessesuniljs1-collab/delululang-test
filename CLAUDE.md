@@ -23,8 +23,8 @@ the repositories are synced.
 
 ## GitHub first, then the Survey and doctor
 
-**Development is on `delululang-test`, `master`.** The public repository `DeluluLang` holds releases only: one snapshot
-commit per release on `main`, pushed at the owner's word (D-V2-243). Never push there otherwise.
+**Development is on `delululang-test`, `master`.** The public repository `DeluluLang`
+is empty and gets nothing without the owner's permission for that push (his words of 2026-12-22, D-V2-262).
 
 Every session — laptop or cloud — starts with `git fetch origin` and reads what came in (`HEAD..origin/master`, the
 `origin/claude/*` branches, their CI) before any edit: the on-demand routine pushes while the laptop is away (owner,
