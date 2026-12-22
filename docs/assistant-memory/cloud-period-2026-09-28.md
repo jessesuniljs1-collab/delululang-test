@@ -13,7 +13,7 @@ From **2026-09-28 to 2026-10-16** Jesse uses the laptop for other work; DeluluLa
 which is already connected. The laptop checkout `D:\nelan\DeluluLang` is synced afterwards.
 
 - **Run and check everything using the Survey and doctor** (Jesse, 2026-09-28): `survey check` + `doctor --check` at every session start; `survey impact/affected-by/query` before a change; `survey build/check/findings` + `doctor --check` after the last edit and before every commit/PR, results in the PR and the sync-log entry (table in AGENTS.md; HANDOFF §0 rule 6).
-- **Baseline = the newest `Cloud handoff` commit** (`git log -1 --grep='^Cloud handoff'`): `d41e558`, then `bc9192c`, then `937aea8`, `7e67f97` (routine + delegation), then `7bd018c`, then `5bb39bc` (Cloud handoff (6), the mandate), then **`Cloud handoff (7)` = THE BASELINE** (2026-09-28 evening, pushed from the laptop after it fast-forwarded to the cloud's `dd543e5`: the OpenShell study). **ROUTINE `trig_01GG41tCGxZXyt7bZUid8Vuu`** (https://claude.ai/code/routines/trig_01GG41tCGxZXyt7bZUid8Vuu): Opus 5.5, cron `7 */5 * * *` UTC (IST 05:37/10:37/15:37/20:37/01:37), env `env_012Mxeiw6zvfyxPy9ZEEFf3p`, tools Bash/Read/Write/Edit/Glob/Grep/Agent/WebFetch/WebSearch, NO connectors (cleared — the API attached all by default), prompt = follow docs/CLOUD_ROUTINE.md + 4 never-rules + stop on 2026-10-16. First run started by hand 07:11Z: session `cse_013AZJ6RqYq59CeMgkvLV1BM`. Debug with RemoteTrigger list_runs / get_run_log. Earlier: `937aea8` ("Cloud handoff (3)": the live docs brought up to date — V2 folder, REMAINING_WORK 6.5 closed + 4.24 new, DEPLOYMENT, for-agents, GETTING_STARTED, QUESTIONS, MATHEMATICS, the Book) ("Cloud handoff (2)", pushed 2026-09-28; laptop clean, local == origin). Earlier wording: **`d41e558`** ("Cloud handoff: AGENTS.md, CLAUDE.md, the sync log, the memory snapshot", pushed 2026-09-28, laptop clean, nothing unpushed) = the commit that added `docs/CLOUD_SYNC_LOG.md`. At handoff every run was read except miri-slow `36381950975` on `047da1d` (broker + check still running) and `d41e558`'s own push run.
+- **Baseline = the newest `Cloud handoff` commit** (`git log -1 --grep='^Cloud handoff'`): `ff7bb4c`, then `8783072`, then `d3db700`, `45f22c6` (routine + delegation), then `3c27acf`, then `5798c01` (Cloud handoff (6), the mandate), then **`Cloud handoff (7)` = THE BASELINE** (2026-09-28 evening, pushed from the laptop after it fast-forwarded to the cloud's `1525a87`: the OpenShell study). **ROUTINE `trig_01GG41tCGxZXyt7bZUid8Vuu`** (https://claude.ai/code/routines/trig_01GG41tCGxZXyt7bZUid8Vuu): Opus 5.5, cron `7 */5 * * *` UTC (IST 05:37/10:37/15:37/20:37/01:37), env `env_012Mxeiw6zvfyxPy9ZEEFf3p`, tools Bash/Read/Write/Edit/Glob/Grep/Agent/WebFetch/WebSearch, NO connectors (cleared — the API attached all by default), prompt = follow docs/CLOUD_ROUTINE.md + 4 never-rules + stop on 2026-10-16. First run started by hand 07:11Z: session `cse_013AZJ6RqYq59CeMgkvLV1BM`. Debug with RemoteTrigger list_runs / get_run_log. Earlier: `d3db700` ("Cloud handoff (3)": the live docs brought up to date — V2 folder, REMAINING_WORK 6.5 closed + 4.24 new, DEPLOYMENT, for-agents, GETTING_STARTED, QUESTIONS, MATHEMATICS, the Book) ("Cloud handoff (2)", pushed 2026-09-28; laptop clean, local == origin). Earlier wording: **`ff7bb4c`** ("Cloud handoff: AGENTS.md, CLAUDE.md, the sync log, the memory snapshot", pushed 2026-09-28, laptop clean, nothing unpushed) = the commit that added `docs/CLOUD_SYNC_LOG.md`. At handoff every run was read except miri-slow `36381950975` on `60ad875` (broker + check still running) and `ff7bb4c`'s own push run.
 - **Every cloud session appends an entry to `docs/CLOUD_SYNC_LOG.md`** (Jesse: "keep a record of files
   and folders changed, to be sync with local repo later") — commits + `git diff --name-status`,
   what was verified, what to redo on the laptop, what the laptop memory must learn.
@@ -41,14 +41,14 @@ which is already connected. The laptop checkout `D:\nelan\DeluluLang` is synced 
 - **Runs 2-4 (10:11, 10:12, 10:44 UTC) did nothing:** each ended in seconds on the account's five-hour
   usage limit (`rate_limit: rejected (five_hour)`) — run 1 had spent it. Jesse paused the routine at
   14:30 UTC. Routine runs share his usage; a run that starts on an exhausted window is wasted.
-- **2026-09-28 evening, on the laptop:** synced (ff `5bb39bc..dd543e5`, no CRLF, Survey ok 1,462 nodes,
+- **2026-09-28 evening, on the laptop:** synced (ff `5798c01..1525a87`, no CRLF, Survey ok 1,462 nodes,
   findings 0 errors, doctor 29/29 on Windows; full suite NOT run locally — CI covered every OS); then
   **NVIDIA OpenShell studied** on Jesse's commission → [[openshell-study-2026-09-28]]; PS-E is next,
   then P8 (+P8-04), then P9; the routine resumed with its connectors cleared again.
 - **Models, 2026-09-28 evening (official models page):** Sonnet 5.5 (`claude-sonnet-5-5`) RELEASED; Haiku 5.5 announced, NOT released (Haiku 4.5 still newest; retirement not sooner than 2026-10-15). Agents (Jesse's ruling): Sonnet 5.5; Haiku 5.5 once released; no Haiku 4.5 meanwhile. Opus 5.5 defaults to `medium` in Claude Code — repo `effortLevel: xhigh` raises it. A cyber-flagged request re-runs Opus 5.5 → Opus 4.8 and the session STAYS there: the trailer must name it. Cloud VM: `gh` listed as pre-installed in docs but run 1 found none — check; release assets only from the attached repo.
 - **ROUTINE RUN 2 (2026-09-28, 20:09 UTC,** session `session_01TfVRPwf7BAv6L8SzocuB1d`**):** pushing to
   `master` worked from the routine's session (its harness names a `claude/…` branch; the routine's brief
-  wins). CI read green (`045c21a`, `7e9d97d`, `cfbfbdc`). Workflows moved to the Node-24 majors (each
+  wins). CI read green (`7a1a7f8`, `49c0f8e`, `2161b92`). Workflows moved to the Node-24 majors (each
   checked from its `action.yml` on raw.githubusercontent.com, reachable from the VM) and pinned to
   `ubuntu-24.04`. **PS-E-01 first step (D-V2-56):** the host's first channel frame WAS the program —
   witnessed red with a capturing launcher — now `delulu-sandbox-channel/3`, `boundary.rs` typestate, a
@@ -148,7 +148,7 @@ Related: [[delulu-v2-execution]], [[testing-repo-autopush]], [[final-public-repo
 - **A new example is a new case in four gates** (`fmt --check examples`, the Atlas round-trip, `atlas_chain`'s snapshot
   corpus, `core_invariance`) and no witness target reaches them: the slice's local suite is what finds them.
 - **The session's model changed mid-run** (Opus 5.5 → Opus 5, 1M context) with no classifier notice; commits from
-  `a8040fd` on name Opus 5, as `CLAUDE.md` requires.
+  `9da09c7` on name Opus 5, as `CLAUDE.md` requires.
 - **P8-03 the same run:** `delulu device sim` runs the in-tree simulator as a device process on the `CMD`/`READ` line
   protocol, so the whole stack is witnessed across a real process boundary, with parity against an in-process `sim` run
   (D-V2-98). **A new subcommand is five gates** (help, dispatcher, `SUBCOMMANDS`, both `json_contract` sweeps, the MCP
@@ -157,8 +157,8 @@ Related: [[delulu-v2-execution]], [[testing-repo-autopush]], [[final-public-repo
 
 ## Routine run 15 (2026-10-09) — `master` green again; a commit hook
 
-- `master` was red on every OS for four days (push run and four nightlies on `75bb33b`): its map was built before its
-  last edits. Fixed by `1732d9e`, which also merged run 14's stranded `6dbc54c` (D-V2-99, re-verified).
+- `master` was red on every OS for four days (push run and four nightlies on `796873c`): its map was built before its
+  last edits. Fixed by `44a23d3`, which also merged run 14's stranded `c71172d` (D-V2-99, re-verified).
 - **`git config core.hooksPath scripts/hooks`** in every clone: `pre-commit` refuses a commit whose map does not match
   the files the commit holds (the index, exported and surveyed) — the rule made mechanical.
 - **P8-04 the same run:** step 1 measured — an envelope refusal was not in the audit chain (AUDIT-REFUSAL-1, fixed,
@@ -173,7 +173,7 @@ Related: [[delulu-v2-execution]], [[testing-repo-autopush]], [[final-public-repo
   dead-man for the monitor's node.
 - **The red-team pass the same run** (Sonnet 5.5, frozen binary): ACTOR-CUSTODY-1 (HIGH, open, RW 4.47 — an actor's
   effects bypass daemon custody and the device broker; revocation does not reach them); AUDIT-SEQ-1's references are wrong
-  under contention (RW 4.48, D-V2-102 corrected); the monitor revoked its own node on a deny by it (fixed, `495204e`).
+  under contention (RW 4.48, D-V2-102 corrected); the monitor revoked its own node on a deny by it (fixed, `249643e`).
 - **Routine run 16 (2026-10-10): ACTOR-CUSTODY-1 closed** (D-V2-103): each actor worker holds a custody client for the
   run's node and shares the run's device and compute brokers — wider than found, since in every mode an actor's command had
   been answered `Ok` by nobody. Its sibling, a plugin export's nested interpreter (RW 4.50, PLUGIN-CUSTODY-1), is a
@@ -240,10 +240,10 @@ Related: [[delulu-v2-execution]], [[testing-repo-autopush]], [[final-public-repo
   bound it; the proposer's own approval is DL0802); a rejection keeps its reason. Lesson (M331): a witness of a withdrawal
   reads the state before anything that deduplicates can answer with the leftover. **Step 4 the same run** (D-V2-126): `grants
   auto-approve --parent g_B` — the standing boundary is a node (revoking it revokes all it approved), never the owner code.
-  **P9-03 complete.** **And DEADMAN-BUSY-1** (D-V2-127): `11c9d94`'s push run read two monitors revoked by their own
+  **P9-03 complete.** **And DEADMAN-BUSY-1** (D-V2-127): `905104b`'s push run read two monitors revoked by their own
   dead-men on Ubuntu while the daemon was silent 2 s — a beat is now judged by when it ARRIVED, and a monitor waiting on the
   daemon beats from a thread of its own; witnessed by holding the audit chain under one request. Its arming half the same
-  run (`76f83a2`'s push run): the first period starts when the arming is answered. Lesson: time a daemon by its own records,
+  run (`9b0b2f1`'s push run): the first period starts when the arming is answered. Lesson: time a daemon by its own records,
   never by when its answer reached the client.
 - **Routine run 23 (2026-10-14): P9-04 step (a)** (D-V2-128): `Cap[Http].get_with(url, headers: Map[Str, Str])` — headers
   judged before anything is resolved, never `Host` or another header the client owns, sent only to the URL's origin; hop
@@ -271,4 +271,4 @@ Related: [[delulu-v2-execution]], [[testing-repo-autopush]], [[final-public-repo
 
 ## The index line this entry had in MEMORY.md until 2026-10-20 (kept whole)
 
-- [**CLOUD PERIOD 2026-09-28 → 2026-10-16 — ENDED; laptop synced 2026-10-17**](cloud-period-2026-09-28.md) — 25 routine runs; laptop fast-forwarded `cfbfbdc`→`b82a145` (281 commits), master green (push + nightly incl. miri-slow); routine `trig_01GG41tCGxZXyt7bZUid8Vuu` DISABLED (Jesse edited its prompt; routines are now "scheduled tasks" in the product, per Jesse); the cloud's log = `docs/CLOUD_SYNC_LOG.md` (closing entry at its top); repo copies of this memory = `docs/assistant-memory/` + HANDOFF §11
+- [**CLOUD PERIOD 2026-09-28 → 2026-10-16 — ENDED; laptop synced 2026-10-17**](cloud-period-2026-09-28.md) — 25 routine runs; laptop fast-forwarded `2161b92`→`360a403` (281 commits), master green (push + nightly incl. miri-slow); routine `trig_01GG41tCGxZXyt7bZUid8Vuu` DISABLED (Jesse edited its prompt; routines are now "scheduled tasks" in the product, per Jesse); the cloud's log = `docs/CLOUD_SYNC_LOG.md` (closing entry at its top); repo copies of this memory = `docs/assistant-memory/` + HANDOFF §11

@@ -41,7 +41,7 @@ authority; the host performs every effect under grants, a lease and the Guard.
 ## Hard rules — never break these
 
 - **Push only to `origin`** (`github.com/jessesuniljs1-collab/delululang-test`, a public TESTING
-  repository). Never force-push, never rewrite pushed history (documents cite commit hashes). **The
+  repository). Never force-push, never rewrite pushed history (documents cite commit hashes; done once, on 2026-12-22, at the owner's word: D-V2-261). **The
   project's final public repository** is created and pushed only under the owner's commission of 2026-10-17, once
   `HANDOFF.md` §1.1's four items are resolved by recorded `D-V2-nn` decisions — and never by pushing this development
   history there. **The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*** — so push to and use `delululang-test` only; never push to
@@ -49,7 +49,7 @@ authority; the host performs every effect under grants, a lease and the Guard.
   visibility until he says so in words. **He said so for one act, the 2.0.0 launch (2026-12-22: *"Let's Launch 2.0.0"*,
   D-V2-243).**
 - **`github.com/jessesuniljs1-collab/DeluluLang` holds releases, not development (D-V2-243).** Its `main` is one snapshot
-  commit per release, with no development history; `v2.0.0` was published from it. Development stays on
+  commit per release, with no development history; `v2.0.1` was published from it. Development stays on
   `delululang-test`, `master`. The next push there, the next tag and any change of `origin` or of a repository's
   visibility each wait for the owner's word again.
 - **Never put CI's skip token in a commit message** — it silently skips the push run.

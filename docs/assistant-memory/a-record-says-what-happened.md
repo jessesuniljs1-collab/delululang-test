@@ -12,7 +12,7 @@ what happened, not what the first judge asked would have allowed.
 
 **Why:** a capability may hold less than its node. The interpreter, a sandboxed guest's host and the WASM host each asked
 the custody first, against the node's grant, so under the daemon a write or a request the capability then refused left
-`use allow` in the audit chain (19 across seven calls and three routes, read red on `658daf1`), and a Guard rule was asked
+`use allow` in the audit chain (19 across seven calls and three routes, read red on `3e6169e`), and a Guard rule was asked
 about a read that could never happen. On-demand routine run 10 (D-V2-195): `prim::capability_refusal` judges first, the
 custody is not asked, and it is told — one `use deny`, `refused_by: capability` — because recording nothing would have
 hidden a probing program from a monitor's `denies=N/MS`.

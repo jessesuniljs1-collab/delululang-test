@@ -261,7 +261,7 @@ the owner's to take on his return, and the revert below is one command.
 
 **Verified before the change**
 
-1. **E-Refuse is what the runtime does**, run on the binary built from `fef8ccd`: a program granted
+1. **E-Refuse is what the runtime does**, run on the binary built from `982e3a6`: a program granted
    `fs.read=./data` that reads `data/in.txt` and then `../outside.txt` checks clean; the run prints
    the first, then ends `error[DL0904]: path ../outside.txt escapes the granted scope`, exit 1, and the
    program's own `Err` arm never runs (a fault, not a result). `--trace-effects` holds a `Read` record
@@ -317,7 +317,7 @@ every version-5 primitive still exists and means the same thing). `COVERED_FLOOR
 
 **Verified before the change**
 
-1. The four named tests exist and pass at `bee695f` (`cargo test -p delulu-check --lib prim_table`, 28 passed;
+1. The four named tests exist and pass at `6be09ec` (`cargo test -p delulu-check --lib prim_table`, 28 passed;
    `cargo test -p delulu-runtime --lib egress::`, 35 passed).
 2. `cargo test -p delulu-conform` green; `delulu-conform --reference` regenerated `docs/reference/` (354 of 354 anchors, 100.0%)
    and `--check-reference` says in sync.
@@ -325,7 +325,7 @@ every version-5 primitive still exists and means the same thing). `COVERED_FLOOR
 **How to revert**
 
 ```
-git checkout bee695f^ -- tests/conformance/witnesses.toml
+git checkout 6be09ec^ -- tests/conformance/witnesses.toml
 ```
 — together with D-V2-128's code, or the release gate refuses the uncovered anchor.
 ## 2026-10-14 — `tests/conformance/witnesses.toml`: the anchor `ref.prim.http.get_with_secret`
@@ -364,7 +364,7 @@ a new primitive and the grant form it reads — is the language change, taken as
 **How to revert**
 
 ```
-git checkout 91a1eb7^ -- tests/conformance/witnesses.toml
+git checkout 4946631^ -- tests/conformance/witnesses.toml
 ```
 — together with D-V2-131's code, or the release gate refuses the uncovered anchor.
 
@@ -753,9 +753,9 @@ call or a `consume` inside an index, was not taken (D-V2-205).
 
 **Verified before the change**
 
-1. On `master` `9b3be30`, the paragraph's program checked clean, `authority` listed `quiet` under *pure fns*, and
+1. On `master` `c87f3ed`, the paragraph's program checked clean, `authority` listed `quiet` under *pure fns*, and
    `run --grant console` printed. After D-V2-205, `check` refuses it with DL0501.
-2. The witnesses are red on `9b3be30`'s code and green after it, and mutants M1018–M1030 turn them red (the decision's
+2. The witnesses are red on `c87f3ed`'s code and green after it, and mutants M1018–M1030 turn them red (the decision's
    evidence).
 
 **How to revert**
@@ -878,7 +878,7 @@ from a program. `PRIM_TABLE_VERSION` moves from 9 to 10 by its own rule.
 **How to revert**
 
 ```
-git checkout 79431e4^ -- tests/conformance/witnesses.toml
+git checkout 213d54e^ -- tests/conformance/witnesses.toml
 ```
 — together with the 33 primitive-table entries, or the coverage gate fails on 33 unwitnessed anchors.
 

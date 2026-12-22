@@ -40,7 +40,7 @@ enters the tree; research sources are named only in the archive's research recor
 
 ---
 
-## V2-0 — the V2 workspace and the documentation migration — COMPLETE (`e48f9c3`)
+## V2-0 — the V2 workspace and the documentation migration — COMPLETE (`f534d70`)
 
 | Id | Task | Verification |
 |---|---|---|
@@ -52,7 +52,7 @@ enters the tree; research sources are named only in the archive's research recor
 
 No source file changes beyond the Survey rule and the two path strings. Nothing of the language moves.
 
-## P1 — machine-contract truth (3–5 S) — COMPLETE (`d8dbc24`)
+## P1 — machine-contract truth (3–5 S) — COMPLETE (`23955d1`)
 
 Goal: every machine-facing promise in `docs/for-agents.md` true; the walls an agent hits in its first
 program removed. No language-semantics change; one diagnostic-count change (P1-04).
@@ -237,10 +237,10 @@ under the owner's delegation, with RW 5.3: `DELULU_CORE.md` v0.3 (D-V2-49).
 
 ## PS-D — external launchers and the attestation seam (3–4 S)
 
-**Status (2026-09-28):** PS-D-01 **done** (`30a6b8d`, D-V2-46, CI green). PS-D-02 **built** by the
+**Status (2026-09-28):** PS-D-01 **done** (`608bea0`, D-V2-46, CI green). PS-D-02 **built** by the
 first cloud routine run (D-V2-48): `--require-attestation HEX` with `external:`, a nonce-bound statement
 checked against a pinned key before the program is sent, `sandbox.attestation` in the report, and
-`delulu sandbox attest` as the software reference attester. **PS-D complete:** `fef8ccd`'s push run
+`delulu sandbox attest` as the software reference attester. **PS-D complete:** `982e3a6`'s push run
 `36395256154` green on every job.
 
 PS-D-01 `--sandbox-backend external:<cmd>`: the operator's launcher runs `delulu __guest` in their

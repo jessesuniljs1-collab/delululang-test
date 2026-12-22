@@ -244,7 +244,7 @@ tools* and `microvm`'s *The pinned Firecracker* each read HTTP 504 five times fr
 test job was green. Read the step's log, re-run the failed jobs (`actions_run_trigger` `rerun_failed_jobs`), read them,
 and record both reads.
 **Then every branch (run 10):** a run can end after pushing its harness branch and before `master` moves — run 9's
-`f446bfa` sat on `claude/stoic-ptolemy-uyw9g4` for four days with no record, its OpenShell reading red. The clone is
+`3c2b812` sat on `claude/stoic-ptolemy-uyw9g4` for four days with no record, its OpenShell reading red. The clone is
 shallow, so first `git fetch --unshallow origin master` (else every branch looks hundreds of commits ahead); then, for each
 `origin/claude/*`, `git rev-list --count origin/master..BRANCH`. A commit `master` lacks is step 4's first item: read its
 runs (`…/actions/runs?head_sha=HASH`), verify it, and MERGE it (the hash its runs name stays in `master`'s history) — or
@@ -346,7 +346,7 @@ another OS, and then takes about seven minutes itself (run 5).
           D-V2-223); ~~ranges (2.36)~~ — done (on-demand routine run 23, D-V2-224); ~~strings (2.37)~~ — done
           (on-demand routine run 24, D-V2-225); ~~bitwise (2.35)~~ — done (begun by a cloud session on Fable 5.2, finished by
           the laptop, 2026-11-12, D-V2-226); methods on a program's own types (2.33, with RW 2.50 and 2.51 first — **RW 2.50 is half-built on
-          `claude/relaxed-brown-2l78i1`, `d5e647d`, on-demand routine run 25, 2026-11-13: finish it from that branch**, the
+          `claude/relaxed-brown-2l78i1`, `e633f02`, on-demand routine run 25, 2026-11-13: finish it from that branch**, the
           newest sync-log entry lists what is left); tuples, sets, keyed sorting and
           comprehensions (2.39); argv, environment, exit code and sleep (2.40); JSON (2.41); then interfaces (2.33, 2.9)
           and RW 3.24;
@@ -471,7 +471,7 @@ Miri jobs run for hours. Such a run's test jobs say green for the whole suite, b
 named on a runner, dispatch `witness.yml` with its filter beside it — 2–4 minutes on a warm cache. Lint macOS and
 Windows code in the VM first — `rustup target add aarch64-apple-darwin x86_64-apple-darwin
 x86_64-pc-windows-msvc aarch64-unknown-linux-gnu x86_64-unknown-linux-musl`, then `scripts/check-other-os.sh`
-(clippy `-D warnings` for all five — musl is the microVM guest's — compiled and never run) — so a runner is spent on the witness, not on a typo. `scripts/clippy.sh -j 4` — the workspace clippy, stamped: the pre-commit hook refuses a commit that stages Rust inputs it has not passed (on-demand run 4: a test written after the last clippy turned `master` red on `lints`, `81da0ae`), so run it after the LAST `.rs` edit and before every commit that holds one, merges included; the affected
+(clippy `-D warnings` for all five — musl is the microVM guest's — compiled and never run) — so a runner is spent on the witness, not on a typo. `scripts/clippy.sh -j 4` — the workspace clippy, stamped: the pre-commit hook refuses a commit that stages Rust inputs it has not passed (on-demand run 4: a test written after the last clippy turned `master` red on `lints`, `374e6d4`), so run it after the LAST `.rs` edit and before every commit that holds one, merges included; the affected
 tests, then `cargo run -p delulu-survey -- build` (the suite checks the map: run 5's first suite lost four
 tests to a stale one), then the full suite **alone**, `cargo test --workspace --no-fail-fast -j 4`, reading cargo's own
 exit code; records written after it need only a second `build` and the gates that read documents —

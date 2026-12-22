@@ -10,7 +10,7 @@ metadata:
 Before closing a row on a clean re-measurement, re-run the exact shape the original failure had.
 
 **Why:** on-demand routine run 14 took RW 4.53, whose last open item was routine run 16's measurement — a daemon request
-beside twelve loops of sandboxed runs. On `0ebbc15` it was clean: 22 ms median, 49 ms max, the chain's contention gone
+beside twelve loops of sandboxed runs. On `ce4c982` it was clean: 22 ms median, 49 ms max, the chain's contention gone
 (D-V2-159, D-V2-160). The row also cited routine run 18's red team F4: an e-stop behind four queued requests while the
 chain is held. Re-run with a writer holding the chain's append lock, it still failed: `grants revoke` answered "DL1401 …
 did not answer within 15s — start it with `delulu broker start`" and the revocation landed about 25 s later

@@ -4,7 +4,7 @@
 //! `--sandbox-backend external:CMD` handed the command's first word to the operating system at spawn,
 //! which looks a bare name up on `PATH` — an empty or relative entry included, so with `.` ahead of the
 //! operator's directory a `lnch` planted in the working directory ran instead (LAUNCHER-SPELL-1,
-//! witnessed on `cfc5b01`) — and the report named the word, never the bytes. ADAPTER-SPELL-1 was the
+//! witnessed on `f06d0d6`) — and the report named the word, never the bytes. ADAPTER-SPELL-1 was the
 //! same shape for hardware drivers (D-V2-50), and the same resolver answers both now:
 //! [`crate::cli::resolve_driver`]. The resolved file is opened once and its bytes hashed with BLAKE3
 //! (the repository's file hash); the report and the `sandbox-launch` record carry the path and the

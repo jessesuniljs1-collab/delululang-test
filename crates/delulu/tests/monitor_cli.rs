@@ -374,7 +374,7 @@ fn a_monitor_quarantines_the_run_that_keeps_probing_and_the_chain_says_why() {
     assert_eq!(so.matches("COMMANDED").count(), 1, "the in-envelope command, and nothing after: {all}");
     // Three refusals came first — counted in the TRACE, where the program records each at the refusal itself, before the
     // monitor can have seen it. Not on standard output: the monitor may quarantine the run between its third refusal and the
-    // `println` of it, and that `println` is then refused DL1403 (routine run 21: red on `187494a`'s Ubuntu runner, two lines
+    // `println` of it, and that `println` is then refused DL1403 (routine run 21: red on `4635a43`'s Ubuntu runner, two lines
     // of three; red 3 of 3 in the VM with work between a refusal and its line). The first two lines are printed whatever the
     // timing — the rule cannot fire before the third refusal exists.
     assert!(se.matches("\"op\":\"command.refused\"").count() >= 3, "three refusals came first: {all}");
@@ -1224,7 +1224,7 @@ fn a_revoke_whose_record_was_lost_warns_and_exits_one_and_still_takes_effect() {
     assert_eq!(states[&node].0, "revoked", "the revocation took effect: {states:?}");
 }
 
-/// **DEADMAN-BUSY-1, the monitor's half (routine run 22, D-V2-127).** `11c9d94`'s push run read two monitors here revoked by
+/// **DEADMAN-BUSY-1, the monitor's half (routine run 22, D-V2-127).** `905104b`'s push run read two monitors here revoked by
 /// their own dead-men on Ubuntu, the daemon having served nothing for over 2 s. A monitor waits on the daemon too: with the
 /// daemon held 2.5 s by a request waiting on the audit chain, its `List` and its beats queue behind that request, and a
 /// beat sent only once an answer comes is late however healthy the monitor is. A monitor that was only waiting on the

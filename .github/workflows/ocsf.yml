@@ -7,7 +7,7 @@
 # sandboxed run's chain — and `scripts/ocsf-validate.py` checks each against the schema, then proves it
 # can fail (`--self-test`: every mutation the schema forbids must be caught).
 #
-# By hand first, as `container.yml` and `editor-e2e.yml` were — read green by hand on `3d84304` (run
+# By hand first, as `container.yml` and `editor-e2e.yml` were — read green by hand on `9a9c32a` (run
 # `36678699774`: 13 and 5 events, 0 problems, self-tests 16 and 11 of each caught), so it now also runs on
 # every push that changes what decides the export: the records' writers, the mapping, its witnesses, the
 # validator. It gates nothing and publishes nothing.

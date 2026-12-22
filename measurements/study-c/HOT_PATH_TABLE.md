@@ -50,7 +50,7 @@ allocation instead of one per word, read 12.01 ms, so that part is measured too.
 
 
 Lane figures as above, from the
-2026-10-19 14:26 UTC Study-C results, a 4-vCPU Linux cloud VM (`delulu 1.0.0` built in release from `79f83d6`; gcc 13.3 `-O2`; each lane
+2026-10-19 14:26 UTC Study-C results, a 4-vCPU Linux cloud VM (`delulu 1.0.0` built in release from `f8ebb5c`; gcc 13.3 `-O2`; each lane
 timed only when it printed the interpreter's answer). `wasm ÷ C` is the criterion-1 ratio; `interp ÷ C` is
 shown because the interpreter is the default engine and runs the whole suite. The last row is the start-up
 control — a program that prints `0` and nothing else — and the bracketed figures are each benchmark less its

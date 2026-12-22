@@ -9,7 +9,7 @@ metadata:
 ---
 
 **RESOLUTION (2026-08-08, Opus 4.8, Jesse's security-migration experiment): opt-in strict mode SHIPPED,
-commits `412fa98` → `2be5839` → `222f617`.** `broker start --require-anchored-roots <anchor-pubkey>`
+commits `a822ee5` → `5970192` → `e791828`.** `broker start --require-anchored-roots <anchor-pubkey>`
 persists strict mode (`<state>/root_policy.json`, PUBLIC anchor only). Then `issue()` is `pub(crate)`
 (reached only by `adopt` after verification + in-crate tests) behind a single public `issue_root` gate
 that refuses **DL1421** (new code) in strict mode — so the daemon `Issue` dispatch, `grants delegate`

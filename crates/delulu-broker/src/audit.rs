@@ -263,7 +263,7 @@ pub const APPEND_LOCK_FILE: &str = "append.lock";
 /// mid-append could not block the chain for ever. But a holder that is only SLOW is not dead. Under
 /// Miri, a hundred times slower, a waiter took the lock from a live writer mid-append, both wrote, and
 /// the chain disagreed with its own anchor — which `verify` reports as truncation (the `miri-slow`
-/// run of `4b583e4`); a paused process, a slow disk or a swapping host does the same natively. And two
+/// run of `0742a6e`); a paused process, a slow disk or a swapping host does the same natively. And two
 /// waiters timing out together could each delete the other's fresh lock and both hold it.
 ///
 /// Now the lock is the operating system's — `flock` on Unix, `LockFileEx` on Windows, through
@@ -1702,7 +1702,7 @@ mod tests {
 
     /// RW 4.38 (the red-team pass on FRAME-DRIP-1, F6): a FIFO named like a day log hung every reader of
     /// the chain — `verify`, `tail`, and the log's own open (so `broker start`) — in `read_to_string`,
-    /// waiting for a writer that never came: red on `2734ba9`, each still waiting at 5 s. Each refuses it
+    /// waiting for a writer that never came: red on `1deb0d6`, each still waiting at 5 s. Each refuses it
     /// now, in words, at once. (A FIFO and the wall clock: not under Miri.)
     #[cfg(unix)]
     #[test]

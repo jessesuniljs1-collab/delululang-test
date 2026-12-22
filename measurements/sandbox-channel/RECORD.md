@@ -35,7 +35,7 @@ Two findings, both worth more than the verdict:
    **just under** (47.5–49.2 µs). A result within 2% of its threshold, on one machine, is not a
    verdict, which is why the same measurement runs on every CI operating system below.
 
-## Result — the three CI runners (run `36167360827`, `7910497`, read 2026-09-25)
+## Result — the three CI runners (run `36167360827`, `f77c407`, read 2026-09-25)
 
 `.github/workflows/channel-measure.yml` (manual) builds the release binary on each runner and runs
 `bench.py`. Transcribed from the run's log:
@@ -82,7 +82,7 @@ sides; nothing about when an effect happens changed.
 
 Below the 50 µs line with room, on the machine that was just under it.
 
-## After the change — the three CI runners (run `36171534543`, `2fb0895`, read 2026-09-25)
+## After the change — the three CI runners (run `36171534543`, `6ae1c86`, read 2026-09-25)
 
 | runner | N = 2,000 | N = 10,000 | slope | before (slope) |
 |---|---|---|---|---|
@@ -100,16 +100,16 @@ recorded as observed. macOS's N = 2,000 point again carries the fixed cost the s
 **PS-B-04 is closed on this evidence (D-V2-36).** The script and the manual workflow stay: if a runner
 measures above the line again, the question is one button away.
 
-## Re-measured after P5–P7 and PS-D-01 (run `36368024526`, `30a6b8d`, read 2026-09-28)
+## Re-measured after P5–P7 and PS-D-01 (run `36368024526`, `608bea0`, read 2026-09-28)
 
-| runner | N = 2,000 | N = 10,000 | slope | at `2fb0895` (slope) |
+| runner | N = 2,000 | N = 10,000 | slope | at `6ae1c86` (slope) |
 |---|---|---|---|---|
 | Linux (Azure), x86-64 | 27.8 µs | 20.76 µs | **19.0 µs** | 13.2 µs |
 | macOS 26, arm64 | 21.2 µs | 26.67 µs | **28.0 µs** | 18.7 µs |
 | Windows Server 2025, x86-64 | 43.0 µs | 41.47 µs | **41.1 µs** | 43.0 µs |
 
 **Every runner is still under the rule; PS-B-04's verdict stands.** Two slopes rose — Linux by about a
-half, macOS by about a half — and Windows did not move. Since `2fb0895` the guest has gained, among other
+half, macOS by about a half — and Windows did not move. Since `6ae1c86` the guest has gained, among other
 things, a global allocator that checks every allocation against the memory ceiling (SANDBOX-STOP-1) and
 the host's pinned-path custody on every file effect (not on a clock read). This is one run on shared
 runners and the cause is not measured, so it is recorded as observed and not diagnosed; if either slope

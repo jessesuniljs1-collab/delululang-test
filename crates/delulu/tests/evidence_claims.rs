@@ -9,7 +9,7 @@
 //! Lean, Isabelle, or anything else."** `docs/design/models/lean/DeluluCore.lean` had been
 //! machine-checking the higher-order fragment since 2026-08-04, with no axioms at all.
 //!
-//! The correction had already been made — in `README.md`, at commit `7e9c5a3`, **which edited two of
+//! The correction had already been made — in `README.md`, at commit `f28443b`, **which edited two of
 //! the three wrong files in the same commit and corrected the sentence in neither.** The claim lived
 //! in five places and exactly one was fixed. Nothing caught the rest, because `docs/QUESTIONS.md`
 //! and `docs/MATHEMATICS.md` were referenced by **zero** tests: the only major documents in this

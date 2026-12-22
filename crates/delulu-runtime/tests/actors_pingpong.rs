@@ -66,7 +66,7 @@ fn run_with_threads(threads: usize) -> (std::time::Duration, delulu_runtime::act
 /// on four. A 4-CPU CI runner that is busy with something else offers fewer than four hardware threads
 /// to this test, and the ratio below then measures the runner, not the runtime: starving three of this
 /// VM's four CPUs took the ping-pong ratio from 1.89-2.18x to 1.20x, the shape of the Windows failure
-/// on `937aea8` (1.31x), while the runtime was the same binary.
+/// on `d3db700` (1.31x), while the runtime was the same binary.
 fn control_units(iterations: u64) -> u64 {
     let mut x = std::hint::black_box(0x9E37_79B9_7F4A_7C15u64);
     for _ in 0..iterations {

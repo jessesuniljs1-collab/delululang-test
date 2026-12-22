@@ -1,6 +1,6 @@
 ---
 name: delulu-p21-crossaccount
-description: "P21 DONE (2026-08-08, commits 4e9ea98 + b6fac61 + 33056f1): tested the 'separate OS account' boundary that the DISC-1 and IPC-1/DEADMAN-1 residuals rest on, using WSL's real second UID. Verified it HOLDS on a POSIX filesystem; found it is ABSENT on 9p (finding P21-F1: chmod is a silent no-op there); then FAIL-CLOSED it — keygen and the broker now refuse to write a secret before it lands on a filesystem that can't keep it owner-only. Carries the reusable WSL-harness lessons."
+description: "P21 DONE (2026-08-08, commits 3c26ed7 + 53fa628 + 61b64ad): tested the 'separate OS account' boundary that the DISC-1 and IPC-1/DEADMAN-1 residuals rest on, using WSL's real second UID. Verified it HOLDS on a POSIX filesystem; found it is ABSENT on 9p (finding P21-F1: chmod is a silent no-op there); then FAIL-CLOSED it — keygen and the broker now refuse to write a secret before it lands on a filesystem that can't keep it owner-only. Carries the reusable WSL-harness lessons."
 metadata: 
   node_type: memory
   type: project
@@ -9,7 +9,7 @@ metadata:
 ---
 
 **P21 COMPLETE — 2026-08-08, Opus 4.8, max effort. Three commits on `master` (local, NEVER pushed):
-`4e9ea98` (verify + finding + survey-cite fix), `b6fac61` (warn on the silent no-op), and `33056f1`
+`3c26ed7` (verify + finding + survey-cite fix), `53fa628` (warn on the silent no-op), and `61b64ad`
 (FAIL-CLOSED — the real fix). Full evidence + reproducible scripts:
 `docs/security/red-team-p21-crossaccount-2026-08-08/`.** Jesse's ask: "continue to next phase", "fix
 survey if needed", "use wsl or docker" to TEST the category-7 residual instead of documenting it — then
@@ -37,11 +37,11 @@ was `attacker` (1003).
   default posture is Scenario 1); by the same mechanism it applies to NFS-without-mapping, SMB, exFAT/FAT.
 
 ## The fix — TWO layers, both unix-only (Windows ACL hardening stays the documented v0.8 gap)
-**Layer 1, warn (b6fac61):** `crates/delulu/src/signing.rs` `set_owner_only_or_warn(path, mode, what)` —
+**Layer 1, warn (53fa628):** `crates/delulu/src/signing.rs` `set_owner_only_or_warn(path, mode, what)` —
 set owner-only perms, re-read the achieved mode, `eprintln!` a warning if group/other bits remain. Pure
 predicate `owner_only(mode) = mode & 0o077 == 0`, unit-tested. But it fires AFTER the secret is already
 on disk world-readable — Jesse's follow-up "check if this can be fixed" was right to push past it.
-**Layer 2, FAIL-CLOSED (33056f1) — the real fix:** `dir_enforces_owner_only(dir)` probes with a
+**Layer 2, FAIL-CLOSED (61b64ad) — the real fix:** `dir_enforces_owner_only(dir)` probes with a
 throwaway non-secret file (create 0600, read the mode back, delete) BEFORE any secret is written;
 `perms_unenforced_refusal(...)` turns `Ok(false)` into an operator-facing refusal. Wired so **`keygen`
 refuses to write the private key** (override `--dangerously-allow-insecure-perms`) and **the broker
@@ -56,7 +56,7 @@ is an OS/filesystem property — fail-closed refuses to trust a filesystem that 
 
 ## Survey (Jesse's "fix survey if needed" + "use survey")
 `cargo run -q -p delulu-survey -- findings` showed **9 `prose-cites-missing-path` warnings**, all in the
-2026-08-08 red-team agent notes — my OWN `0d06a4e` fix had shifted the lines the Haiku agents cited
+2026-08-08 red-team agent notes — my OWN `03515f6` fix had shifted the lines the Haiku agents cited
 pre-fix, plus one wrong-crate cite (`device.rs` is only in `delulu-runtime`) and two wrong-file cites
 (`tests/lib.rs` → the tests are inline in `src/lib.rs`). Fixed by correcting each path and rendering the
 line ranges as prose (a bare `file:line-RANGE` is what the map can't resolve; a single `:line` it can),

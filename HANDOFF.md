@@ -84,14 +84,14 @@ users will write (§11.2). Whether the launch waited for the language basics was
 - **Done in the cloud period** (the first routine run, 2026-09-28, each CI run read green):
   - **P7, verification depth — complete.** The NIST vectors checked byte-exact (`nist_kat.rs`), six
     `cargo-fuzz` targets under AddressSanitizer, the Miri-slow tests shrunk under `cfg!(miri)`; the
-    `miri-slow` run `36381950975` on `047da1d` green on all three crates, closing REMAINING_WORK 5.6
+    `miri-slow` run `36381950975` on `60ad875` green on all three crates, closing REMAINING_WORK 5.6
     (its predecessor `36368020490` had found AUDIT-LOCK-TAKEOVER-1); and RW 5.2/5.3 —
     `DELULU_CORE.md` v0.3, progress-or-fault and the higher-order primitive, an entrenched edit under the
     owner's delegation (D-V2-49, flagged for his review).
   - **PS-D, external launchers and the attestation seam.** PS-D-01 is done:
     `--sandbox --sandbox-backend external:CMD`, level 3, measured by nobody and reported so (D-V2-46).
     **PS-D-02 is built** (2026-09-28, the first cloud routine run, D-V2-48): `--require-attestation HEX`
-    at L3, `delulu sandbox attest` as the software attester. **PS-D is complete** — `fef8ccd`'s push
+    at L3, `delulu sandbox attest` as the software attester. **PS-D is complete** — `982e3a6`'s push
     run `36395256154` green on every job.
 - **Studied on the laptop the same evening — NVIDIA OpenShell** (the open runtime of NVIDIA's Open Agent
   Safety Platform, launched 2026-09-28), on the owner's commission *"studied and incorporated not just as
@@ -101,7 +101,7 @@ users will write (§11.2). Whether the launch waited for the language basics was
   boundary); D-V2-52 to D-V2-55. Nothing of OpenShell is copied into the repository.
 - **Begun in the cloud (routine run 2, 2026-09-28 night): PS-E-01's first step** (D-V2-56). Building it
   found the host's FIRST channel frame was the program itself, so a guest that never confined itself had
-  already received it (witnessed red on `ff701ae`). Now `delulu-sandbox-channel/3`: the host opens with a
+  already received it (witnessed red on `78d9ca3`). Now `delulu-sandbox-channel/3`: the host opens with a
   per-run generation and no program, the guest confirms its boundary, and `boundary.rs`'s `Confirmed` is
   the only way the program is sent; and every run reports its boundary's five properties (D-V2-57 —
   macOS's gaps visible: reads open, no memory ceiling, no death signal). The CI workflows moved to their
@@ -146,7 +146,7 @@ users will write (§11.2). Whether the launch waited for the language basics was
   until 2026-10-16); RW 4.61 closed — twelve daemon operations whose record was lost, four of them beyond the red team's list: a
   loosening undone, a claim withdrawn, a tightening in force and said (D-V2-115); and P8-04's `break-glass` rule — a lease run
   records its break-glass use on its own node, and `monitor watch --rule break-glass` fires on it (D-V2-116): every step of
-  P8-04 is built, and **P8 is complete as far as software reaches** — `9000c57`'s push run `38278927092` read green (residuals
+  P8-04 is built, and **P8 is complete as far as software reaches** — `44d3cdb`'s push run `38278927092` read green (residuals
   named in D-V2-116); P9-01's build order read against the code (`docs/DELULULANG_V2/V2_P9_DESIGN.md`).
   **Next: P9** (P9-01 `authority --within` first), beside RW 4.57 and 4.53 (with the pass's F4 and F6); RW 4.60 closed the same run (D-V2-117).
   **Routine run 20 (2026-10-12): P9-01 built** — `delulu authority FILE --within BOUNDARY` answers within, exceeds, unsupported or
@@ -159,7 +159,7 @@ users will write (§11.2). Whether the launch waited for the language basics was
   request named, the ordinary run's code, message and span (D-V2-122); and step 2 — `delulu grants propose REPORT`, the
   narrowest grant for the refused call, read from the report and the program's source: that call's own requirement, through
   every minting call (D-V2-123); and `authority DIR --within` and `grants propose` for a package directory (D-V2-124).
-  `master` went red once (`187494a`, two witnesses that measured more than their subject) and was fixed the same run.
+  `master` went red once (`4635a43`, two witnesses that measured more than their subject) and was fixed the same run.
   **Routine run 22 (2026-10-13): P9-03 step 3** — a proposal is filed with the broker against the refused run's node, listed
   with what an approval would mint, approved as a delegation under the APPROVER's own node of the node's authority joined
   with the ask (a proposer's own approval DL0802; the proposer's node never changed; a re-run under the new lease), or
@@ -197,8 +197,8 @@ users will write (§11.2). Whether the launch waited for the language basics was
   then **P9**. A real device stays environment-blocked. ADAPTER-SPELL-1 (the subprocess driver verified
   as one file and started as another) was found and fixed while sizing P8.
 - **Last pushed from the laptop:** `Cloud handoff (7)` — the laptop synced with the first routine run's
-  13 commits (`5bb39bc..dd543e5`, a fast-forward; the Survey matched the tree, 0 errors, `doctor` 29/29
-  on Windows), and the OpenShell study. Earlier, CI on `30a6b8d` was green on every job — 1,967 tests
+  13 commits (`5798c01..1525a87`, a fast-forward; the Survey matched the tree, 0 errors, `doctor` 29/29
+  on Windows), and the OpenShell study. Earlier, CI on `608bea0` was green on every job — 1,967 tests
   passed on Windows, 1,985 on Linux, 1,975 on macOS, 0 failed.
 - **Resume from `docs/DELULULANG_V2/V2_PHASE_STATUS.md`, then the newest entry in
   `docs/DELULULANG_V2/V2_LOG.md`, then `docs/CLOUD_SYNC_LOG.md`.** Decisions taken under the owner's
@@ -654,7 +654,7 @@ wins, and you should update the memory to match.
   when the task's hours have run out (`Get-ScheduledTaskInfo DeluluLang-autosave`); `-Uninstall` removes it. **The
   owner, 2026-10-20: *"push everything to test github repo frequently. enable that windows task scheduler for automatic
   github push"*** — re-installed that day for 7 days (`-Hours 168`, 2026-10-19 22:42 UTC → 2026-10-26); its first run by
-  hand pushed snapshot `c94cbba`. A session pushes each verified commit at once and keeps the task installed: at the
+  hand pushed snapshot `55a3d0a`. A session pushes each verified commit at once and keeps the task installed: at the
   start of every laptop session, if `NextRunTime` is empty, run `-Install -Hours 168` again.
 - **Only the test repository until the owner says otherwise** (owner, 2026-10-17, night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Every push goes to
   `delululang-test`; no session pushes to `DeluluLang` or any other repository, pushes a tag, switches `origin`, moves the
@@ -669,7 +669,7 @@ wins, and you should update the memory to match.
   (`-f jobs=everything`; its `test` matrix is the full suite on Linux, macOS and Windows) or `witness.yml` for one target.
   A slice reaches `master` only once that run is READ to its end and green, and its record names the run and says the
   laptop's suite did not run. (The occasion: on 2026-10-17 the laptop's suite for RW 6.1 was stopped for low memory
-  before a test ran; the on-demand routine then ran it, 2,318 passed, in `a3d7678`.)
+  before a test ran; the on-demand routine then ran it, 2,318 passed, in `fb18e5e`.)
 - **Push only to the testing remote**, `origin` → `github.com/jessesuniljs1-collab/delululang-test`
   (owner instruction, 2026-09-14; public since 2026-09-17). It replaced *"NEVER push to GitHub"*,
   which held from the first commit and is why CI never ran before that date. The remote is for
@@ -1304,7 +1304,7 @@ spells the same thing?**
   waiting on its own listing could not beat at all. Seen as a CI red (two monitors on Ubuntu, the daemon silent for over
   2 s), witnessed deterministically by holding the audit chain under one request. Fixed: a beat is judged by when it
   ARRIVED (stamped on the reader thread), a monitor waiting on the daemon beats from a thread of its own, and the first
-  period starts when the arming is answered (its record could wait on the chain first — `76f83a2`). A watchdog
+  period starts when the arming is answered (its record could wait on the chain first — `9b0b2f1`). A watchdog
   judged by a serial server measures the server too — ask whose time each second of the period is.
 
 - **DEADMAN-DEAF-1 — a stopped daemon read its own deafness as its holders' silence** (on-demand routine run 7, 2026-10-29,
@@ -1702,7 +1702,7 @@ Added in V2 (2026-09-17 → 2026-09-28):
   run's test lines sit 70–85 lines before its log's end (the cache save and git's cleanup follow), so
   read it with `tail_lines` ≈ 90.
 - **`git stash pop` keeps a staged new file staged** (routine run 3): the next `git add <one file>` and
-  `git commit` carried it too (`37828ab`). Read `git diff --cached --stat` before every commit.
+  `git commit` carried it too (`1646c7a`). Read `git diff --cached --stat` before every commit.
 - **A green read covers every target that runs the changed code on that OS** (routine run 3): the macOS
   watcher was read green on three targets; a fourth, `sandbox_external_cli`, went red on `master` — the
   watcher's start changed a race's winner and a raw `Broken pipe (os error 32)` reached the operator.
@@ -1719,7 +1719,7 @@ Added in V2 (2026-09-17 → 2026-09-28):
   chain — its first commands' output is lost.
 - **A records-only commit can go red** (routine run 4): the supply-chain gate reads RustSec as it is on the
   day, not the diff, so an advisory published between pushes reds the next push, whatever it changes
-  (RUSTSEC-2026-0315/0316 on `9fc4d86`). Witness it in the VM: `cargo install cargo-deny --locked` (about
+  (RUSTSEC-2026-0315/0316 on `ce4070d`). Witness it in the VM: `cargo install cargo-deny --locked` (about
   four minutes), `cargo deny --all-features check advisories` before and after the fix.
 - **A fake peer keeps the protocol it fakes** (routine run 4): the attestation replay test's launcher wrote
   with `cp`, which the protocol forbids — the host reads the document the moment it exists — and macOS lost
@@ -1807,7 +1807,7 @@ Added in V2 (2026-09-17 → 2026-09-28):
   the kernel for a minute — no check between writes ever runs. Bound the WHOLE write as well as each, and offer the
   transport a bounded amount per call (`channel::Within`, 64 KiB). Witness with a slow reader, not only a silent one:
   the first fix passed the silent client and failed the slow one.
-- **A run can end before its records — look at every branch** (routine run 10): routine run 9 pushed `f446bfa` (PS-E-05
+- **A run can end before its records — look at every branch** (routine run 10): routine run 9 pushed `3c2b812` (PS-E-05
   (b)) to its harness branch, dispatched its runner reads and stopped — nothing on `master`, no entry anywhere, and its
   reading inside OpenShell red. Found only by listing every branch's commits `master` lacks; the clone is shallow, so
   unshallow first or every branch looks hundreds of commits ahead. Merge a recovered commit rather than cherry-pick it:
@@ -1932,8 +1932,8 @@ Added in V2 (2026-09-17 → 2026-09-28):
   the second killed a red-team pass mid-way, and its findings — held for its final message — were lost with it. Briefs now say
   to append each finding to `FINDINGS.md` in the scratch directory. Its leftover experiment was still worth re-running: it
   measured the daemon waiting on the audit chain beside busy sandbox hosts (RW 4.53).
-- **A run's last push is the one nobody reads** (routine run 15): run 14 ended after pushing `75bb33b` to `master` and
-  `6dbc54c` to its harness branch, with neither run read; the next run fired four days later. Read the push run of the
+- **A run's last push is the one nobody reads** (routine run 15): run 14 ended after pushing `796873c` to `master` and
+  `c71172d` to its harness branch, with neither run read; the next run fired four days later. Read the push run of the
   closing commit before the closing entry says "green", or say in "Open / next" that it is unread — and step 1's branch
   listing is what found the stranded commit.
 - **A witness of an ORDER must build the state where the order matters — deterministically** (routine run 17, M201): the
@@ -2015,8 +2015,8 @@ Added in V2 (2026-09-17 → 2026-09-28):
   had to kill. Drop cleanup guards explicitly, in order; and after a suite, `ps` for the daemons its tests started.
 - **An insertion BEFORE an anchor must not carry the anchor** (routine run 20): this run's first records patch inserted its
   lessons before `### 11.6` with that heading at the end of the inserted text too, and the heading went into `master` twice
-  (`52b2572`) — every anchor checked, every document gate green. Found by the next patch's own anchor check (count 2). A gate
-  for it exists now (`repository_structure`: no heading repeated on the heading after it, `b566969`); an insertion's text ends
+  (`01724d0`) — every anchor checked, every document gate green. Found by the next patch's own anchor check (count 2). A gate
+  for it exists now (`repository_structure`: no heading repeated on the heading after it, `50d9351`); an insertion's text ends
   where the anchor begins.
 
 - **A gate over the paths that succeed says nothing about the paths that fail** (routine run 21): `schema_cli` held every
@@ -2117,7 +2117,7 @@ Added in V2 (2026-09-17 → 2026-09-28):
   line of the report (`effects: (none)` under the header, witnessed red). For every text a third party writes into a
   human report, ask how many lines its slot is, and escape for that.
 - **An autosave snapshot is a draft — verify it as a stranger's work** (2026-10-18, the on-demand routine's first run):
-  `b4a9e18` held a finished-looking slice whose records claimed two red witnesses and a mutant. They re-ran as claimed,
+  `e1707bc` held a finished-looking slice whose records claimed two red witnesses and a mutant. They re-ran as claimed,
   and an adversarial read still found a forged-line hole and a doc comment carried onto the wrong test. Its records name
   the laptop's session and "this entry's commit"; the recovering run rewrites them as its own, names the snapshot, and
   checks each OLDER snapshot against the commits that followed it (`git diff SNAPSHOT NEXT -- PATHS` empty = landed).
@@ -2156,8 +2156,8 @@ Added in V2 (2026-09-17 → 2026-09-28):
   benchmark silently gone from every ratio. Now each lane is held to the interpreter's answer and timed in microseconds,
   and the record names its date and machine. Before re-running a measurement on a new machine, ask what its unit reads at
   the fastest lane there, and what it times when a lane is wrong.
-  **The same run's slip:** clippy ran, a test was added, and the commit said "clippy 0" — `master` red on `lints` (`81da0ae`,
-  fixed in `45ca06d`). A commit message's evidence is about the commit: run the lint after the LAST edit of any `.rs` file,
+  **The same run's slip:** clippy ran, a test was added, and the commit said "clippy 0" — `master` red on `lints` (`374e6d4`,
+  fixed in `d6dafe9`). A commit message's evidence is about the commit: run the lint after the LAST edit of any `.rs` file,
   tests included. **Now a hook** (run 15's lesson — a rule a run must remember is one it forgets): `scripts/clippy.sh` stamps
   a hash of the Rust inputs it passed, and `pre-commit` refuses a commit staging Rust inputs that hash otherwise — git only,
   so a commit made while a suite holds the build lock still goes through when the lint ran first.
@@ -2254,7 +2254,7 @@ Added in V2 (2026-09-17 → 2026-09-28):
   test job failed with no failed step, and `get_job_logs` answered 404. Its check run's annotations
   (`/check-runs/JOB_ID/annotations`) held the runner's last words, *"No space left on device"*. Reading every failed job
   of 223 runs that way took one script and showed it was the only such death. Then measure before you guess: the guess
-  was a thin margin, and the test jobs' new disk notices (`f5a1d58`) refuted it at once. Ubuntu had 82 GB free before
+  was a thin margin, and the test jobs' new disk notices (`f19b164`) refuted it at once. Ubuntu had 82 GB free before
   the suite and 67 GB after it (`target/` 2.9 → 18 GB), so that death was the runner's, not the build's. Read those
   notices first if a job dies that way again.
 - **A test that asserts the order a defect lives in is the defect's record** (on-demand routine run 10). `grants_cli`'s
@@ -2290,7 +2290,7 @@ Added in V2 (2026-09-17 → 2026-09-28):
   asking which calls the procedure makes; the gate now accepts a citation whose criterion-2 inputs are the base's, and
   was falsified on both shapes.
 - **A measurement that comes back clean is re-asked in the shape that failed** (on-demand routine run 14). RW 4.53's
-  open item was routine run 16's measurement, and on `0ebbc15` it was clean (a revoke beside 12 sandbox loops: 22 ms
+  open item was routine run 16's measurement, and on `ce4c982` it was clean (a revoke beside 12 sandbox loops: 22 ms
   median). The red team's F4 named a different shape — the chain HELD, requests queued — and that one still answered
   DL1401 at 15 s. Closing the row on the clean number would have closed it on the wrong question. And **a witness of an
   order places every member it is about**: the first form asserted only that the e-stop overtook the queue, and M970 —

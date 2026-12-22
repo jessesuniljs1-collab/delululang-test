@@ -12,7 +12,7 @@ Jesse, 2026-11-02, after I said "2.0 is ready to ship": *"Fundamental things tha
 language are not in delululang. Still cannot write complete program like in java or python, Most keywords and their
 equivalent are missing."*
 
-**He was right.** A probe of 39 everyday Java/Python constructs on master `9c51b4e` (harness
+**He was right.** A probe of 39 everyday Java/Python constructs on master `cab3bc8` (harness
 `scratchpad/pc/lang_probe.py`): 14 ran (one of them, string interpolation, printed `{name}` literally), 25 refused — no methods on one's own types, no class/interface/trait
 (`trait`/`impl`/`where` reserved, RW 2.9 "no typeclass design exists"), no `+=`, no bitwise ops, no `0..n`, no string
 interpolation/indexing/find, no abs/min/max/sqrt/pow, no tuples, no Set, no sort_by, no comprehensions, no args/env/

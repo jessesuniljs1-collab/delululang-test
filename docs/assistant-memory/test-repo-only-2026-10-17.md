@@ -18,6 +18,6 @@ launch steps (D-V2-153 §3 move to `DeluluLang` `main`; CHECKLIST-2.0 steps 4–
 **How to apply:** every push goes to `origin` = `github.com/jessesuniljs1-collab/delululang-test` (master, launch/2.0.0,
 autosave/laptop). Never push to `DeluluLang` (still empty), never push a tag, never `git remote set-url`, never update
 the routine's repository, never change a repository's visibility — until he says so in words. Keep `launch/2.0.0` current
-by merging master INTO it; read its CI. Recorded in AGENTS.md push rule, HANDOFF §11.1, V2_DECISION_LOG (`9ad8e9c`).
+by merging master INTO it; read its CI. Recorded in AGENTS.md push rule, HANDOFF §11.1, V2_DECISION_LOG (`656fd1f`).
 Supersedes the launch parts of [[owner-release-delegation-2026-10-17]] and [[release-program-progress]]; see also
 [[final-public-repo-gate]], [[testing-repo-autopush]].

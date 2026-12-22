@@ -10,4 +10,4 @@ the project's founding commission (`docs/design/DeluluLang_PROMPT.md`):
 
 This file used to carry a redacted copy of the first commission from a period when the original
 could not be committed; the owner then returned the original to `docs/design/`, so the copy was
-replaced by this pointer to avoid a duplicate. The history of the copy is in git (`1ac8ecb`).
+replaced by this pointer to avoid a duplicate. The history of the copy is in git (`511fec3`).

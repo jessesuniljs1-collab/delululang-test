@@ -384,7 +384,7 @@ fn long_to_check(n: usize) -> String {
 /// and a program whose check outlasts its heartbeat is told what it would be told unsandboxed. Before, the
 /// devices started at the send: the guest's own check was charged against its first heartbeat, and such a
 /// program lost its arm before its first command — what a loaded macOS runner did to a small program once
-/// (`75e748e`'s push run), and what a long program does on every machine.
+/// (`eff0332`'s push run), and what a long program does on every machine.
 #[test]
 fn a_guests_own_check_of_its_program_is_not_charged_against_its_first_heartbeat() {
     let (cwd, state) = scratch("check");

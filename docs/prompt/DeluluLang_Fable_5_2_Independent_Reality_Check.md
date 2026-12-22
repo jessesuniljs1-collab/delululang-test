@@ -14,7 +14,7 @@ You are the head chef for one bounded research session. The owner wants an indep
    - `DeluluLang_Codex_Strategic_Review.md`
    - `DeluluLang_Hidden_Complexity_AI_First_Experience_Audit.md`
 
-The plan's base was `ac2a16202e790657810b819e882b8d721dc0aef4`. Its Windows scratch evidence was at `D:/nelan/recovery-research-20261113`. Your current SHA and observations take precedence. Reconstruct fixtures from repository appendices and source if scratch is inaccessible. Use one clean positive, one specific failing case and an independent negative control. Explain differences due to feature, commit, platform, artifact type or privilege. Save raw stdout, stderr, exit, argv, working directory, controlled inputs and sentinel comparisons. Redact credentials and escape control characters. Record failed setups and corrected attempts separately.
+The plan's base was `70b569a1c716006944842d307d1152efb2a9cf92`. Its Windows scratch evidence was at `D:/nelan/recovery-research-20261113`. Your current SHA and observations take precedence. Reconstruct fixtures from repository appendices and source if scratch is inaccessible. Use one clean positive, one specific failing case and an independent negative control. Explain differences due to feature, commit, platform, artifact type or privilege. Save raw stdout, stderr, exit, argv, working directory, controlled inputs and sentinel comparisons. Redact credentials and escape control characters. Record failed setups and corrected attempts separately.
 
 ## Falsify these ten claims
 

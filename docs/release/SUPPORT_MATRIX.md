@@ -42,14 +42,14 @@ Status values: **Current** (the newest release, gets every fix) · **LTS** (in i
 security-backport window) · **Maintenance** (a superseded non-LTS minor, security-only, until the
 next minor) · **EOL** (no further releases; a build against it still works, but no fixes come).
 
-**Planned schedule** — 2.0.0 and 2.0.1 are real (the `v2.0.0` and `v2.0.1` tags, 2026-12-22);
+**Planned schedule** — 2.0.1 is real (the `v2.0.1` tag, 2026-12-22; 2.0.0 was withdrawn that day);
 the rest is the committed cadence, not history. "Security-supported until" is the date through which
 security patches (and advisories) are promised.
 
 | Version | Kind | Released (planned) | Status today (at 2.0.0) | Security-supported until |
 |---|---|---|---|---|
 | 1.0.x | — | tagged 2026-07-20, **never distributed** | **Unsupported** (no user received it; D-V2-155) | — |
-| **2.0.x** | **LTS** | the `v2.0.0` tag; newest patch 2.0.1 | **Current + LTS** | **24 months from its release (LTS window)** |
+| **2.0.x** | **LTS** | the `v2.0.1` tag | **Current + LTS** | **24 months from its release (LTS window)** |
 | 2.1.x | minor | ~12 weeks after 2.0 | not yet released | until 2.2 ships (+ overlap) |
 | 2.2.x, 2.3.x | minor | ~every 12 weeks | not yet released | each until its successor ships |
 | **2.4.x** | **LTS** | ~a year after 2.0 | not yet released | 24 months from its release |

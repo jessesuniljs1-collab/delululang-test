@@ -11,10 +11,10 @@ metadata:
 A red witness must be able to pass. Give it a **twin**: the same shape with the defect's trigger removed, which must be
 green today. Then the defect is the only difference between them.
 
-**Why:** RW 4.98's first witness (`f3a2b2a`) held a beat stamped 0.7 ms into a 2 s dead-man period and checked at 2.8 s.
+**Why:** RW 4.98's first witness (`b71c3a7`) held a beat stamped 0.7 ms into a 2 s dead-man period and checked at 2.8 s.
 A beat that early extends the dead-man only to about 2 s, so a CORRECT daemon fires there too. The test was red for its
 timing, not only for the defect, and no fix could ever turn it green. I caught it only while designing the fix, before
-#131 landed (`126fc4e`: beat at ~1.5 s, check at 2.4 s, twin with the beat handed over at once = green 6/6). The mirror
+#131 landed (`b9f9723`: beat at ~1.5 s, check at 2.4 s, twin with the beat handed over at once = green 6/6). The mirror
 of "a gate that cannot fail is not a gate" ([[delulu-proof-campaign]]): **a witness that cannot pass is not a witness.**
 
 **How to apply:**

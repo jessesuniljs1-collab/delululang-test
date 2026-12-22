@@ -5,7 +5,7 @@ host, while the head chef (Opus 4.8) held the delulu authority and **re-verified
 independently against the current tree** — agent output is evidence, not verdict (the P20 custody
 campaign had a confident "HOLDS" and a "BROKE" that were both wrong). Raw agent notes and the
 adjudication are in `agent-notes/`. Two real findings, one clean surface; both findings fixed in commit
-`0d06a4e`.
+`03515f6`.
 
 ## Verdicts
 
@@ -23,7 +23,7 @@ adjudication are in `agent-notes/`. Two real findings, one clean surface; both f
   so on Unix a hung broker blocked the probe forever, stalling the watchdog and disabling the heartbeat
   dead-man. A same-uid attacker who hangs the broker (IPC-1) thereby also defeats the dead-man on Linux.
 
-## The fix (commit `0d06a4e`) — one mechanism, both sides
+## The fix (commit `03515f6`) — one mechanism, both sides
 
 `Connection::set_read_timeout` on both transports (Unix `SO_RCVTIMEO`; Windows a `PeekNamedPipe` poll —
 still blocking std I/O, no async runtime, no thread pool, so the "blocking single-thread" broker design

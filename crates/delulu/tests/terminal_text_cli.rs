@@ -5,7 +5,7 @@
 //! fault, a path in a refusal and in the `--grant` it suggests, a test's name, a quoted source line. They
 //! were printed raw, so a PURE program — no effect, no grant — could write an escape sequence to the
 //! operator's terminal: set its title, erase a line and forge one of the host's (`sandbox: …`), or, in
-//! terminals that honour OSC 52, set the clipboard. Witnessed on `3489b57` on every path below. Now every
+//! terminals that honour OSC 52, set the clipboard. Witnessed on `c50a8d8` on every path below. Now every
 //! control character but a line break or a tab is shown escaped (`\u{1b}`), wherever such text is
 //! printed for a person; in a line that must stay one line, a line break is escaped too. JSON output is
 //! unchanged — its own escaping is exact.

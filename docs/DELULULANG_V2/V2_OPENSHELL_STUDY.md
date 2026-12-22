@@ -258,7 +258,7 @@ routine run 3, D-V2-60) macOS**, witnessed red on a runner first — the guest a
 killed host — and closed by a watcher that runs OUTSIDE the guest rather than as a thread in it (a watcher in
 the guest is the guest's own word): `kqueue` on a pipe only the host holds and on the guest's exit, claimed
 only once armed. **And Windows** (the same run): the launcher joins a job whose only limit is kill-on-close,
-red `37828ab`, `witness.yml` run `36527876892` — "the external launcher outlived its host by more than 3.0 s", green `1a63829`: `36528140459` (`sandbox_confirm_cli`, 7 passed — the launcher gone 20 ms after its host was killed), `36528149629` (`sandbox_external_cli`), `36528152057` (the jail unit tests), `36528154367` (`sandbox_run_cli`) — all success. **E-02 is complete.**
+red `1646c7a`, `witness.yml` run `36527876892` — "the external launcher outlived its host by more than 3.0 s", green `1b39336`: `36528140459` (`sandbox_confirm_cli`, 7 passed — the launcher gone 20 ms after its host was killed), `36528149629` (`sandbox_external_cli`), `36528152057` (the jail unit tests), `36528154367` (`sandbox_run_cli`) — all success. **E-02 is complete.**
 
 ### 4.3 PS-E-03 — the guest's kernel surface, narrowed to what a guest that performs no effects needs
 
@@ -305,7 +305,7 @@ line in `V2_SECURITY_MODEL.md` §10.
 
 **Built so far (2026-09-29, routine run 3, D-V2-61).** The escaped guest is a test-only child
 (`jail::escaped_tests`) — the guest's own lock-down, then raw calls, against a free control. **H1, H2 and H3
-were all red** on `1a63829`: GUEST-SYSCALL-1 (memfd, io_uring, userfaultfd, pidfd, fsopen, and a user
+were all red** on `1b39336`: GUEST-SYSCALL-1 (memfd, io_uring, userfaultfd, pidfd, fsopen, and a user
 namespace through `clone`), GUEST-SOCKET-1 (UDP, netlink, Unix sockets, a connect to the operator's
 socket — while the report said `network: only the channel`), GUEST-PROC-1 (another process's `environ`).
 Building H3 found **H7, GUEST-DEV-1**: `/dev` granted whole let the guest open the operator's terminal.

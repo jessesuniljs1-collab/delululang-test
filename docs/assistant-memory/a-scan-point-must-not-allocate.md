@@ -11,7 +11,7 @@ A secret's copy that code outside the runtime makes cannot be cleared by any cal
 allocator — and a scan that looks for such a copy must wait where the program allocates nothing.
 
 **Why:** routine run 25's red team found one copy of a sent secret in the run's heap after the send (RW 4.67). On-demand
-routine run 12 read it again on `9553ab7` by scanning the run through `/proc`: hyper's serialized request (`…on:
+routine run 12 read it again on `e4d6233` by scanning the run through `/proc`: hyper's serialized request (`…on:
 hunter2-…`) in the arena of reqwest's runtime thread, on both engines. The fix (D-V2-196): while a
 `delulu_runtime::scrub::Window` is open, the `delulu` binary's allocator zeroes every block it frees and moves a growing
 block through that free. Its witness's first scan point was a second request, which allocates on the run's own thread

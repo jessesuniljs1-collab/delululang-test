@@ -3,7 +3,7 @@
 # The workspace's lint, the one CI's `lints` job runs, and a stamp of what it passed (on-demand routine run 4, loop
 # engineering). On exit 0 it records a hash of every Rust input as the working tree held it; the pre-commit hook refuses
 # a commit that stages a Rust input unless the index hashes the same — so "clippy 0" in a commit message is about the
-# commit, not about the tree before its last test was written (`81da0ae` went red on `lints` for exactly that).
+# commit, not about the tree before its last test was written (`374e6d4` went red on `lints` for exactly that).
 #
 # usage: scripts/clippy.sh [extra cargo arguments, e.g. -j 4]
 #   The stamp lives in the git directory (`git rev-parse --git-path clippy-stamp`), so each worktree keeps its own.

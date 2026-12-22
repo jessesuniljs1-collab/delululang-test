@@ -308,7 +308,7 @@ fn secrets_list_on_an_empty_store_says_so() {
 }
 
 /// AUDIT-TEXT-1 (routine run 7): a record's target is often a string the PROGRAM chose — the path of a
-/// use inside its grant — and `audit tail`/`query` printed it raw. Witnessed on `b50bb36` through a real
+/// use inside its grant — and `audit tail`/`query` printed it raw. Witnessed on `f6ceb3e` through a real
 /// leased run: a program wrote `./out/ESC]0;PWNED BEL ESC[2J …` inside its `./out` grant, and the
 /// investigator's `audit tail` set the terminal's title and cleared its screen. A file name can hold a line
 /// break, so a program could forge whole records on that screen. Each field is now one escaped line

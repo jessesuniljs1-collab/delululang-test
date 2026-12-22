@@ -33,7 +33,7 @@ Measured (robocopy list mode, bytes):
 | everything else in `DeluluLang` (source, docs, `.git` 0.03 GB, `fuzz`, `editors`, `dist`) | about 0.5 GB | |
 | `D:\nelan\delulu-build-target` | 1.44 GB | the build cache of the two clones below |
 | `D:\nelan\DeluluLang-agent-transcripts` | 0.18 GB | agent-pass records — **kept** |
-| `D:\nelan\delulu-build-5065be1`, `D:\nelan\delulu-build-p5b` | 0.16 GB each | two clones made for the P5 release dry run |
+| `D:\nelan\delulu-build-6ad4277`, `D:\nelan\delulu-build-p5b` | 0.16 GB each | two clones made for the P5 release dry run |
 | `D:\nelan\fmtcheck_scratch` | 0 bytes | an empty scratch folder of 2026-09-20 |
 
 ## The owner's choices (at a confirmation gate, before anything was removed)
@@ -45,14 +45,14 @@ Measured (robocopy list mode, bytes):
 ## How "safe to delete" was established
 
 1. **No build was running** — no `cargo`, `rustc`, `delulu` or `rust-analyzer` process — and the repository's
-   working tree was clean at `ed120f1`, equal to `origin/master`.
+   working tree was clean at `8f1eb4f`, equal to `origin/master`.
 2. **`.md` files were found first** (the standing rule: never delete a `.md`). In the caches: three, all
    `libffi-build/README.md` under `libffi-sys`'s build output — each **byte-identical** (`cmp`) to
    `libffi-sys-2.3.0/libffi/README.md` in the cargo registry, which keeps it and regenerates them. In the
    two clones: 212 tracked `.md` each, plus 6 in each ignored `dist\` — see 3.
 3. **The two clones held nothing the repository lacks.** Each was a full clone of this checkout (`origin` =
    `D:/nelan/DeluluLang`), clean (`git status --porcelain --ignored` showed only the ignored `dist/`), no stash,
-   and every branch tip present in this repository. Their HEADs — `5065be1` and `5e2c8fd` — are ancestors of
+   and every branch tip present in this repository. Their HEADs — `6ad4277` and `0ad6125` — are ancestors of
    `master`. Each `dist\` (41 MB, the packaged `delulu-1.0.0-x86_64-pc-windows-msvc`) held 6 `.md` whose
    git blob hashes are all objects in this repository.
 4. **`target` and `delulu-build-target` are pure caches** (`CACHEDIR.TAG`); nothing in them is source.
@@ -63,7 +63,7 @@ Measured (robocopy list mode, bytes):
 |---|---:|---|
 | `D:\nelan\DeluluLang\target` | 178.41 GB | `cargo clean` |
 | `D:\nelan\delulu-build-target` | 1.44 GB | `Remove-Item -LiteralPath … -Recurse -Force` |
-| `D:\nelan\delulu-build-5065be1` | 0.16 GB | the same |
+| `D:\nelan\delulu-build-6ad4277` | 0.16 GB | the same |
 | `D:\nelan\delulu-build-p5b` | 0.16 GB | the same |
 | `D:\nelan\fmtcheck_scratch` | 0 | the same |
 
@@ -108,7 +108,7 @@ rebuild of `delulu`, the spent clones) were applied to the same categories here;
 repository another user owns — the script's guard REFUSED all three and deleted nothing, as it should):
 each clean (`git status --porcelain` empty), no stash, HEAD an ancestor of `D:`'s `master`, every branch and
 tag tip an object in `D:`. Every file outside `.git` and `target` was hashed against `D:`'s object store:
-`delulu-src-img` 951 files, all present; `delulu-src-5065be1` and `delulu-src-p5b` 983 and 981 files, all
+`delulu-src-img` 951 files, all present; `delulu-src-6ad4277` and `delulu-src-p5b` 983 and 981 files, all
 present but five each — the packaged release under the ignored `dist/` (`bin/delulu`, the `.tar.gz`, its
 `.sha256`, `SHA256SUMS`, a generated `INSTALL.txt`), build output the release workflow regenerates; no `.md`.
 
@@ -124,8 +124,8 @@ present but five each — the packaged release under the ignored `dist/` (`bin/d
 | `/home/user/delulu-miri`, `/home/user/delulu-miri-target` | 913 MB | pure Miri caches (`miri/CACHEDIR.TAG`) |
 | `/home/user/delulu-linux2/fuzz/target` | 376 MB | pure cache inside a preserved snapshot — **its source kept** |
 | `/home/user/.cache/delulu-microvm/work` | 1,784 MB | the unpacked `linux-6.18.54` build tree `build-image.sh` makes; the pinned tarballs beside it kept |
-| `/home/user/delulu-src-img` | 1,120 MB | clone at `262d5c4` (977 MB of it its `target`) — verified above |
-| `/home/user/delulu-src-5065be1`, `/home/user/delulu-src-p5b` | 383 MB | clones at `5065be1`, `5e2c8fd` — verified above |
+| `/home/user/delulu-src-img` | 1,120 MB | clone at `daec5e8` (977 MB of it its `target`) — verified above |
+| `/home/user/delulu-src-6ad4277`, `/home/user/delulu-src-p5b` | 383 MB | clones at `6ad4277`, `0ad6125` — verified above |
 | `/tmp/delulu-*` (5,098 entries), `/tmp/dl-dist` | 732 MB | spent test scratch and an old packaged build |
 
 **Kept:** `delulu-f1` and `delulu-linux2`'s source (each holds superseded files `D:` lacks — the 2026-08-09

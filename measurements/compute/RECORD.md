@@ -110,7 +110,7 @@ before anything runs:
 
 ## 2026-11-22 — today's binary, the laptop's GPU, and the experiment scheduled
 
-*Taken 2026-11-22 on the laptop, the debug binary built from `c40e7db2`.*
+*Taken 2026-11-22 on the laptop, the debug binary built from `a7f9b660`.*
 
 **What the binary does with a program that mints `root.compute("gpu0")` and dispatches `reduce_sum`** (the program in
 `crates/delulu/tests/compute_cli.rs`):

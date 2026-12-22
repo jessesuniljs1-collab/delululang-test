@@ -26,7 +26,7 @@ ever built in `target\` until `cargo clean`. Measured with robocopy in list mode
 
 ## Before anything was deleted
 
-- **Session start.** `git fetch origin`: `master` = `origin/master` = `0ec0a30d`, the tree clean, two stashes (kept),
+- **Session start.** `git fetch origin`: `master` = `origin/master` = `3c120555`, the tree clean, two stashes (kept),
   three worktrees. `cargo run -p delulu-survey -- check`: *ok: the Survey matches the tree (1807 nodes, 21817 edges)*;
   `cargo run -p delulu -- doctor --check`: *ok: 29 check(s) passed*. No `cargo`, `rustc` or `delulu` process on Windows
   or in WSL.
@@ -47,10 +47,10 @@ ever built in `target\` until `cargo clean`. Measured with robocopy in list mode
    (`/tmp/dl-downloader/…`) are blobs in this repository (`git hash-object` → `git cat-file --batch-check`), and that
    folder is root-owned, so it was outside the deletion anyway. The Windows scratch held no `.md`.
 3. **The worktree `dl-fable-audit`:** clean (`git status --ignored` shows only `target/` and
-   `examples/greeter/target/`), its HEAD `3e0f45a3` an ancestor of `origin/master` and on
+   `examples/greeter/target/`), its HEAD `c62d6d1d` an ancestor of `origin/master` and on
    `origin/laptop/fable-deep-verification`. Only its cache was removed; **the worktree is kept**.
 4. **The WSL clone `delulu-src-img`** (made 2026-11-10 to rebuild the microVM images): no changes, no stash, HEAD
-   `e349208` an ancestor of `origin/master`, and all 1,160 commits reachable from its refs present in `D:`
+   `532e665` an ancestor of `origin/master`, and all 1,160 commits reachable from its refs present in `D:`
    (`git cat-file --batch-check`: 0 missing). The script re-checked status, stash and HEAD just before deleting.
 5. **Every test-scratch name was traced to the test or module that makes it**, stem by stem (`dlmon-` `monitor_cli.rs`,
    `dle` `broker_cli.rs`, `dlb` and `delulu_audit` `delulu-broker/src/audit.rs`, `delulu_brokerd` `brokerd.rs`,
@@ -72,7 +72,7 @@ ever built in `target\` until `cargo clean`. Measured with robocopy in list mode
 | WSL | `/home/user/delulu-kvm-target` | 3,359 MB, 5,480 files | pure cache (the `--cfg delulu_kvm` build) |
 | WSL | `/home/user/delulu-gnu-target` | 3,288 MB, 5,084 files | pure cache |
 | WSL | `/home/user/fable-audit-s1/dl/target` | 5,992 MB, 12,304 files | pure cache of the Fable audit's Linux clone — **the clone's source kept** (its working tree has local modifications) |
-| WSL | `/home/user/delulu-src-img` | 437 MB, 9,527 files | clone at `e349208` — verified above |
+| WSL | `/home/user/delulu-src-img` | 437 MB, 9,527 files | clone at `532e665` — verified above |
 | WSL | `/tmp/delulu*`, `/tmp/dl*` owned by `user`, older than an hour | 160 entries, 165 MB | spent test scratch (`delulu_brokerd_*` 50, `dlmon-*` 24, `delulu-cli-contract-*` 18, `delulu-fix-*` 15, `delulu-estop-*` 8, `delulu-mvm-*`, …) |
 
 The WSL script logged each deletion and refused none.
@@ -136,11 +136,11 @@ must never live under `AppData\Local\Temp` — Windows and cleanups empty it.
 The owner asked again (a new session, `https://claude.ai/code/session_01Deh6WAUNBzyR3svbNKHeiY`): *"Disk cleanup
 again. Delete whatever things not needed by delululang. Record whatever deleted. Check in WSL. Delete only things
 related to delululang. Refer earlier disk cleanup files and logs"*. Between the two passes the day's advisory patch
-(`e3ff5a80`, `V2_LOG.md` of this date) had run clippy over the workspace and the tests of `delulu-runtime`,
+(`7ca6cfbd`, `V2_LOG.md` of this date) had run clippy over the workspace and the tests of `delulu-runtime`,
 `delulu-wasm`, `delulu-registry` and ten `delulu` CLI targets on Windows — **one afternoon of tests regrew the cache
 from 4.17 GB to 28.4 GB.**
 
-**Before anything was deleted.** `git fetch origin`: `master` = `origin/master` = `64ca9a97`, the tree clean, two
+**Before anything was deleted.** `git fetch origin`: `master` = `origin/master` = `eb6d7fec`, the tree clean, two
 stashes (kept), the same three worktrees. `survey check`: *ok: the Survey matches the tree (1809 nodes, 21840 edges)*;
 `doctor --check`: *ok: 29 check(s) passed*. No `cargo`, `rustc`, `delulu` or `rust-analyzer` process running.
 Measured with robocopy in list mode: `D:\nelan` 29,510,672,674 bytes, of which `DeluluLang\target` 28,382,506,629;

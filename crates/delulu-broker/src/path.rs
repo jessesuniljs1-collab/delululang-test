@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn canonicalization_laws_hold_on_generated_paths() {
         // Every value below is computed ONCE (on-demand routine run 19). Under Miri this test was
-        // 8,119 s of `delulu-broker`'s 11,386 s on `launch/2.0.0` `1487163`'s `everything` run
+        // 8,119 s of `delulu-broker`'s 11,386 s on `launch/2.0.0` `233b4c9`'s `everything` run
         // (41383380395), 46 minutes short of the job's 240-minute cap: law 4 searched its first
         // 400 classes one by one for each of the 20,000 paths, law 5 canonicalized both sides of
         // every one of its 8,100 pairs, and each path was resolved four times. The same paths, the

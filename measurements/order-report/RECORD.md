@@ -44,7 +44,7 @@ in two modes:
 The harness it replaces kept only each lane's last report and left a failed lane out of the comparison, so it would
 have missed the first case. A reviewer, Codex GPT 6.2 Astra, found both flaws; see the amendment.
 
-## Results — the laptop (Windows 11, AMD Ryzen 7 7840HS, 8 cores, 16 threads; Python 3.13.5; `delulu` built from `8eb845cb`)
+## Results — the laptop (Windows 11, AMD Ryzen 7 7840HS, 8 cores, 16 threads; Python 3.13.5; `delulu` built from `3ded8dc7`)
 
 **The report** (median of 7, ms; every repetition passed and wrote the expected bytes):
 

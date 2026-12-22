@@ -65,7 +65,7 @@ a fail-closed/consistency fix; category-7 residual unchanged.
 ## CORE-SNAPSHOT-1 — the previous campaign closed claiming a green suite that was red
 
 `cargo test --workspace` fails on `core_invariance :: the_core_still_answers_exactly_as_recorded`,
-and **has since `d25ee5c`/`7dbd63b` (2026-08-09)** — those commits added two conformance witness
+and **has since `1cf60fb`/`5e6cb90` (2026-08-09)** — those commits added two conformance witness
 programs (DL0212, DL0213) without re-blessing `tests/core-invariance/SNAPSHOT.txt`. Proven not-mine:
 the diff was **4 `+ NEW`, 0 `~ CHANGED`**, and re-blessing was 164 insertions / 0 deletions.
 
@@ -124,7 +124,7 @@ untouched, so the 30k-policy differential test still holds. Closes the deferred 
   platform-dependent containment this project refuses. **Deployment rule: grant scopes pointing at
   directories only the program's own user can write, never a shared one.**
 
-## Final state (commits `56f53ec`, `a028913`, + Phase D close-out)
+## Final state (commits `0f66553`, `9c615ed`, + Phase D close-out)
 
 - **Windows**: cargo exit 0, 124 binaries, 1629 tests, 0 fail. **Linux**: cargo exit 0, 124 binaries,
   1638 tests, 0 fail (delta = platform-gated tests). **macOS: UNVERIFIED** (no Mac; blake3 C-toolchain
@@ -135,7 +135,7 @@ untouched, so the 30k-policy differential test still holds. Closes the deferred 
 - **Verdict: PRODUCTION CANDIDATE** — because the first serious probe of an already-closed area
   (C84) produced a HIGH escape, so the discovery curve has not flattened. Not "ready".
 
-## INTERP-DROP-1 (MODERATE) — **FIXED** (`6aef21d`); the first cost estimate was of the WRONG DESIGN
+## INTERP-DROP-1 (MODERATE) — **FIXED** (`a3aa9d2`); the first cost estimate was of the WRONG DESIGN
 
 The never-fuzzed surface (runtime on adversarial-but-VALID programs) yielded one finding that breaks
 a rule the project states itself. `crates/delulu/src/main.rs` names
@@ -234,7 +234,7 @@ examples check clean, **LSP verified LIVE by speaking the protocol to the real b
 - `survey/README.md` tabled 3 files saying "all three are generated"; the directory holds **5** —
   `AUDIT.md` and `REMOVALS.md` are hand-written and were listed nowhere.
 
-## FINAL VERIFIED STATE (2026-08-10, commit `35a1f02`)
+## FINAL VERIFIED STATE (2026-08-10, commit `cdae77c`)
 
 | | Windows | Linux |
 |---|---|---|
@@ -298,4 +298,4 @@ Full log: `docs/design/PRODUCTION_READINESS_2026-08-10.md`.
 
 ## The index line this entry had in MEMORY.md until 2026-10-20 (kept whole)
 
-- [**P22 campaign 2026-08-10 (Opus 5) — verdict PRODUCTION READY WITH DOCUMENTED DEPLOYMENT REQUIREMENTS**](delulu-p22-containment-campaign.md) — **START HERE with the 2026-08-09 file.** Win+Linux, Tier-2 deployment only; **macOS NOT covered and never run**. **13 defects fixed, 1 residual documented**, every fix falsified against pre-fix code. Headline: **SYMLINK-DANGLE-1** (a *dangling* symlink escaped filesystem containment — workspace-deliverable via git) and **GUARD-SPELL-1** (a guard seal written the natural relative way gated NOTHING while the CLI said `ok`). Also ROOTPOLICY-1, DEPPIN-LEX-1, INTERP-DROP-1, CERT-SCOPE-REL-1, DL1421-RENDER-1, DOCTOR-STATEDIR-1, SURVEY-HEADING-1, BOOKFMT-1, SERVERPATH-REL-1, CORE-SNAPSHOT-1. **The search key that found four of them: a security decision made on an UNNORMALIZED representation, walked past by a different spelling — ask it of every string compared to decide a security outcome.** Final `35a1f02`: Win 1645 / Linux 1654, clippy 0, LSP verified LIVE by protocol on both.
+- [**P22 campaign 2026-08-10 (Opus 5) — verdict PRODUCTION READY WITH DOCUMENTED DEPLOYMENT REQUIREMENTS**](delulu-p22-containment-campaign.md) — **START HERE with the 2026-08-09 file.** Win+Linux, Tier-2 deployment only; **macOS NOT covered and never run**. **13 defects fixed, 1 residual documented**, every fix falsified against pre-fix code. Headline: **SYMLINK-DANGLE-1** (a *dangling* symlink escaped filesystem containment — workspace-deliverable via git) and **GUARD-SPELL-1** (a guard seal written the natural relative way gated NOTHING while the CLI said `ok`). Also ROOTPOLICY-1, DEPPIN-LEX-1, INTERP-DROP-1, CERT-SCOPE-REL-1, DL1421-RENDER-1, DOCTOR-STATEDIR-1, SURVEY-HEADING-1, BOOKFMT-1, SERVERPATH-REL-1, CORE-SNAPSHOT-1. **The search key that found four of them: a security decision made on an UNNORMALIZED representation, walked past by a different spelling — ask it of every string compared to decide a security outcome.** Final `cdae77c`: Win 1645 / Linux 1654, clippy 0, LSP verified LIVE by protocol on both.

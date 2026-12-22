@@ -13,7 +13,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 ## [2.0.1] — 2026-12-22
 
-A patch for 2.0.0: its two packaging limits, and its security alerts. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
+The first release to download. 2.0.0 was published the same day and withdrawn (D-V2-261). This is 2.0.0 with its two packaging limits and its
+security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
 
 ### Fixed
 
@@ -38,7 +39,7 @@ A patch for 2.0.0: its two packaging limits, and its security alerts. No program
 - **How a release is built:** every action and image is pinned to a commit or a digest, pip checks hashes, a release uses no shared cache, each
   workflow starts with read-only rights, and CodeQL and Dependabot are configured.
 
-## [2.0.0] — 2026-12-22
+## [2.0.0] — 2026-12-22 — withdrawn, use 2.0.1
 
 **Breaking** (D-V2-149) — each can stop a 1.x program, driver or deployment: a hardware driver must print `READY` before
 its first command (RW 4.19); an ordinary `run` is held to 1 GiB of memory and five minutes of processor time unless
@@ -3175,7 +3176,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   delulu-broker 144/0, broker/grants/dead-man CLI green, clippy clean. `Broker::rotate_key` now
   returns the new key and `rotate_key_to` applies a caller-persisted one.
 
-#### Conformance — DL1421 witnessed, generated reference regenerated (commit `e5ae9ec`)
+#### Conformance — DL1421 witnessed, generated reference regenerated (commit `f38d22d`)
 
 - The full-workspace suite surfaced `DL1421` (strict root issuance) shipping without a conformance
   witness (99.7% coverage) and a drifted generated reference. Both fixed; coverage back to 100%.
@@ -3249,7 +3250,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   states of exactly that; `REPOSITORY_STRUCTURE.md` line 293 said category 2 was empty fifteen lines
   after line 278 called `lean/DeluluCore.lean` machine checked.
 
-  **The root cause is precise, and it is not carelessness.** Commit `7e9c5a3` corrected this sentence
+  **The root cause is precise, and it is not carelessness.** Commit `f28443b` corrected this sentence
   in `README.md` **and edited both other files in the same commit** without correcting it there. The
   claim lived in five places; one was fixed. Nothing detected the other four, because — measured, not
   assumed — **`QUESTIONS.md` and `MATHEMATICS.md` are referenced by zero tests**, the only major
@@ -3273,7 +3274,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
 
 - **`scripts/cli-sweep.sh` is 27 cases, and two of the four documents saying "22" were correct when
   written.** Measured by running it — `SWEEP OK — 27/27 cases, 0 problems` — and traced through
-  history: 18 `run` + 4 inline = **22 at P17-F** (`cc4c75a`), 21 + 6 = **27 at P19** (`3cf7f20`). So
+  history: 18 `run` + 4 inline = **22 at P17-F** (`cc4c75a`), 21 + 6 = **27 at P19** (`bc3ae10`). So
   `CHANGELOG.md` and `PROOF_CAMPAIGN.md` are dated records that were true at the time and are
   **deliberately left alone**; only the two living documents were stale.
   `CROSS_PLATFORM_VERIFICATION.md` now records both numbers and the reason, and says the number to

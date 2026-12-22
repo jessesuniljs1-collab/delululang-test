@@ -8,8 +8,8 @@ metadata:
 ---
 
 `origin/autosave/laptop` (`scripts/autosave.ps1`, every 10 minutes while the Task Scheduler job runs) holds whatever a
-laptop session had not committed. The on-demand routine's first run (2026-10-18) found snapshot `b4a9e18` (base
-`640a7d5`) holding the laptop's RW 6.1 with its records already written ("Commits: (1) this entry's commit").
+laptop session had not committed. The on-demand routine's first run (2026-10-18) found snapshot `e1707bc` (base
+`b9a8837`) holding the laptop's RW 6.1 with its records already written ("Commits: (1) this entry's commit").
 
 **Why:** the claimed witnesses and mutant re-ran as claimed, and an adversarial read still found two defects — a
 catalog's line break forging a line of the `authority` report (`terminal_safe` where a one-line slot needs

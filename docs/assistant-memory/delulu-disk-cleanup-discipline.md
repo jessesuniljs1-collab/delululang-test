@@ -45,7 +45,7 @@ files that are not DeluluLang's. Full record: `docs/maintenance/DISK-CLEANUP-202
 **2026-10-17 outcome:** `D:\nelan` had reached 180 GB — 178.4 GB of it `DeluluLang\target` (cargo never removes
 superseded artifacts: `debug\deps` 127 GB, `incremental` 42 GB). At the gate Jesse chose **"Delete all, rebuild
 delulu"** → `cargo clean` (36 s, 320,697 files) + `cargo build -p delulu -p delulu-survey` (86 s); also deleted the
-two P5 dry-run clones `delulu-build-5065be1`/`-p5b` (verified clean, HEADs in master, dist .md = git objects) and
+two P5 dry-run clones `delulu-build-6ad4277`/`-p5b` (verified clean, HEADs in master, dist .md = git objects) and
 `delulu-build-target`. D: free 84 → 249 GB; `D:\nelan` 5.07 GB. Record: `docs/maintenance/DISK-CLEANUP-2026-10-17.md`
 (new records go in `docs/maintenance/`, listed in REPOSITORY_STRUCTURE §5 — the old two are archived). WSL's
 `ext4.vhdx` on C: was 57.9 GB → Jesse: "clean it" → same method as 08-09 (caches 45 GB, 3 verified clones, kernel

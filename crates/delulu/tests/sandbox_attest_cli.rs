@@ -436,7 +436,7 @@ const PROPERTIES: [&str; 5] =
 /// PS-E-01's remainder (D-V2-87): an attester's claim that NAMES a property — `PROPERTY: how` — answers that
 /// property's requirement at L3, as the attester's word. `hostile-agent`'s refusal (DL1408) named "an
 /// external launcher whose attester vouches for it" as a way out, and no attestation could be one: every
-/// L3 property stayed `unknown` whatever the pinned key signed. Red on `2cb3f87`: refused with all five
+/// L3 property stayed `unknown` whatever the pinned key signed. Red on `e5706da`: refused with all five
 /// vouched for. The property's state stays `unknown` — DeluluLang measured none of it — and the claim is
 /// kept beside it, with the attester's name; a property the attester did not name still refuses, and so
 /// does a claim that only resembles a property's name.
@@ -532,7 +532,7 @@ fn an_attester_that_vouches_for_each_property_by_name_meets_hostile_agent_and_th
 /// PS-E-04's attestation binding (D-V2-89): an attester may name the launcher it MEASURED — the BLAKE3 of
 /// the file, computed by the attester itself, never the host's digest echoed back — and the host checks it
 /// against the launcher it started (`launcher_blake3`, PS-E-04) before the program is sent. Absent on
-/// `3ee18ac`: a statement could not say which launcher it vouched for (RW 4.28's open item), and the
+/// `0be3a32`: a statement could not say which launcher it vouched for (RW 4.28's open item), and the
 /// reference attester had no way to measure one. A statement for another file is refused, naming both
 /// digests, and the program never runs.
 #[test]

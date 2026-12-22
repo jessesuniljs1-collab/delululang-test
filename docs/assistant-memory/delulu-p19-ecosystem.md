@@ -10,8 +10,8 @@ metadata:
 
 **Jesse's commission, 2026-08-07: "Tonight we are not building a compiler. Tonight we are building
 an ecosystem."** Compiler, CLI, runtime, LSP, extension, formatter, docs as ONE product — and
-"primarily for ai, llms, ai agents, robots, physical ai". Commits `eea95a7`, `3cf7f20`, `b0c69a0`,
-`6789f13` (local only, never pushed).
+"primarily for ai, llms, ai agents, robots, physical ai". Commits `115d42f`, `bc3ae10`, `6385277`,
+`b2a5d06` (local only, never pushed).
 
 **THE WORST FINDING WAS MINE.** `extension.js` registered `delulu.authority`, which a language
 client **also registers on the server's behalf** for every entry in `executeCommandProvider.commands`.

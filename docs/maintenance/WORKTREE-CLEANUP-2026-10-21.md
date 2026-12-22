@@ -15,7 +15,7 @@ owner's word (the one removed on 2026-08-01 was removed on it). Asked, he answer
 
 | Check | `agent-ab8e3c649dff8d3e7` | `agent-af964add0968902db` |
 |---|---|---|
-| Branch tip | `9584011` (2026-09-17) | `9584011` (2026-09-17) |
+| Branch tip | `8a73fb5` (2026-09-17) | `8a73fb5` (2026-09-17) |
 | Tip an ancestor of `origin/master` (`git merge-base --is-ancestor`) | yes | yes |
 | Uncommitted or untracked (`git status --porcelain`) | one untracked note | one untracked note |
 | Stashes | the repository's one, shared by every worktree (`RW 6.1 laptop draft`, on `master`) | the same |
@@ -29,5 +29,5 @@ originals were copied before removal to `D:\nelan\worktree-notes-2026-09-17\`, o
 
 ## What was done
 
-`git worktree remove --force` for each, then `git branch -d` for each branch. Both were deleted as merged (`was 9584011`).
+`git worktree remove --force` for each, then `git branch -d` for each branch. Both were deleted as merged (`was 8a73fb5`).
 `git worktree list` now names only the checkout and `D:\nelan\dl-launch`, the launch branch's worktree.

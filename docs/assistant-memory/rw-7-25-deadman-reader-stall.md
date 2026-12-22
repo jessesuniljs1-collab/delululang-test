@@ -9,7 +9,7 @@ metadata:
 ---
 
 Jesse pasted another AI's read-only analysis of RW 7.25 ("Head Chef Go Through This", 2026-11-05 evening). Head chef
-verified against source and the Windows job log (`127204705719`, push run `42015437785` on `5fb865c`).
+verified against source and the Windows job log (`127204705719`, push run `42015437785` on `8f960b0`).
 
 **Confirmed:**
 - **Race:** `brokerd.rs` ~1851–1855: a reader stamps `clock.now()` in the tuple, then `whole.send`; the loop (~1905)
@@ -42,7 +42,7 @@ delay is stamp-to-handler time, not queue occupancy or ordered vs firing — and
 incomplete connections hold off expiry forever). Order agreed: 1 records → 2 witness + per-beat timing → 3 coordinate
 complete AUTHENTICATED beats with expiry (pre-receipt delay a separate problem) → 4 counter-tests (incomplete conns,
 invalid keys, unrelated traffic can't keep a silent monitor alive).
-- Step 1 DONE: branch `laptop/rw-7-25-records` commit `7dc9162`, **PR #130 open, CI not yet read** (RW 7.25 row,
+- Step 1 DONE: branch `laptop/rw-7-25-records` commit `0d351ac`, **PR #130 open, CI not yet read** (RW 7.25 row,
   AI_ONBOARDING §10, hidden-complexity audit §11.1 dated correction + top note, V2_LOG + CLOUD_SYNC_LOG entries — the
   sync-log entry also records the sync and the Windows re-runs). Survey 1629/19511 0 errors 6 warnings; doctor 29; doc
   gates 64/0. Land on green by fast-forward.
@@ -56,8 +56,8 @@ invalid keys, unrelated traffic can't keep a silent monitor alive).
   dead-man end. Beat path: `beat_deadman_arrived(node,key,arrived,now)` in `delulu-broker/src/deadman.rs` ~183
   (refreshes deadline from `now`; fires if `arrived >= deadline`). New row RW 4.98 for the race once witnessed.
 
-**2026-11-05 night — step 2 DONE (not yet landed).** Branch `laptop/rw-7-25-witness` commit `f3a2b2a`, stacked on #130
-(`7dc9162`). RW 4.98 (new row): the witness `brokerd.rs` `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man`
+**2026-11-05 night — step 2 DONE (not yet landed).** Branch `laptop/rw-7-25-witness` commit `b71c3a7`, stacked on #130
+(`0d351ac`). RW 4.98 (new row): the witness `brokerd.rs` `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man`
 via `#[cfg(test)] mod handover_seam` (holds one Beat of one state dir between stamp and `whole.send`) — red 10/10 at the
 dead-man assertion with `--ignored`, landed `#[ignore = "RW 4.98: …"]`; control `the_hand_over_seam_holds_one_beat_of_one_daemon`.
 Timing: `broker.log` `BeatTimes::judged` on every firing (last 4 beats stamped/taken/answered since serving, waiting
@@ -66,9 +66,9 @@ turn) on an unclean end with a dead-man. End-to-end in `monitor_cli a_watch_held
 Mutants M1076–M1080 red. HANDOFF §11.2 lesson added. Next: land #130 → PR for the witness branch → step 3 (authenticated
 beat coordination + counter-tests; un-ignore the witness) → record the Windows re-runs in their rows.
 
-**2026-11-05 late night — step 3+4 DONE (pushed, not landed).** #130 LANDED (`7dc9162`, run 42063019141 14/14). #131 =
-witness branch (`f3a2b2a` + `126fc4e` correcting the witness: beat at ~1.5 s, check 2.4 s, + twin green — see
-[[a-witness-needs-a-twin]]); its CI 42067392201 running. Fix branch `laptop/rw-4-98-fix` `ab10583` (D-V2-209): readers note
+**2026-11-05 late night — step 3+4 DONE (pushed, not landed).** #130 LANDED (`0d351ac`, run 42063019141 14/14). #131 =
+witness branch (`b71c3a7` + `b9f9723` correcting the witness: beat at ~1.5 s, check 2.4 s, + twin green — see
+[[a-witness-needs-a-twin]]); its CI 42067392201 running. Fix branch `laptop/rw-4-98-fix` `ddd88ca` (D-V2-209): readers note
 a whole Beat (node, key, hearing-clock time) under `HeardBeats`' lock (bounded 1,024); the loop fixes `as_of` + takes notes
 under that lock, applies via new `Broker::deadman_heard` (key must match, heard < deadline, deadline = max(deadline,
 heard+period), not a beat). Witness green, un-ignored. Counter-tests: `incomplete_connections_do_not_hold_a_silent_dead_man_off`,
@@ -76,36 +76,36 @@ heard+period), not a beat). Witness green, un-ignored. Counter-tests: `incomplet
 reader-count fix → incomplete-connections red) … M1085 red. RW 4.98 closed; RW 7.25 cause still unknown. Counters:
 D-V2-209, M1085. NEXT: land #131 on green, then open + land the fix PR on green.
 
-**2026-11-05 latest — #132 LANDED `ab10583` (push run 42075485590 green). An independent review (pasted by Jesse) found 4
-issues in #131/#132, all confirmed + fixed on `laptop/rw-4-98-review` `31b1692`, PR #133 (CI running):** (1) BeatTimes
+**2026-11-05 latest — #132 LANDED `ddd88ca` (push run 42075485590 green). An independent review (pasted by Jesse) found 4
+issues in #131/#132, all confirmed + fixed on `laptop/rw-4-98-review` `e2108d9`, PR #133 (CI running):** (1) BeatTimes
 unbounded (any node a beat named) → armed-only, prune, cap 256; witness via `beat_times_seam` (my first witness read only
 the end state → M1087 survived → seam now records every node ever kept); (2) readers noted beats BEFORE the DL1406 version
 gate → wrong-version beats with the right key kept a dead-man alive (92 held it 2 s) → note only WIRE_VERSION beats;
 (3) `answered` timed before write_frame → `handled` + `written`/not-written; (4) monitor noted beats only after answer and
 printed progress after joining the beater (15 s request vs 5 s collector) → noted when sent ("no answer yet"), printed before
 join. Mutants M1086–M1090 red; NOT witnessed: write-timed-after-write, progress-before-join. Lesson in HANDOFF 11.2: a
-witness of a bound checks every state; apply every handler gate before acting early. Broker Miri on ab10583 not yet run.
+witness of a bound checks every state; apply every handler gate before acting early. Broker Miri on ddd88ca not yet run.
 
-**#133 LANDED `31b1692`** (PR run 42083936108 14/14). Master push run 42087864563 read green (14 + 2 skipped). Open: broker Miri (nightly) on the dead-man code; RW 7.25 itself.
+**#133 LANDED `e2108d9`** (PR run 42083936108 14/14). Master push run 42087864563 read green (14 + 2 skipped). Open: broker Miri (nightly) on the dead-man code; RW 7.25 itself.
 
 **2026-11-06 — "finish this completely and verify":** both unwitnessed orders now witnessed on `laptop/rw-4-98-orders`
-`125d36f`, PR #134 (answer_seam + `a_beats_answer_is_timed_when_it_is_written`, M1091; `end_the_watch` +
-`a_watch_says_its_progress_before_it_waits_for_a_stuck_beater`, M1092). Dispatched on master 31b1692: miri-slow
+`fb68e64`, PR #134 (answer_seam + `a_beats_answer_is_timed_when_it_is_written`, M1091; `end_the_watch` +
+`a_watch_says_its_progress_before_it_waits_for_a_stuck_beater`, M1092). Dispatched on master e2108d9: miri-slow
 42093191962; witness.yml RW 7.25 test ×3 Windows (42093261520, 42093278446, 42093295263) ×3 macOS (42093310306,
 42093323509, 42093337696) — 5 read green and confirmed to have RUN the test (log: "... ok", 1 passed, measured line).
 Then: a final records PR with the results; RW 7.25 stays open unless a run goes red.
 
-**2026-11-06 — DONE except RW 7.25 itself.** #134 LANDED `125d36f` (PR 42094208050, push 42097929801 green). miri-slow
+**2026-11-06 — DONE except RW 7.25 itself.** #134 LANDED `fb68e64` (PR 42094208050, push 42097929801 green). miri-slow
 42093191962 SUCCESS (broker 1 h 25 min, 222 passed incl. deadman_heard; check 1 h 36; syntax 16 min). RW 7.25 witness runs
-6/6 green, each confirmed to have run the test. Final records PR #135 (`fddb1f6`) open, CI running. RW 4.98 fully closed
+6/6 green, each confirmed to have run the test. Final records PR #135 (`1cdc9e2`) open, CI running. RW 4.98 fully closed
 (M1076–M1092). RW 7.25 open by nature: read both timing lines at its next red.
 
-**#135 LANDED `fddb1f6`** (PR 42108805025, push 42112445483, each 14 + 2 skipped, read green). This thing is finished; only RW 7.25's own cause stays open.
+**#135 LANDED `1cdc9e2`** (PR 42108805025, push 42112445483, each 14 + 2 skipped, read green). This thing is finished; only RW 7.25's own cause stays open.
 
 **2026-11-06 — Jesse: "Why isn't it solved yet".** Honest answer: neither red reproduced; my six runs were the ONE test
 ALONE (filter), while both reds came in push runs running the WHOLE `monitor_cli` target (23 tests side by side, each
 starting daemons + monitors, threads = CPUs). So reproduce as the push run does, many times: `witness.yml` `repeat` +
-`stress` inputs (branch `laptop/rw-7-25-repeat` `e485984`). Dispatched 01:54 UTC: Win r20/s0 42146850780, Win r12/s3
+`stress` inputs (branch `laptop/rw-7-25-repeat` `b05790b`). Dispatched 01:54 UTC: Win r20/s0 42146850780, Win r12/s3
 42146857227, mac r20/s0 42146863757, mac r12/s2 42146870039; laptop loop ×15 (Defender real-time ON, 16 CPUs). Source
 reading for the next red: the watch loop (`monitor_cmd.rs` ~515) beats twice a turn; between the two beats is
 `follower.read_new()` (local file I/O, seeks — cheap), NOT covered by the beater (`waiting` false); the sleep after a turn
@@ -115,13 +115,13 @@ not claim: a stall on the 30 MB day file after an append (Windows scanner; read 
 run now prints) or the monitor descheduled under the sibling tests' load.
 
 **2026-11-06 ~03:00 UTC — REPRODUCED on macOS** (`42148295822`, run 9 of 150, whole target, 2 busy loops, 5-CPU
-runner; log copy in scratchpad `rw725_red_42148295822.log`). Old (pre-d3da12b) timing: monitor's last kept beats +1960,
+runner; log copy in scratchpad `rw725_red_42148295822.log`). Old (pre-2b1ead5) timing: monitor's last kept beats +1960,
 +2004, +2004, +2092 (0 ms answers), next +3944 refused; daemon stamped/taken/handled/written each in the same ms (offset
 3734 ms) and fired on time. ⇒ **daemon heard everything; the MONITOR went silent 1,852 ms**, beater silent too (so not in a
 request, or the whole process stalled). Began ~2.1 s into the watch = the test's delegation append (10-29 macOS red too).
 Windows runner: Defender real-time OFF (measured). Rounds: r1 64/64; laptop 15/15 + 30/30 (16 hogs); r2 mac s0 #2 green.
-d3da12b = timing on one wall clock (`Moment`), turn steps, last turn apart, longest sleep (M1093–M1098 red). Round 3 on
-d3da12b: mac `42153802328` `42153809227` (s2) `42153816861` (s4); win `42153823661` (s3) `42153830411` (s6).
+2b1ead5 = timing on one wall clock (`Moment`), turn steps, last turn apart, longest sleep (M1093–M1098 red). Round 3 on
+2b1ead5: mac `42153802328` `42153809227` (s2) `42153816861` (s4); win `42153823661` (s3) `42153830411` (s6).
 **Web lead (Jesse: "Search web about this thing"):** macOS launchd jobs with no ProcessType / Background are CPU- and
 I/O-throttled (IOPOL_THROTTLE tier); GitLab runner jobs via LaunchAgent ran ~6× slower until `ProcessType Interactive`
 (gitlab-runner#29089). witness.yml now prints `debug.lowpri_throttle_enabled`, the step's `getiopolicy_np` and any

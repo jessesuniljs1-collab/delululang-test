@@ -4,7 +4,7 @@
 //! locks itself down and reports what it applied, echoing the generation; only a report the host accepts
 //! builds the `Confirmed` value that `send_program` needs. Until 2026-09-28 the host's FIRST frame was the
 //! program itself, and the guest reported its confinement afterwards — so a guest that never confined
-//! itself had already been handed the program (witnessed below, red on `ff701ae`).
+//! itself had already been handed the program (witnessed below, red on `78d9ca3`).
 //!
 //! What must hold:
 //! - a guest that never confirms its boundary never receives a byte of the program, and the run fails
@@ -54,7 +54,7 @@ fn canary_program(d: &Path, canary: &str) {
 
 /// PS-E-01's first witness. The launcher is a guest that NEVER confines itself and never answers: it
 /// records every byte the host sends it for two seconds, then goes away. The program must not be among
-/// them. (On `ff701ae` it was: the host's first frame was the program.)
+/// them. (On `78d9ca3` it was: the host's first frame was the program.)
 #[cfg(unix)]
 #[test]
 fn a_guest_that_never_confirms_its_boundary_is_never_sent_the_program() {
@@ -266,7 +266,7 @@ fn fake_guest(d: &Path, applied: &[&str], after: &str) -> String {
 
 /// F4: a guest whose channel fails is ENDED by the host. A launcher that closes its channel and then
 /// lingers used to hold the host in `wait()` for as long as it liked — the channel's deadline "ended the
-/// run" only in words (red on `6ceaf2d`: the host waited out the launcher's whole sleep).
+/// run" only in words (red on `15561ed`: the host waited out the launcher's whole sleep).
 #[cfg(unix)]
 #[test]
 fn a_guest_whose_channel_failed_is_ended_not_waited_for() {
@@ -292,7 +292,7 @@ fn a_guest_whose_channel_failed_is_ended_not_waited_for() {
 
 /// F1: `outcome.ran` says the program was SENT, not merely that the guest confirmed. A guest that confirms
 /// and then goes away before reading a program too large for the pipe's buffer was never sent it (red on
-/// `6ceaf2d`: `ran: true`).
+/// `15561ed`: `ran: true`).
 #[cfg(unix)]
 #[test]
 fn a_confirmed_guest_that_never_takes_the_program_did_not_run_it() {
@@ -361,7 +361,7 @@ fn a_program_larger_than_the_channel_carries_is_refused_before_a_guest_exists() 
 
 /// F2 and F3: what a guest says is data. A refused confinement word carrying line breaks and terminal
 /// escapes, a megabyte long, reaches the operator's terminal, the report's `denied` and the audit chain
-/// escaped and bounded — not as forged lines, escape sequences or megabytes (red on `6ceaf2d`).
+/// escaped and bounded — not as forged lines, escape sequences or megabytes (red on `15561ed`).
 #[cfg(unix)]
 #[test]
 fn a_guests_words_reach_the_operator_escaped_and_bounded() {
@@ -415,7 +415,7 @@ fn a_guests_words_reach_the_operator_escaped_and_bounded() {
 /// PS-E-01, third step (D-V2-59): `hostile-agent` — the profile for code nobody trusts — requires all five
 /// properties, and a boundary that does not establish one is refused BEFORE the program is sent, under
 /// DL1408's rule (never silently weaker). An unattested external launcher establishes none (all `unknown`),
-/// so it is refused; the same launcher under `contained` still runs. Red on `8b2994a`: it ran.
+/// so it is refused; the same launcher under `contained` still runs. Red on `784fa7e`: it ran.
 #[test]
 fn hostile_agent_refuses_a_boundary_that_lacks_a_property_before_the_program_is_sent() {
     let d = lab("hostile");
@@ -460,7 +460,7 @@ fn hostile_agent_refuses_a_boundary_that_lacks_a_property_before_the_program_is_
 
 /// RW 4.31 (the red-team pass's F7): at L3 the guest is a binary the operator's launcher chose, so what it
 /// says it applied to itself is ITS word — reported as `guest_reported`, never as a host guarantee and
-/// never in the posture. Red on `42f5ea0` on Linux: the guest's Landlock and seccomp words were in
+/// never in the posture. Red on `9f30b24` on Linux: the guest's Landlock and seccomp words were in
 /// `host_guarantees` and the posture said "writes denied", while `properties` said `unknown`.
 #[test]
 fn an_external_guests_own_words_are_its_own_not_the_hosts() {
@@ -531,7 +531,7 @@ fn guest_of(host: u32) -> Option<u32> {
 /// running the program, asking the host for nothing — ends when its host is killed. It is the case the
 /// channel cannot cover: an idle channel never fails under a guest that does not read it. Linux ends it
 /// with `PR_SET_PDEATHSIG`, Windows with the job's kill-on-close; on macOS nothing did, and the orphan
-/// lived until its processor-time ceiling (five minutes by default) — red on `2d08622` (`witness.yml` run
+/// lived until its processor-time ceiling (five minutes by default) — red on `047cffa` (`witness.yml` run
 /// 36526271163: "outlived its host by more than 3.15 s"). Now a watcher outside the guest ends it (D-V2-60).
 /// Measured from outside both: the guest's pid, gone within 3 s of the host's SIGKILL.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -591,7 +591,7 @@ fn a_computing_guest_ends_when_its_host_is_killed() {
 /// PS-E-03 H4 (`V2_OPENSHELL_STUDY.md` §4.3): while it serves a sandboxed run the host holds custody — lease
 /// tokens, a secret's bytes on their way to `expose` — so no other process of the same user may read its
 /// environment or its memory through `/proc`. A same-user process read the host's `environ`, sentinel and
-/// all (red as a non-root user in the VM on `30e3262`: HOST-DUMPABLE-1). Root may read any process, so as
+/// all (red as a non-root user in the VM on `7b0f7b7`: HOST-DUMPABLE-1). Root may read any process, so as
 /// root this measures nothing and says so; CI's runners are not root.
 #[cfg(target_os = "linux")]
 #[test]
@@ -637,8 +637,8 @@ fn a_serving_hosts_environment_and_memory_are_closed_to_its_own_user() {
 
 /// PS-E-02 (`V2_OPENSHELL_STUDY.md` §4.2), for an external launcher: the launcher ends when its host is
 /// killed. A jailed guest always had `PR_SET_PDEATHSIG`; the launcher was started with none, so a host
-/// killed with SIGKILL left it running (red on `71221d3`: the launcher outlived the host). Linux got the
-/// death signal then; macOS has none, and was red on `9c38027` (`witness.yml` run 36526351005) until the
+/// killed with SIGKILL left it running (red on `f5c0761`: the launcher outlived the host). Linux got the
+/// death signal then; macOS has none, and was red on `0dfaf67` (`witness.yml` run 36526351005) until the
 /// guest's watcher ended the launcher too (D-V2-60).
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]

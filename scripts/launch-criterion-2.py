@@ -115,7 +115,7 @@ def self_test():
         except ValueError:
             continue
         raise AssertionError(f"accepted a fmt check it must refuse: {bad!r}")
-    s = sentence("2026-10-31", "on-demand routine run 15", "19629a7", 358, 358,
+    s = sentence("2026-10-31", "on-demand routine run 15", "5735637", 358, 358,
                  "diag 155, prim 86, grammar 27, audit 7, cli 29, rule 54", 24, 26)
     # the shape `scripts/launch-gates.sh`'s criterion-2-cited reads back
     assert re.search(r"`[0-9a-f]{7,40}`: \*\*358/358 \(100%\)\*\*", s), s

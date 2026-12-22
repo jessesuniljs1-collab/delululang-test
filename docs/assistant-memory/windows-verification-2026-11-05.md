@@ -1,6 +1,6 @@
 ---
 name: windows-verification-2026-11-05
-description: "Laptop re-ran the cloud reviews' rows on Windows (release build of 1414a58, commit injected) 2026-11-05 eve — 25 rows reproduce; RW 3.29 does NOT on the Windows release build; 6.70 is worse (shipped skins can be shadowed from cwd); small corrections to 6.54, 4.96; lsp ignores its args; the uncalled-rule sweep found nothing new. NOT yet recorded in the repo."
+description: "Laptop re-ran the cloud reviews' rows on Windows (release build of 4b0e0db, commit injected) 2026-11-05 eve — 25 rows reproduce; RW 3.29 does NOT on the Windows release build; 6.70 is worse (shipped skins can be shadowed from cwd); small corrections to 6.54, 4.96; lsp ignores its args; the uncalled-rule sweep found nothing new. NOT yet recorded in the repo."
 metadata:
   node_type: memory
   type: project
@@ -8,9 +8,9 @@ metadata:
   modified: 2026-11-05T15:44:50.784Z
 ---
 
-Jesse: *"Verify and learn more"* (2026-11-05 evening IST, after the sync to `1414a58`). Binary: `cargo build --release -p delulu`
-with `DELULU_BUILD_COMMIT=1414a58…` (commit shows in `--version`), plus the 11-05 02:43 debug build; code last changed at
-`04db8fb`, so both are current. Scratch: `scratchpad/verify/` (fixtures), `scratchpad/tools/` (`lsp_probe.py`,
+Jesse: *"Verify and learn more"* (2026-11-05 evening IST, after the sync to `4b0e0db`). Binary: `cargo build --release -p delulu`
+with `DELULU_BUILD_COMMIT=4b0e0db…` (commit shows in `--version`), plus the 11-05 02:43 debug build; code last changed at
+`83c8733`, so both are current. Scratch: `scratchpad/verify/` (fixtures), `scratchpad/tools/` (`lsp_probe.py`,
 `mcp_probe.py`, `uncalled_rules.py`). **Nothing committed** — the cloud's rows still say "Windows not observed"; a records
 PR adding these Windows re-runs is the obvious next step if Jesse wants it.
 

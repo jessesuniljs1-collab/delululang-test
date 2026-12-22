@@ -8,7 +8,7 @@ are the ones actually executed; results are the ones actually observed.
 
 ## Entry 1 — 2026-09-17, planning pass (Claude Fable 5.1, head chef)
 
-**Starting state.** `master` at `52eecbe` (clean), `origin` = the public testing repository,
+**Starting state.** `master` at `2d04b69` (clean), `origin` = the public testing repository,
 345 commits, tag `v1.0.0` at `198bf44`. One untracked file placed by the owner in `docs/design`,
 named `DeluluLang_Fable_5.1_Master_Prompt.md`.
 
@@ -117,9 +117,9 @@ Everything in `MASTER_PLAN.md` §9 (owner decisions). The plan waits for approva
 - The full workspace suite was **not** run locally for this docs-only change; CI runs it.
 
 ### Commit and push
-- Commit **`1ac8ecb`** on `master` (13 files: the nine plan documents, `REPOSITORY_STRUCTURE.md`
+- Commit **`511fec3`** on `master` (13 files: the nine plan documents, `REPOSITORY_STRUCTURE.md`
   §5, and the three regenerated Survey files). Message carries no skip token.
-- `git push origin master` → `52eecbe..1ac8ecb`; `git ls-remote origin master` = local HEAD.
+- `git push origin master` → `2d04b69..511fec3`; `git ls-remote origin master` = local HEAD.
 - CI run **`35193023549`** started by the push (status at the time of writing: *queued*).
   **Activated is not executed**: its result is to be read with `gh run view 35193023549` and
   recorded here by whoever continues, before it is described as green anywhere.
@@ -129,12 +129,12 @@ Tree clean but for this entry. The plan waits for the owner's approval (`MASTER_
 Nothing else is scheduled; no autonomous continuation was set up.
 
 ### Correction, same day
-Commit `0fca1ef` appended Entry 2 to this file **after** the Survey had been regenerated, so the
+Commit `bd991a5` appended Entry 2 to this file **after** the Survey had been regenerated, so the
 committed map was stale against the tree (`delulu-survey check` → stale, exit 1) — the
 self-inflicted failure `HANDOFF.md` §4 warns about, committed by the head chef anyway. Fixed by the
 next commit, which regenerates the map as its last edit. Rule kept from it: the Survey is
 regenerated after the final edit of a commit, and the log entry that records a commit is written
-before that regeneration, never after. CI runs for `0fca1ef` are expected to fail the freshness
+before that regeneration, never after. CI runs for `bd991a5` are expected to fail the freshness
 test; the run for the fixing commit is the one to read.
 
 ---
@@ -178,7 +178,7 @@ against NVD/OSV/the GitHub advisory after the Sonnet sous-chef cited it).
 - `gh run view 35193023549 / 35193076106 / 35193171249` — the three runs from the morning pass,
   read and recorded below.
 - Added `.github/workflows/host-capability-probe.yml` (dispatch-only; every step
-  `continue-on-error`; builds nothing), regenerated the Survey, committed **`bd074ea`**, pushed,
+  `continue-on-error`; builds nothing), regenerated the Survey, committed **`3280832`**, pushed,
   `gh workflow run`, and read run **`35218542442`** (`completed success`, 17 s): the facts in
   `SANDBOX_IMPLEMENTATION_PLAN.md` §0.
 - Reproduced the red team's device-name and trailing-character claims in a scratch directory
@@ -197,16 +197,16 @@ against NVD/OSV/the GitHub advisory after the Sonnet sous-chef cited it).
 ### CI results read this pass
 | Run | Commit | Result |
 |---|---|---|
-| `35193023549` | `1ac8ecb` (the plan) | **green** — every push job (test ×3 OSes, arm64, supply-chain, miri ×2, miri-ffi, editor, lints, formal); heavy-gates and miri-slow skipped by design |
-| `35193076106` | `0fca1ef` (the log entry that made the map stale) | **red** — the four test jobs failed (exit 101/1: the Survey freshness gate, as predicted in Entry 2); every other job green |
-| `35193171249` | `9584011` (the fix) | **green** — every push job |
-| `35218542442` | `bd074ea` (the probe, by hand) | **success** — three jobs, facts transcribed |
-| `35218534498` | `bd074ea` (push) | **red** — the four test jobs (ubuntu, windows, macos, arm64) failed on the Survey freshness gate alone (`3 behind the tree: SURVEY.md, DISCREPANCIES.md, survey.json`), exactly as the note below predicted; the other nine jobs green |
-| `35223153049` | `3fd69f2` (the sandbox pass) | **green** — every push job (test ×3 OSes, arm64, supply-chain, miri ×2, miri-ffi, editor, lints, formal), 10.5 min; heavy-gates and miri-slow skipped by design |
+| `35193023549` | `511fec3` (the plan) | **green** — every push job (test ×3 OSes, arm64, supply-chain, miri ×2, miri-ffi, editor, lints, formal); heavy-gates and miri-slow skipped by design |
+| `35193076106` | `bd991a5` (the log entry that made the map stale) | **red** — the four test jobs failed (exit 101/1: the Survey freshness gate, as predicted in Entry 2); every other job green |
+| `35193171249` | `8a73fb5` (the fix) | **green** — every push job |
+| `35218542442` | `3280832` (the probe, by hand) | **success** — three jobs, facts transcribed |
+| `35218534498` | `3280832` (push) | **red** — the four test jobs (ubuntu, windows, macos, arm64) failed on the Survey freshness gate alone (`3 behind the tree: SURVEY.md, DISCREPANCIES.md, survey.json`), exactly as the note below predicted; the other nine jobs green |
+| `35223153049` | `fae8677` (the sandbox pass) | **green** — every push job (test ×3 OSes, arm64, supply-chain, miri ×2, miri-ffi, editor, lints, formal), 10.5 min; heavy-gates and miri-slow skipped by design |
 
-Note on `bd074ea`: its committed map was regenerated while four then-untracked draft files (the
+Note on `3280832`: its committed map was regenerated while four then-untracked draft files (the
 sandbox documents of the interrupted first attempt of this pass) were on disk, so on CI its
-freshness gate is expected to be **red**, exactly as `0fca1ef`'s was. The pass's final commit
+freshness gate is expected to be **red**, exactly as `bd991a5`'s was. The pass's final commit
 regenerates the map as its last edit with every file committed. Recorded here rather than hidden.
 
 ### Found
@@ -239,7 +239,7 @@ texts, the five sandbox documents and the agent notes), `docs/design/DeluluLang_
 specification or entrenched document changed.
 
 ### Committed and pushed
-- **`3fd69f2`** — everything this pass created and changed (22 files), the Survey regenerated as
+- **`fae8677`** — everything this pass created and changed (22 files), the Survey regenerated as
   the last edit (1,139 nodes, 10,265 edges, 0 errors, 0 warnings — the five path warnings that
   appeared were upstream documentation paths in the Sonnet notes, resolved by a marked annotation);
   beforehand the four documentation gates (`evidence_claims` 9, `book` 4, `governance` 3,

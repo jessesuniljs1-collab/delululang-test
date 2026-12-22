@@ -16,7 +16,7 @@ against the old code:
 1. **Certificate replay could undo a revocation.** Nothing stopped adopting the same certificate
    twice, so `grants revoke` — the only tool an operator has while the link is up — was defeated by
    re-presenting the credential. Fix: a chain may be adopted once per broker lifetime.
-   **→ THAT FIX WAS INCOMPLETE. Finding P20-R4 (2026-08-08, commit a59ae34):** single-adoption keyed
+   **→ THAT FIX WAS INCOMPLETE. Finding P20-R4 (2026-08-08, commit 66f50e5):** single-adoption keyed
    on the LEAF fingerprint only, so extending a revoked chain by one self-delegation (`[A]` →
    `[A,B]`, mintable by any holder of the leaf key — the vehicle itself) yielded a new leaf and a
    fresh un-revoked node, restoring revoked `{Actuate}` within one broker lifetime. Reproduced

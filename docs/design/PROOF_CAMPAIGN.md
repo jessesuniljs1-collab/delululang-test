@@ -1429,7 +1429,7 @@ not the program's, which would have made a refusal look like a success.
 
 ### A claim I made in this pass that was wrong
 
-Commit `7e9c5a3`'s message says *"no benchmark suite exists"*. **That is false**, and the correction
+Commit `f28443b`'s message says *"no benchmark suite exists"*. **That is false**, and the correction
 belongs here rather than in a message that cannot be edited. `measurements/` is a full measurement
 program — fifteen studies, a binding `METHODOLOGY.md`, and a `delulu-measure` binary that regenerates
 them (`cargo run -p delulu-measure -- study-c` is *"the performance honesty baseline"*: 6 benchmarks
