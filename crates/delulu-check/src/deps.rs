@@ -410,6 +410,9 @@ pub fn check_workspace(ws: &Workspace) -> Program {
                 }
                 Item::Effect(e) => match crate::resolve::shadows_a_core_effect(&e.name) {
                     Some(d) => diagnostics.push(d), // C23, authority-bearing (see program.rs)
+                    None if owned_effects[gi].iter().any(|(n, _)| *n == e.name.name) => {
+                        diagnostics.push(dup(&unit.name, "effect", &e.name.name, e.name.span))
+                    }
                     None => owned_effects[gi].push((e.name.name.clone(), e.public)),
                 },
                 _ => {}
@@ -596,6 +599,10 @@ pub fn check_workspace(ws: &Workspace) -> Program {
         for item in &unit.module.items {
             if let delulu_syntax::ast::Item::Foreign(fd) = item {
                 let fname = fd.name.name.clone();
+                if let Some(d) = crate::resolve::shadows_a_builtin_type("foreign lib", &fd.name) {
+                    diagnostics.push(d);
+                    continue;
+                }
                 if type_ix.contains_key(&fname) || foreigns.contains_key(&fname) {
                     diagnostics.push(dup(m, "type", &fname, fd.span));
                     continue;

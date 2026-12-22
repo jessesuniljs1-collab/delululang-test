@@ -187,6 +187,9 @@ pub enum Reason {
     /// D-V2-131) — `credential_endpoint_mismatch`'s twin. Refused before anything is resolved, so its
     /// bytes reach no one; the payload names the rule, never the secret's value.
     Audience(&'static str),
+    /// A redirect names a host the run's custody refuses: sealed, guarded, or outside its node (REDIRECT-GUARD-1). The code
+    /// is the custody's own.
+    Custody(&'static str),
 }
 
 /// What the program is told — `NetErr`'s three variants, and a body.
@@ -225,6 +228,7 @@ impl Reason {
             Reason::NoClient => "no-client",
             Reason::Header(_) => "header",
             Reason::Audience(_) => "audience",
+            Reason::Custody(_) => "custody",
         }
     }
 
@@ -263,6 +267,7 @@ impl Reason {
             Reason::NoClient => "this build has no network client (built without the `net` feature)".into(),
             Reason::Header(why) => format!("a request header is refused: {why}"),
             Reason::Audience(why) => format!("a secret is not sent: {why}"),
+            Reason::Custody(code) => format!("a redirect names a host this run's custody refuses ({code})"),
         }
     }
 
@@ -281,6 +286,7 @@ impl Reason {
             | Reason::NoClient
             | Reason::Header(_)
             | Reason::Audience(_)
+            | Reason::Custody(_)
             | Reason::BodyElsewhere
             | Reason::MethodElsewhere
             | Reason::RequestTooLarge => Answer::Refused,
@@ -768,11 +774,27 @@ thread_local! {
     /// this fix read refusals from it — so after 64 requests of any kind a run's refusals reached no chain, and a
     /// `special-use` monitor could be walked past by spending the 64 first (routine run 18's red team, F1/F2).
     static LAST_REFUSAL: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+    /// The custody that allowed the fetch this thread is making, asked again for each other host a redirect names.
+    static CUSTODY: std::cell::RefCell<Option<crate::interp::SharedCustody>> = const { std::cell::RefCell::new(None) };
 }
 
-/// RW 4.46: begin a fetch the custody allowed — forget this thread's last refusal.
-pub fn begin_fetch() {
+/// REDIRECT-GUARD-1 (D-V2-255): may this fetch go on to `host`? The custody was asked of the first URL's host alone, and a
+/// redirect was followed by the capability's allowlist: a host the operator had sealed answered by way of one that was not.
+fn custody_allows_hop(host: &str, path: &str, method: &str) -> Result<(), Reason> {
+    let Some(custody) = CUSTODY.with(|c| c.borrow().clone()) else { return Ok(()) };
+    let decision =
+        custody.borrow_mut().check_at(crate::custody::Op::Net, Some(host), Some(path), (method != "GET").then_some(method));
+    match decision {
+        crate::custody::CustodyDecision::Allow => Ok(()),
+        crate::custody::CustodyDecision::Deny(d) => Err(Reason::Custody(d.code)),
+    }
+}
+
+/// RW 4.46: begin a fetch the custody allowed — forget this thread's last refusal, and keep the custody for the fetch's
+/// redirects until [`fetch_refusal`] ends it.
+pub fn begin_fetch(custody: Option<crate::interp::SharedCustody>) {
     LAST_REFUSAL.with(|c| c.set(None));
+    CUSTODY.with(|c| *c.borrow_mut() = custody);
 }
 
 /// RW 4.46: the egress client's REFUSAL of the fetch this thread made since [`begin_fetch`], by its
@@ -781,6 +803,7 @@ pub fn begin_fetch() {
 /// failure (a timeout, a TLS or connection error, an HTTP status) is not a refusal. From the call's own
 /// outcome, on the calling thread: never from the bounded log, never another thread's (an actor's) request.
 pub fn fetch_refusal() -> Option<&'static str> {
+    CUSTODY.with(|c| c.borrow_mut().take());
     LAST_REFUSAL.with(|c| c.take())
 }
 
@@ -1047,6 +1070,8 @@ pub fn request(
     let mut current = url.to_string();
     let mut redirects = 0u32;
     let (mut method, mut body) = (method, body);
+    // The host the custody last allowed: the first URL's, before this was called.
+    let mut allowed_host = origin.as_ref().map(|(h, _)| h.clone());
     loop {
         let here = parse_target(&current).ok().map(|t| (t.host, t.port));
         let send = match (&origin, &here) {
@@ -1072,7 +1097,11 @@ pub fn request(
             hop_headers.push(sh.clone());
             secret_name = Some(s.name);
         }
-        let this = HopRequest { method, url: &current, headers: &hop_headers, body, secret: secret_name };
+        let custody_asked = here.as_ref().map(|(h, _)| h) == allowed_host.as_ref();
+        if let Some((h, _)) = &here {
+            allowed_host = Some(h.clone());
+        }
+        let this = HopRequest { method, url: &current, headers: &hop_headers, body, secret: secret_name, custody_asked };
         match hop(policy, &this, resolver, transport, deadline, &mut rec) {
             Err(reason) => {
                 rec.outcome = Err(reason);
@@ -1128,6 +1157,8 @@ struct HopRequest<'a> {
     headers: &'a [(String, String)],
     body: Option<&'a str>,
     secret: Option<&'a str>,
+    /// Whether the custody has allowed this hop's host already.
+    custody_asked: bool,
 }
 
 fn remaining(deadline: Instant) -> Result<Duration, Reason> {
@@ -1148,7 +1179,7 @@ fn hop(
     deadline: Instant,
     rec: &mut EgressRecord,
 ) -> Result<HopEnd, Reason> {
-    let HopRequest { method, url, headers, body, secret } = *req;
+    let HopRequest { method, url, headers, body, secret, custody_asked } = *req;
     let t = parse_target(url)?;
     // P9-05 (a), D-V2-138: the host, and where an entry names a path pattern, this hop's path — a redirect out of the
     // granted path is refused here as one to an ungranted host is; a path a server could read two ways, before DNS.
@@ -1161,6 +1192,10 @@ fn hop(
         | delulu_broker::netscope::Verdict::OtherMethod => {
             return Err(Reason::NotAllowlisted);
         }
+    }
+    // The program's own capability first, then its custody (RW 4.79).
+    if !custody_asked {
+        custody_allows_hop(&t.host, t.path(), method)?;
     }
     // Asked before anything touches the network, DNS included.
     if !transport.available() {

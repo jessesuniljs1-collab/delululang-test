@@ -946,7 +946,7 @@ impl<'a> Pass<'a> {
         }
         let span = arg.span();
         // Alone or inside another value: an `Option[PyObj]` was let through, and stopped at the boundary as a checker's bug.
-        if let Some(what) = self.node_types.get(&arg.id()).and_then(pinned) {
+        if let Some(what) = self.node_types.get(&arg.id()).and_then(|t| pinned(t, self.table, &mut HashSet::new())) {
             let message = match what {
                 "PyObj" => {
                     "a PyObj can never cross an actor boundary — it is pinned to its creating actor (CPython affinity, invariant 36)"
@@ -1846,26 +1846,39 @@ fn holds_fn(t: &Type, table: &DeclTable) -> bool {
 }
 
 /// What in a value of type `t` belongs to the thread that made it, in words.
-fn pinned(t: &Type) -> Option<&'static str> {
+///
+/// What a record or a variant was DECLARED to hold is asked too: `Held(h)` of `type H = Held(mathlib) | No` checked, and the run
+/// stopped at the boundary as a checker bug (PINNED-FIELD-1, D-V2-255).
+fn pinned(t: &Type, table: &DeclTable, seen: &mut HashSet<TypeDefId>) -> Option<&'static str> {
     match t {
         Type::PyObj => Some("PyObj"),
         Type::Plugin(_) => Some("a plugin's handle"),
         Type::Foreign(_) | Type::ForeignPtr => Some("a foreign library's handle"),
-        Type::List(a) | Type::Option(a) | Type::Secret(a) => pinned(a),
-        Type::Result(a, b) | Type::Map(a, b) => pinned(a).or_else(|| pinned(b)),
-        Type::Record(_, args) | Type::Sum(_, args) | Type::Actor(_, args) => args.iter().find_map(pinned),
+        Type::List(a) | Type::Option(a) | Type::Secret(a) => pinned(a, table, seen),
+        Type::Result(a, b) | Type::Map(a, b) => pinned(a, table, seen).or_else(|| pinned(b, table, seen)),
+        Type::Actor(_, args) => args.iter().find_map(|a| pinned(a, table, seen)),
+        Type::Record(id, args) | Type::Sum(id, args) => args.iter().find_map(|a| pinned(a, table, seen)).or_else(|| {
+            if !seen.insert(*id) {
+                return None;
+            }
+            // Part by part: one this pass cannot name does not hide the others.
+            parts_of(table, *id).into_iter().filter_map(|te| lower_shallow(te, table)).find_map(|t| pinned(&t, table, seen))
+        }),
         _ => None,
     }
 }
 
 pub(crate) fn components_of(table: &DeclTable, id: TypeDefId) -> Option<Vec<Type>> {
-    let td = table.type_def(id);
-    let tes: Vec<&TypeExpr> = match &td.kind {
+    parts_of(table, id).into_iter().map(|te| lower_shallow(te, table)).collect()
+}
+
+/// Every type written in the declaration of `id`.
+fn parts_of(table: &DeclTable, id: TypeDefId) -> Vec<&TypeExpr> {
+    match &table.type_def(id).kind {
         TypeDefKind::Record(fields) => fields.iter().map(|(_, t)| t).collect(),
         TypeDefKind::Sum(variants) => variants.iter().flat_map(|(_, ts)| ts.iter()).collect(),
         TypeDefKind::Alias(t) => vec![t],
-    };
-    tes.iter().map(|te| lower_shallow(te, table)).collect()
+    }
 }
 
 /// A small structural TypeExpr → Type lowering, deep enough for rcap defaults and field

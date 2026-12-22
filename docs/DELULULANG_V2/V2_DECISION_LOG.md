@@ -8027,3 +8027,25 @@ archives are built without it); a row variable written before a type variable in
 
 **A correction.** D-V2-253's draft quoted a comma, in the belief that PowerShell splits a word at it. It does not (run), the
 suite's pinned spelling said so, and the comma is an ordinary character.
+
+## D-V2-255 — The Guard is asked of every host, and the host holds the row — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the twelfth pre-launch reading. The reader of modules, the capability pass and plugin replay found **no way for a
+secret, an effect or an authority to get through**. The reader of the sandbox's host side and the grants found item 1, and
+found file scopes, URLs, handles and frames holding. Each fix has a test that fails without it.
+
+1. **REDIRECT-GUARD-1.** The custody was asked of the first URL's host, and a redirect was followed by the capability's
+   allowlist alone: under a lease for `*.corp.example`, a host the operator had sealed answered through one that was not. Each
+   other host a redirect names is asked of the custody before it is dialled, on both engines and for a sandboxed guest, after
+   the program's own allowlist. Refused, the request is, with the custody's code in the record.
+2. **DEAD-NET-1.** `guard policy set "net:*.corp.example" sealed` was stored, shown as active, and matched nothing; so was a rule
+   with a port, a scheme, a path or a capital. A rule reads `*.example.com` as the grants it gates do, and one that can match no
+   use is refused, as for the other classes. A permit is read as before: wider would open what nobody approved. (This goes past
+   the addendum's *`*` or exact*, in the direction of refusing more.)
+3. **ROW-GATE-1 on the host's side.** The guest held itself to its program's row, and a guest that was taken over would not. The
+   host checks the text it sends and performs no effect outside its row.
+4. **LIB-SEARCH-1.** On Windows a library named without a folder was looked for in the working folder before `PATH`. The working
+   folder is out of that search. A library in the project is named by its path.
+5. **PINNED-FIELD-1.** A library's handle in a declared field could be sent to an actor: it checked, and the run stopped as a
+   checker bug. DL1601. One captured by a function is still found only by the run, which refuses it (RW 2.60).
+6. **A package's loader** refuses a second `effect` of one name, and a library named as a builtin type, as a file's does.

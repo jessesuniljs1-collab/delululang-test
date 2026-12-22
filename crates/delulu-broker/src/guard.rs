@@ -250,6 +250,23 @@ pub fn dead_pattern_reason(class: GuardClass, pattern: &str) -> Option<String> {
             ));
         }
     }
+    // DEAD-NET-1 (D-V2-255): a use's token is a bare host as a URL is held to spell it. A rule with a port, a scheme, a path or a
+    // capital was stored, shown as active, and matched nothing.
+    if class == GuardClass::Net {
+        let host = pattern.strip_prefix("*.").unwrap_or(pattern);
+        let v6 =
+            host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).is_some_and(|h| h.parse::<std::net::Ipv6Addr>().is_ok());
+        let name = !host.is_empty()
+            && !host.starts_with('.')
+            && !host.ends_with('.')
+            && host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-._".contains(&b));
+        if !name && !v6 {
+            return Some(format!(
+                "`{pattern}` matches no use: a `net` rule names a host alone, in lower case (`net:api.example.com`), every host \
+                 under a name (`net:*.example.com`), or `*`; it covers every port, method and path of it"
+            ));
+        }
+    }
     if class == GuardClass::Effect && !effect_pattern_denotes(pattern) {
         return Some(format!(
             "`{pattern}` is not an effect name, so this rule would gate nothing. Use `*` or a real \
@@ -287,6 +304,15 @@ pub fn dead_pattern_reason(class: GuardClass, pattern: &str) -> Option<String> {
 fn is_windows_absolute(norm: &str) -> bool {
     let b = norm.as_bytes();
     (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'/') || norm.starts_with("//")
+}
+
+/// Does a RULE's `pattern` cover `token`? As a permit's does ([`pattern_matches`]), and a `net` rule covers a host by the
+/// vocabulary of the grants it gates: `*.example.com` is every host under it, and an entry with methods or a path is its host
+/// (DEAD-NET-1). A permit is not read so: that would widen what an approval opened.
+fn rule_matches(class: GuardClass, pattern: &str, token: Option<&str>) -> bool {
+    pattern_matches(class, pattern, token)
+        || (class == GuardClass::Net
+            && token.is_some_and(|t| crate::validate::host_matches(crate::netscope::host_of(t), pattern)))
 }
 
 fn pattern_matches(class: GuardClass, pattern: &str, token: Option<&str>) -> bool {
@@ -477,7 +503,7 @@ impl GuardPolicy {
         };
         if let Some(class) = use_axis_class(op) {
             for r in self.rules.iter().filter(|r| r.class == class) {
-                if pattern_matches(class, &r.pattern, arg) {
+                if rule_matches(class, &r.pattern, arg) {
                     consider(r.tier, rule_label(r.class, &r.pattern));
                 }
             }
@@ -529,7 +555,7 @@ impl GuardPolicy {
                     let hit = if class_is_path_valued(class) && r.pattern != "*" {
                         paths_overlap(item, &r.pattern)
                     } else {
-                        pattern_matches(class, &r.pattern, Some(item))
+                        rule_matches(class, &r.pattern, Some(item))
                     };
                     if hit {
                         consider(r.tier, rule_label(r.class, &r.pattern));
@@ -1841,6 +1867,37 @@ mod tests {
         assert!(dead_pattern_reason(GuardClass::Device, "sat0/hga").is_none(), "a device name is not a path");
         assert!(dead_pattern_reason(GuardClass::Secret, "API_KEY").is_none(), "a secret name is not a path");
         assert!(dead_pattern_reason(GuardClass::Net, "example.com").is_none(), "a host is not a path");
+        // DEAD-NET-1 (D-V2-255): a use's token is a bare host.
+        for dead in [
+            "api.example.com:443",
+            "https://api.example.com",
+            "api.example.com/v1",
+            "API.example.com",
+            "api.example.com.",
+            "*",
+            "a*.com",
+            "*.",
+        ]
+        .into_iter()
+        .filter(|p| *p != "*")
+        {
+            assert!(dead_pattern_reason(GuardClass::Net, dead).is_some(), "`net:{dead}` would be stored and match nothing");
+        }
+        for live in ["*", "*.example.com", "127.0.0.1", "[::1]", "my_host-1"] {
+            assert!(dead_pattern_reason(GuardClass::Net, live).is_none(), "`net:{live}`");
+        }
+        // A rule covers a host as the grants it gates do; a permit is not read more widely than it was approved.
+        for (pattern, token, covers) in [
+            ("*.example.com", "api.example.com", true),
+            ("*.example.com", "api.example.com:GET,POST/v1/**", true),
+            ("*.example.com", "example.com", false),
+            ("*.example.com", "badexample.com", false),
+            ("api.example.com", "api.example.com:POST", true),
+            ("api.example.com", "other.example.com", false),
+        ] {
+            assert_eq!(rule_matches(GuardClass::Net, pattern, Some(token)), covers, "`{pattern}` and `{token}`");
+        }
+        assert!(!pattern_matches(GuardClass::Net, "*.example.com", Some("api.example.com")));
     }
 
     /// **GUARD-SPELL-1 regression lock (the matching).** One path spelled two ways is one rule. Before

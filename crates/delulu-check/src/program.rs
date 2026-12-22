@@ -133,6 +133,9 @@ pub fn check_program(pkg: &Package) -> Program {
                     // C23, the authority-bearing case: `effect Write` is inert because rows
                     // resolve core effects first. Refused on the package path as well.
                     Some(d) => diagnostics.push(d),
+                    None if effects.iter().any(|(n, _)| *n == e.name.name) => {
+                        diagnostics.push(dup(&unit.name, "effect", &e.name.name, e.name.span))
+                    }
                     None => effects.push((e.name.name.clone(), e.public)),
                 },
                 _ => {}
@@ -255,6 +258,10 @@ pub fn check_program(pkg: &Package) -> Program {
         for item in &unit.module.items {
             if let Item::Foreign(fd) = item {
                 let fname = fd.name.name.clone();
+                if let Some(d) = crate::resolve::shadows_a_builtin_type("foreign lib", &fd.name) {
+                    diagnostics.push(d);
+                    continue;
+                }
                 if type_ix.contains_key(&fname) || foreigns.contains_key(&fname) {
                     diagnostics.push(dup(m, "type", &fname, fd.span));
                     continue;

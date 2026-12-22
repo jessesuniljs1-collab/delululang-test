@@ -601,7 +601,9 @@ pub struct HostChannel<S: crate::sink::EffectSink> {
     /// Present when the run is under the broker daemon (`--broker daemon`, `--lease`): then every use
     /// is decided by the broker — revocation, expiry, the Guard's `guarded` and `sealed` tiers and
     /// its permits — exactly as for a program the host interprets itself (REMAINING_WORK 4.20).
-    custody: Option<Box<dyn crate::custody::Custody>>,
+    custody: Option<crate::interp::SharedCustody>,
+    /// The effects the program sent to the guest was checked to have ([`HostChannel::with_row`]).
+    row: Option<crate::interp::ProgramRow>,
     /// P8-01: the run's device broker — the same leases, envelope, rate, dead-man and e-stop an
     /// ordinary run's interpreter holds (`Interp::with_devices`). A guest's actuator command and sensor
     /// read are performed against it, by the interpreter's own body (`device::actuate`/`sense`); the
@@ -645,6 +647,7 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
             self_applied: Vec::new(),
             generation: None,
             custody: None,
+            row: None,
             devices: None,
             start_devices: None,
             frame_deadline: FRAME_DEADLINE,
@@ -671,9 +674,16 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
         self
     }
 
+    /// Perform no effect outside `row`, whatever the guest asks (ROW-GATE-1 on the host's side, D-V2-255). The guest holds itself
+    /// to its row, and a guest that lies does not.
+    pub fn with_row(mut self, row: crate::interp::ProgramRow) -> Self {
+        self.row = Some(row);
+        self
+    }
+
     /// Authorize every capability operation through `custody` before performing it (see the field).
     pub fn with_custody(mut self, custody: Box<dyn crate::custody::Custody>) -> Self {
-        self.custody = Some(custody);
+        self.custody = Some(std::rc::Rc::new(std::cell::RefCell::new(custody)));
         self
     }
 
@@ -706,7 +716,7 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
 
     /// The custody label a report states: `"daemon"` when a broker decides, `"embedded"` otherwise.
     pub fn custody_mode(&self) -> &'static str {
-        self.custody.as_ref().map_or("embedded", |c| c.mode())
+        self.custody.as_ref().map_or("embedded", |c| c.borrow().mode())
     }
 
     /// The boundaries the guest reported applying to itself, before its program ran (RW 4.23).
@@ -894,6 +904,14 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
                 let Some(capv) = self.resolve(*cap) else {
                     return Response::Error { code: "DL1401".into(), message: format!("no capability handle {cap} in this run") };
                 };
+                if let (Some(row), Some(effect)) = (&self.row, crate::trace::effect_for(capv.kind.name(), method)) {
+                    if !row.contains(effect) {
+                        return Response::Fault {
+                            code: "DL1101".into(),
+                            message: format!("the guest asked for `{effect}`, an effect its program was not checked to have"),
+                        };
+                    }
+                }
                 let mut resolve = |h: Handle| self.caps.get((h.wrapping_sub(1)) as usize).cloned();
                 let mut decoded = Vec::with_capacity(args.len());
                 for a in args {
@@ -919,23 +937,24 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
                 // the custody; the custody is told the refusal, and the guest is told the fault the effect would raise.
                 if let Some((op, arg)) = crate::interp::custody_op_for(&recv, method, &decoded, fs_pin.as_deref()) {
                     if let Some(refused) = crate::interp::capability_refusal_for(&recv, method, &decoded, span) {
-                        if let Some(custody) = self.custody.as_mut() {
+                        if let Some(custody) = &self.custody {
                             let url_path = crate::interp::custody_path_for(op, &decoded);
                             let verb = crate::interp::custody_method_for(op, method);
-                            custody.note_capability_refusal(op, arg.as_deref(), url_path, verb, refused.reason);
+                            custody.borrow_mut().note_capability_refusal(op, arg.as_deref(), url_path, verb, refused.reason);
                         }
                         return Response::Fault { code: refused.fault.code.to_string(), message: refused.fault.message };
                     }
                 }
-                if let Some(custody) = self.custody.as_mut() {
+                if let Some(custody) = self.custody.clone() {
                     if let Some((op, arg)) = crate::interp::custody_op_for(&recv, method, &decoded, fs_pin.as_deref()) {
                         let url_path = crate::interp::custody_path_for(op, &decoded);
                         let verb = crate::interp::custody_method_for(op, method);
-                        if let crate::custody::CustodyDecision::Deny(d) = custody.check_at(op, arg.as_deref(), url_path, verb) {
+                        let decision = custody.borrow_mut().check_at(op, arg.as_deref(), url_path, verb);
+                        if let crate::custody::CustodyDecision::Deny(d) = decision {
                             return Response::Fault { code: d.code.to_string(), message: d.message };
                         }
                         if let (crate::custody::Op::Net, Some(Value::Str(url))) = (op, decoded.first()) {
-                            crate::egress::begin_fetch();
+                            crate::egress::begin_fetch(Some(custody.clone()));
                             fetch_allowed = Some(url.to_string());
                         }
                     }
@@ -958,9 +977,9 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
                             self.note_denied(r);
                         }
                         // P8-04: the chain recorded this use as allowed; the envelope refused it.
-                        if let Some(custody) = self.custody.as_mut() {
+                        if let Some(custody) = &self.custody {
                             for why in &envelope_refusals {
-                                custody.note_device_refusal(&env.device, why);
+                                custody.borrow_mut().note_device_refusal(&env.device, why);
                             }
                         }
                         return self.encode_result(v);
@@ -974,9 +993,9 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
                 let performed = self.sink.cap_method_pinned(&capv, method, &decoded, span, fs_pin.as_deref());
                 // RW 4.46: the custody allowed this fetch's host; what the egress client then refused is said
                 // to it, as an envelope's refusal is (above).
-                if let (Some(url), Some(custody)) = (fetch_allowed, self.custody.as_mut()) {
+                if let (Some(url), Some(custody)) = (fetch_allowed, &self.custody) {
                     if let Some(reason) = crate::egress::fetch_refusal() {
-                        custody.note_egress_refusal(crate::prim::host_of(&url), reason);
+                        custody.borrow_mut().note_egress_refusal(crate::prim::host_of(&url), reason);
                     }
                 }
                 match performed {
@@ -1896,6 +1915,32 @@ mod tests {
 
     /// The whole round trip: a guest holding nothing but a handle asks for the clock, and the host
     /// performs it with the primitive table it always uses.
+    /// ROW-GATE-1 on the host's side (D-V2-255): the guest holds itself to its row, and one that was taken over does not. The host
+    /// checked the program too, and performs nothing outside its row, whatever is asked and granted.
+    #[test]
+    fn a_guest_that_lies_performs_no_effect_outside_its_programs_row() {
+        let console =
+            || std::rc::Rc::new(CapVal { kind: delulu_check::ResourceKind::Console, scope: crate::value::CapScope::Console });
+        for (row, refused) in [(vec![], true), (vec!["Read"], true), (vec!["Write"], false)] {
+            let row: std::collections::BTreeSet<String> = row.into_iter().map(str::to_string).collect();
+            let mut host = HostChannel::new(crate::sink::LocalSink).with_row(std::sync::Arc::new(row));
+            let cap = host.mint(console());
+            let body = ReqBody::CapMethod {
+                cap,
+                method: "println".into(),
+                args: vec![WireValue::Str("hi".into())],
+                file: 0,
+                start: 0,
+                end: 0,
+            };
+            crate::prim::set_capture(true);
+            let resp = host.answer(&Request { version: CHANNEL_VERSION.into(), seq: 1, body });
+            let printed = crate::prim::take_capture().unwrap_or_default();
+            assert_eq!(printed.is_empty(), refused, "{resp:?}");
+            assert_eq!(matches!(&resp, Response::Fault { code, .. } if code == "DL1101"), refused, "{resp:?}");
+        }
+    }
+
     #[test]
     fn a_guest_effect_is_performed_by_the_host_through_the_handle() {
         use crate::sink::EffectSink;

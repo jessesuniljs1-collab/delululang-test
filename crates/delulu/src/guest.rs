@@ -2342,7 +2342,9 @@ fn converse(
     evidence: &mut Evidence,
 ) -> io::Result<i32> {
     let conn = open_channel(child, dir, CHANNEL_DEADLINE)?;
-    let mut host = HostChannel::new(LocalSink).with_root(root).with_generation(generation);
+    // The row of the very text the guest is sent.
+    let row = crate::run_cmd::program_row(&delulu_check::check_source(0, program));
+    let mut host = HostChannel::new(LocalSink).with_root(root).with_generation(generation).with_row(row);
     if let Some(c) = custody {
         host = host.with_custody(c);
     }

@@ -661,7 +661,7 @@ fn send_plain(
             caller.data_mut().push_refusal_trace("Net", method, "Http", file, start, end);
             return 0;
         }
-        delulu_runtime::egress::begin_fetch();
+        delulu_runtime::egress::begin_fetch(caller.data().custody.clone());
     }
     let capv = delulu_runtime::value::CapVal {
         kind: delulu_check::ResourceKind::Http,
@@ -769,7 +769,7 @@ fn send_with_secret(
             caller.data_mut().push_refusal_trace("Net", method, "Http", file, start, end);
             return 0;
         }
-        delulu_runtime::egress::begin_fetch();
+        delulu_runtime::egress::begin_fetch(caller.data().custody.clone());
     }
     let capv = delulu_runtime::value::CapVal {
         kind: delulu_check::ResourceKind::Http,
@@ -1884,7 +1884,7 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                         caller.data_mut().push_refusal_trace("Net", "get", "Http", file, start, end);
                         return 0;
                     }
-                    delulu_runtime::egress::begin_fetch();
+                    delulu_runtime::egress::begin_fetch(caller.data().custody.clone());
                 }
                 let capv = delulu_runtime::value::CapVal {
                     kind: delulu_check::ResourceKind::Http,

@@ -721,3 +721,17 @@ fn a_target_that_leaves_the_package_is_not_built_in() {
     let o = d.run(&["build", "--target", "wasm", "p"]);
     assert!(o.status.success() && d.0.join("p/target/p/p.dwx").exists(), "{}", text(&o));
 }
+
+/// A package's loader refuses what a single file's does: a second `effect` of one name, and a library named as a builtin type.
+/// `check` passed both, and the run, which joins the modules into one, refused them (D-V2-255).
+#[test]
+fn a_package_is_held_to_what_a_file_is() {
+    let d = Dir::new();
+    for (decl, says) in
+        [("effect Log\neffect Log", "duplicate effect `Log`"), ("foreign \"c\" lib Int { }", "`Int` is a builtin type")]
+    {
+        d.package("p", "", "effects = []\n", "", &format!("module main\n\n{decl}\n\nfn main(root: Root) {{ }}\n"));
+        let o = d.run(&["check", "p"]);
+        assert!(!o.status.success() && text(&o).contains("error[DL0302]") && text(&o).contains(says), "{decl}: {}", text(&o));
+    }
+}

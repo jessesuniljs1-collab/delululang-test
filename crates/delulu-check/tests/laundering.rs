@@ -549,3 +549,14 @@ fn send_a_pinned_value_inside_another_is_pinned() {
         "DL1601",
     );
 }
+
+/// PINNED-FIELD-1 (D-V2-255): what a type was declared to hold is part of what is sent.
+#[test]
+fn send_a_pinned_value_in_a_declared_field_is_pinned() {
+    let lib = "foreign \"c\" lib l {\n  fn a(x: Float) -> Float\n}\n";
+    let actor =
+        "actor A {\n  new() { }\n  be go(h: val H) { }\n}\nfn f(h: val H) ! {Async} {\n  let a = spawn A()\n  a.go(h)\n}\n";
+    rejects_with(&format!("module m\n{lib}type H = Held(l) | No\n{actor}"), "DL1601");
+    rejects_with(&format!("module m\n{lib}type In {{ n: Int, h: l }}\ntype H {{ at: List[In] }}\n{actor}"), "DL1601");
+    accepts(&format!("module m\n{lib}type H = Held(Int) | More(H, H) | No\n{actor}"));
+}

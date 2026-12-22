@@ -321,7 +321,7 @@ enum Escape {
 type R<T> = Result<T, Escape>;
 
 /// A custody and the interpreters that share it.
-type SharedCustody = Rc<RefCell<Box<dyn Custody>>>;
+pub type SharedCustody = Rc<RefCell<Box<dyn Custody>>>;
 
 /// The effects a program was checked to have, by name, shared by every interpreter of its run.
 pub type ProgramRow = std::sync::Arc<std::collections::BTreeSet<String>>;
@@ -1864,7 +1864,7 @@ impl Interp {
                 return Err(Escape::Fault(Fault::at(d.code, d.message, span)));
             }
             if let (CustodyOp::Net, Some(Value::Str(url))) = (op, argvals.first()) {
-                crate::egress::begin_fetch();
+                crate::egress::begin_fetch(Some(self.custody()));
                 fetch_allowed = Some(url.to_string());
             }
         }
