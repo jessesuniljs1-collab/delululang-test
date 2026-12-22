@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: docker build — the Dockerfile as committed
         run: docker build --progress=plain -t delulu:ci .
       - name: the image answers, and runs a program with a grant and without one
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: devcontainer up — the definition as committed (its postCreateCommand builds delulu)
         run: npx --yes @devcontainers/cli@0.72.0 up --workspace-folder . --log-level info
       - name: the toolchain inside answers

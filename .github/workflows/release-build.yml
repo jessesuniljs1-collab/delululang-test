@@ -37,7 +37,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # P5-04: a tag is a release, and a release says what changed — `## [X.Y.Z]` in CHANGELOG.md for
       # the tag `vX.Y.Z`, checked before anything is built for it.
       - name: The tag has its CHANGELOG section
@@ -91,7 +91,7 @@ jobs:
       # attestation log is public and permanent (D-NE-7).
       - name: Attest the archive's provenance
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/delulu-*.tar.gz
       # P5-05's gate: verify → unpack → PATH → new → test → authority → run → run --sandbox, exactly as
@@ -109,7 +109,7 @@ jobs:
       # Kept for the release job — a tag's run only; a dry run distributes nothing (D-NE-7).
       - name: Keep the archive for the release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: delulu-${{ matrix.target }}
           path: |
