@@ -14105,7 +14105,9 @@ no effect happens outside `main`'s checked row (ROW-GATE-1), and a mapped functi
 batch, 2,890 at the ninth, 2,903 at the eleventh, 2,907 at the twelfth, 2,910 at the thirteenth, with none failed. The eighth's run
 had 2 failures and the tenth's 1, each a mistake of the batch itself that an older test caught (`kernel=` stated twice in a compute
 grant; a comma in a grant to paste), fixed in the next. Two closed holes were put back in a copy of the tree, and the run stopped
-at the effect both times (ROW-GATE-1). 107 mutants, M1330 to M1436, take the fixes out again one at a time;
+at the effect both times (ROW-GATE-1). 110 mutants, M1330 to M1439, take the fixes out again one at a time. Three
+survived at first and showed three weak tests, which were made stronger (an IPv6 spelling of a dead rule, a spawn with no send
+after it, a folder made through a link); one, M1405, is red on Linux alone, where the path it is about resolves so;
 their result, the suite and CI on the final tree are in `CLOUD_SYNC_LOG.md`, checkpoint 42.
 
 **What this is not.** Every reader was a model of one vendor. A pass that finds nothing says that two readers found nothing.

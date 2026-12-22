@@ -713,6 +713,10 @@ fn a_target_that_leaves_the_package_is_not_built_in() {
     }
     assert_eq!(std::fs::read_to_string(away.join("p/p.dwx")).unwrap(), "mine");
     assert!(!away.join("p/interface.json").exists());
+    // Not even the folder is made there.
+    std::fs::remove_dir_all(away.join("p")).unwrap();
+    d.run(&["build", "p"]);
+    assert!(!away.join("p").exists(), "a folder was made through the link");
     // A folder of its own is made as it was, and one the user names is theirs.
     #[cfg(unix)]
     std::fs::remove_file(&link).unwrap();

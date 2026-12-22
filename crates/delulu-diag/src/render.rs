@@ -62,8 +62,10 @@ pub fn pasteable(arg: &str) -> Option<Cow<'_, str>> {
         return None;
     }
     // A comma inside a word is a character to every one of them, PowerShell too (run, 2026-12-22); a backslash is a Windows path there and an escape in a POSIX shell.
-    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@,".contains(c) || (cfg!(windows) && c == '\\');
-    Some(if arg.chars().all(plain) { Cow::Borrowed(arg) } else { Cow::Owned(format!("'{arg}'")) })
+    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@,~".contains(c) || (cfg!(windows) && c == '\\');
+    // `~` is somebody's home folder where a word or a value begins, and a letter inside one: `RUNNER~1`, a Windows short name.
+    let home = arg.starts_with('~') || arg.contains("=~") || arg.contains(":~");
+    Some(if arg.chars().all(plain) && !home { Cow::Borrowed(arg) } else { Cow::Owned(format!("'{arg}'")) })
 }
 
 /// A character a terminal would act on or hide rather than show.

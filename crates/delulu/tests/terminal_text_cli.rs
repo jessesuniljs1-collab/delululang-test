@@ -367,11 +367,18 @@ fn a_grant_no_shell_takes_as_it_is_is_not_offered() {
     let d = lab("paste");
     let src = "module m\n\nfn main(root: Root) ! {Read} {\n    let _a = root.fs_read(\"./x\\u{2019};calc;\\u{2018}\").read_text(\"a\")\n    \
                let _b = root.fs_read(\"./a&calc\").read_text(\"a\")\n    let _c = root.fs_read(\"./a,b\").read_text(\"a\")\n    \
-               let _d = root.fs_read(\"./e\\u{1b}[2J\").read_text(\"a\")\n}\n";
+               let _d = root.fs_read(\"./e\\u{1b}[2J\").read_text(\"a\")\n    \
+               let _f = root.fs_read(\"./RUN~1\").read_text(\"a\")\n    let _g = root.fs_read(\"~/x\").read_text(\"a\")\n}\n";
     std::fs::write(d.join("m.delulu"), src).unwrap();
     let said = text(&delulu(&d, &["authority", "m.delulu", "--grants"]));
     let (paste, _) = said.split_once("Not offered to paste").unwrap_or_else(|| panic!("{said}"));
-    assert!(!paste.contains("calc") && paste.contains("--grant fs.read=./a,b\n"), "{said}");
+    assert!(
+        !paste.contains("calc")
+            && paste.contains("--grant fs.read=./a,b\n")
+            && paste.contains("--grant fs.read=./RUN~1\n")
+            && paste.contains("--grant 'fs.read=~/x'\n"),
+        "{said}"
+    );
     let said = text(&delulu(&d, &["run", "m.delulu"]));
     assert!(
         !said.contains('\u{1b}') && !said.contains("--grant fs.read=./a&") && !said.contains("--grant fs.read=./x"),

@@ -439,7 +439,7 @@ Read it before the list below, which is the state of 2026-11-05.
   - the launch, only on the owner's word.
 - **Counters:**
   - the last decision is D-V2-258 (the next is D-V2-259);
-  - the last mutant is M1436, so continue from M1437;
+  - the last mutant is M1439, so continue from M1440;
   - there are 158 DL codes, 151 primitives and 426 reference anchors;
   - pull requests are numbered on GitHub, and #145 was the last merged (by fast-forward, on the owner's instruction, 2026-11-17, D-V2-235).
 

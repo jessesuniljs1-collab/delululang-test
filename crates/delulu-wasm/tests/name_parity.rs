@@ -134,6 +134,13 @@ fn the_wasm_engine_asks_before_a_spawn() {
     assert!(go(&["Async"]).is_ok());
     let said = go(&[]).err().map(|e| e.message().to_string()).unwrap_or_default();
     assert!(said.contains("DL1101") && said.contains("would perform `Async`"), "{said}");
+    // The spawn by itself, for a send after it is asked too.
+    let alone = src.replace("  a.go()\n", "").replace("let a = spawn", "let _a = spawn");
+    let checked = check_source(0, &alone);
+    assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+    let bytes = compile_checked(&checked.module, &checked.result).unwrap_or_else(|e| panic!("{e:?}"));
+    let said = delulu_wasm::run_main_actors(&bytes, &host(&[]), &delulu_wasm::actor_table(&checked.module));
+    assert!(said.err().is_some_and(|e| e.message().contains("DL1101")), "a spawn alone is asked");
 }
 
 /// SECRET-KEEP-1, with the checker's word taken for nothing: each program here is REFUSED by the checker (DL0603, DL1603) and
