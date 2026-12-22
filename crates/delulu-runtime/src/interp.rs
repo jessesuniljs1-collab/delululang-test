@@ -2402,6 +2402,9 @@ impl Interp {
         if let Err(e) = crate::plugin::r_get_verified(p.verified.dir.fn_types.get(export.as_ref()), &asked.f, export) {
             return Ok(Value::err(plugin_err_value(&e)));
         }
+        if let Err(e) = crate::plugin::within_grant(p.verified.dir.fn_types.get(export.as_ref()), &p.authority.effects, export) {
+            return Ok(Value::err(plugin_err_value(&e)));
+        }
         Ok(Value::ok(Value::PluginFn(Rc::new(PluginFn { reference, plugin: p.clone() }))))
     }
 

@@ -1591,6 +1591,22 @@ spells the same thing?**
   method a GET, and a kept PUT, PATCH or DELETE goes to its own origin only (`body-elsewhere`, `method-elsewhere`). Never
   widen either back. Search key: `to_get` and `MethodElsewhere` in `egress.rs`.
 
+- **The pre-launch readings of 2026-12-22 (D-V2-244 to D-V2-258), what they taught.** fifteen passes, two readers at a time who
+  had not written the code, about a hundred findings; the project's own tests were green before each.
+  - **A guarantee must not rest on a rule with known gaps.** The rule that kept a secret inside `Secret.map` rested on `val`,
+    which had gaps on the list (RW 2.56), and was walked past four ways the next day. The run holds it now (copies, and no
+    effect while it runs), and holds every program to its checked row (ROW-GATE-1). Never move either back into the checker
+    alone. Search key: `sealed`, `in_row`, `closure_apart`.
+  - **The report is read by a person, from strings the program chose.** Each new line of a report, and each list to paste, asks
+    what a string with a line break, a cursor movement, a comma or a quote does there. A fix for one printer asks every
+    printer (`say.rs`). Search key: FORGED-REPORT-1, PASTE-1.
+  - **Two readers of one text must be one reader** (MANIFEST-READ-1), and **what runs is compared with what was judged**
+    (FLAT-TEXT-1), not made again by another rule.
+  - **A grant is its whole entry.** Wherever `host_of` or a name is taken from a grant, ask what happens to the rest of it
+    (SPECIAL-PATH-1). Wherever a check is asked once, ask what happens next (REDIRECT-GUARD-1, LOOP-COND-1).
+  - **A pinned test may be right and the new fix wrong**: twice a fix here was the mistake (a comma in PowerShell, `kernel=` twice),
+    and the old test said so. Run the claim before changing the test.
+
 ### 11.5 Operational traps, recorded because each one cost time
 
 Beyond those in §8: **WSL `nohup setsid` detached jobs do not survive** — use the harness's background

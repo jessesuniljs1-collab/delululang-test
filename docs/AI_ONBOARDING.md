@@ -286,7 +286,8 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 - **2.0.0 is released** (D-V2-243), from `github.com/jessesuniljs1-collab/DeluluLang`, at the owner's word. That repository
   holds releases only. Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
 - **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
-- **An independent reading before the launch found holes in the checker, all closed in 2.0.0** (D-V2-244, D-V2-245): an
+- **Independent readings before the launch found holes in the checker, the engines and the package layer, closed in 2.0.0
+  or listed** (D-V2-244 to D-V2-258). A run is held to its program's checked effects since (ROW-GATE-1). Among them: an
   effect that left a lambda by its `return`, constants whose type nothing compared, and authority a constant hid from
   `delulu authority`. Two shapes where a `val` can still be written through a `ref` are open (RW 2.56).
 - **Next: the roadmap** ([`DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](DELULULANG_AI_FIRST_RECOVERY_PLAN.md) §5), step 2: a trial
@@ -437,8 +438,8 @@ Read it before the list below, which is the state of 2026-11-05.
   - the OpenShell pin bump (RW 7.28);
   - the launch, only on the owner's word.
 - **Counters:**
-  - the last decision is D-V2-245 (the next is D-V2-246);
-  - the last mutant is M1329, so continue from M1330;
+  - the last decision is D-V2-258 (the next is D-V2-259);
+  - the last mutant is M1436, so continue from M1437;
   - there are 158 DL codes, 151 primitives and 426 reference anchors;
   - pull requests are numbered on GitHub, and #145 was the last merged (by fast-forward, on the owner's instruction, 2026-11-17, D-V2-235).
 

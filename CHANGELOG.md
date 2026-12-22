@@ -11,7 +11,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
-## [2.0.0] — DeluluLang V2 (dated by the launch commit)
+## [2.0.0] — 2026-12-22
 
 **Breaking** (D-V2-149) — each can stop a 1.x program, driver or deployment: a hardware driver must print `READY` before
 its first command (RW 4.19); an ordinary `run` is held to 1 GiB of memory and five minutes of processor time unless
@@ -48,8 +48,24 @@ a binding a `consume` there ended (DL1602), or indexes a value that is no list (
 it. Each broke a rule 1.x's reference already stated (INDEX-TARGET-1, D-V2-205); **a run whose `main` returns `Err`
 exits 1 as DL0909, where 1.x said nothing and exited 0** (D-V2-241); a `return`, `?` or `break` inside a lambda is held to
 the lambda (DL0401, DL0409, DL0412) and every `return` to its result's capability (DL1603), where 1.x let an effect, a
-wrong type or a `ref` out (D-V2-244); a constant holds no function that touches authority (DL0305), and one imported
-without an evident type writes it (DL0401) (D-V2-245); only a `var` is assigned: assigning a `let`, a
+wrong type or a `ref` out (D-V2-244); a constant holds no function that touches authority or keeps something between calls
+(DL0305), and one imported without an evident type writes it (DL0401) (D-V2-245, D-V2-250); a function whose row would hold
+two row variables is refused (DL0504), as are a type's name that means two types across modules (DL0302), arithmetic, `len`,
+`sort` or a map key on a bare type parameter (DL0401), and a record literal that leaves a field out or gives one twice
+(DL0405) (D-V2-246, D-V2-247); a function or a constant may not have a prelude constructor's name, nor a constant any
+constructor's, and two packages of a program may not share a module's name (DL0302) (D-V2-247, D-V2-248); a use of a value is
+held to the type settled for it later (DL0401, DL0604, DL0605) (D-V2-248); a package's actors are checked, its pins are asked
+under any key and of what it re-exports, and its report shows its foreign code and the functions it hands out (DL1001, DL1009)
+(D-V2-247, D-V2-249); `Secret.map`'s function may write to nothing outside itself and gives a `Str` (DL0603, DL0401), and its
+failure is DL0603; a package's tests read outside the package only by `--test-authority`, and `[package] name` and `version` are
+plain words (DL1004) (D-V2-252); a type or an actor of a plugin's own does not cross `get` (`VerifyFailed`); a `delulu.toml` with an unknown
+key, or a value of the wrong kind, in a table that says what a package may do is refused (DL1004), and an array on several
+lines is read; `rate_hz=0` is refused (D-V2-250); a run stops at an effect its program was not checked to have (DL1101,
+D-V2-251); no list of names in a declaration may have one twice, an actor's fields, behaviours and functions being one list
+(DL0302, D-V2-254); `recover` of what others hold stays `val`, and a `consume` in a loop's condition is carried (DL1603, DL1602,
+D-V2-256); a `target` that is a link out of the package is not built in, nor a file written through a link at a name the
+command chose (D-V2-253, D-V2-254); a `net` Guard rule that could match nothing is refused (D-V2-255); a plugin's export that performs an effect its `Grant` does not name is not given (`NotGranted`,
+D-V2-258); only a `var` is assigned: assigning a `let`, a
 parameter, a `for` loop's variable or a pattern's binding is DL0207, where 1.x allowed it, and `delulu fix` rewrites the
 `let` (RW 2.46, D-V2-222); `p.get` refuses a plugin's export at a type narrower than its own, `VerifyFailed`, where 1.x
 handed it out (D-V2-210), and a Verified plugin whose tree the parser could not have made is refused, DL1504 (D-V2-234,
@@ -63,8 +79,9 @@ not check, or whose id names another package, is refused (D-V2-214).
 sets, JSON or command-line arguments (35 of 53 everyday programs run, `measurements/everyday/`). The interpreter, the
 default, is slow on computation: use `--engine wasm`. An internal fault and a closed output pipe both exit 2, the usage
 code (`REMAINING_WORK.md` 6.58). A broker that adopts certificates needs `--holder-key` (4.102). The decisions D-V2-227 to
-D-V2-245 have had no reader but AI models of one vendor. A `val` can still be written through a `ref` in two shapes
-(2.56). The name "DeluluLang" has had no professional
+D-V2-258 have had no reader but AI models of one vendor. A `val` can still be written through a `ref`, inside one actor,
+through a generic function, a function value or a constructor (2.56). One bit a run is still learned of a secret without
+`Declassify`: whether the function given to `Secret.map` failed, and how long it took. The name "DeluluLang" has had no professional
 clearance (7.33). `docs/REMAINING_WORK.md` has every open item.
 
 **History.** 2.0.0 is the first release from the public repository, `jessesuniljs1-collab/DeluluLang`, whose history
@@ -73,7 +90,7 @@ starts here. Commit hashes and CI run ids cited below, and in every record, refe
 
 The sections below are V2's development record, newest first, exactly as each was written when its change landed.
 
-### an effect no longer leaves a lambda, or a constant, unseen, 2026-12-22
+### what fifteen readings found: effects, secrets and pins that no report showed, 2026-12-22
 
 - **Security: a function's effect could escape its type** (LAMBDA-RET-1, D-V2-244). A `return` inside a lambda was checked
   against the enclosing function's result type, so a lambda could hand back a `! {Write}` function as a pure one, and a
@@ -89,6 +106,53 @@ The sections below are V2's development record, newest first, exactly as each wa
 - **Fixed: a `ref` was given out as `val`** by a `return` inside an `if`, a `match` or a loop, by a lambda's result, and by
   an `if` or `match` whose arms differ (RET-RCAP-1); each is DL1603. Two shapes are still open (RW 2.56).
 - **Fixed: constants may be written in any order** (CONST-ORDER-1). One that named a later one stopped with DL0907.
+- **Security: a secret's text could leave `Secret.map` without `Declassify`** (SECRET-KEEP-1, SECRET-SAY-1, D-V2-250). Its
+  function could copy the plaintext into a list or a variable outside it, and a failing assertion in it printed the
+  plaintext. It works on copies now, and its failure says nothing.
+- **Security: a package could run a program nobody had checked** (FLAT-TEXT-1, D-V2-249). `run`, `test` and `build --target
+  wasm` joined a package's modules by dropping lines that looked like a header, inside comments too, so a comment could make
+  another `main` the one that ran. The joined program is compared with the checked one, and a difference does not run.
+- **Security: a run performs no effect its report did not show** (ROW-GATE-1, D-V2-251). Each effect is looked up in `main`'s
+  checked row before it happens, on both engines, in actors, plugins, tests and the sandbox. One that is not there stops the
+  run with DL1101: a hole in the checker is a refused run now, not an effect nobody was told of.
+- **Security: a dependency could pass its pin and its ceiling** under another key, by a re-export, by handing out a function,
+  or by a module of the application's name (D-V2-247, D-V2-249). A misspelled key in a pin allowed what it meant to limit.
+- **Security: `delulu authority` left things out**: a package's foreign code, an actor's Python and compute devices, a
+  capability inside a record, and more ways an effect passed for none, through a row's second variable, a type's name in two
+  modules, and a constructor's name (D-V2-246 to D-V2-248).
+- **Security: a plugin's record was taken for the program's** by its place in a table, and a function it handed out outlived
+  its `unload` (PLUGIN-TYPE-1, PLUGIN-GIVES-FN-1, D-V2-250).
+- **Security: a program could write its own authority report** (FORGED-REPORT-1, PASTE-1, D-V2-252). A scope in its source is
+  printed there, and one with a cursor movement erased the report and wrote another; in `authority --grants`, a list to paste,
+  one was a command to the shell. Both are escaped or quoted, and what cannot be is not offered.
+- **Security: a downloaded package's tests could read any file into the log** (TEST-READ-1, D-V2-252, D-V2-253).
+- **Security: a compiled artifact, a lock file and a plugin could write their own report** the same way (D-V2-253). No command
+  of `delulu` lets a string move the cursor of a terminal now (SAY-1); to a file or a pipe the bytes are exact.
+- **Security: an actor with two behaviours of one name was reported by the one that did not run** (DUP-NAME-1, D-V2-254), so a
+  secret and a capability were in no report.
+- **Security: a redirect reached a host the operator had sealed** (REDIRECT-GUARD-1, D-V2-255), and a Guard rule for
+  `*.example.com` was shown as active and matched nothing. The Guard is asked of every host a request goes to.
+- **Security: `net.special=HOST/path` opened the whole host** where `net` did (SPECIAL-PATH-1, D-V2-256).
+- **Security: a revoked or ended lease did not stop Python, a bound C library, a compute dispatch or `readline`**
+  (LEASE-FOREIGN-1, D-V2-257). Each asks, at the next call, that the run's node is live and, under a lease, that it holds the effect.
+- **Security: a plugin loaded with `effects: []` could perform effects** (PLUGIN-EFFECTS-1, D-V2-258), though the report said it was
+  granted none. `p.get` gives an export only within the plugin's grant (`NotGranted`). *Breaking* for a program that relied on it.
+- **Security: `--isolation process` could load a library from the project's folder** in place of the system's of that name
+  (WORKER-LIB-1, D-V2-254). On Windows the working folder is out of the library search altogether (D-V2-255).
+- **Security: a sandbox's host performs no effect outside the program's row**, though the guest be taken over (D-V2-255).
+- **Security: a break-glass ticket does not open for a program in a skin**, whose meaning is in another file (D-V2-253).
+- **Fixed: an `if` without an `else` is `()`**; the interpreter handed on its block's value (D-V2-253).
+- **Fixed: a plugin's export can be given to `map`, `filter`, `find`, `fold`, `and_then` and `map_err`** (D-V2-253).
+- **Changed: `audit tail` and `audit query` say the operation, the method and the reason of a refusal** (D-V2-256).
+- **Changed: `authority` says which scopes the source asks for beyond the manifest's.**
+- **Fixed: every command reads one manifest** (MANIFEST-READ-1). `run`, `test` and `authority` read `delulu.toml` line by
+  line: a comment widened `[test-authority]`, and an array on several lines was empty.
+- **Fixed: actors work in a package**, and their bodies are checked (PKG-ACTORS-1). Two modules may each have a constructor
+  of one name. A module imported by two ways is one module.
+- **Fixed: a test runs its own body.** Of two with one name the last ran twice, a dependency's in place of the package's.
+- **Fixed: `publish --dry-run` called a package that does not check publishable**; `add` writes under `[dependencies]`.
+- **Fixed: the WASM engine** took a `match` arm written after `_`, and read an older variable where a name is bound to a
+  `Unit` or a function (D-V2-248). The interpreter ran `fold`'s function argument before its start.
 
 ### a `main` that returns `Err` fails its run: DL0909, exit 1, 2026-12-22
 

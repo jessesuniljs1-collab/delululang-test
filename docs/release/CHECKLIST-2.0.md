@@ -28,10 +28,14 @@ Status vocabulary: **MET** / **PENDING** (decided at the launch, by the step nam
 | 9 | The editor works on a real install | **MET** | 2026-10-17: `node editors/vscode/e2e.js` on Windows 11 with a freshly packaged `.vsix` — activated, the language server started, no errors; CI `editor` success. |
 | 10 | The microVM layer runs where it claims, and its image is never shipped | **MET** | 2026-10-17, WSL2 with KVM, an image rebuilt from source (`vmlinux` `f19758e4…6fad`, `initramfs.cpio` `3272f0c6…3121`): `microvm_cli` 10/10 (its root-only test 1/1 as root), `microvm_criterion8` 1/1; CI `microvm` and `microvm-reproducible` success. The image stayed on the laptop. |
 | 11 | The public history is fresh, clean and the tagged tree | **PENDING** | The snapshot commit has no parent, the no-reply author, and a message naming the archive; its tree hash equals the tagged launch tree's; `git grep -i` for the banned word finds nothing in it (procedure step 4). |
-| 12 | The development history preserved and recoverable | **MET** | `delululang-test` keeps every ref and becomes a private archive, never deleted (D-V2-153). A bundle of every ref on the laptop: `D:\nelan\DeluluLang-history-2026-10-17.bundle`, 14,095,723 bytes, sha256 `a62498fc…f353e7`, `git bundle verify` okay (2026-10-17, 16 refs, `launch/2.0.0` at `3f652cf`). |
+| 12 | The development history preserved and recoverable | **MET** | `delululang-test` keeps its whole history and stays the development repository, public (D-V2-243; D-V2-153 had meant it to become a private archive). The bundle of the launch: `local/backups/DeluluLang-all-refs-2026-12-22.bundle`, 22,346,124 bytes, sha256 `d8cf0bd7…a55a97`, every ref and both stashes. *The first,* a bundle of every ref on the laptop: `D:\nelan\DeluluLang-history-2026-10-17.bundle`, 14,095,723 bytes, sha256 `a62498fc…f353e7`, `git bundle verify` okay (2026-10-17, 16 refs, `launch/2.0.0` at `3f652cf`). |
 | 13 | The documents say what is true at 2.0 | **MET** | `SUPPORT_MATRIX.md` rewritten for 2.0 (D-V2-155: 2.0.x the first published release and LTS; 1.0.x never distributed, unsupported); every "nothing is released" statement made true for 2.0 — `README.md` (its status table and *Installing*), `docs/QUESTIONS.md` item 13, the Book's maintainer list, `REMAINING_WORK.md` 7.5, the VS Code extension's install text; the `repository` fields of `Cargo.toml` and the extension's `package.json`, which named `github.com/delulu-lang/delulu` — an address that is not this project's — now name `jessesuniljs1-collab/DeluluLang`; `evidence_claims`, `editor_contract` and `repository_structure` tests. |
+| 14 | An independent reading of the checker, the engines and the package layer finds no way through | **MET** 2026-12-22 | Added 2026-12-22 (D-V2-245). `V2_LOG.md`, *the pre-launch readings*: fifteen passes by readers who had not written the code, each finding run before it was believed, each closed with a test that fails without the fix, or listed in `REMAINING_WORK.md`. |
 
 ## The verdict
+
+**In the release's own tree this page ends undecided**, because steps 4 to 9 come after the snapshot is made. What was decided,
+with the evidence of each, is on this page in the development repository, `jessesuniljs1-collab/delululang-test`.
 
 **Not yet decided.** The rows marked PENDING close at the launch, in the order below, each with the evidence it names; a
 row that fails stops the launch and is recorded here as NOT MET, with what was done about it. The verdict is written
@@ -39,8 +43,9 @@ after step 8, before the draft is published.
 
 ## Release procedure
 
-**Steps 4–10 wait for the owner's word** (2026-10-17, night: *"Only push to and use test repo until I tell u to change.
-Do not change repo, unless told by me"*). Until he says so, only steps 1–3 run, on `delululang-test`.
+**He gave his word for steps 4 to 9 on 2026-12-22** (*"Let's Launch 2.0.0"*, D-V2-243). Step 10 is not run: `origin`, the routine
+and every repository's visibility stay as they are. *Before:* steps 4–10 waited for it (2026-10-17, night: *"Only push to and use
+test repo until I tell u to change. Do not change repo, unless told by me"*).
 
 1. `master` merged INTO `launch/2.0.0` (never the other way); the gates re-run there (`survey build`, `check`,
    `findings` 0 errors; `doctor --check`).

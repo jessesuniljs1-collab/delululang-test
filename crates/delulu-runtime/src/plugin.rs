@@ -641,6 +641,56 @@ pub fn r_get_verified(export: Option<&Type>, f: &Type, name: &str) -> Result<(),
     Ok(())
 }
 
+/// PLUGIN-EFFECTS-1 (D-V2-258): an export performs, and hands out functions that perform, only what the plugin was GRANTED.
+///
+/// `Grant { effects: [] }` was compared with what the plugin's manifest asks for, and with nothing its code does: such a plugin
+/// could write, or `expose` a secret, once the program passed it the capability and named the effect, while `delulu authority`
+/// printed that it had been granted none.
+pub fn within_grant(export: Option<&Type>, granted: &std::collections::BTreeSet<Effect>, name: &str) -> Result<(), PluginErr> {
+    fn performed(t: &Type, out: &mut std::collections::BTreeSet<Effect>) {
+        match t {
+            Type::Fn { ret, row, .. } => {
+                out.extend(row.effects.iter().cloned());
+                performed(ret, out);
+            }
+            Type::List(a) | Type::Option(a) | Type::Secret(a) => performed(a, out),
+            Type::Result(a, b) | Type::Map(a, b) => {
+                performed(a, out);
+                performed(b, out);
+            }
+            _ => {}
+        }
+    }
+    /// Something in `t` to perform an effect with.
+    fn hands_authority(t: &Type) -> bool {
+        match t {
+            Type::Int | Type::Float | Type::Bool | Type::Str | Type::Unit | Type::Fn { .. } => false,
+            Type::List(a) | Type::Option(a) => hands_authority(a),
+            Type::Result(a, b) | Type::Map(a, b) => hands_authority(a) || hands_authority(b),
+            _ => true,
+        }
+    }
+    let mut performs = std::collections::BTreeSet::new();
+    export.into_iter().for_each(|t| performed(t, &mut performs));
+    // An effect of a function the PROGRAM hands in is the program's, where the export is handed nothing else to perform one with:
+    // a plugin granted nothing may call the callback it is given.
+    if let Some(Type::Fn { params, .. }) = export {
+        if !params.iter().any(hands_authority) {
+            let mut handed = std::collections::BTreeSet::new();
+            params.iter().for_each(|p| performed(p, &mut handed));
+            performs.retain(|e| !handed.contains(e));
+        }
+    }
+    let beyond: Vec<&str> = performs.difference(granted).map(|e| e.name()).collect();
+    if beyond.is_empty() {
+        return Ok(());
+    }
+    Err(PluginErr::NotGranted(format!(
+        "export `{name}` performs `{}`, which the plugin was not granted: name it in the `effects` of the `Grant` it is loaded with",
+        beyond.join(", ")
+    )))
+}
+
 /// A type in `t` that only the module that declares it can name, in words.
 fn own_type(t: &Type) -> Option<&'static str> {
     match t {

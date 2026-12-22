@@ -705,6 +705,8 @@ superseded ones kept reachable on `archive/superseded-2026-10-26`, and the eight
 `docs/maintenance/DISK-CLEANUP-2026-11-10.md` — `D:\nelan` at 234 GB again (the 215 GB `target` and the launch
 worktree's 18 GB one), 64,724 test-scratch entries in Windows' temp folder, and WSL's caches and three spent clones
 (`ext4.vhdx` 37.9 → 13.4 GB): what was deleted, how each was checked first, and what was kept.
+`docs/maintenance/BRANCH-CLEANUP-2026-12-22.md` — the twelve branches merged into `master` and deleted at the launch of 2.0.0, each
+with its tip, and what moved into `local/`, the laptop's private folder, which git ignores.
 `docs/maintenance/DISK-CLEANUP-2026-12-21.md` — `D:\nelan` at 86 GB (two `target` caches: the main checkout's 50 GB and
 the Fable audit worktree's 35 GB), 2,272 empty test-scratch folders in Windows' temp folder, WSL's three caches and one
 spent clone (`ext4.vhdx` 50.2 → 35.1 GiB), the PreToolUse gate restored from Temp first; what was kept, including

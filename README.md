@@ -277,7 +277,8 @@ because a project that only publishes its wins has told you nothing about its lo
 
 **A second one, found and fixed the same day, is worth knowing before you trust `Secret`.**
 `delulu why Declassify` reported *"program cannot perform `Declassify`"* for a program that printed
-an entire API key. `Secret.map` hands its closure the plaintext and gates only on *purity* — and
+an entire API key. `Secret.map` hands its closure the plaintext and gated only on *purity* (since 2.0.0 the closure also works
+on copies, so it keeps nothing) — and
 purity is not confidentiality — while `Secret.verify` returned the answer as an untainted `Bool`.
 Composed, they are an equality oracle against an attacker-chosen string, iterable to full recovery.
 `verify` now carries the `Declassify` effect, so that program is refused unless it declares it.

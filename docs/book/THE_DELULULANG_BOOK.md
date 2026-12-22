@@ -326,6 +326,10 @@ over for that one request only when the grant tree names the destination for the
 > Campaign finding **IF-1**: a program did exactly that while `delulu why Declassify` reported
 > *"program cannot perform `Declassify`"*.
 >
+> Until 2.0.0 there was a shorter way still: a pure closure may write to a list it captured, and the list was the plaintext,
+> outside. The closure works on **copies** of what it captured now, so nothing it writes outlives the call, and if it fails
+> nothing it says is shown (D-V2-250). Capture what it reads; keep nothing in it.
+>
 > The repair is that `verify` now carries `Declassify` too, so such a program is refused unless it
 > declares the effect. **That buys visibility, not impossibility.** A program that declares
 > `!{Declassify}` may still run the oracle — and `authority` will tell you before you run it. Treat

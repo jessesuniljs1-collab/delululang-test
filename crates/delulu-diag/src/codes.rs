@@ -959,7 +959,10 @@ pub fn code_explain(code: &str) -> Option<String> {
         "DL0305" => "Module-level MUTABLE state is forbidden. A `let` constant is fine; a `var` is \
              not. Shared mutable module state is ambient authority in disguise — it lets two \
              functions communicate through a channel that appears in neither of their signatures, \
-             which is exactly what the effect system exists to make impossible.",
+             which is exactly what the effect system exists to make impossible. A constant that holds \
+             a function is held to the same: one that touches a capability, a secret or the root is \
+             refused, because the authority report reads functions, and so is one that may keep \
+             something from one call to the next.",
         "DL0306" => "This effect name is not one the language knows. The core effects are `Read`, \
              `Write`, `Net`, `Clock`, `Rand`, `Declassify`, and `ForeignCall`; a module may declare \
              more with `effect`. A row variable is written bare (`! e`), not in braces.",
@@ -1056,7 +1059,11 @@ pub fn code_explain(code: &str) -> Option<String> {
              than happening quietly.",
         "DL0603" => "`Secret.map` requires a PURE function. An effectful mapper could exfiltrate \
              the plaintext without ever calling `expose`, which would make the secret machinery \
-             decorative. The result stays `Secret`.",
+             decorative. The result stays `Secret`. The function may not write to anything outside \
+             itself either: a copy kept in a captured list is the plaintext, out. What it captures it \
+             may read, and a parameter passed on is written `val fn(Str) -> Str`. When it runs it \
+             works on copies, so nothing it writes outlives the call, and when it fails this code is \
+             all that is said, because its own words were made from the secret.",
         "DL0604" => "An opaque type has no string form and no serialization. This is not an \
              oversight: a secret that can be printed is a secret in every log file (audit rule \
              R-5). To reveal it deliberately, use `expose` and hold `Cap[Declassify]`.",
@@ -1094,7 +1101,8 @@ pub fn code_explain(code: &str) -> Option<String> {
         "DL0801" => "This reference was revoked and cannot be called through. Revocation is \
              immediate and final: a reloaded plugin gets a FRESH node, never the old one, so a \
              retained reference can never come back to life. The diagnostic carries the audit \
-             sequence that revoked it.",
+             sequence that revoked it. A function a plugin handed out is the plugin's too: it dies \
+             with it, and cannot be sent to an actor, where the plugin's node could not be asked.",
         "DL0802" => "A grant may never exceed the authority its grantor holds — at any depth of \
              delegation (audit rule R-7). Attenuation is monotone: derivation only ever narrows. \
              The repair is the intersection of what was asked for and what may be given.",

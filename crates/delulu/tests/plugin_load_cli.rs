@@ -2054,3 +2054,35 @@ fn a_plugins_export_is_a_function_to_every_method_that_takes_one() {
     assert!(text.contains("RAN [2, 4, 6][4, 6]Some(4)12Some(16)Some(4)"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// PLUGIN-EFFECTS-1 (D-V2-258): what a plugin performs is what it was GRANTED. Loaded with `effects: []` it wrote through the
+/// console it was handed, and read a secret with the `Declassify` it was handed, while `delulu authority` said it was granted
+/// none. A callback the program hands in is the program's (`a_closures_names_resolve_in_its_own_module…`).
+#[test]
+fn an_export_performs_only_what_its_plugin_was_granted() {
+    let dir = tmp("hands-effects");
+    let src = "pub fn shout(c: Cap[Console]) -> Int ! {Write} {\n    c.println(\"LOUD\")\n    1\n}\n\n\
+               pub fn give(c: Cap[Console]) -> fn() -> Unit ! {Write} {\n    fn() -> Unit ! {Write} { c.println(\"LOUD\") }\n}\n\n\
+               pub fn both(c: Cap[Console], f: fn() -> Unit ! {Write}) -> Int ! {Write} {\n    c.println(\"LOUD\")\n    f()\n    1\n}";
+    let exports = "shout = \"fn(Cap[Console]) -> Int ! {Write}\"\ngive = \"fn(Cap[Console]) -> fn() -> Unit ! {Write}\"\n\
+                   both = \"fn(Cap[Console], fn() -> Unit ! {Write}) -> Int ! {Write}\"";
+    build_hands(&dir, exports, src);
+    for (get, call) in [
+        ("let f: fn(Cap[Console]) -> Int ! {Write} = p.get(\"shout\")?", "f(c)"),
+        ("let f: fn(Cap[Console]) -> fn() -> Unit ! {Write} = p.get(\"give\")?", "f(c)()"),
+        (
+            "let f: fn(Cap[Console], fn() -> Unit ! {Write}) -> Int ! {Write} = p.get(\"both\")?",
+            "f(c, fn() -> Unit ! {Write} { c.print(\"\") })",
+        ),
+    ] {
+        let host = hands_host("", &format!("{get}\n    let _r = {call}\n    Ok(\"called\")"))
+            .replace("PluginErr] ! {Load, Read}", "PluginErr] ! {Load, Read, Write}");
+        for (effects, runs) in [("effects: [\"Write\"]", true), ("effects: []", false)] {
+            std::fs::write(dir.join("host.delulu"), host.replace("effects: [\"Write\"]", effects)).unwrap();
+            let text = run_in(&dir, "host.delulu", &["console", "plugin=."]);
+            assert_eq!(text.contains("LOUD"), runs, "{effects} {get}: {text}");
+            assert_eq!(text.contains("RAN called"), runs, "{effects} {get}: {text}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

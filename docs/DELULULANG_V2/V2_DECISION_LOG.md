@@ -8085,3 +8085,24 @@ the other uncounted operations are judged by, and under a lease that the node ho
 **What it does not do.** Foreign code already running is not interrupted: the question is asked at the next call, as for
 everything else. A Guard rule on `effect:ForeignCall` set after a lease was made is still not asked of Python (RW 4.107), and a
 sensor's read is as it was (RW 4.105), since ending a supervisor's sight along with its arm is not a decision for a launch day.
+
+## D-V2-258 — A plugin performs what it was granted — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fifteenth pre-launch reading, of the sandbox's launch, plugins and D-V2-257's own code. **It found no way past a
+program's types, its report, the grants, a lease or the Guard**, and one promise that did not bind inside them.
+
+**PLUGIN-EFFECTS-1.** `Grant { effects: [] }` was compared with what the plugin's manifest asks for, and with nothing its code
+does. Such a plugin wrote through a console it was handed, once the program named the effect in the type it asked for, and
+`delulu authority` printed that the plugin was granted none; `load` refused a grant that names `Declassify` or `ForeignCall`,
+so that no plugin would have them, and a plugin without the grant had them. `p.get` gives an export only when what it
+performs, or a function it hands out performs, is in the plugin's grant (`NotGranted`, naming the effect). So no plugin
+performs `Declassify` or `ForeignCall` in this version, as the documents said.
+
+**What is not the plugin's:** the effect of a function the program hands in, where the export is handed nothing else to perform
+one with. A plugin granted nothing may still call a callback. (An existing test pins this, and the first form of the fix
+refused it.) *This refuses what 1.x ran:* a program that loads a plugin with `effects: []` and lets it write names `Write`.
+
+**The readings end here.** The rule was to stop when a pass finds no way for a secret, an effect or an authority to get past
+what the operator granted and was shown for the program. Passes twelve and thirteen found none in the language, fourteen none
+in an ordinary run, and this one none at all; what it found was inside those bounds. More would be found: each pass still
+found something, smaller each time, and every reader was a model of one vendor. The release says so.

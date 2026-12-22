@@ -557,12 +557,15 @@ effects, prefer a package around them, so the ceiling is reviewable in one place
 
 ```toml
 [test-authority]
-effects = ["Write"]
-fs_read = ["./fixtures"]
+effects = ["Read", "Write"]
+fs.read = ["./fixtures"]
 ```
 
 Inside a package, bare `delulu test` targets the package; outside one it refuses rather than guess a
 directory.
+
+**A package's tests read inside the package.** A folder outside it, named in the package's own `[test-authority]`, is not
+given: whoever runs the tests names it, with `--test-authority 'fs.read = ["…"]'` (D-V2-252).
 
 **Zero tests is exit 0 — when you asked for no test in particular.** A file or package with no `test` block passes
 with `summary.passed: 0` and `failed: 0`; read `passed` if "no test ran" must not count as success.

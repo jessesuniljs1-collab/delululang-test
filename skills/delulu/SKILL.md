@@ -97,6 +97,11 @@ does not escape — `..`, a symlink, a case difference on a case-insensitive fil
 actor boundary must be sendable: `iso` (consumed), `val` (deeply immutable) or `tag` (opaque identity).
 A `val` closure can still be `!{Write}` — the two axes are independent and both are checked.
 
+**What the checker asks of names and secrets.** One name is one thing: no list of names has it twice, and a function or constant
+may not be named as a constructor (`Some`, `Ok`). A module's constant holds data, or a function that captured nothing it could
+write. `k.map(f)` on a `Secret[Str]` runs `f` on the plaintext: `f` is pure, writes to nothing outside itself, and is written
+`val fn(Str) -> Str` where it is a parameter; what it answers is a `Secret` still.
+
 **Grants are the operator's, not the program's.** A program declares what it needs; a human grants it:
 
 ```

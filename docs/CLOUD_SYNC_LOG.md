@@ -10628,3 +10628,14 @@ Survey and doctor: in the commit below.
   what the Book, README and QUESTIONS say of `Secret.map` ("gated only on purity"), CHECKLIST-2.0 (criterion 14, the reading), SUPPORT_MATRIX,
   BRANCH-CLEANUP record, AI_ONBOARDING counters (its section 10 says 2.0.0 is released and the branches are gone: NOT YET TRUE);
   (5) `scripts/launch-gates.sh`, CI `everything` and the release dry run on `launch/2.0.0`; (6) `CHECKLIST-2.0.md` steps 4 to 9; (7) branches deleted last.
+
+### 2026-12-22 — the laptop: checkpoint 41 — the readings done, the launch tree made
+- Session: `https://claude.ai/code/session_01Deh6WA7Ajjuti8V5sXXF1a`. Model: Claude Opus 5.6. Readers: Claude Sonnet 5.6, two at a time, who may read and not run.
+- **Done since checkpoint 40:** its items (1) to (4). Passes nine to fifteen of the pre-launch reading, each finding fixed or listed
+  (D-V2-252 to D-V2-258); the last found nothing past the grants, the report, a lease or the Guard. The records checkpoint 40 lists.
+- **Recorded late:** the push runs `50834845522` (`09a064c2`), `50837364918` (`1e5ead9c`) and `50840865696` (`5372fcec`), all success; the
+  `everything` run `50908819594` at `b30b1a4c`, 18 of 18 jobs. Run `50942390299` at `8610e016`: Ubuntu and arm64 failed on one test, the
+  quoting of a comma, taken back in `18e655a4`; the rest cancelled.
+- Files: `git diff --name-status c02fba3d..HEAD`.
+- **Open / next:** the whole suite and CI `everything` on this tree, then `docs/release/CHECKLIST-2.0.md` steps 4 to 9, then the branches in
+  `docs/maintenance/BRANCH-CLEANUP-2026-12-22.md`. Until checkpoint 42 says so, none of that has happened.

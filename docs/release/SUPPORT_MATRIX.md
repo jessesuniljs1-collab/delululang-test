@@ -42,7 +42,7 @@ Status values: **Current** (the newest release, gets every fix) · **LTS** (in i
 security-backport window) · **Maintenance** (a superseded non-LTS minor, security-only, until the
 next minor) · **EOL** (no further releases; a build against it still works, but no fixes come).
 
-**Planned schedule** — 2.0.0 is real (released with the `v2.0.0` tag, dated by the launch commit);
+**Planned schedule** — 2.0.0 is real (released with the `v2.0.0` tag, 2026-12-22);
 the rest is the committed cadence, not history. "Security-supported until" is the date through which
 security patches (and advisories) are promised.
 

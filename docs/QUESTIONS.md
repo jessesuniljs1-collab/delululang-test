@@ -378,7 +378,8 @@ Yes, and they are enumerated rather than implied:
 
 - **The bit `verify` returns is one you CHOOSE, and it used to be invisible — fixed 2026-08-03.**
   The "one bit by design" above assumed the bit answers a comparison you did not control. It does
-  not. `Secret.map` hands its closure the **plaintext** and gates only on *purity* (DL0603) — and
+  not. `Secret.map` hands its closure the **plaintext** and gated only on *purity* (DL0603; since 2.0.0 it also keeps nothing,
+  D-V2-250) — and
   purity is not confidentiality — so a pure closure computes **any predicate you like** and encodes
   the answer into the returned secret; `k.verify(k.map(fn(x) { g }))` then tests the secret against
   an arbitrary `g`. Iterated, that recovers the whole plaintext. Until this fix, none of it emitted

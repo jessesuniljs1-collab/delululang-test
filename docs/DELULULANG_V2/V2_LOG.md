@@ -14074,3 +14074,38 @@ control green: the interpreter's arm, the wrapper's tag test, the hidden-type ru
 type, the function's one call, `unwrap_or`'s arms on each engine, both rows of `higher_order_callback_arg`, `is_none`.
 `core-invariance/SNAPSHOT.txt`: 253 lines added for the four new programs, none removed or changed. `clippy.sh` clean. The
 everyday probe is tracked now (`measurements/everyday/`): 35 of 53, with the next-step group at 2 of 18, up from 0.
+
+## 2026-12-22 — the laptop (Claude Opus 5.6): the pre-launch readings — what fifteen passes found, and what a run holds to now (D-V2-244 to D-V2-258)
+
+**Why.** D-V2-227 to D-V2-241 had been read by nobody but their authors. Before a release that cannot be taken back, two Claude
+Sonnet 5.6 readers at a time read the source, each pass on ground of its own or on the last pass's fixes. They could run
+nothing; the head chef ran every claim on the current binary before it was believed, and dropped those that did not hold.
+
+**The rule for stopping, set before the first fix:** launch when a pass finds no way for a secret, an effect, an authority or a
+wrong program to get through.
+
+| Pass | What it found, in one line | Decision |
+|---|---|---|
+| 1 to 3 | effects leaving a lambda's `return`, a constant, a row's second variable; one type name for two types | D-V2-244 to 246 |
+| 4 to 6 | what a package's report left out; pins and ceilings passed under another key; a comment choosing which `main` runs | D-V2-247 to 249 |
+| 7, 8 | a secret kept by the function `Secret.map` runs; a plugin's types and functions taken for the program's; two manifest readers | D-V2-250, 251 |
+| 9 | a program writing its own authority report; tests reading outside their package | D-V2-252 |
+| 10 | the same through an artifact, a lock and a plugin; a path that is not where it seems; a link shipped at an output's name | D-V2-253 |
+| 11 | two behaviours of one name, the report reading the one that did not run; a worker loading the project's `libm.so.6` | D-V2-254 |
+| 12 | the reader of the language: **no way through**. The other: a redirect past the Guard; a `net` rule that could match nothing | D-V2-255 |
+| 13 | the reader of the language: **no way through**, again. The other: a special-use grant read by its host alone | D-V2-256 |
+| 14 | in an ordinary run, **nothing past a grant**. Under a lease: Python, a bound C library, a dispatch and `readline` outlived a revocation | D-V2-257 |
+| 15 | **nothing past the types, the report, the grants, a lease or the Guard.** Inside them: a plugin's `Grant { effects }` did not bind its exports | D-V2-258 |
+
+**What changed in kind.** Two guarantees left the checker and became the run's, because rules with known gaps kept carrying them:
+no effect happens outside `main`'s checked row (ROW-GATE-1), and a mapped function works on copies, sealed from every effect
+(SECRET-KEEP-1). A third is the printer's: nothing but the toolchain moves the cursor of a terminal (SAY-1).
+
+**Evidence.** Each batch was followed by the whole workspace suite on the laptop (Windows, 200 test binaries): 2,877 passed at the seventh
+batch, 2,890 at the ninth, 2,903 at the eleventh, 2,907 at the twelfth, 2,910 at the thirteenth, with none failed. The eighth's run
+had 2 failures and the tenth's 1, each a mistake of the batch itself that an older test caught (`kernel=` stated twice in a compute
+grant; a comma in a grant to paste), fixed in the next. Two closed holes were put back in a copy of the tree, and the run stopped
+at the effect both times (ROW-GATE-1). 107 mutants, M1330 to M1436, take the fixes out again one at a time;
+their result, the suite and CI on the final tree are in `CLOUD_SYNC_LOG.md`, checkpoint 42.
+
+**What this is not.** Every reader was a model of one vendor. A pass that finds nothing says that two readers found nothing.

@@ -1006,3 +1006,21 @@ program reported pure. Mutants M1316 to M1321 turn the tests red.
 **How to revert**
 
 `git checkout <this-commit>^ -- <the file>`; for `laundering.rs`, together with D-V2-244's code.
+
+## 2026-12-22 — `crates/delulu-check/tests/laundering.rs` and `docs/design/SOUNDNESS_AUDIT.md`: the later readings' exploits; R-2 was open again
+
+**Changed**
+
+| | |
+|---|---|
+| Path | `laundering.rs`: more tests added at the end, for D-V2-246 to D-V2-256 (`row_tails_*`, `generic_arith_*`, `record_fields_*`, `ctor_shadow_*`, `late_type_*`, `secret_keep_*`, `const_keep_*`, `actor_field_*`, `send_a_pinned_*`, `recover_does_not_*`, `a_consume_in_*`, one more `ret_rcap_*`); nothing above them touched. `SOUNDNESS_AUDIT.md`, F-5's note: R-2 was open again until 2026-12-22 (SECRET-KEEP-1), with what closes it. |
+| Entrenched by | `.github/CODEOWNERS` → `@jessesuniljs1-collab` |
+| Campaign | the 2.0.0 launch; decisions D-V2-246 to D-V2-256 |
+| Approved by | **the head chef, 2026-12-22, under the owner's delegation of 2026-10-17** (as the entry above) |
+
+**Why.** Each program was accepted by the checker, and ran. The audit said R-2, *declassification is an effect*, was
+re-closed; a program that printed a secret under a report of `Write` alone says it was not.
+
+**Verified before the change.** Each new rejection was accepted before its fix. Mutants: `V2_LOG.md`, the same day.
+
+**How to revert.** `git checkout <this-commit>^ -- <the file>`, together with the decisions' code.
