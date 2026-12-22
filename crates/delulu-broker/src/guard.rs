@@ -1335,7 +1335,7 @@ mod tests {
             Authority { effects: eff(&["Read", "Write"]), scopes: Scopes { fs_read: names(&["./data"]), ..Default::default() } };
         let file = (GuardClass::FsRead, "./data".to_string());
         let covers = |p: &GuardPolicy, more: &[(GuardClass, String)]| {
-            mint_within_subset(&GuardSubset([&[file.clone()], more].concat()), &auth, p)
+            mint_within_subset(&GuardSubset([std::slice::from_ref(&file), more].concat()), &auth, p)
         };
         assert!(covers(&p, &[]), "no rule names an effect");
         p.set(GuardClass::Effect, "Write".into(), GuardTier::Guarded);

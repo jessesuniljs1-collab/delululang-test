@@ -126,7 +126,7 @@ Total freed inside the guest: **49.7 GB** (`df /`: 67 G → 18 G used).
 **Kept:** `delulu-target` (13 GB, freshest — a warm cache for the next Linux build); `delulu-f1`
 (now 7.7 MB, source only) and `delulu-linux2` (7.6 MB) — each holds a **superseded 2026-07-22 file
 not in `D:`** (an old 6,760-line `cli.rs` vs today's 8,245; an old `STAGE10_BUILD_ORDER.md`; an F1
-verify script), surfaced and preserved rather than swept; the files that are not DeluluLang's; `~/.cargo` and
+verify script), surfaced and preserved rather than swept; files that are not DeluluLang's; `~/.cargo` and
 `~/.rustup`.
 
 ## Final compaction — done (`ext4.vhdx` 70.8 → 21.6 GB)

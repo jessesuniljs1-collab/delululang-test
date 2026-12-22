@@ -191,7 +191,7 @@ or `/sbin/fstrim` becomes a Windows path); `wsl --shutdown`; then, elevated, `di
 `select vdisk file="…\ext4.vhdx"`, `attach vdisk readonly`, `compact vdisk`, `detach vdisk`: *"DiskPart successfully
 compacted the virtual disk file."* `ext4.vhdx` 37,691,064,320 → **37,690,015,744 bytes (1 MB less)** — as expected,
 since WSL had not changed since the morning's compaction (`df /` 32 GB used before and after). WSL started again with
-its files in place ( `fable-audit-s1/dl`, `microvm-image-a`, `delulu-linux2`,
+its files in place (`fable-audit-s1/dl`, `microvm-image-a`, `delulu-linux2`,
 `.cache/delulu-microvm`).
 
 **Then `C:`, at the owner's word** (*"Also delete unwanted DeluluLang files in C drive"*). A search of
