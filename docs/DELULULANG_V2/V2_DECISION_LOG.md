@@ -8188,4 +8188,8 @@ artifacts, fifteen caches, nine code-scanning analyses, four build attestations 
 `main` is one empty commit, `1303e75f`. The public log of signatures keeps an entry for each attestation, which nobody can remove. The archives were
 downloaded a few times. A copy of the commit and the files is on the laptop, in `local/backups/DeluluLang-public-2.0.0/`.
 
+**Then deleted and created again**, at his word (*"Yes, delete and recreate DeluluLang. Nothing should be there. Only me as contributor for "DeluluLang"
+Repo"*), since a repository that had a commit keeps its contributors and languages. It is public, has no commit, and private vulnerability
+reporting is on. **A commit made for that repository, when he permits one, carries his name alone:** no `Co-Authored-By`, no session link.
+
 **2.0.1** stays on `master` here, prepared and checked. Its release waits for his permission, given for that repository by name.

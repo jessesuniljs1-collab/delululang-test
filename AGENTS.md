@@ -49,7 +49,8 @@ authority; the host performs every effect under grants, a lease and the Guard.
   visibility until he says so in words. **On 2026-12-22 a session read *"Let's Launch 2.0.0"* as that word, and it was
   not: he had the repository emptied (D-V2-262). Nothing is committed or pushed to any repository but `delululang-test` without his permission, asked for and given for that push.**
 - **`github.com/jessesuniljs1-collab/DeluluLang` is empty, and stays so until the owner permits a push by name
-  (D-V2-262).** It is meant for releases, one snapshot commit each, with no development history. Development stays on
+  (D-V2-262).** It is meant for releases, one snapshot commit each, with no development history, and the owner is its only contributor:
+  no `Co-Authored-By` and no session link in a commit there. Development stays on
   `delululang-test`, `master`. A push there, a tag, a release and any change of `origin` or of a repository's
   visibility are each asked for first; words about launching are not an answer to that question.
 - **Never put CI's skip token in a commit message** — it silently skips the push run.
