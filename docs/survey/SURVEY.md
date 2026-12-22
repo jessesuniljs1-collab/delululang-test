@@ -38,7 +38,7 @@ files, so it still opens when the tree does not build.
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1861 / 22433 |
+| Nodes / edges in this map | 1862 / 22433 |
 | … edges that are **inferred**, not read (each says so) | 423 |
 | Open discrepancies | 49 |
 

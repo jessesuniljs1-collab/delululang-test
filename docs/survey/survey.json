@@ -13,7 +13,7 @@
     "registered_codes": 158,
     "rulings": 144,
     "findings_recorded": 92,
-    "files_walked": 1349,
+    "files_walked": 1350,
     "cli_verbs": 47,
     "edges_inferred": 423
   },
@@ -585,7 +585,8 @@
     {"id":"file:.devcontainer/devcontainer.json","kind":"other","name":"devcontainer.json","path":".devcontainer/devcontainer.json","lines":33},
     {"id":"file:.gitattributes","kind":"other","name":".gitattributes","path":".gitattributes","lines":13},
     {"id":"file:.github/CODEOWNERS","kind":"other","name":"CODEOWNERS","path":".github/CODEOWNERS","lines":33},
-    {"id":"file:.github/dependabot.yml","kind":"other","name":"dependabot.yml","path":".github/dependabot.yml","lines":22},
+    {"id":"file:.github/codeql/config.yml","kind":"other","name":"config.yml","path":".github/codeql/config.yml","lines":8},
+    {"id":"file:.github/dependabot.yml","kind":"other","name":"dependabot.yml","path":".github/dependabot.yml","lines":23},
     {"id":"file:.github/requirements/numpy.txt","kind":"other","name":"numpy.txt","path":".github/requirements/numpy.txt","lines":68},
     {"id":"file:.github/requirements/z3-solver.txt","kind":"other","name":"z3-solver.txt","path":".github/requirements/z3-solver.txt","lines":11},
     {"id":"file:.github/workflows/channel-measure.yml","kind":"other","name":"channel-measure.yml","path":".github/workflows/channel-measure.yml","lines":40},

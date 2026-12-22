@@ -1,0 +1,8 @@
+# Tests ship nowhere, and print the made-up secrets they are given: 49 of the first 56 findings were that (D-V2-260).
+name: delulu
+queries:
+  - uses: security-extended
+paths-ignore:
+  - "**/tests/**"
+  - "**/tests.rs"
+  - "fuzz/**"
