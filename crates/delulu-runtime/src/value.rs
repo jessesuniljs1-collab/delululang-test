@@ -586,7 +586,8 @@ impl ComputeEnvelope {
             }
             let (k, v) = part.split_once('=').ok_or_else(|| format!("bad compute grant part `{part}`"))?;
             let (k, v) = (k.trim(), v.trim());
-            if !seen.insert(k.to_string()) {
+            // `kernel` is the one term that is a list, stated once a kernel.
+            if k != "kernel" && !seen.insert(k.to_string()) {
                 return Err(format!("`{k}` appears twice in this grant — a term stated twice is an ambiguity; state `{k}` once"));
             }
             match k {

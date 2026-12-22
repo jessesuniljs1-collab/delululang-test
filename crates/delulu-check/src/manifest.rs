@@ -105,6 +105,20 @@ impl Manifest {
             return (None, diags);
         };
 
+        // It is printed in every report and written into locks, grants and paths.
+        let word = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.+".contains(c));
+        for (key, s) in [("name", &name), ("version", &version)] {
+            if !word(s) {
+                diags.push(
+                    Diagnostic::error(
+                        "DL1004",
+                        format!("`[package] {key}` must be letters, digits, `-`, `_`, `.` or `+`, found {s:?}"),
+                    )
+                    .with_span(key_span(src, file, key), "here"),
+                );
+            }
+        }
+
         // `kind` is honored when present; a missing kind defaults to `bin` (back-compat with
         // Stage-1 manifests that predate the field) rather than failing the build.
         let kind = match kind_str {
@@ -245,6 +259,11 @@ fn misread(at: &str, value: &toml::Value, keys: &[(&str, Holds)], out: &mut Vec<
     fn walk(at: &str, prefix: &str, t: &toml::Table, keys: &[(&str, Holds)], out: &mut Vec<(String, String)>) {
         for (k, v) in t {
             let name = format!("{prefix}{k}");
+            // `"fs.read"` in quotes is another key than `fs.read` to TOML, and nothing reads it: in a pin it limited nothing.
+            if k.contains('.') && keys.iter().any(|(n, _)| *n == name) {
+                out.push((k.clone(), format!("`\"{k}\"` in {at} is read by nothing: write it without the quotes, `{k} = …`")));
+                continue;
+            }
             if let Some((_, holds)) = keys.iter().find(|(n, _)| *n == name) {
                 let (right, kind) = match holds {
                     Holds::Strings => {

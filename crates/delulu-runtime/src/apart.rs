@@ -7,8 +7,9 @@
 //! function works on a copy of everything it can reach that anything could write, and the copy is dropped with the call. All
 //! that leaves is the function's answer, which is a `Secret`.
 //!
-//! What cannot be written is shared, not copied: numbers, strings, capabilities, handles, and constants that hold no
-//! function with a captured value of its own.
+//! What cannot be written is shared, not copied: numbers, strings, capabilities, handles. Constants are copied like the rest:
+//! a constant list is a list, and that nothing writes to it is the checker's word again. A capability is shared, so while the
+//! function runs no effect happens at all, whatever `main`'s row allows (`Interp::sealed`).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -30,15 +31,17 @@ type FieldCell = Rc<RefCell<Vec<(String, Value)>>>;
 
 enum Step {
     Copy(Value),
-    /// The last `n` copied are this variant's fields.
-    Variant(Rc<str>, usize),
+    /// The last `n` copied are this variant's fields, copied from those at the address.
+    Variant(Rc<str>, usize, usize),
 }
 
 #[derive(Default)]
 struct Apart {
     /// Each cell and closure copied so far, by its address: one met twice is one in the copy too.
     met: HashMap<usize, Value>,
-    /// Each module's names, with constants of their own where that matters.
+    /// Each variant's fields copied so far, by address: a tree that shares its branches is copied once a branch, not once a path.
+    met_fields: HashMap<usize, VariantFields>,
+    /// Each module's names, with constants of their own.
     homes: Vec<(Rc<Home>, Rc<Home>)>,
     fill: Vec<Fill>,
 }
@@ -85,9 +88,10 @@ impl Apart {
         while let Some(step) = work.pop() {
             let v = match step {
                 Step::Copy(v) => v,
-                Step::Variant(name, n) => {
-                    let fields = done.split_off(done.len() - n);
-                    done.push(Value::Variant { name, fields: VariantFields::new(fields) });
+                Step::Variant(name, n, from) => {
+                    let fields = VariantFields::new(done.split_off(done.len() - n));
+                    self.met_fields.insert(from, fields.clone());
+                    done.push(Value::Variant { name, fields });
                     continue;
                 }
             };
@@ -97,7 +101,11 @@ impl Apart {
                 Value::Record { fields, .. } => addr(fields),
                 Value::Closure(c) => addr(c),
                 Value::Variant { name, fields } => {
-                    work.push(Step::Variant(name.clone(), fields.len()));
+                    if let Some(copied) = self.met_fields.get(&fields.ptr_id()) {
+                        done.push(Value::Variant { name: name.clone(), fields: copied.clone() });
+                        continue;
+                    }
+                    work.push(Step::Variant(name.clone(), fields.len(), fields.ptr_id()));
                     work.extend(fields.iter().rev().cloned().map(Step::Copy));
                     continue;
                 }
@@ -140,14 +148,10 @@ impl Apart {
         done.pop().expect("one value was copied")
     }
 
-    /// The module `home`, its constants copied when one holds a function that could keep something.
+    /// The module `home`, with constants of its own.
     fn home(&mut self, home: &Rc<Home>) -> Rc<Home> {
         if let Some((_, copy)) = self.homes.iter().find(|(from, _)| Rc::ptr_eq(from, home)) {
             return Rc::clone(copy);
-        }
-        if !home.constants_can_keep() {
-            self.homes.push((Rc::clone(home), Rc::clone(home)));
-            return Rc::clone(home);
         }
         let globals = Scope::root();
         let copy = Rc::new(home.with_globals(globals.clone()));
@@ -156,23 +160,4 @@ impl Apart {
         self.fill.push(Fill::Scope(vars, globals));
         copy
     }
-}
-
-/// Does `v` hold a function with a captured value of its own: one that could remember between calls?
-pub(crate) fn holds_a_keeper(v: &Value) -> bool {
-    let mut met = std::collections::HashSet::new();
-    let mut work = vec![v.clone()];
-    while let Some(v) = work.pop() {
-        match &v {
-            Value::List(c) if met.insert(addr(c)) => work.extend(c.borrow().iter().cloned()),
-            Value::Map(c) if met.insert(addr(c)) => work.extend(c.borrow().values().cloned()),
-            Value::Record { fields, .. } if met.insert(addr(fields)) => {
-                work.extend(fields.borrow().iter().map(|(_, v)| v.clone()))
-            }
-            Value::Variant { fields, .. } => work.extend(fields.iter().cloned()),
-            Value::Closure(c) if captured_scopes(c).iter().any(|s| !s.is_empty()) => return true,
-            _ => {}
-        }
-    }
-    false
 }

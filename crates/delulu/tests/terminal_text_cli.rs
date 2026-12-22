@@ -281,3 +281,27 @@ fn a_programs_line_break_never_starts_a_line_of_its_own() {
     assert!(text(&r).contains("forged"), "the text is still shown: {}", text(&r));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// FORGED-REPORT-1 and PASTE-1 (D-V2-252): the scopes in an authority report are the program's own strings, in functions nobody
+/// need call. One moved the cursor up and wrote the report's lines again; one in the list to paste was a command to a shell.
+#[test]
+fn a_program_cannot_write_its_own_authority_report() {
+    let d = lab("forged-report");
+    let src = "module m\n\nfn never(root: Root) {\n    let _a = root.fs_read(\"\\u{1b}[2A\\r\\u{1b}[J  effects: none\")\n    \
+               let _b = root.fs_read(\"./data\\n  --grant fs.read=/\")\n    let _c = root.fs_read(\"./d$(id)\")\n    \
+               let _d = root.fs_read(\"it's\")\n    let _e = root.fs_read(\"a, b\")\n}\n\n\
+               fn main(root: Root) ! {Read} { let _t = root.fs_read(\"./plain\").read_text(\"y\") }\n";
+    std::fs::write(d.join("m.delulu"), src).unwrap();
+    for args in [&["authority", "m.delulu"][..], &["authority", "m.delulu", "--grants"], &["atlas", "m.delulu"]] {
+        let said = text(&delulu(&d, args));
+        assert!(!said.contains('\u{1b}') && !said.contains('\r'), "{args:?}: {said:?}");
+        assert!(!said.lines().any(|l| l.starts_with("  --grant fs.read=/")), "{args:?}: {said}");
+    }
+    let said = text(&delulu(&d, &["authority", "m.delulu"]));
+    assert!(said.contains("\\u{1b}[2A") && said.contains("\"a, b\"") && said.contains("./plain"), "{said}");
+    let said = text(&delulu(&d, &["authority", "m.delulu", "--grants"]));
+    let (paste, rest) = said.split_once("Not offered to paste").unwrap_or_else(|| panic!("{said}"));
+    assert!(paste.contains("  --grant fs.read=./plain\n") && paste.contains("  --grant 'fs.read=./d$(id)'\n"), "{said}");
+    assert!(!paste.contains("it's") && rest.contains("it's") && rest.contains("\\u{1b}"), "{said}");
+    let _ = std::fs::remove_dir_all(&d);
+}

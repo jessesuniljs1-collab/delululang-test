@@ -115,3 +115,72 @@ fn no_run_performs_an_effect_outside_its_row() {
         assert!(said.contains("DL1101") && said.contains(&format!("would perform `{missing}`")), "{said}\n{src}");
     }
 }
+
+/// The same for an actor's spawn, and for a library's call: binding one is no effect, on either engine (D-V2-252).
+#[test]
+fn the_wasm_engine_asks_before_a_spawn() {
+    let src = "module m\n\nactor A {\n  var n: Int\n  new() { self.n = 1 }\n  be go() { self.n = 2 }\n}\n\n\
+               fn main(root: Root) ! {Async} {\n  let a = spawn A()\n  a.go()\n}\n";
+    let checked = check_source(0, src);
+    assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+    let bytes = compile_checked(&checked.module, &checked.result).unwrap_or_else(|e| panic!("{e:?}"));
+    let host = |row: &[&str]| HostConfig {
+        declared_effects: Some(row.iter().map(|e| e.to_string()).collect()),
+        row_checked_here: true,
+        ..HostConfig::default()
+    };
+    let table = delulu_wasm::actor_table(&checked.module);
+    let go = |row: &[&str]| delulu_wasm::run_main_actors(&bytes, &host(row), &table);
+    assert!(go(&["Async"]).is_ok());
+    let said = go(&[]).err().map(|e| e.message().to_string()).unwrap_or_default();
+    assert!(said.contains("DL1101") && said.contains("would perform `Async`"), "{said}");
+}
+
+/// SECRET-KEEP-1, with the checker's word taken for nothing: each program here is REFUSED by the checker (DL0603, DL1603) and
+/// run all the same. What `Secret.map`'s function holds is the plaintext, so no effect happens while it runs, though `main` has
+/// it, and what it writes to a constant is gone with the call (D-V2-252).
+#[test]
+fn a_mapped_function_reaches_nothing_even_unchecked() {
+    let run = |decls: &str, body: &str| {
+        let src = format!(
+            "module m\n\n{decls}\n\nfn main(root: Root) ! {{Write}} {{\n  let out = root.console()\n  let k = root.secret(\"K\")\n  \
+             {body}\n}}\n"
+        );
+        let checked = check_source(0, &src);
+        assert!(checked.has_errors(), "the checker refuses it too:\n{src}");
+        let g = Grants {
+            console: true,
+            secrets: std::collections::HashMap::from([("K".to_string(), "hunter2".to_string())]),
+            ..Default::default()
+        };
+        set_capture(true);
+        let ran = Interp::new(&checked.module).run_main(Value::Root(Rc::new(g.build_root())));
+        (take_capture().unwrap_or_default(), ran.err().map(|f| f.code.to_string()))
+    };
+    let (printed, fault) = run("", "let _m = k.map(fn(s: Str) -> Str {\n    out.println(s)\n    s\n  })");
+    assert_eq!((printed.as_str(), fault.as_deref()), ("", Some("DL0603")));
+    let keep = "let _m = k.map(fn(s: Str) -> Str {\n    push(LOG, s)\n    s\n  })\n  out.println(\"kept \" + LOG.join(\",\"))";
+    assert_eq!(run("let LOG: List[Str] = [\"start\"]", keep), ("kept start\n".to_string(), None));
+}
+
+/// A tree whose branches are shared is copied once a branch: 2^40 paths, forty nodes.
+#[test]
+fn a_shared_tree_is_copied_once_a_branch() {
+    let src = "module m\n\ntype T = Leaf | Node(T, T)\n\n\
+               fn grow(n: Int, t: T) -> T { if n == 0 { t } else { grow(n - 1, Node(t, t)) } }\n\n\
+               fn left(t: T) -> Int {\n  match t {\n    Leaf => 0,\n    Node(a, _) => 1 + left(a)\n  }\n}\n\n\
+               fn main(root: Root) ! {Write, Declassify} {\n  let k = root.secret(\"K\")\n  let x: val T = grow(40, Leaf)\n  \
+               let m = k.map(fn(s: Str) -> Str { s + str(left(x)) })\n  root.console().println(m.expose(root.declassify()))\n}\n";
+    let checked = check_source(0, src);
+    assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+    let g = Grants {
+        console: true,
+        declassify: true,
+        secrets: std::collections::HashMap::from([("K".to_string(), "v".to_string())]),
+        ..Default::default()
+    };
+    set_capture(true);
+    let ran = Interp::new(&checked.module).run_main(Value::Root(Rc::new(g.build_root())));
+    assert!(ran.is_ok(), "{:?}", ran.err().map(|f| f.message));
+    assert_eq!(take_capture().unwrap_or_default(), "v40\n");
+}

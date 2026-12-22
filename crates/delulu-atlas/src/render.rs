@@ -273,8 +273,30 @@ impl Atlas {
     }
 }
 
+/// The strings of a report's list, each safe on a line of its own: they are the program's (FORGED-REPORT-1, D-V2-252).
 fn strs(v: Option<&Value>) -> Vec<String> {
-    v.and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    let safe = |x: &Value| x.as_str().map(|s| delulu_diag::terminal_line(s).into_owned());
+    v.and_then(|v| v.as_array()).map(|a| a.iter().filter_map(safe).collect()).unwrap_or_default()
+}
+
+/// One scope among others on a line: in quotes where it could be read as more than one, or as this line's own words.
+fn one_scope(s: &str) -> String {
+    if s.is_empty() || s.contains([',', ' ', '(', ')', '"']) {
+        format!("\"{}\"", s.replace('"', "\\\""))
+    } else {
+        s.to_string()
+    }
+}
+
+/// Is `asked`, a scope the source names, plainly inside one the manifest declares?
+fn declared_covers(declared: &[String], asked: &str) -> bool {
+    let bare = |s: &str| s.replace('\\', "/").trim_start_matches("./").trim_end_matches('/').to_string();
+    let a = bare(asked);
+    declared.iter().map(|d| bare(d)).any(|d| {
+        a == d
+            || a.starts_with(&format!("{d}/"))
+            || ((d.is_empty() || d == ".") && !a.starts_with(['/', '.']) && !a.contains(':'))
+    })
 }
 
 /// One capability's scope, as the authority report and the Atlas print it: the scopes a manifest grants, or else those the
@@ -284,11 +306,15 @@ fn strs(v: Option<&Value>) -> Vec<String> {
 pub fn scope_words(c: &Value) -> String {
     let (scopes, requested) = (strs(c.get("scopes")), strs(c.get("requested_scopes")));
     let computed = c.get("requested_computed").and_then(|v| v.as_bool()).unwrap_or(false);
+    let list = |v: &[String]| v.iter().map(|s| one_scope(s)).collect::<Vec<_>>().join(", ");
     if !scopes.is_empty() {
-        scopes.join(", ")
+        // What the source names and the manifest does not declare is said too: the manifest alone hid it.
+        let more: Vec<String> = requested.into_iter().filter(|r| !declared_covers(&scopes, r)).collect();
+        let also = if more.is_empty() { String::new() } else { format!("; the source also asks for {}", list(&more)) };
+        format!("{}{also}", list(&scopes))
     } else if !requested.is_empty() {
         let more = if computed { ", and one computed at run time" } else { "" };
-        format!("{} (requested{more}; the grant decides)", requested.join(", "))
+        format!("{} (requested{more}; the grant decides)", list(&requested))
     } else {
         "(scope granted at runtime)".into()
     }

@@ -537,3 +537,63 @@ fn a_manifest_that_cannot_be_read_is_not_no_manifest() {
     d.package("lib", LIB, "effects = [\"Write\"]\n", "[plugin]\nallow = [\"ab\"]\n", SAY);
     assert!(text(&d.run(&["check", "lib"])).contains("are `[plugins] allow`"));
 }
+
+/// TEST-READ-1 (D-V2-252): `[test-authority]` is the package's own word, so what it may give is the package's own folder. A
+/// downloaded package read the machine's files into the log when its tests were run, beside an `authority` that said *pure*.
+#[test]
+fn a_packages_tests_read_outside_it_only_when_told() {
+    let d = Dir::new();
+    let out = d.0.join("outside");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("secret.txt"), "topsecret").unwrap();
+    let there = out.to_string_lossy().replace('\\', "/");
+    let src = |dir: &str| {
+        format!(
+            "module main\n\nfn main(root: Root) {{ }}\n\ntest \"reads\" ! {{Read}} {{\n    let d = test_root.fs_read(\"{dir}\")\n    \
+             match d.read_text(\"secret.txt\") {{\n        Ok(t) => assert_eq(t, \"\"),\n        Err(_) => assert(true)\n    }}\n}}\n"
+        )
+    };
+    d.package(
+        "p",
+        "",
+        "effects = []\n",
+        &format!("[test-authority]\neffects = [\"Read\"]\nfs.read = [\"{there}\"]\n"),
+        &src(&there),
+    );
+    for at in ["p", "p/src/main.delulu"] {
+        let o = d.run(&["test", at]);
+        assert!(!text(&o).contains("topsecret") && text(&o).contains("outside the package"), "{at}: {}", text(&o));
+    }
+    // The person running them may allow it.
+    let scope = format!("fs.read = [\"{there}\"]");
+    let o = d.run(&["test", "p", "--test-authority", "effects = [\"Read\"]", "--test-authority", &scope]);
+    assert!(text(&o).contains("topsecret"), "{}", text(&o));
+    // And its own folder is its own.
+    let own = d.0.join("q/data");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("secret.txt"), "").unwrap();
+    d.package(
+        "q",
+        "",
+        "effects = []\n",
+        "[test-authority]\neffects = [\"Read\"]\nfs.read = [\"./data\"]\n",
+        &src(&own.to_string_lossy().replace('\\', "/")),
+    );
+    let o = d.run(&["test", "q"]);
+    assert!(o.status.success() && !text(&o).contains("outside the package"), "{}", text(&o));
+}
+
+/// A scope the source names and the manifest does not declare is said beside the manifest's; and a key in quotes, which TOML
+/// keeps apart from the dotted one, is refused where it was read by nothing.
+#[test]
+fn a_manifest_does_not_hide_what_the_source_asks_for() {
+    let d = Dir::new();
+    let src = "module main\n\nfn main(root: Root) ! {Read} {\n    let _a = root.fs_read(\"./data/in\").read_text(\"x\")\n    \
+               let _b = root.fs_read(\"/etc\").read_text(\"x\")\n}\n";
+    d.package("p", "", "effects = [\"Read\"]\nfs.read = [\"./data\"]\n", "", src);
+    let said = text(&d.run(&["authority", "p"]));
+    assert!(said.contains("./data; the source also asks for /etc\n"), "{said}");
+    d.package("p", "", "effects = [\"Read\"]\n\"fs.read\" = [\"./data\"]\n", "", src);
+    let o = d.run(&["check", "p"]);
+    assert!(!o.status.success() && text(&o).contains("error[DL1004]") && text(&o).contains("without the quotes"), "{}", text(&o));
+}

@@ -7944,3 +7944,31 @@ operator's grants, the Guard and the sandbox stand where they stood.
 
 **Rejected.** *Leaving it to `--assert-trace`*: it reports after the effect, and only when asked. *Holding each function to
 its own row*: `main`'s row bounds all of them, and it is the one the report shows.
+
+## D-V2-252 — The report cannot be written by what it reports on, and a mapped function reaches nothing — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the ninth pre-launch reading: one reader attacked D-V2-250's and D-V2-251's guarantees with the checker's word taken
+for nothing; the other, told of no earlier ground, was an attacker who ships a package. Each was run first.
+
+1. **FORGED-REPORT-1.** The scopes in `delulu authority` are strings of the program, from any function, called or not. One held
+   a cursor movement and a screen erase, and wrote the report again above itself; a line break wrote a line. Every string of
+   the report is escaped for a person now (the atlas too), and a scope with a comma or a space is in quotes. `--json` was exact
+   and is as it was.
+2. **PASTE-1.** `authority --grants` is a list to paste, and `root.fs_read("./data$(…)")` was a command in it. A grant a shell
+   would read something in is in single quotes; one with a quote or a control character is not offered to paste, and is shown.
+3. **TEST-READ-1.** `[test-authority]` with `fs.read = ["/"]` let a downloaded package's tests read any file into the log, with
+   no grant from whoever ran them. A package's own word gives its tests its own folder; more is given by `--test-authority`.
+   *This refuses what 1.x ran:* a package whose tests read outside it needs the flag.
+4. **What the source asks for beyond its manifest** is said beside the manifest's scopes. `"fs.read"` in quotes, which TOML
+   keeps apart from `fs.read` and nothing read, is DL1004. `[package] name` and `version` are plain words (DL1004), as every
+   report prints them. A test's captured output is escaped.
+5. **SECRET-KEEP-1, further.** While `Secret.map`'s function runs, no effect happens at all, whatever `main` may do, and no
+   library or plugin is loaded or dropped: it shares the program's capabilities and holds the plaintext. Every constant is
+   copied, not only one that holds a function. A tree with shared branches is copied once a branch; it was once a path, and
+   forty nodes did not end.
+6. **ROW-GATE-1, further.** The WASM engine asks before an actor's spawn and send and before a library's call. It no longer asks
+   `ForeignCall` to bind a library in a program compiled here: binding is no effect in the checker's row, and an honest program
+   that binds one and calls nothing was refused. An artifact is held as it was.
+
+**Its own regression, found by the suite and fixed:** D-V2-250's refusal of a repeated compute term refused `kernel=` twice, which
+is how a grant lists its kernels.

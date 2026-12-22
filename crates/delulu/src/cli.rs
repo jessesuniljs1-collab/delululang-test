@@ -2059,6 +2059,30 @@ fn package_test_ceiling(dir: &std::path::Path) -> TestCeiling {
     c
 }
 
+/// `ceiling` without the folders outside the package at `dir`. TEST-READ-1 (D-V2-252): a manifest is its author's word, and
+/// `fs.read = ["/"]` in a downloaded package let its tests read the machine's files into the log with no grant from whoever
+/// ran them, beside an `authority` that said *pure*. The person running them names such a folder, with `--test-authority`.
+fn own_reads_only(dir: &std::path::Path, mut ceiling: TestCeiling) -> TestCeiling {
+    let Ok(home) = std::fs::canonicalize(dir) else {
+        ceiling.fs_read.clear();
+        return ceiling;
+    };
+    ceiling.fs_read.retain(|p| {
+        // A folder that is not there grants nothing, and is left for the test to find missing.
+        let own = std::fs::canonicalize(p).map_or(true, |p| p.starts_with(&home));
+        if !own {
+            eprintln!(
+                "note: [test-authority] of `{}` asks to read `{}`, outside the package: its tests may not, unless you allow it \
+                 with --test-authority 'fs.read = [\"…\"]'",
+                delulu_diag::terminal_line(&dir.display().to_string()),
+                delulu_diag::terminal_line(p)
+            );
+        }
+        own
+    });
+    ceiling
+}
+
 /// The package whose `[test-authority]` ceiling governs `path`: the nearest directory at or above it
 /// holding a `delulu.toml`, found on the RESOLVED path — the same `canonicalize` the containment
 /// code trusts, so a link, a `..` spelling or another letter case cannot reach a file by a route
@@ -2297,7 +2321,7 @@ fn run_module_tests(
                         ms
                     );
                     if !output.is_empty() {
-                        eprintln!("  captured output:\n{output}");
+                        eprintln!("  captured output:\n{}", delulu_diag::terminal_safe(&output));
                     }
                 }
             }
@@ -2483,7 +2507,7 @@ fn cmd_test(rest: &[String]) -> i32 {
     let governing = |ix: Option<usize>| -> TestCeiling {
         match (&flag_ceiling, ix) {
             (Some(fc), _) => fc.clone(),
-            (None, Some(i)) => ceilings[i].1.clone(),
+            (None, Some(i)) => own_reads_only(&ceilings[i].0, ceilings[i].1.clone()),
             (None, None) => pure.clone(),
         }
     };
@@ -3924,10 +3948,25 @@ fn render_required_grants(report: &Json) -> String {
     out.push_str("Grants `");
     out.push_str(report["program"].as_str().unwrap_or("?"));
     out.push_str("` requires — what to type, not what it has been given:\n");
+    // Each is a string of the program's, offered to be pasted into a shell (PASTE-1).
+    let mut unsafe_to_paste = Vec::new();
     for g in &grants {
-        out.push_str("  --grant ");
-        out.push_str(g);
-        out.push('\n');
+        match delulu_diag::pasteable(g) {
+            Some(g) => {
+                out.push_str("  --grant ");
+                out.push_str(&g);
+                out.push('\n');
+            }
+            None => unsafe_to_paste.push(delulu_diag::terminal_line(g)),
+        }
+    }
+    if !unsafe_to_paste.is_empty() {
+        out.push_str("\nThe program also asks for what no shell takes as it is written. Not offered to paste; read it first:\n");
+        for g in &unsafe_to_paste {
+            out.push_str("  ");
+            out.push_str(g);
+            out.push('\n');
+        }
     }
     // An UPPERCASE placeholder is a shape to fill in, and saying so once is cheaper than a reader
     // pasting `fs.read=PATH` and watching it fail.
@@ -4918,8 +4957,21 @@ pub(crate) fn strs(v: &Json) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
+/// `report`, every string in it safe to print on a line of its own. FORGED-REPORT-1 (D-V2-252): the scopes, secrets, paths and
+/// names in it are the program's own strings, and one with a cursor movement or a line break wrote the lines a person
+/// decides by. `--json` carries them exactly.
+fn for_a_person(report: &Json) -> Json {
+    match report {
+        Json::String(s) => Json::String(delulu_diag::terminal_line(s).into_owned()),
+        Json::Array(a) => a.iter().map(for_a_person).collect(),
+        Json::Object(o) => Json::Object(o.iter().map(|(k, v)| (k.clone(), for_a_person(v))).collect()),
+        other => other.clone(),
+    }
+}
+
 fn render_authority(report: &Json) -> String {
     use std::fmt::Write as _;
+    let report = &for_a_person(report);
     let mut out = String::new();
     let name = report["program"].as_str().unwrap_or("?");
     let catalog = crate::locale::active_catalog();

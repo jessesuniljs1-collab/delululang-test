@@ -49,6 +49,20 @@ pub fn terminal_line(text: &str) -> Cow<'_, str> {
     escape_for_terminal(text, true)
 }
 
+/// One argument of a command line, as a person may paste it: as it is where no shell reads anything in it, and otherwise in
+/// single quotes, which bash, zsh and PowerShell all take literally. `None` where there is no such spelling: it holds a
+/// quote, or a character a terminal would act on or hide.
+///
+/// PASTE-1 (D-V2-252): `delulu authority --grants` is a list to paste, made of strings the program's author chose, and
+/// `root.fs_read("./data$(…)")` was a command in it.
+pub fn pasteable(arg: &str) -> Option<Cow<'_, str>> {
+    if arg.contains('\'') || arg.chars().any(|c| hidden(c, true)) {
+        return None;
+    }
+    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@,".contains(c);
+    Some(if arg.chars().all(plain) { Cow::Borrowed(arg) } else { Cow::Owned(format!("'{arg}'")) })
+}
+
 /// A character a terminal would act on or hide rather than show.
 fn hidden(c: char, one_line: bool) -> bool {
     (c.is_control() && c != '\t' && (one_line || c != '\n'))

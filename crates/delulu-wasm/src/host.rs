@@ -381,7 +381,11 @@ impl HostState {
         // ARTIFACT-CLAIM-1: an artifact's declared effects are a ceiling its code cannot pass — asked first, of every effect
         // the host performs, by the rule the grant tree applies (`Op::required_effect`). Its code hash binds only the code,
         // so the manifest is its builder's word; enforced, the review surface that reads it is true of what can run.
-        if let Some(effect) = op.required_effect() {
+        //
+        // Binding a library is no effect in the checker's row, on either engine; calling it is, and `foreign_call` asks. A
+        // program that binds one and calls nothing in it is honest (ROW-GATE-1); an artifact is held as it was.
+        let bound_only = self.row_checked_here && op == CustodyOp::ForeignBind;
+        if let Some(effect) = op.required_effect().filter(|_| !bound_only) {
             if !self.declared_allows(effect.name()) {
                 return false;
             }
@@ -2487,6 +2491,10 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                 // exactly as the interpreter's `trace_foreign` does.
                 let detail = format!("{}.{}", handle.name, method);
                 caller.data_mut().push_trace("ForeignCall", &method, &handle.name, Some(detail), file, start, end);
+                if !caller.declared_allows("ForeignCall") {
+                    caller.data_mut().push_refusal_trace("ForeignCall", &method, &handle.name, file, start, end);
+                    return 0;
+                }
                 let Some(args) = read_fvals(&mut caller, args_ptr, argc) else {
                     caller.refuse("DL0903: foreign args buffer is out of bounds".into());
                     return 0;
@@ -2848,6 +2856,9 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                 if caller.data().refused.is_some() {
                     return -1;
                 }
+                if !caller.declared_allows("Async") {
+                    return -1;
+                }
                 let nactors = caller.data().actor_rt.table.actors.len();
                 if actor_idx < 0 || actor_idx as usize >= nactors {
                     caller.refuse(format!("actor index {actor_idx} out of range"));
@@ -2867,6 +2878,9 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
             "actor_send",
             |mut caller: Caller<'_, HostState>, slot: i64, behavior_idx: i32, args_ptr: i32, argc: i32| {
                 if caller.data().refused.is_some() {
+                    return;
+                }
+                if !caller.declared_allows("Async") {
                     return;
                 }
                 let slot = slot as u64;

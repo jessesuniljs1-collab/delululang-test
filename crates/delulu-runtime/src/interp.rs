@@ -367,8 +367,6 @@ pub struct Home {
     plugin_gets: std::sync::Arc<HashMap<NodeId, delulu_check::PluginGet>>,
     /// Each `load(..)` site's class as the program asked for it (from the checker's `plugin_loads`, RW 4.96).
     plugin_loads: std::sync::Arc<HashMap<NodeId, delulu_check::Type>>,
-    /// Whether a constant holds a function that could keep something, once it is known ([`Home::constants_can_keep`]).
-    keepers: Cell<Option<bool>>,
 }
 
 impl Home {
@@ -380,16 +378,6 @@ impl Home {
     }
     pub(crate) fn is_a_plugin(&self) -> bool {
         self.plugin.is_some()
-    }
-    /// Asked after the constants are evaluated, which is before any function that is not one of theirs runs.
-    pub(crate) fn constants_can_keep(&self) -> bool {
-        if let Some(known) = self.keepers.get() {
-            return known;
-        }
-        let mut found = false;
-        self.globals.each_value(|v| found |= crate::apart::holds_a_keeper(v));
-        self.keepers.set(Some(found));
-        found
     }
 }
 
@@ -464,6 +452,9 @@ pub struct Interp {
     custody: RefCell<SharedCustody>,
     /// The effects the checked program declares, when the run holds it to them ([`Interp::with_row`]).
     row: Option<ProgramRow>,
+    /// Set while the function given to `Secret.map` runs: no effect happens then, and no plugin or library is loaded or
+    /// dropped, for it holds the plaintext and shares its capabilities with the program (SECRET-KEEP-1).
+    sealed: Cell<bool>,
     /// Best-effort execution limits (spec §5.4, Stage 6 phase 6e.5). **`None` for every Stage-1..5
     /// entry point** — attached only for a Verified plugin run via [`Interp::with_plugin_budget`], so
     /// a program built with `Interp::new` is byte-identical to Stages 1–4 (criterion 11). When
@@ -558,7 +549,6 @@ impl Interp {
                 plugin: None,
                 plugin_gets: std::sync::Arc::new(HashMap::new()),
                 plugin_loads: std::sync::Arc::new(HashMap::new()),
-                keepers: Cell::new(None),
             })),
             tests,
             consts,
@@ -578,6 +568,7 @@ impl Interp {
             plugin_engine: None,
             custody: RefCell::new(Rc::new(RefCell::new(Box::new(EmbeddedCustody::new())))),
             row: None,
+            sealed: Cell::new(false),
             budget: None,
             actors,
             actors_host: None,
@@ -865,10 +856,19 @@ impl Interp {
 
     /// `effect` is one the program declares, or it does not happen.
     fn in_row(&self, effect: &str, span: delulu_diag::Span) -> Result<(), Fault> {
+        self.unsealed(span)?;
         match &self.row {
             Some(row) if !row.contains(effect) => Err(Fault::at("DL1101", outside_the_row(effect, row), span)),
             _ => Ok(()),
         }
+    }
+
+    /// Nothing outside is touched while a secret's plaintext is in a function's hands. The fault's words are not shown.
+    fn unsealed(&self, span: delulu_diag::Span) -> Result<(), Fault> {
+        if self.sealed.get() {
+            return Err(Fault::at("DL0603", "the function given to `Secret.map` may perform no effect", span));
+        }
+        Ok(())
     }
 
     /// Attach a trace sink (builder style, spec §6.1): every EFFECTFUL primitive operation
@@ -1778,7 +1778,10 @@ impl Interp {
                     let clo = crate::apart::closure_apart(&clo, &self.home());
                     // SECRET-SAY-1: a fault's words can hold what the function was given, `assert_eq(x, "")` printed the
                     // plaintext, and its code and its line say which branch it took. One bit is left, that it failed.
-                    let mapped = self.call_closure(&clo, vec![inner]).map_err(|e| match e {
+                    let before = self.sealed.replace(true);
+                    let mapped = self.call_closure(&clo, vec![inner]);
+                    self.sealed.set(before);
+                    let mapped = mapped.map_err(|e| match e {
                         Escape::Fault(_) => Escape::Fault(Fault::at(
                             "DL0603",
                             "the function given to `Secret.map` failed; what it said, and where, is withheld, because it was given \
@@ -1919,6 +1922,7 @@ impl Interp {
                                     span,
                                 )));
                             };
+                            self.in_row("Async", span).map_err(Escape::Fault)?;
                             let self_id = self.current_self.borrow().as_ref().map(|(_, id, _, _)| *id);
                             let id = self_id.expect("turn context has an address");
                             let mut msgs = Vec::with_capacity(argvals.len());
@@ -1995,7 +1999,8 @@ impl Interp {
             // both touch custody: `get` re-checks the node's liveness, `unload` revokes it.
             Value::Plugin(p) => match name.name.as_str() {
                 "get" => self.plugin_get(p, &argvals, node_id, span),
-                "unload" => self.plugin_unload(p),
+                // Whether a plugin is still loaded is something a program can ask, so a bit of the plaintext could be left in it.
+                "unload" => self.unsealed(span).and_then(|()| self.plugin_unload(p)),
                 other => Err(Fault::at("DL0907", format!("a plugin has no method `{other}`"), span)),
             },
             Value::Secret(s) => prim::call_secret_method(s, &name.name, &argvals, span),
@@ -2105,6 +2110,7 @@ impl Interp {
     /// `ForeignErr::Unavailable`, and — belt-and-suspenders behind the CLI grant pre-flight — an
     /// ungranted lib is `ForeignErr::NotGranted` (DL1303).
     fn bind_foreign(&self, node_id: NodeId, span: delulu_diag::Span) -> Result<Value, Fault> {
+        self.unsealed(span)?;
         let Some(lib_name) = self.foreign_binds.get(&node_id).cloned() else {
             return Err(Fault::at("DL0907", "foreign bind site with no resolved lib (checker/wiring bug)", span));
         };
@@ -2427,6 +2433,7 @@ impl Interp {
         }
         sub = sub.with_effect_sink(self.effects.clone());
         sub.row = self.row.clone();
+        sub.sealed.set(self.sealed.get());
         // PLUGIN-CUSTODY-1 (RW 4.50): the export's uses go through the HOST's custody — under the daemon,
         // checked against the run's node and recorded, as the host's own uses of the same capability
         // are — never a fresh embedded custody that allows everything. No borrow of it is held here.
