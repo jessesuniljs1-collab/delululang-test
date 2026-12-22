@@ -219,6 +219,7 @@ fn the_install_page_carries_the_gate_the_release_workflow_runs() {
         "sha256sum -c SHA256SUMS",
         "export PATH=",
         "delulu --version",
+        "delulu run delulu-<version>-<target>/examples/greeter --grant console",
         "delulu new hello",
         "delulu test .",
         "delulu authority . --grants",
@@ -233,6 +234,18 @@ fn the_install_page_carries_the_gate_the_release_workflow_runs() {
     let wf = release_workflows();
     assert!(wf.contains("bash scripts/check-install.sh"), "the release workflow runs the gate");
     assert!(wf.contains("bash scripts/package-toolchain.sh"), "the release workflow builds with the same script");
+}
+
+/// PKG-EXAMPLES-1: on macOS `cp -r dir/ to` copies what is in the folder, so 2.0.0's archive there had its package
+/// examples poured into one another. The gate runs one of them on every target; this is the same rule, seen sooner.
+#[test]
+fn a_package_example_is_copied_as_a_folder() {
+    let sh = read("scripts/package-toolchain.sh");
+    let (_, copy) = sh.split_once("for d in examples/*/; do\n").expect("the script copies the package examples");
+    let copy = copy.split("done").next().unwrap();
+    let (strip, cp) = (copy.find("d=${d%/}"), copy.find("cp -r \"$d\" \"$STAGE/examples/\""));
+    assert!(strip.is_some() && strip < cp, "the slash goes before the copy:\n{copy}");
+    assert!(!copy.contains("|| true"), "a copy that failed must stop the packaging:\n{copy}");
 }
 
 /// D-NE-7 stays the owner's: the release workflow builds, attests and tests on every run, and

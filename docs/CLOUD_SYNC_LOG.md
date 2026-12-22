@@ -10639,3 +10639,18 @@ Survey and doctor: in the commit below.
 - Files: `git diff --name-status c02fba3d..HEAD`.
 - **Open / next:** the whole suite and CI `everything` on this tree, then `docs/release/CHECKLIST-2.0.md` steps 4 to 9, then the branches in
   `docs/maintenance/BRANCH-CLEANUP-2026-12-22.md`. Until checkpoint 42 says so, none of that has happened.
+
+### 2026-12-22 — the laptop: checkpoint 42 — DeluluLang 2.0.0 is released
+- Session: `https://claude.ai/code/session_01Deh6WA7Ajjuti8V5sXXF1a`. Model: Claude Opus 5.6.
+- **The launch commit `43d253fb`:** the whole suite on the laptop, 2,913 passed, 0 failed, 15 ignored, 200 binaries; 110 mutants, all red, M1405
+  on Linux alone; `LAUNCH-GATES=ok`; CI `everything` `50953915458`, 18 of 18; the release dry run `50953920608`, success; `master`'s push runs
+  `50974741350` (CI), `50974741405` (openshell) and `50974741519` (ocsf), success. *Before it,* at `fcb8f0f4`: the dry run `50950274951` success; CI
+  `50950268934` red on one Windows test, a quoted `RUNNER~1`, fixed in `43d253fb`; its last three `miri-slow` jobs cancelled.
+- **The public repository** (`DeluluLang`): `main` = `f84683ab`, no parent, the same tree; `main` refuses a force-push and a deletion;
+  `RELEASES=on`; tag `v2.0.0`; runs `50974874588` (release), `50974846253` (CI, 14 jobs), `50974846522` and `50974849082` (scorecard), all success.
+- **The release:** published 05:13 UTC, each archive's checksum, attestation and listing verified first. Two limits found in the draft and written
+  in its notes (D-V2-259).
+- **The branches** are deleted (`docs/maintenance/BRANCH-CLEANUP-2026-12-22.md`). `origin`, the routine and every visibility: as they were.
+- **After it, on `master`:** the packaging fix and its gate, the glibc floor in `INSTALL.md`, four crates and the extension's lock file updated.
+- **Open / next:** read this commit's CI and a release dry run (its macOS job is the packaging fix's witness); read `two-accounts` run
+  `50979165474` and the first nightly `ci.yml`; RW 7.34 and 7.35. A 2.0.1 with the macOS examples waits for the owner's word.

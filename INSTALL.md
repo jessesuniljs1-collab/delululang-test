@@ -8,7 +8,8 @@ a build at the exact moment they were deciding whether to bother.
 
 The shortest path. An archive is built for four targets — `x86_64-unknown-linux-gnu`,
 `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin` and `x86_64-pc-windows-msvc` — and comes with a
-`.sha256` beside it. Download both, then, in a POSIX shell (on Windows, Git Bash):
+`.sha256` beside it. The Linux archives need glibc 2.39 or newer (Ubuntu 24.04, Debian 13) and the macOS one macOS 11; on an
+older system, build from source (§2). Download both, then, in a POSIX shell (on Windows, Git Bash):
 
 ```sh install-gate
 sha256sum -c delulu-<version>-<target>.tar.gz.sha256   # the download is what was built
@@ -18,6 +19,7 @@ sha256sum -c SHA256SUMS                                # and so is every file in
 export PATH="$PWD/bin:$PATH"                           # put this in your shell profile to keep it
 cd ..
 delulu --version
+delulu run delulu-<version>-<target>/examples/greeter --grant console   # a package from the archive
 delulu new hello
 cd hello
 delulu test .                                          # one test, holding no authority at all

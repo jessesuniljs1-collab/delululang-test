@@ -644,7 +644,7 @@ wins, and you should update the memory to match.
   a commit on it a session had not pushed stayed on the disk alone, and a `master` ahead was pushed onto `origin`'s
   `master` — both witnessed on throwaway repositories.) It also snapshots uncommitted work — tracked edits and new
   unignored files — of the repository's own checkout to `autosave/laptop`, and of each linked worktree to
-  `autosave/laptop-<its folder>` (`D:\nelan\dl-launch`, where `launch/2.0.0` is merged, to `autosave/laptop-dl-launch`;
+  `autosave/laptop-<its folder>` (until the launch, `D:\nelan\dl-launch` to `autosave/laptop-dl-launch`; that worktree is gone and its snapshots are kept;
   the owner, 2026-10-22: *"also snapshot the dl-launch worktree"*), each through a private index, so HEAD, the index and the tree are untouched; each snapshot's parents are the previous one and HEAD,
   so the branch only fast-forwards. It refuses a snapshot carrying the banned word (guard falsified with a probe token),
   a file over 50 MB, or a HEAD on no branch of `origin` — after the launch `origin` is the public repository, and a
@@ -660,7 +660,7 @@ wins, and you should update the memory to match.
   `delululang-test`; no session pushes to `DeluluLang` or any other repository, pushes a tag, switches `origin`, moves the
   routine's repository or changes a repository's visibility until he says so. It outranks the commission's launch steps
   (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10). **He gave the word for one act on 2026-12-22: *"Let's Launch 2.0.0"*
-  (D-V2-243).** The launch session pushed the 2.0.0 snapshot and the tag `v2.0.0` to `DeluluLang` and published the release.
+  (D-V2-243).** The launch session pushed the 2.0.0 snapshot and the tag `v2.0.0` to `DeluluLang` and published the release (2026-12-22 05:13 UTC, run `50974874588`).
   The rule stands for everything else: development stays on `delululang-test`, `origin` is unchanged, and the next push to
   `DeluluLang`, the next tag and any change of visibility wait for his word again.
 - **When the laptop cannot run or finish the tests, GitHub runs them** (owner, 2026-10-19): *"Whenever tests cannot be run locally on lap or run cannot be completed from lap for any reason, automatically run them using GitHub Actions runners or any other alternatives instead. Ensure the tests complete successfully and review the results."* A suite

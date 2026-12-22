@@ -29,16 +29,16 @@ files, so it still opens when the tree does not build.
 | … shipped language crates | 9 |
 | … repository tooling (`publish = false`) | 4 |
 | Rust files | 365 |
-| Rust lines | 220450 |
+| Rust lines | 220463 |
 | Rust files outside `src/` (test/bench targets) | 190 |
 | Markdown documents | 337 |
-| Markdown lines | 120963 |
+| Markdown lines | 121038 |
 | DeluluLang programs | 344 |
 | Registered diagnostic codes | 158 |
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1857 / 22424 |
+| Nodes / edges in this map | 1857 / 22426 |
 | … edges that are **inferred**, not read (each says so) | 423 |
 | Open discrepancies | 49 |
 

@@ -87,8 +87,13 @@ PY=python3
 cp examples/*.delulu "$STAGE/examples/" 2>/dev/null || true
 # The package examples too, so `delulu run <dir>` — how real programs are shipped — can be tried
 # from the archive rather than only read about.
+# The name without its trailing slash: BSD `cp -r dir/ to` (macOS) copies what is IN the folder, so 2.0.0's
+# macOS archive had its three packages poured into one (PKG-EXAMPLES-1, D-V2-259). A failed copy stops the packaging.
 for d in examples/*/; do
-  test -f "$d/delulu.toml" && cp -r "$d" "$STAGE/examples/" 2>/dev/null || true
+  d=${d%/}
+  test -f "$d/delulu.toml" || continue
+  cp -r "$d" "$STAGE/examples/"
+  test -f "$STAGE/$d/delulu.toml" || { echo "$d did not reach the archive as a folder"; exit 1; }
 done
 # P5-02: the guided tour too (`examples/guide/`, six single files in reading order) — GETTING_STARTED
 # walks a newcomer through them one by one, and an archive without them sent that reader to a path

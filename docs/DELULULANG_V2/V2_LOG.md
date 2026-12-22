@@ -14111,3 +14111,11 @@ after it, a folder made through a link); one, M1405, is red on Linux alone, wher
 their result, the suite and CI on the final tree are in `CLOUD_SYNC_LOG.md`, checkpoint 42.
 
 **What this is not.** Every reader was a model of one vendor. A pass that finds nothing says that two readers found nothing.
+
+## 2026-12-22: 2.0.0 is released
+
+`master` was fast-forwarded to `43d253fb`; one parentless commit of the same tree, `f84683ab`, went to `DeluluLang` `main`, then the tag
+`v2.0.0`. Four archives were built, attested, installed and verified, and the draft published at 05:13 UTC. Before that, comparing the archives
+and running them found two things: the macOS one has its package examples poured together, and the Linux ones need glibc 2.39. The notes say both
+(D-V2-259). The lesson: **an install gate proves the steps it runs.** Compare the archives with each other, and run what `INSTALL.txt` names.
+The evidence is in `docs/release/CHECKLIST-2.0.md` and `CLOUD_SYNC_LOG.md`, checkpoint 42.

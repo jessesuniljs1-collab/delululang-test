@@ -11,6 +11,15 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
+## [Unreleased]
+
+### Fixed
+
+- **The macOS archive carries its package examples as folders again** (PKG-EXAMPLES-1). In 2.0.0's, `examples/greeter`, `line_driver` and
+  `plugin_shout` were poured into one another. The toolchain in it is not affected. The install gate now runs one of them.
+- `INSTALL.md` says what the archives need: glibc 2.39 or newer on Linux, macOS 11 or newer. 2.0.0 needs the same and did not say so.
+- `tokio`, `rustix`, `quinn-proto` and `quinn-udp` updated for five advisories. No call to what they name was found (D-V2-259).
+
 ## [2.0.0] — 2026-12-22
 
 **Breaking** (D-V2-149) — each can stop a 1.x program, driver or deployment: a hardware driver must print `READY` before

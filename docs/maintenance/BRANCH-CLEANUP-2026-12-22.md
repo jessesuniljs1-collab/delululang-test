@@ -36,6 +36,10 @@ A branch is deleted only when its tip is an ancestor of `master` (`git merge-bas
 `d8cf0bd73f81207d843d1295169ce7a2a07c405325d391f5ec3fbe2f63a55a97`, `git bundle verify` okay. To bring one back:
 `git branch <name> <tip>`.
 
+**Done 2026-12-22**, after `master` was pushed at `43d253fb`: each tip checked again as an ancestor of `origin/master`, then
+`git branch -d` for the 10 local ones and a plain delete for the 11 on `origin`, no force. Left: `master` here; `master` and the
+three `autosave` branches on `origin`; both stashes.
+
 ## What moved into `local/`
 
 8,458 files, 855,154,887 bytes, from folders beside the checkout: Fable's audit evidence, Codex's recovery research, the agent

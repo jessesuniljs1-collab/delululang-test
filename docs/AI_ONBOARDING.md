@@ -319,7 +319,7 @@ Read it before the list below, which is the state of 2026-11-05.
     240 on `41383380395`, 8,119 s of it in one test; path canonicalization's tests now do their work once, over the same
     inputs and laws.
   - #123, records: the everyday-program probe (RW 1.15, 2.33–2.40) and what touring every surface found (RW 6.50–6.53).
-- `launch/2.0.0` is at `728a582`, **prepared, not launched**, with `LAUNCH-GATES=ok`. It holds `master` through `04db8fb`
+- *(As it stood before the launch of 2026-12-22; that branch is merged and gone.)* `launch/2.0.0` was at `728a582`, prepared, not launched, with `LAUNCH-GATES=ok`. It holds `master` through `04db8fb`
   (D-V2-208 is additive). CHECKLIST-2.0 cites `1487163`'s runs, read green. `728a582`'s `everything` `41416143488` and
   release dry run `41416147296` were read green by on-demand routine run 19 (18 of 18; the broker's Miri 2 h 01 min). The
   launch itself (a fresh history in the public repository, the tag, the release) waits for the owner's word.

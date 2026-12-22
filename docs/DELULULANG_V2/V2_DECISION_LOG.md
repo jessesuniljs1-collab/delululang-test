@@ -8106,3 +8106,34 @@ refused it.) *This refuses what 1.x ran:* a program that loads a plugin with `ef
 what the operator granted and was shown for the program. Passes twelve and thirteen found none in the language, fourteen none
 in an ordinary run, and this one none at all; what it found was inside those bounds. More would be found: each pass still
 found something, smaller each time, and every reader was a model of one vendor. The release says so.
+
+## D-V2-259 — 2.0.0 is published with two limits found in its draft — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** after the tag, by comparing the four archives' listings and running two of them:
+
+- **PKG-EXAMPLES-1.** The macOS archive has 41 entries, the others 48. `scripts/package-toolchain.sh` copied `examples/*/`, each name ending
+  in a slash, and BSD `cp -r dir/ to` copies what is in the folder. Three packages became one, the last `delulu.toml` winning, and
+  `delulu run examples/greeter`, the last line of `INSTALL.txt`, names nothing. No dry run showed it: the install gate never
+  ran a package example.
+- **The Linux archives need glibc 2.39**, both of them, being built on Ubuntu 24.04. On Ubuntu 20.04 the loader refuses to start the
+  binary. No page a user reads said so.
+
+**Decided: publish, with both in the notes.** The toolchain in each archive is the one the tests ran and the attestations name; the examples
+are in the source archive on the same page. The other ways were worse. Moving `v2.0.0` rewrites a pushed tag, which this project does
+not do. A `v2.0.1` needs the owner's word: he gave it for 2.0.0. Replacing one archive by hand would publish a file with no attestation.
+
+**On `master`, for the next release:** the copy takes the folder, and stops the packaging when it fails; `INSTALL.md`'s install gate runs
+`examples/greeter` from the archive on all four targets; `INSTALL.md` gives the glibc and macOS floors. A lower glibc floor is RW 7.34.
+Test: `distribution.rs` `a_package_example_is_copied_as_a_folder`, red with the old script.
+
+**The alerts the public repository raised on its first day, read before publishing.** Dependabot and Scorecard name 56 advisories in the lock
+files. None was found reachable in what the archives carry:
+
+- **npm, 49:** the VS Code extension's packaging tools and its client library. No archive has them, and no extension is published.
+- **`pyo3`, 2:** not in the archives, which are built without Python. In a build from source, `deny.toml` says why neither is reached.
+- **`quinn-proto`, `quinn-udp`, 3:** in `Cargo.lock` and compiled into no target.
+- **`tokio` (RUSTSEC-2026-0386), `rustix` (RUSTSEC-2026-0486), 2:** in the archives (`rustix` not in the Windows one). Each names one unsound
+  function, `AsyncFd::new` and the `xattr` readers. A search of the 234 other crates linked on Linux and of ours finds no call to either, and
+  the same search finds `TcpStream` in 33. `cargo deny` does not fail on this kind in a dependency of a dependency.
+
+On `master` the four crates are updated, and what `npm audit fix` can fix without a major version; ten remain in the packaging tools (RW 7.35).
