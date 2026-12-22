@@ -29,16 +29,16 @@ files, so it still opens when the tree does not build.
 | … shipped language crates | 9 |
 | … repository tooling (`publish = false`) | 4 |
 | Rust files | 365 |
-| Rust lines | 220463 |
+| Rust lines | 220499 |
 | Rust files outside `src/` (test/bench targets) | 190 |
 | Markdown documents | 337 |
-| Markdown lines | 121038 |
+| Markdown lines | 121046 |
 | DeluluLang programs | 344 |
 | Registered diagnostic codes | 158 |
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1857 / 22426 |
+| Nodes / edges in this map | 1861 / 22426 |
 | … edges that are **inferred**, not read (each says so) | 423 |
 | Open discrepancies | 49 |
 
@@ -313,7 +313,7 @@ DeluluLang runtime: values, capability table, Stage-1 grant broker, tree-walking
 
 - **Depends on:** `delulu-broker`, `delulu-check`, `delulu-diag`, `delulu-syntax`
 - **Depended on by:** `delulu`, `delulu-fuzz`, `delulu-fuzz-targets`, `delulu-registry`, `delulu-wasm`  ← change this crate, and these must be re-checked
-- **Modules:** 26 files, 26655 lines
+- **Modules:** 26 files, 26656 lines
 
 | Module | Lines | What it is |
 |---|---:|---|
@@ -336,7 +336,7 @@ DeluluLang runtime: values, capability table, Stage-1 grant broker, tree-walking
 | `src/plugin.rs` | 2303 | The plugin loader (Stage 6 "Live", spec §3.1) — steps 1–4 land in phase 6d. |
 | `src/pqc.rs` | 484 | Stage 10 phase 10i — post-quantum signatures (Track G, spec §8, invariant 51). |
 | `src/prim.rs` | 2816 | The runtime primitive table (spec §7.3): the execution half of the effect truth. Every |
-| `src/python.rs` | 328 | Stage 4 embedded-CPython runtime (spec §5). **Every PyO3 line in the interpreter lives here**, |
+| `src/python.rs` | 329 | Stage 4 embedded-CPython runtime (spec §5). **Every PyO3 line in the interpreter lives here**, |
 | `src/scrub.rs` | 108 | RW 4.67: a secret's bytes leave no copy behind in this process once a send is done. |
 | `src/sim.rs` | 399 | The reference device simulator, and the device PROCESS it can be run as (P8-03). |
 | `src/sink.rs` | 104 | The effect seam (PS-A-01): the ONE trait every capability operation passes through. |

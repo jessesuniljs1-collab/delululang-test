@@ -401,6 +401,41 @@ fn the_ignored_pyo3_advisories_are_still_unreachable() {
     }
 }
 
+/// D-V2-260: no advisory is ignored. One that must be again gets its reason in `deny.toml`, its test here, and a change to this one.
+#[test]
+fn no_advisory_is_ignored() {
+    let deny = read("deny.toml");
+    let ignore: Vec<&str> = deny.lines().filter(|l| l.trim_start().starts_with("ignore")).collect();
+    assert_eq!(ignore, ["ignore = []"], "deny.toml's ignore list");
+    assert!(!deny.contains("{ id = \"RUSTSEC"), "an advisory is ignored");
+}
+
+/// D-V2-260: a tag of somebody else's repository can be moved to other code, a commit cannot. So every action is named by its
+/// commit, every image by its digest, every `pip install` checks hashes, and a workflow starts with no right to write.
+#[test]
+fn what_ci_runs_is_pinned_and_may_only_read() {
+    let dir = root().join(".github/workflows");
+    let mut seen = 0;
+    for f in std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
+        let (name, text) = (f.display().to_string(), std::fs::read_to_string(&f).unwrap());
+        for line in text.lines().map(|l| l.trim().trim_start_matches("- ")).filter(|l| !l.starts_with('#')) {
+            if let Some(what) = line.strip_prefix("uses: ").filter(|w| !w.starts_with("./")) {
+                let commit = what.split_whitespace().next().unwrap().split_once('@').map_or("", |(_, c)| c);
+                assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()), "{name}: `{line}` names no commit");
+                seen += 1;
+            }
+            assert!(!line.contains("pip install") || line.contains("--require-hashes"), "{name}: `{line}` checks no hash");
+        }
+        let top = text.lines().skip_while(|l| !l.starts_with("permissions:")).skip(1).take_while(|l| l.starts_with(' '));
+        let top: Vec<&str> = top.map(str::trim).collect();
+        assert_eq!(top, ["contents: read"], "{name}: the rights every job starts with");
+    }
+    assert!(seen > 60, "only {seen} actions read");
+    for line in read("Dockerfile").lines().filter(|l| l.starts_with("FROM ")) {
+        assert!(line.contains("@sha256:"), "Dockerfile: `{line}` names no digest");
+    }
+}
+
 /// Every first-party `.rs` file, as (repo-relative path, contents).
 fn walk_rust_sources() -> Vec<(String, String)> {
     let root = root();

@@ -11,6 +11,10 @@
 name: host-capability-probe
 on:
   workflow_dispatch:
+# Least privilege: a job that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   linux:
     runs-on: ubuntu-24.04
@@ -462,9 +466,10 @@ jobs:
           $RUNG_meta"
           try "c-narrowed-reads" "$NARROW" "$EXE" "$S"
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with: { toolchain: stable }
       - name: does the REAL guest start under the same profile?
         continue-on-error: true
         run: |
@@ -526,8 +531,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with: { toolchain: stable }
       - name: which reads does startup need, and which allowances are load-bearing?
         continue-on-error: true
         run: |

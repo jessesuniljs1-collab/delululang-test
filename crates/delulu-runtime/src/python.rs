@@ -6,13 +6,13 @@
 //! ## Ownership / GIL model (the sound embedding story)
 //!
 //! * The embedded interpreter is a **process-global singleton**, prepared lazily by
-//!   [`ensure_available`] (`pyo3::prepare_freethreaded_python`, i.e. `auto-initialize` OFF) on the
+//!   [`ensure_available`] (`Python::initialize`, with `auto-initialize` OFF) on the
 //!   first grant-checked `root.python(load)` call. Preparation is guarded by `catch_unwind`, so an
 //!   interpreter that cannot start becomes a returned `Err`, never a crash (spec §5.1 / DL1307).
 //! * A `PyObj` runtime value wraps a [`PyObjVal`] = `Py<PyAny>` — a **GIL-independent, reference-
 //!   counted** owned handle. `Py<T>` may be stored in a DeluluLang `Value`, cloned, and moved
 //!   between interpreter steps *without* holding the GIL; it only needs the GIL to be dereferenced.
-//! * **Every** Python touch happens inside `Python::with_gil(|py| …)`. Within that closure a
+//! * **Every** Python touch happens inside `Python::attach(|py| …)`. Within that closure a
 //!   `Py<PyAny>` is `bind`-ed to a GIL-bound `Bound<'py, PyAny>`, operated on, and either marshalled
 //!   back to a scalar `Value` or re-`unbind`-ed to a fresh `Py<PyAny>`. **No `Bound<'py>` ever
 //!   escapes the closure** — only GIL-independent `Py<T>` or plain Rust scalars cross back into the
@@ -101,18 +101,18 @@ mod with_python {
 
     impl Clone for PyObjVal {
         fn clone(&self) -> Self {
-            Python::with_gil(|py| PyObjVal(self.0.clone_ref(py)))
+            Python::attach(|py| PyObjVal(self.0.clone_ref(py)))
         }
     }
 
     /// Prepare the embedded interpreter lazily (spec §5.1). Idempotent and guarded: an interpreter
     /// that cannot start is a returned `Err(reason)` (→ `ForeignErr::Unavailable`, DL1307), never a
-    /// crash. `prepare_freethreaded_python` is the `auto-initialize`-OFF entry point.
+    /// crash. `Python::initialize` is the entry point when `auto-initialize` is off.
     pub fn ensure_available() -> Result<(), String> {
         static READY: OnceLock<bool> = OnceLock::new();
         if *READY.get_or_init(|| {
             std::panic::catch_unwind(|| {
-                pyo3::prepare_freethreaded_python();
+                Python::initialize();
             })
             .is_ok()
         }) {
@@ -132,7 +132,7 @@ mod with_python {
             CapScope::Python { allowlist } => allowlist.clone(),
             _ => return Err(Fault::at("DL0907", "Cap[Python] with a non-Python scope (checker bug)", span)),
         };
-        Python::with_gil(|py| match method {
+        Python::attach(|py| match method {
             "import" => {
                 let name = str_arg(args, 0, span)?;
                 if !allowlist_allows(&allowlist, &name) {
@@ -175,7 +175,7 @@ mod with_python {
     /// Dispatch a `PyObj` operation (spec §5.2): `attr`, `call`, `call_method`, `index`. A Python
     /// exception becomes a `PyErr` value; the marshalled result is a fresh `PyObj`.
     pub fn call_pyobj(obj: &PyObjVal, method: &str, args: &[Value], max: usize, span: Span) -> Result<Value, Fault> {
-        Python::with_gil(|py| {
+        Python::attach(|py| {
             let this = obj.0.bind(py);
             match method {
                 "attr" => {
@@ -230,10 +230,11 @@ mod with_python {
         wrap: impl Fn(T) -> Value,
     ) -> Result<Value, Fault>
     where
-        T: pyo3::FromPyObject<'py>,
+        T: pyo3::conversion::FromPyObjectOwned<'py>,
     {
         let obj = pyobj_arg(args, 0, span)?;
-        match obj.0.bind(py).extract::<T>() {
+        let got: Result<T, PyErr> = obj.0.bind(py).extract::<T>().map_err(Into::into);
+        match got {
             Ok(v) => Ok(Value::ok(wrap(v))),
             Err(e) => Ok(Value::err(pyerr_to_value(py, e, max))),
         }
