@@ -16,17 +16,17 @@ A branch is deleted only when its tip is an ancestor of `master` (`git merge-bas
 
 | Branch | On | Tip | Last commit | In `master` |
 |---|---|---|---|---|
-| `archive/superseded-2026-10-26` | origin | `bfb5b993` | 2026-10-26 | yes |
-| `claude/relaxed-brown-2l78i1` | origin | `b601210b` | 2026-11-13 | yes |
-| `codex/research-recovery` | laptop | `ac2a1620` | 2026-11-13 | yes |
-| `laptop/fable-deep-verification` | laptop and origin | `3e0f45a3` | 2026-11-22 | yes |
-| `laptop/fable-research-runner` | laptop and origin | `fd795545` | 2026-11-14 | yes |
-| `laptop/launch-2.0.0-consolidation` | laptop | `1c678735` | 2026-12-22 | yes |
-| `laptop/launch-2.0.0-consolidation` | origin | `b30b1a4c` | 2026-12-22 | yes |
-| `laptop/legal-d-v2-239` | laptop and origin | `0ec0a30d` | 2026-11-27 | yes |
-| `laptop/rustsec-2026-12-21` | laptop and origin | `e3ff5a80` | 2026-12-21 | yes |
-| `laptop/rustsec-wasmtime-48.0.9-url-2.5.9` | laptop and origin | `c40e7db2` | 2026-11-22 | yes |
-| `laptop/stack-ladder-witness` | laptop and origin | `94715857` | 2026-11-06 | yes |
+| `archive/superseded-2026-10-26` | origin | `bd72da2d` | 2026-10-26 | yes |
+| `claude/relaxed-brown-2l78i1` | origin | `0e6a00d5` | 2026-11-13 | yes |
+| `codex/research-recovery` | laptop | `70b569a1` | 2026-11-13 | yes |
+| `laptop/fable-deep-verification` | laptop and origin | `c62d6d1d` | 2026-11-22 | yes |
+| `laptop/fable-research-runner` | laptop and origin | `b04610d3` | 2026-11-14 | yes |
+| `laptop/launch-2.0.0-consolidation` | laptop | `4781df60` | 2026-12-22 | yes |
+| `laptop/launch-2.0.0-consolidation` | origin | `6a28c4ce` | 2026-12-22 | yes |
+| `laptop/legal-d-v2-239` | laptop and origin | `3c120555` | 2026-11-27 | yes |
+| `laptop/rustsec-2026-12-21` | laptop and origin | `7ca6cfbd` | 2026-12-21 | yes |
+| `laptop/rustsec-wasmtime-48.0.9-url-2.5.9` | laptop and origin | `a7f9b660` | 2026-11-22 | yes |
+| `laptop/stack-ladder-witness` | laptop and origin | `46e4da1d` | 2026-11-06 | yes |
 | `launch/2.0.0` | laptop | the release's commit, where `master` is | 2026-12-22 | yes |
 | `launch/2.0.0` | origin | the release's commit, where `master` is | 2026-12-22 | yes |
 | `rc/1.0.0-drill` | laptop and origin | `acc6f11c` | 2026-07-19 | yes |
@@ -36,7 +36,7 @@ A branch is deleted only when its tip is an ancestor of `master` (`git merge-bas
 `d8cf0bd73f81207d843d1295169ce7a2a07c405325d391f5ec3fbe2f63a55a97`, `git bundle verify` okay. To bring one back:
 `git branch <name> <tip>`.
 
-**Done 2026-12-22**, after `master` was pushed at `43d253fb`: each tip checked again as an ancestor of `origin/master`, then
+**Done 2026-12-22**, after `master` was pushed at `796d2a9f`: each tip checked again as an ancestor of `origin/master`, then
 `git branch -d` for the 10 local ones and a plain delete for the 11 on `origin`, no force. Left: `master` here; `master` and the
 three `autosave` branches on `origin`; both stashes.
 
@@ -47,6 +47,9 @@ below before it was deleted. The campaign's own files are in `local/evidence/dog
 **And `autosave/laptop-dl-launch`** (*"What about autosave laptop-dl-launch branch"*): four snapshots of a worktree that is gone. Every file
 they added is in `master`, and each of the 1,384 lines of code they added is in its history. Tip
 `242ce0374de30a27a4b4fdaa13505e27084906d5`, in the bundle below. So `origin` keeps `master` and `autosave/laptop`.
+
+**The history was rewritten later that day** (D-V2-261). The tips above are the commits as they are now, in `master`; the bundle holds them under
+their former names.
 
 ## What moved into `local/`
 

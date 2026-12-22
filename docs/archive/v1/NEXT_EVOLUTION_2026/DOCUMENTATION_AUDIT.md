@@ -2,7 +2,7 @@
 
 **Written:** 2026-09-17. **Status:** classification complete; **no file has been moved**. Moves
 are phase P6 of `IMPLEMENTATION_ROADMAP.md` and need the owner's approval of the plan and the
-folder name (D-NE-11). Counts come from `git ls-files '*.md'` (155 tracked files at `52eecbe`)
+folder name (D-NE-11). Counts come from `git ls-files '*.md'` (155 tracked files at `2d04b69`)
 plus the seven files this folder adds. Inbound-reference counts come from the Survey's edge list
 (`docs/survey/survey.json`, `links_to` + `references` edges arriving at each `doc:` node) as
 regenerated on 2026-09-17; they change as documents change and must be recomputed before a move.

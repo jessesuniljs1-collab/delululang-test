@@ -150,7 +150,7 @@ fn launch_external(
         c.env(crate::attest::ENV_NONCE, nonce).env(crate::attest::ENV_OUT, out);
     }
     // PS-E-02 (§4.2): the launcher ends with its host, as a jailed guest always has. It was started with
-    // no death signal, so a host killed with SIGKILL left it running (witnessed on `71221d3`). What the
+    // no death signal, so a host killed with SIGKILL left it running (witnessed on `f5c0761`). What the
     // launcher itself started — a container — is the launcher's to end; the report does not claim it.
     #[cfg(target_os = "linux")]
     {
@@ -3199,7 +3199,7 @@ mod tests {
     /// and Windows' named pipe (`bounded_by_name`). The whole answer is owed within the frame deadline: past
     /// it the host ends the conversation in words, rather than waiting on a guest that has stopped. No default
     /// wall-clock limit would have ended it — a guest that is not reading uses no processor time. Red on
-    /// `5bd76aa`: the host wrote until the guest hung up, 15 s later.
+    /// `3bb3a38`: the host wrote until the guest hung up, 15 s later.
     #[test]
     fn a_guest_that_stops_reading_an_answer_cannot_hold_its_host() {
         use delulu_runtime::channel::{

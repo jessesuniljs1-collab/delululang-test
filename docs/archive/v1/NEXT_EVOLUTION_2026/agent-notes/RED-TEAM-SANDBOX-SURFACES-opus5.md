@@ -5,7 +5,7 @@ file was modified, nothing was built, nothing was pushed. This is the only file 
 
 **Binary driven:** `D:\nelan\DeluluLang\target\release\delulu.exe`, `delulu --version` →
 `delulu 1.0.0`. I did not rebuild it; per `VERIFICATION_FINDINGS.md` the head chef built it from
-`52eecbe` on 2026-09-17. All probes ran on Windows 11 with `DELULU_NO_FIRST_RUN=1`,
+`2d04b69` on 2026-09-17. All probes ran on Windows 11 with `DELULU_NO_FIRST_RUN=1`,
 `DELULU_COLOR=never` and `DELULU_STATE_DIR` pointed at a scratch directory under the session
 scratchpad. No probe wrote outside that scratchpad; no probe sent a byte to a network.
 

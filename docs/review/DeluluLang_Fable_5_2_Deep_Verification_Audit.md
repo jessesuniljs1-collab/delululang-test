@@ -13,7 +13,7 @@ is the recovery plan's ([*Single execution queue*](../DELULULANG_AI_FIRST_RECOVE
 
 | | |
 |---|---|
-| Source under audit | `ac2a16202e790657810b819e882b8d721dc0aef4` (`origin/master` on 2026-11-14, fetched at session start) |
+| Source under audit | `70b569a1c716006944842d307d1152efb2a9cf92` (`origin/master` on 2026-11-14, fetched at session start) |
 | Model and effort, as observable | The session harness names the model Claude Fable 5.2 (`claude-fable-5-2`); the owner's `/effort` command set `max`. No fallback notice was shown. Neither can be verified beyond those two statements. |
 | Where it ran | The owner's laptop (Windows 11 26200, x86-64; WSL2 Ubuntu 20.04 on the same machine) and GitHub-hosted runners of the test repository: Ubuntu 24.04 x86-64, Ubuntu 24.04 ARM64, macOS 26 ARM64, Windows Server 2025 x86-64 |
 | A limit of this session | One response was stopped by a platform safety check while I was planning new adversarial artifact inputs. From there I built **no new hostile artifacts**: track T1 is source analysis, the repository's own tests and fix design. What that leaves unverified is in §12. |
@@ -77,19 +77,19 @@ not bit-reproducible; three builds of the same commit gave three hashes, §2).
 | Fact | Observation (2026-11-14, IST) | Evidence |
 |---|---|---|
 | Remote | `origin` = `github.com/jessesuniljs1-collab/delululang-test` (fetch and push); nothing else configured | executed |
-| Heads | `HEAD` = `origin/master` = `ac2a162`; local branch `codex/research-recovery` (never pushed, no commits of its own) carried Codex's uncommitted work: one modified file and four untracked documents. Left exactly as found (their SHA-256 values re-checked after my one mistake, §12). | executed |
-| My branches | `laptop/fable-deep-verification` (this audit; its own worktree, so the owner's checkout was never switched) and `laptop/fable-research-runner` (throwaway: one research workflow and my fixtures, source identical to `ac2a162`; never to be merged, to be deleted once read) | executed |
-| The two branches reconciled (2026-11-14, before any code change) | Both start at `ac2a162` and neither contains the other: `git merge-base` with `origin/master` gives `ac2a162` for each; `git log --left-right --cherry-pick` shows three commits only on the runner (`3087715`, `06b2794`, `fd79554`) and one only here (`b3142a1`). The runner adds one workflow and four files under `research/fable-s1/` and changes no crate, manifest or lock; this branch adds documents only. The only paths both touch are the Survey's two derived files. Everything the runner produced is recorded here (§4 to §6), so nothing is recovered from it by merge; **this branch is the working branch**, and the runner stays a harness. | executed |
-| Other refs | `origin/claude/relaxed-brown-2l78i1` at `b601210` (code at `d5e647d`), 2 commits ahead of `master`; `origin/autosave/laptop` at `4271780` (2026-11-08, not an ancestor of `master`); two old stashes; no open pull requests | executed |
+| Heads | `HEAD` = `origin/master` = `70b569a`; local branch `codex/research-recovery` (never pushed, no commits of its own) carried Codex's uncommitted work: one modified file and four untracked documents. Left exactly as found (their SHA-256 values re-checked after my one mistake, §12). | executed |
+| My branches | `laptop/fable-deep-verification` (this audit; its own worktree, so the owner's checkout was never switched) and `laptop/fable-research-runner` (throwaway: one research workflow and my fixtures, source identical to `70b569a`; never to be merged, to be deleted once read) | executed |
+| The two branches reconciled (2026-11-14, before any code change) | Both start at `70b569a` and neither contains the other: `git merge-base` with `origin/master` gives `70b569a` for each; `git log --left-right --cherry-pick` shows three commits only on the runner (`e358e4c`, `606a90e`, `b04610d`) and one only here (`d5f162d`). The runner adds one workflow and four files under `research/fable-s1/` and changes no crate, manifest or lock; this branch adds documents only. The only paths both touch are the Survey's two derived files. Everything the runner produced is recorded here (§4 to §6), so nothing is recovered from it by merge; **this branch is the working branch**, and the runner stays a harness. | executed |
+| Other refs | `origin/claude/relaxed-brown-2l78i1` at `0e6a00d` (code at `e633f02`), 2 commits ahead of `master`; `origin/autosave/laptop` at `3d2c5bd` (2026-11-08, not an ancestor of `master`); two old stashes; no open pull requests | executed |
 | CI on the pinned SHA | Scheduled run `43409171490`: **18 of 18 jobs success**. Push run `43302145758`: 14 success, 2 skipped by design (`heavy-gates`, `miri-slow`). | CI |
-| CI on this audit's branch | Run `43506016428` at `b3142a1` (documents only on top of `ac2a162`), dispatched by me with `jobs=everything`: **18 of 18 success**, the three `miri-slow` jobs included | CI (A9) |
-| CI on the unfinished branch | Run `43389262361` at `d5e647d`: 14 success, 4 failure (`arm64`, `test` on macOS, Windows, Ubuntu). In each, the same two tests fail and nothing else: `release_requires_full_coverage` and `the_generated_reference_is_not_stale` (26 passed, 2 failed). No run exists for the branch tip `b601210`. | CI; failed logs downloaded and searched (A7) |
-| Release workflow, dry run | Run `43508844764` at `b3142a1` (no tag, so nothing published): the portable archive was built for four targets, each archive's checksum and per-file checksums verified, and `INSTALL.md`'s own install block run against it — test passed, plain and sandboxed run printed. Archives 12.4–14.3 MB. The `release` job was skipped, as designed. Provenance attestation and artifact upload happen only for a tag, so no archive can be downloaded from a dry run. | CI; four job logs read (F2) |
+| CI on this audit's branch | Run `43506016428` at `d5f162d` (documents only on top of `70b569a`), dispatched by me with `jobs=everything`: **18 of 18 success**, the three `miri-slow` jobs included | CI (A9) |
+| CI on the unfinished branch | Run `43389262361` at `e633f02`: 14 success, 4 failure (`arm64`, `test` on macOS, Windows, Ubuntu). In each, the same two tests fail and nothing else: `release_requires_full_coverage` and `the_generated_reference_is_not_stale` (26 passed, 2 failed). No run exists for the branch tip `0e6a00d`. | CI; failed logs downloaded and searched (A7) |
+| Release workflow, dry run | Run `43508844764` at `d5f162d` (no tag, so nothing published): the portable archive was built for four targets, each archive's checksum and per-file checksums verified, and `INSTALL.md`'s own install block run against it — test passed, plain and sandboxed run printed. Archives 12.4–14.3 MB. The `release` job was skipped, as designed. Provenance attestation and artifact upload happen only for a tag, so no archive can be downloaded from a dry run. | CI; four job logs read (F2) |
 | Research runner | Runs `43506513620`, `43508697812`, `43509259836` on the throwaway branch: my fixtures on four runners; the two-account custody test on Linux x86-64 | executed on GitHub runners (R1–R3) |
 | Toolchain | Windows: `rustc`/`cargo` 1.96.1, pinned by `rust-toolchain.toml`; `gh` 2.100.0. WSL: the same 1.96.1, gcc 9.4, glibc 2.31, kernel 6.6.87.2. Runners: the same pinned toolchain. | executed |
 | Pinned binary (Windows laptop) | Built from a clean worktree with `DELULU_BUILD_COMMIT` set: `cargo build -p delulu --locked -j 4`, debug, default features. 72,949,248 bytes, SHA-256 `b0a3050c422d9f36…84b4`. `--version --json` reports the commit and `x86_64-pc-windows-msvc`. | executed (A3) |
 | Pinned binary (WSL) | Clean Linux-native clone at the same SHA: ELF x86-64, 460,373,712 bytes (debug), SHA-256 `6fa1b995e2a0a3df…1100`; reports the commit and `x86_64-unknown-linux-gnu` | executed (F1) |
-| Runner binaries | Built on each runner from the throwaway branch (crates, manifests, lock and toolchain identical to `ac2a162`); each reports its own target triple | executed (R1, R2) |
+| Runner binaries | Built on each runner from the throwaway branch (crates, manifests, lock and toolchain identical to `70b569a`); each reports its own target triple | executed (R1, R2) |
 | Binary on `PATH` | `~/.cargo/bin/delulu.exe`, dated 2026-08-07, SHA-256 `85067fb1…6bce`. Its plain `--version` prints `delulu 1.0.0` — **exactly what the fresh build prints**; only `--version --json` tells them apart (the old one answers that with the same plain line). Not used for any result. | executed |
 | Codex's binary hash | The plan records `cfa46889…`; the file at that path now hashes `0c3ccb08…` (same size, same commit stamp). Not confirmable. | executed |
 | Survey | Clean worktree: `ok: the Survey matches the tree (1727 nodes, 20757 edges)`, exit 0 — on Windows and in WSL. The owner's checkout (untracked documents present): three generated files reported stale, exit 1. On the runners a single stray file my own harness wrote (a Python bytecode cache) made it stale too. So staleness is a statement about the working tree, not about committed source. | executed (A1, A2, F1, R1) |
@@ -456,7 +456,7 @@ and it is slow.
 
 ## 6. Platform matrix (observed, by name)
 
-| Platform | What ran at `ac2a162` source | Sandbox (L1) as the tool reports it | Class |
+| Platform | What ran at `70b569a` source | Sandbox (L1) as the tool reports it | Class |
 |---|---|---|---|
 | Windows 11 x64 (laptop) and Windows Server 2025 x64 (runner) | builds; all of §4 and §5 | five properties established; guest is a per-run AppContainer | executed |
 | Ubuntu 24.04 x86-64 (runner) | builds; §4 T2, T4, T5 (two accounts), T7; §5 | five established; guest is a subordinate uid in its own user namespace (with the one sysctl CI also sets) | executed |
@@ -685,7 +685,7 @@ needs the by-construction test of §4 T1 or the format change of §9.
 *For a session the owner has separately authorised to write code. This research commission authorises none.*
 
 ```
-git fetch origin && git switch -c <your-name>/dir-ingress origin/master   # confirm HEAD is still ac2a162 or re-read this audit against the new SHA
+git fetch origin && git switch -c <your-name>/dir-ingress origin/master   # confirm HEAD is still 70b569a or re-read this audit against the new SHA
 cargo run -p delulu-survey -- check && cargo run -p delulu -- doctor --check
 cargo run -p delulu-survey -- impact mod:crates/delulu-check/src/dir.rs
 cargo test --locked -p delulu-check dir::tests -j 4                     # 16 passed today: the positive controls
@@ -778,7 +778,7 @@ tests and CI run read, and what is still unverified — and its own commit.
 | | |
 |---|---|
 | Defect | A report path that cannot be written was discovered after the program's effects, and reported with exit 2 (*"the program was never examined"*); on the sandboxed route a lost report was exit 0. A refused run's report had no diagnostics; a refused sandboxed run had no report. |
-| Failing witness before the change | `json_contract` `a_report_that_cannot_be_written_is_refused_before_the_program_runs` and `a_run_the_checker_refuses_reports_its_diagnostics`, red on the debug build of `919114e` (Windows). |
+| Failing witness before the change | `json_contract` `a_report_that_cannot_be_written_is_refused_before_the_program_runs` and `a_run_the_checker_refuses_reports_its_diagnostics`, red on the debug build of `e608824` (Windows). |
 | Repair | The path is proved before the run on both routes; a record lost after the run is exit 1 and says the program ran; reports carry what refused the run; one wrapper writes the sandboxed route's refusal report. `run_cmd.rs`, `guest.rs`, `cli.rs`; no new `DL` code, no schema change. |
 | Negative controls | The sandboxed tests fail with the guest's half reverted (2 of 2) and with the wrapper disabled (2 of 2). A writable path still runs and reports (`rep/ok.json`). The proof leaves no file behind. |
 | What the challenge found | Windows' `NUL` was never a working report sink (I had assumed it was); it is refused before the run now, and pinned. `--signoff` has none of these rules: RW 6.87, open. |
@@ -796,7 +796,7 @@ witness in the tree: no test ran more than a handful of clients against one daem
 
 | | |
 |---|---|
-| Experiment M1 | N runs started at the same moment under `--broker daemon`, each with its own write scope, five brokered file writes and one line. Windows laptop; the debug build of `4f2af3f`; the daemon's standard error in a file. |
+| Experiment M1 | N runs started at the same moment under `--broker daemon`, each with its own write scope, five brokered file writes and one line. Windows laptop; the debug build of `67e8400`; the daemon's standard error in a file. |
 | Result at 1, 4, 8, 16, 32 | every run exit 0; every file written whole and inside its own scope; `audit verify` accepts the chain (9, 33, 65, 129, 257 records); wall time 93, 275, 504, 1,021, 1,992 ms. |
 | Result at 64, four rounds | 64 of 64 each round; 320 of 320 files, none stray; the chain verifies (513 records); 3.7 to 3.8 s. One shared scope and one file name: 64 of 64, the file holding one run's last write, whole. |
 | What it measures | The broker is serial by design: about 7 ms an audited decision on this disk, the same on a release build, and every run waits for all the others. Correct at 64; linear, not parallel. |
@@ -826,15 +826,15 @@ load tried, including the ones the broker did not survive.
 | Cost | `build` and `check` 3.2 s each on this laptop (debug); `survey.json` 3.86 MB (+2%); every query rebuilds the map (about 3 s). |
 | Not done | The 276 `other` files are not classified by role; CI workflows, features and `cfg` gates are not nodes; no layered views yet (slice 2); `doctor` does not yet compare the selected binary with the checkout. |
 
-**CI of 13.1, read whole:** run `43625167177` at `4f2af3f`, 18 of 18 jobs; the two Linux-only `/dev/full` tests
-`ok` by name in the Ubuntu log. **CI of 13.2, read whole:** run `43654591666` at `b1eaeae`, 18 of 18 jobs; the new
-broker test `ok` by name on macOS, Ubuntu and Windows. **CI of 13.3, read whole:** run `43656019101` at `3e834cc`,
+**CI of 13.1, read whole:** run `43625167177` at `67e8400`, 18 of 18 jobs; the two Linux-only `/dev/full` tests
+`ok` by name in the Ubuntu log. **CI of 13.2, read whole:** run `43654591666` at `c24632d`, 18 of 18 jobs; the new
+broker test `ok` by name on macOS, Ubuntu and Windows. **CI of 13.3, read whole:** run `43656019101` at `5361293`,
 18 of 18 jobs; the four `verbs` tests and the two `accounting` tests `ok` by name on the same three systems.
-**CI of the dogfood test, read whole:** run `43678784062` at `bb2cfb1`, 18 of 18 jobs; the test `ok` by name on
+**CI of the dogfood test, read whole:** run `43678784062` at `047a33e`, 18 of 18 jobs; the test `ok` by name on
 Windows, Ubuntu and macOS.
 
 **A red run that is not this branch's** (read 15 November): the scheduled run `43582084749` on `master` at
-`ac2a162` — the SHA whose scheduled run was green the day before — failed on Windows only. Two timing tests of
+`70b569a` — the SHA whose scheduled run was green the day before — failed on Windows only. Two timing tests of
 RW 4.98 called themselves *"inconclusive, not red"* and failed the job; the daemon's own lines show a runner that
 left two threads without the processor for over half a second (a reader held 646 ms; a request not read whole
 when its dead-man was judged). RW 7.30's class; §13.4. The scheduled run of 15 November, `43703463838`, is green
@@ -874,7 +874,7 @@ at the same commit.
 
 | | |
 |---|---|
-| Read | Run `43788300598` at `11c0cce`: 15 of 18. Red on `test (ubuntu-24.04)`, `arm64`, `test (macos-latest)`; green on Windows, which is all the laptop had run before the push. |
+| Read | Run `43788300598` at `e22144c`: 15 of 18. Red on `test (ubuntu-24.04)`, `arm64`, `test (macos-latest)`; green on Windows, which is all the laptop had run before the push. |
 | Defect 1 (macOS only, five tests) | §13.5's client asked for its read deadline after sending its request. macOS refuses that (`EINVAL`) once the daemon has answered and closed, so an answered request read *"broker unreachable: Invalid argument"* — a run's own beats included, and the run was revoked for them. Repaired: the deadline is asked for before anything is sent; a connection that cannot be given one is asked again, never read unbounded. |
 | Defect 2 (Linux and macOS, one test) | FABLE-038's test floods the daemon's log with one line per bare connection. With §13.5 most such connections are answered `Busy` and said once a second, so the pipe never filled. Repaired in the test: each knock is four bytes the daemon refuses in one line, and waits for the daemon to close. Three mutants on Linux, each red; one of them reproduces the CI failure to within three bytes. |
 | What it says about §13.5's evidence | *"Linux and macOS: CI"* was the honest label and the run was the test — but the next slice was started on the commit before the run had been read. From this checkpoint a broker change is run on Linux (WSL) before the push, and a run is read before anything is built on its commit. |
@@ -883,7 +883,7 @@ at the same commit.
 
 ## Appendix A. Evidence registry
 
-One line per proposition. All at source `ac2a162`, 2026-11-14. "Five machines" means the Windows laptop and the
+One line per proposition. All at source `70b569a`, 2026-11-14. "Five machines" means the Windows laptop and the
 four runners of §6.
 
 | Id | Claim | Level | Verdict | Re-check when |
@@ -927,7 +927,7 @@ four runners of §6.
 | FABLE-037 | The portable archive builds and installs by `INSTALL.md`'s own block on the Windows laptop (release profile), every checksum verified | executed (laptop) | CONFIRMED for Windows x86-64; WSL build blocked by FABLE-032 | `package-toolchain.sh`, `check-install.sh` |
 | FABLE-038 | A foreground broker whose standard error is a pipe nobody reads stopped answering every client once the pipe filled (64 runs at once: 3 of 64 and 31 of 64 succeeded; control with a file, 64 of 64 twice); fixed by D-V2-228 | executed, with a control, Windows laptop; the new test also runs on CI's three systems | CONFIRMED, then FIXED on this branch | `brokerd.rs`'s log writer or any new `eprintln!` on the daemon's serve path |
 | FABLE-039 | Past 64 simultaneous requests the broker dropped connections; each dropped request failed its run with *"broker unreachable … start it"* while the broker was running (112 of 128, 123 of 256 runs succeeded on a release build; 101 and 129 on a debug build); the audit chain verified every time. Fixed by D-V2-231: a `Busy` answer for a connection that was not read, and a client that asks again | executed, Windows laptop, before and after; the new tests also run on CI's three systems | CONFIRMED, then FIXED on this branch (128 of 128, 256 of 256) | `MAX_READERS`, the shedder, `request_counting`, or a first run of the storm on Linux |
-| FABLE-040 | 64 runs at once under one broker, each in its own write scope: every run exit 0, every file whole and in its own scope, one audit chain that verifies (four rounds); wall time linear in the number of runs, about 7 ms an audited decision, release build no faster | executed, Windows laptop, debug build of `4f2af3f` and release build of `ac2a162` | CONFIRMED for this machine and this workload only | a second broker, a parallel handler, another operating system, a device or network effect |
+| FABLE-040 | 64 runs at once under one broker, each in its own write scope: every run exit 0, every file whole and in its own scope, one audit chain that verifies (four rounds); wall time linear in the number of runs, about 7 ms an audited decision, release build no faster | executed, Windows laptop, debug build of `67e8400` and release build of `70b569a` | CONFIRMED for this machine and this workload only | a second broker, a parallel handler, another operating system, a device or network effect |
 | FABLE-041 | `master`'s scheduled run `43582084749` failed on a runner's stall that two RW 4.98 tests reported as inconclusive, one of them by timing its own wake-up; reproduced on the laptop (14 of 96 results failed with the processors stalled together) and repaired in the tests (0 of 96; D-V2-230) | CI log; executed with a control, Windows laptop | CONFIRMED, then FIXED on this branch for those two tests | the hand-over seam, `shape_held`, or a red scheduled run that names either test |
 | FABLE-042 | With four copies of the daemon's unit tests on one processor, `a_busy_daemon_still_fires_an_unbeaten_dead_man` fails every time (16 of 16): no dead-man fires within 1.5 s of a 300 ms one being armed while requests wait about 0.7 s in line | executed, Windows laptop; the cause is my reading of the serve loop, not tested by a change | CONFIRMED for the test's fixed window; how late a firing is under load is UNVERIFIED as a property of the product | `serve_inner`'s judgment time; that test's window |
 | FABLE-043 | With the broker saturated (384 runs started together, five writes each) 20 runs were refused with DL1403: each run's own 10 s dead-man fired because no beat of it was read in time. Fail-closed, and the chain verified (3,073 records) | executed once, Windows laptop, debug build; not on Linux, macOS or a release build | CONFIRMED as a ceiling on this machine; open (RW 4.101) | the reader bound, a lane for holders' beats, or the same storm on another system |

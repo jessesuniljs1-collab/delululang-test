@@ -1,6 +1,6 @@
 # Verification findings — the real binary, driven by hand, 2026-09-17
 
-**Binary:** `target/release/delulu.exe` built from `52eecbe` (clean tree) at 11:49 on 2026-09-17,
+**Binary:** `target/release/delulu.exe` built from `2d04b69` (clean tree) at 11:49 on 2026-09-17,
 `cargo build --release`, exit 0. `delulu --version` → `delulu 1.0.0`. Windows 11, native.
 **Method:** fourteen `.delulu` programs written for this pass (kept in the session scratchpad, and
 the load-bearing ones reproduced verbatim below), every command run with its own exit code captured
@@ -257,7 +257,7 @@ None of the counts above is a test count; test counts come from `cargo test`.
 
 ## 4. Findings added by the sandbox pass (2026-09-17, afternoon)
 
-Same binary (`target/release/delulu.exe` from `52eecbe`), same discipline. Findings marked *(red
+Same binary (`target/release/delulu.exe` from `2d04b69`), same discipline. Findings marked *(red
 team)* were first reported by the Opus 5 sous-chef and then **reproduced by the head chef**; the
 commands below are the head chef's.
 

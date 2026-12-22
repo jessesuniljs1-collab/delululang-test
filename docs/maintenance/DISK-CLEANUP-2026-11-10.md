@@ -39,8 +39,8 @@ robocopy in list mode (bytes; nothing copied):
 
 ## How "safe to delete" was established
 
-1. **GitHub first.** `git fetch origin --prune`: `master` = `origin/master` = `c0a6802`, the working tree clean, two
-   stashes (kept). The worktree `D:\nelan\dl-launch` clean at `728a582` = `origin/launch/2.0.0` (only its `target/`
+1. **GitHub first.** `git fetch origin --prune`: `master` = `origin/master` = `ece93be`, the working tree clean, two
+   stashes (kept). The worktree `D:\nelan\dl-launch` clean at `2673054` = `origin/launch/2.0.0` (only its `target/`
    ignored and present). No `cargo`, `rustc` or `delulu` process ran on Windows or in WSL.
 2. **Pure caches only by their tag.** Every `target` deleted held cargo's `CACHEDIR.TAG`; the WSL script refused any
    that did not.
@@ -54,7 +54,7 @@ robocopy in list mode (bytes; nothing copied):
 4. **The three WSL clones held nothing this repository lacks.** Run as the owning user: no stash, every commit
    reachable from any of their refs present in `D:` (`git rev-list --all | git cat-file --batch-check`: 0 missing),
    and each HEAD an ancestor of `origin/master`. `dl-studyc` had eight modified files; each one's content is the blob
-   at that path in `46caa70` on `origin/master` — the work was landed there, the clone was never cleaned up.
+   at that path in `c0628a2` on `origin/master` — the work was landed there, the clone was never cleaned up.
 5. **Every test-scratch name was traced to the test that makes it** (`dlmon-` `monitor_cli.rs`, `dl462_`
    `guard_e2e.rs`, `dlgr-` `grants_cli.rs`, `dls-`/`dlp-`/`dll-`/`dlx-`/`dl_fresh_` `broker_cli.rs`, `dlb`/`dlc` the
    broker's audit and cert tests, …). Nothing modified in the hour before was touched.
@@ -77,9 +77,9 @@ robocopy in list mode (bytes; nothing copied):
 | WSL | `/home/user/delulu-img-target` | 1,015 MB | pure cache (the guest image's musl build), 2026-10-17 |
 | WSL | `/home/user/dl-target` | 654 MB | pure cache (release), 2026-11-01 |
 | WSL | `/home/user/dl-psa-arch/target`, `/home/user/dl-mac-harden/target` | 103 MB | pure caches inside two labs — **their source kept** |
-| WSL | `/home/user/dl-studyc` | 1,325 MB | clone at `e85fcb5` (`laptop/wasm-list`), most of it its `target` — verified above |
-| WSL | `/home/user/dl-dogfood` | 49 MB | clone at `41f1dc6` — verified above |
-| WSL | `/home/user/delulu-src-img` | 39 MB | clone at `f731e5b` — verified above |
+| WSL | `/home/user/dl-studyc` | 1,325 MB | clone at `9c6bf65` (`laptop/wasm-list`), most of it its `target` — verified above |
+| WSL | `/home/user/dl-dogfood` | 49 MB | clone at `ef5c8ce` — verified above |
+| WSL | `/home/user/delulu-src-img` | 39 MB | clone at `fad2bf8` — verified above |
 | WSL | `/home/user/dogfood-bin` | 438 MB | one debug `delulu` binary of 2026-10-24 (the dogfood campaign) |
 | WSL | `/home/user/.cache/delulu-microvm/work` | 1,784 MB | the unpacked `linux-6.18.54` build tree `scripts/microvm/build-image.sh` makes; the pinned tarballs beside it kept (deleted for the same reason on 2026-10-17) |
 | WSL | `/tmp/delulu*`, `/tmp/dl*` owned by `user`, older than an hour | 133 MB, 2,303 entries | spent test scratch (`delulu_brokerd_*`, `delulu-compute-*`, `dlmon-*`, `delulu_plugin_*`, …) |
@@ -149,7 +149,7 @@ their scratch behind when a run is cut short, and Windows never empties its temp
   ordinary user `KVM_GET_API_VERSION` = 12 and `KVM_CREATE_VM` returning a descriptor. The 5.4 GB of packages were then
   deleted.
 - **The microVM images rebuilt and the KVM tests run, the same evening, at the owner's word** (*"rebuild the microVM
-  images and run the KVM tests"*). From a fresh clone of `e349208` on WSL's ext4 (`~/delulu-src-img`; libffi's configure
+  images and run the KVM tests"*). From a fresh clone of `532e665` on WSL's ext4 (`~/delulu-src-img`; libffi's configure
   fails on `drvfs`), `scripts/microvm/check-reproducible.sh` built the image twice from clean in 470 s: kernel
   `f19758e4…`, initramfs `7fc8b289…`, guest binary `cba376cd…`, kernel config `1ee82e55…` — *"two clean builds produced
   identical bytes"*. The first became `~/microvm-image-a`, the second `~/microvm-image-b`, replacing the stale images of

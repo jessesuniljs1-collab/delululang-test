@@ -1,22 +1,23 @@
-# Pinned things go stale; this says when (D-V2-260). One grouped pull request a month for each ecosystem. Nothing merges by
-# itself: a session reads it, runs the gates and lands it, as any other change.
+# Pinned things go stale; this says when (D-V2-260). One pull request a month for each ecosystem, with everything in it but
+# major versions, which are a decision and not an update. Nothing merges by itself: a session reads it, runs the gates and
+# lands it, as any other change. `target-branch` keeps this to the development repository: the public one has no `master`.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: master
     schedule: { interval: monthly }
     groups: { actions: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: cargo
     directory: /
+    target-branch: master
     schedule: { interval: monthly }
-    groups: { cargo: { patterns: ["*"], update-types: [minor, patch] } }
+    groups: { cargo: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: npm
     directory: /editors/vscode
+    target-branch: master
     schedule: { interval: monthly }
     groups: { npm: { patterns: ["*"] } }
-  - package-ecosystem: docker
-    directory: /
-    schedule: { interval: monthly }
-  - package-ecosystem: pip
-    directory: /.github/requirements
-    schedule: { interval: monthly }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]

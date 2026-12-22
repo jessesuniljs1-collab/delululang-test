@@ -15,9 +15,9 @@ The V1-era planning passes that produced the plan V2 executes are logged in the 
 
 ## Entry V2-0 — 2026-09-17 — the V2 workspace and the documentation migration
 
-**Starting state.** `master` at `0bf8b11` (clean), `origin` = the public testing repository; one
+**Starting state.** `master` at `9ce89fc` (clean), `origin` = the public testing repository; one
 untracked owner file, `docs/design/DeluluLang_V2_Execution_Master_Prompt.md` (the V2 commission,
-0 occurrences of the banned word). The push run of `0bf8b11`, **`35224262541`**, was read at the start
+0 occurrences of the banned word). The push run of `9ce89fc`, **`35224262541`**, was read at the start
 of this phase: `completed`, `success`, every push job green (test on ubuntu, windows and macOS,
 arm64, supply-chain, miri ×2, miri-ffi, editor, lints, formal); `heavy-gates` and `miri-slow` skipped
 by design; 12:58:59Z → 13:09:14Z. That closes the V1 planning record: every run of 2026-09-17 read
@@ -176,12 +176,12 @@ repository
 ```
 
 ### CI
-Push run **`35258166713`** on `e48f9c3`, read with `gh run view` after it completed: **success** — every push job green (test on ubuntu-latest, windows-latest and macos-latest; arm64; supply-chain; miri on delulu-diag and delulu-atlas; miri-ffi; editor; lints; formal); heavy-gates and miri-slow skipped by design; 18:19Z to 18:30Z, 10.7 min.
+Push run **`35258166713`** on `f534d70`, read with `gh run view` after it completed: **success** — every push job green (test on ubuntu-latest, windows-latest and macos-latest; arm64; supply-chain; miri on delulu-diag and delulu-atlas; miri-ffi; editor; lints; formal); heavy-gates and miri-slow skipped by design; 18:19Z to 18:30Z, 10.7 min.
 The recording commit that adds this paragraph starts a run of its own; it is read and recorded
 at the start of the next phase (the convention since the planning passes).
 
 ### GIT
-Phase commit **`e48f9c3`** (`e48f9c316436fd1d6c623afd6bdece02753e839e`) on `master`: 32 renames, 18 modified,
+Phase commit **`f534d70`** (`f534d700d44872c102a878502360d552643201f9`) on `master`: 32 renames, 18 modified,
 12 added (the ten V2 files, the archive README, the owner's commission text), 0 deleted; the
 Survey regenerated as the last edit. Pushed to `origin` (the testing repository);
 `git ls-remote origin master` equal to the local head. No skip token in the message. The
@@ -260,7 +260,7 @@ P1 — machine-contract truth (`V2_IMPLEMENTATION_ROADMAP.md`), after the sixty-
 
 Executed by one Opus 5 sous-chef under the head chef (Claude Fable 5.1), brief
 `D:\nelan\DeluluLang-agent-transcripts\2026-09-17-p1\BRIEF-P1-opus5.md`. Thirteen tasks; **P1-11
-deferred by D-V2-17** (not implemented, not documented as coming). Baseline: HEAD `94c6e29`, clean
+deferred by D-V2-17** (not implemented, not documented as coming). Baseline: HEAD `966cd24`, clean
 tree, `cargo build --release` exit 0, pre-fix binary kept as `delulu-pre-p1.exe`.
 
 ### Reproduced first, on the pre-fix binary
@@ -431,14 +431,14 @@ reads as a path) and three brace-grouped path lists in this very entry. `impact`
 25 note`.
 
 ### CI
-Push run **`35299533343`** on `d8dbc24`, read with `gh run view` after it completed: **success**: every push job green (arm64; formal; test (macos-latest); lints; miri (delulu-atlas); supply-chain; editor; miri (delulu-diag); test (windows-latest); test (ubuntu-latest); miri-ffi); skipped by design: heavy-gates, miri-slow; 02:29Z to 02:40Z, 10.8 min.
+Push run **`35299533343`** on `23955d1`, read with `gh run view` after it completed: **success**: every push job green (arm64; formal; test (macos-latest); lints; miri (delulu-atlas); supply-chain; editor; miri (delulu-diag); test (windows-latest); test (ubuntu-latest); miri-ffi); skipped by design: heavy-gates, miri-slow; 02:29Z to 02:40Z, 10.8 min.
 The recording commit that adds this paragraph starts a run of its own; it is read and recorded
 at the start of the next phase (the convention since the planning passes).
-Read at the start of this phase: run `35259510471` on V2-0's recording commit `94c6e29` —
+Read at the start of this phase: run `35259510471` on V2-0's recording commit `966cd24` —
 `completed`, `success`, every push job green. Both of V2-0's commits are therefore on green runs.
 
 ### GIT
-Phase commit **`d8dbc24`** (`d8dbc2498aef9d2833119f276b7d7100b8f5739c`) on `master`: 46 modified,
+Phase commit **`23955d1`** (`23955d1d19f97cf801c99d2c671c4105bb66b726`) on `master`: 46 modified,
 2 added, 0 deleted, 0 renamed; the Survey regenerated as the last edit. Pushed to `origin` (the
 testing repository); `git ls-remote origin master` equal to the local head. No skip token in the
 message. The sous-chef made no commit and no push, as the brief required.
@@ -502,7 +502,7 @@ each recorded here for the head chef to confirm or reverse:
 - **The owner paused the work on reading the report** (2026-09-18): no further run starts until the
   owner says so, and the head chef's verification, the commit, the push and the CI read of P1 wait
   with it. P1 is in the working tree, uncommitted (43 files modified, 2 new). A patch of it that
-  applies cleanly to `94c6e29` (checked with `git apply --cached --check`) and copies of the two new
+  applies cleanly to `966cd24` (checked with `git apply --cached --check`) and copies of the two new
   files are in the phase's storage folder, so the work survives even a damaged tree.
 - **Where the records live.** Brief, progress file, falsifications, reproductions before and after,
   snapshot diffs, suite and gate outputs, the pre-fix binary, the report (saved verbatim by the head

@@ -620,7 +620,7 @@ mod tests {
         let mut failures = Vec::new();
         // 10,000 sequences natively. Under Miri, which looks for undefined behaviour and not for a
         // counterexample, 20: the 10,000 ran there for over an hour and a half and the job hit its
-        // limit on this one test (the `miri-slow` run of `4b583e4`, D-V2-45).
+        // limit on this one test (the `miri-slow` run of `0742a6e`, D-V2-45).
         let seeds = if cfg!(miri) { 20 } else { 10_000u64 };
         for seed in 1..=seeds {
             let mut rng = XorShift(seed);

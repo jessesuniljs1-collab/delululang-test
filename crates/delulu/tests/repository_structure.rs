@@ -151,7 +151,7 @@ fn repeated_headings(text: &str) -> Vec<(usize, String)> {
 }
 
 /// Routine run 20: a records patch inserted its lessons BEFORE `### 11.6` with that heading at the end of the
-/// inserted text as well, and `HANDOFF.md` went to `master` (`52b2572`) with the heading twice — every anchor
+/// inserted text as well, and `HANDOFF.md` went to `master` (`01724d0`) with the heading twice — every anchor
 /// checked, every document gate green. No document of this repository repeats a heading on the line that
 /// follows it; the check is generic, and it is a machine's, because the eye skips a repeated line.
 #[test]
@@ -166,12 +166,12 @@ fn no_markdown_file_repeats_a_heading_on_the_heading_after_it() {
     assert!(bad.is_empty(), "a heading written twice in a row:\n  {}", bad.join("\n  "));
 }
 
-/// The check above, watched failing: `52b2572`'s shape is found, and headings with content between them, or a
+/// The check above, watched failing: `01724d0`'s shape is found, and headings with content between them, or a
 /// repeat inside fenced code, are not.
 #[test]
 fn the_repeated_heading_rule_finds_the_shape_it_was_written_for_and_nothing_else() {
     let shape = "- a lesson\n\n### 11.6 If you are an assistant with memory, keep it current\n### 11.6 If you are an assistant with memory, keep it current\n\nbody\n";
-    assert_eq!(repeated_headings(shape).len(), 1, "the 52b2572 shape must be found");
+    assert_eq!(repeated_headings(shape).len(), 1, "the 01724d0 shape must be found");
     let spaced = "### Evidence\n\n\n### Evidence\n";
     assert_eq!(repeated_headings(spaced).len(), 1, "blank lines between do not hide a repeat");
     let control =

@@ -16,7 +16,7 @@ His stated purpose: testing DeluluLang *"in mac os and other os"* (CI's `macos-l
 PUBLIC GitHub repo of his. That is HIS step: never create one, push to one, or add any other remote
 without his explicit instruction.**
 
-First push = commit `5471d05`, verified with `git ls-remote` (every ref MATCHES local): `master` (the
+First push = commit `7733b53`, verified with `git ls-remote` (every ref MATCHES local): `master` (the
 GitHub default branch; local tracks `origin/master`), `rc/1.0.0-drill` (DRILL-001's one unmerged
 commit) and the annotated tag `v1.0.0` → `198bf44`. The branch was kept as `master` on purpose, not
 GitHub's suggested `main`; `ci.yml` triggers on both. Pre-push checks came back clean: no secrets in
@@ -47,7 +47,7 @@ set `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=Never` so a push fails fast ins
 - A plain clone lands in `delululang-test/`, so README and INSTALL now clone into `DeluluLang`
   explicitly.
 
-## The first CI run went red (2026-09-14): two real causes, fixed in `a52dc39`
+## The first CI run went red (2026-09-14): two real causes, fixed in `b4c5d7c`
 
 - **None of the six Miri jobs could ever run.** `rust-toolchain.toml` pins 1.96.1, and that pin
   OUTRANKS the toolchain a CI action installs (`dtolnay/rust-toolchain@nightly`). Miri is
@@ -65,8 +65,8 @@ set `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=Never` so a push fails fast ins
   before the install won't have it on PATH, so use the full path. Jesse has to `gh auth login` once;
   after that, read runs with `gh run list` / `gh run view <id> --log-failed`.
 - Done 2026-09-14, as Jesse chose: run 1 was read and recorded (`CROSS_PLATFORM_VERIFICATION.md` §9),
-  then `a52dc39` and `6abdfae` were pushed together, after a fresh-clone check reproduced green. That
-  push triggered run 2, `34836508713`. `6abdfae` fixed the rest of run 1: the snapshot and the Survey
+  then `b4c5d7c` and `8cf6a32` were pushed together, after a fresh-clone check reproduced green. That
+  push triggered run 2, `34836508713`. `8cf6a32` fixed the rest of run 1: the snapshot and the Survey
   (see [[delulu-clean-checkout]]) and macOS's libffi (macOS now links the system libffi). The x86
   test jobs now run `--no-fail-fast`.
 
@@ -106,7 +106,7 @@ set `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=Never` so a push fails fast ins
 - **To read a finished job's log while the RUN is still in progress:** `gh run view --log-failed`
   refuses, so use `gh api --allow-escape-sequences repos/<o>/<r>/actions/jobs/<id>/logs`.
 
-- **Pushed:** `28e10e6` (all of run 2's fixes, plus the record) went up after a fresh-clone check
+- **Pushed:** `2e78eb2` (all of run 2's fixes, plus the record) went up after a fresh-clone check
   reproduced green. That push started run 3, `34841317790`.
 
 ## Run 3 (2026-09-14, `34841317790`): **macOS GREEN**, end to end
@@ -128,14 +128,14 @@ was tested on Linux only.
   exchange's deliberate 2000 ms budget includes PowerShell's cold start on a loaded 2-vCPU runner.
   This is the same class as the hw_adapter_cli driver; it passed in run 2 by luck.
   **Rule: never let a PowerShell start-up sit inside a timed test budget on CI.**
-- Pushed `f1d5a79`, the run-3 record, with `[skip ci]`: docs only, and the code was identical to
+- Pushed `bbf9ec4`, the run-3 record, with `[skip ci]`: docs only, and the code was identical to
   what run 3 had exercised. Verified afterwards that no CI run started for it.
-- Pushed `ef9cb49`: every fake driver in `adapter.rs`'s tests (reply, echo, silent, two-line, flood)
+- Pushed `697d003`: every fake driver in `adapter.rs`'s tests (reply, echo, silent, two-line, flood)
   is now `python -c` on Windows; the sh branch is unchanged. That removes the last PowerShell test
   driver in the tree. Adapter tests 11/11 locally, and the silent driver's deadline still fires. The
   push started run 4, `34844151767`, the run that can show Windows green on CI.
 
-## Run 4 (2026-09-14, `34844151767`, on `ef9cb49`): **Windows GREEN end to end**, one macOS flake
+## Run 4 (2026-09-14, `34844151767`, on `697d003`): **Windows GREEN end to end**, one macOS flake
 
 - **Windows passed every step for the first time on CI:** 125 binaries, 1,647 passed / 0 failed / 4
   ignored; conformance 330/330; reference in sync; sweep 27/27; fuzz 30,198 executed, SOUND. The
@@ -150,9 +150,9 @@ was tested on Linux only.
   - A 50 ms sleep tolerates LESS stall (60–70 ms, against about 100 ms at 20 ms).
   - The stepped rewrite passes a mutant watchdog that fires 200 ms early. ONLY the wall-clock
     beaten-lease test catches that mutant.
-- **Fix `010c36c`** (8 files). Pushed 2026-09-14 13:33 UTC on Jesse's "push it", which started run 5
+- **Fix `4a3a7e8`** (8 files). Pushed 2026-09-14 13:33 UTC on Jesse's "push it", which started run 5
   `34849980129`. A sync check right after the push found every ref identical on GitHub: `master`
-  `010c36c`, `rc/1.0.0-drill` `acc6f11`, and tag `v1.0.0` `991ebab` (→ `198bf44`). There were no
+  `4a3a7e8`, `rc/1.0.0-drill` `acc6f11`, and tag `v1.0.0` `991ebab` (→ `198bf44`). There were no
   local-only refs, no stashes, no extra worktrees; only ignored build output lives only on disk. The
   fix itself:
   - The test judges each revocation against the gap its thread actually left:
@@ -167,7 +167,7 @@ was tested on Linux only.
   commits past v1.0.0.
 - REMAINING_WORK 7.2 stayed **Pending result** until a run had no failures: run 5, below.
 
-## Run 5 (2026-09-14, `34849980129`, on `010c36c`): **GREEN on every job, all three OSes in one run**
+## Run 5 (2026-09-14, `34849980129`, on `4a3a7e8`): **GREEN on every job, all three OSes in one run**
 
 - **The first CI run with no failures.** 11 jobs passed. `heavy-gates` and `miri-slow` were skipped by
   design: they run on a schedule or by hand only. Neither has ever run on a runner, so the 240-minute
@@ -178,7 +178,7 @@ was tested on Linux only.
     (same ignored count, no failures).
 - **Every later step passed on the x86 runners:** fmt, the Python-less build, conformance 330/330,
   the reference in sync, the sweep 27/27, and fuzz SOUND over 30,198 programs. The dead-man test
-  fixed in `010c36c` passed everywhere.
+  fixed in `4a3a7e8` passed everywhere.
 - **REMAINING_WORK 7.2 and HANDOFF §8's CI row are CLOSED.** Both strike through their original
   wording ("CI has never executed.", checked in git history), as 7.1 was closed.
 - **Not covered by CI:**
@@ -191,15 +191,15 @@ was tested on Linux only.
   Where a record would read as current, it got a dated note instead: the Stage 2/4 specs, the PRR
   register, and CHECKPOINT-1.0 limitation 1. **Check `query <id>` for ENTRENCHED first.** None of
   these docs was entrenched.
-- **Docs commit `5a8840a`** (12 files, `[skip ci]`) was pushed 2026-09-14. Polling 45 s confirmed it
+- **Docs commit `689949a`** (12 files, `[skip ci]`) was pushed 2026-09-14. Polling 45 s confirmed it
   started no CI run.
   - Before committing, every test binary that reads a touched doc passed: evidence_claims,
     distribution, doctor_cli, governance, surface_guide, release, book, delulu-conform, secret_oracle
     and laundering. The Survey tests passed 56/56, and doctor reported 17/17.
-  - After the push every ref matched GitHub: `master` `5a8840a`, `rc/1.0.0-drill` `acc6f11`, and
+  - After the push every ref matched GitHub: `master` `689949a`, `rc/1.0.0-drill` `acc6f11`, and
     `v1.0.0` `991ebab` (→ `198bf44`). There were no GitHub-only refs, 196 commits past v1.0.0 (the
     same as HANDOFF's header), a clean tree and no stashes.
-  - The latest CI run is still `34849980129` (success), on `010c36c`. `5a8840a` changed only docs, so
+  - The latest CI run is still `34849980129` (success), on `4a3a7e8`. `689949a` changed only docs, so
     its code is byte-identical to what that run verified.
   - Jesse asked "are they in sync": identical SHAs are content equality, so a fresh clone would add
     nothing. Only gitignored build output (`target/`, `dist/`, the `.vsix`, `node_modules/`) exists
@@ -222,9 +222,9 @@ defaults to `everything`; see the last section.)*
 - **Billing usage is not readable here.** The `gh` token's scopes are gist, read:org and repo, with
   no `user` scope. The Actions timing API returned zeros. Send Jesse to Settings → Billing and plans.
 - **Built at his request: a heavy-only manual button.** The commit is "CI: the manual button runs the
-  heavy jobs only, unless told otherwise [skip ci]", committed as `ce0c115`, the one after `5a8840a` (197 commits past v1.0.0). Pushed on his "push it
-  fast" (`5a8840a..ce0c115`). It started no CI run, and every ref matched GitHub afterwards: `master`
-  `ce0c115`, `rc/1.0.0-drill` `acc6f11`, `v1.0.0` `991ebab`.
+  heavy jobs only, unless told otherwise [skip ci]", committed as `7b71a7e`, the one after `689949a` (197 commits past v1.0.0). Pushed on his "push it
+  fast" (`689949a..7b71a7e`). It started no CI run, and every ref matched GitHub afterwards: `master`
+  `7b71a7e`, `rc/1.0.0-drill` `acc6f11`, `v1.0.0` `991ebab`.
   - `workflow_dispatch` gains an input `jobs` (a choice, default `heavy`):
     - `heavy`: heavy-gates + miri-slow;
     - `heavy-gates`: that one alone;
@@ -256,7 +256,7 @@ defaults to `everything`; see the last section.)*
   e-mail, the CODEOWNERS placeholder. SECURITY.md (ENTRENCHED, not edited) still says "not publicly
   hosted, no disclosure inbox". All of these are recorded in HANDOFF §1.1 and REMAINING_WORK 7.8 as
   Jesse's decisions. They stand for the FINAL public repo.
-- **"Do whatsoever are good" on the cost restrictions: all three were LIFTED in `51aab51`:**
+- **"Do whatsoever are good" on the cost restrictions: all three were LIFTED in `15b3ea0`:**
   - The nightly is now opt-OUT. It runs every job, heavy included, unless `NIGHTLY` is `off`. The
     variable stays as an off-switch for any private copy.
   - The button's default is `everything`. `heavy`, `heavy-gates` and `miri-slow` stay as choices.
@@ -268,7 +268,7 @@ defaults to `everything`; see the last section.)*
 - **MY MISTAKE, and the lesson.** The commit message said "this commit does not say [skip ci]".
   GitHub skips a push run on that token ANYWHERE in the message, so the push started **0 runs**.
   **Never write the literal skip token in a message whose push should run CI.** Recovered by a manual
-  run on `51aab51` (the button, `jobs=everything`): run **`35147900141`**, 15 jobs, including the
+  run on `15b3ea0` (the button, `jobs=everything`): run **`35147900141`**, 15 jobs, including the
   first-ever heavy-gates and miri-slow runs.
 - **Ping-pong risk, recorded BEFORE the run** (CROSS_PLATFORM §9):
   - With ≥4 hardware threads it asserts a speedup of ≥1.5× at 4 workers. Every earlier CI runner had
@@ -277,7 +277,7 @@ defaults to `everything`; see the last section.)*
   - On Windows, `available_parallelism` ignores the affinity mask. The runtime sizes nothing by CPU
     count, but a pinned laptop is still not a 4-vCPU VM.
   - Run 35147900141 is the real measurement: it may fail on ubuntu, windows and arm64.
-- **Sync after the push:** `master` `51aab51`, `rc/1.0.0-drill` `acc6f11` and `v1.0.0` `991ebab` all
+- **Sync after the push:** `master` `15b3ea0`, `rc/1.0.0-drill` `acc6f11` and `v1.0.0` `991ebab` all
   matched GitHub; 198 commits past v1.0.0.
 - **SECURITY.md was updated at Jesse's word** ("update security.md. Do whatever are correct and
   good"). The file is ENTRENCHED, so his instruction is the authority. The change is recorded in
@@ -315,13 +315,13 @@ defaults to `everything`; see the last section.)*
     - **Consequence for Jesse: with the nightly on by default, EVERY nightly will end CANCELLED**
       until REMAINING_WORK 5.6 shrinks those tests under `cfg!(miri)`. Whether miri-slow stays in the
       nightly meanwhile is HIS call; nothing was changed.
-    - Push run `35152405983` on `c8fb0d4` passed. Recorded in `1fa3a76`, which was pushed on his
+    - Push run `35152405983` on `d96f309` passed. Recorded in `14e3906`, which was pushed on his
       "push it" (push run `35172849871`).
 - **Standing permission (Jesse, 2026-09-17):** commit locally AND push every commit to this testing
   repo without asking; both stay in sync. See [[testing-repo-autopush]]. The final public repo keeps
   its gate.
   - Record a prediction's outcome whichever way it falls.
-- **Pushed `2162796`** (the SECURITY.md change plus the run-6 record): 199 commits past v1.0.0, every
+- **Pushed `c450685`** (the SECURITY.md change plus the run-6 record): 199 commits past v1.0.0, every
   ref matched GitHub, tree clean. Its push DID start CI, as run `35149509824`. Before committing, a
   guard checked the message for GitHub's skip tokens and found none.
 - **Gate recorded (Jesse, 2026-09-17).** The four pre-public items are NOT to be changed yet. Before
@@ -337,4 +337,4 @@ See [[delululang-project]], [[head-chef-handoff]], [[delulu-remaining-work-inven
 
 ## The index line this entry had in MEMORY.md until 2026-10-20 (kept whole)
 
-- [**GitHub testing remote — PUBLIC since 2026-09-17 (private 09-14→09-17)**](delulu-github-remote.md) — `origin` = `https://github.com/jessesuniljs1-collab/delululang-test.git`, Jesse's testing repo for **macOS/other-OS CI and cloud editing**; it SUPERSEDES "NEVER push to GitHub". **Push only there; the later PUBLIC repo is Jesse's own step — never create or push to one.** First push `5471d05` (master, rc/1.0.0-drill, v1.0.0), refs verified. **Activated ≠ executed** — a run counts only once read and recorded in CROSS_PLATFORM §9. Before going public Jesse must decide: the banned word survives in HISTORY (`0a58451`), author e-mail in every commit, CODEOWNERS placeholder. **First run RED → fixed `a52dc39`**: Miri needs `cargo +nightly` (rust-toolchain.toml OUTRANKS CI's toolchain), wasmtime 47.0.4 for RUSTSEC-2026-0268/0269, nightly opt-in via `vars.NIGHTLY`. `gh` installed (full path; Jesse logs in once). Then `6abdfae` (snapshot/Survey reproducibility + macOS system libffi), pushed after a fresh-clone check → run 2 `34836508713`: **macOS RUNS — 1,654/1,655** (first Mac execution); its one failure exposed a legible refusal trapped in the detached daemon + a fresh `DELULU_STATE_DIR` that could not start the broker (both fixed, witnessed). Private runners are 2 vCPU: tests measuring the runner now say so. `28e10e6` pushed → run 3 `34841317790`: **macOS GREEN end to end** (1,657/0, sweep 27/27, fuzz 50k) — REMAINING_WORK 7.1 CLOSED. Windows 1,646/1,647 (a PowerShell test driver too slow for the 2000 ms budget) → `ef9cb49` (Python drivers) → run 4 `34844151767`: **Windows GREEN end to end (first time)** + Linux; macOS failed one dead-man test by runner STARVATION → fixed `010c36c`, **pushed on Jesse's "push it" (13:33 UTC) → run 5 `34849980129`: GREEN on every job, all 3 OSes in one run — REMAINING_WORK 7.2 CLOSED**; docs recorded in `5a8840a` (`[skip ci]`, verified no run started); after that push every ref matched GitHub (master `5a8840a`, rc/1.0.0-drill, v1.0.0) and the tree was clean. Heavy-only button `ce0c115` (2026-09-14). **2026-09-17: Jesse made the repo PUBLIC** (runners free, 4 CPUs on Linux/Windows/arm64) → in `51aab51` the cost restrictions were lifted: nightly now opt-OUT (`NIGHTLY=off` stops it), button defaults to `everything`, no more `[skip ci]`. **Lesson: the literal skip token anywhere in a commit message skips the push run** — it did; recovered by manual run `35147900141`. Ping-pong on 4-CPU runners: predicted at risk from pinned local runs, but it PASSED on CI (prediction wrong); heavy-gates' first run PASSED. **SECURITY.md (entrenched) updated at Jesse's word**: private vulnerability reporting + secret scanning + push protection ON, recorded in `ENTRENCHED_CHANGE_RECORD.md`; `security@`/PGP stay PENDING-PUBLIC. Pushed as `2162796` (push run `35149509824` started); miri-slow's first run: ALL 3 CANCELLED at 240 min, 0 UB (broker 124/150, syntax 104/131 stuck >3 h in the nesting test, check 30/237) → the nightly will end cancelled until REMAINING_WORK 5.6 shrinks those tests (Jesse's call whether to keep miri-slow in the nightly). Recorded in `1fa3a76`, pushed (push run `35172849871`).
+- [**GitHub testing remote — PUBLIC since 2026-09-17 (private 09-14→09-17)**](delulu-github-remote.md) — `origin` = `https://github.com/jessesuniljs1-collab/delululang-test.git`, Jesse's testing repo for **macOS/other-OS CI and cloud editing**; it SUPERSEDES "NEVER push to GitHub". **Push only there; the later PUBLIC repo is Jesse's own step — never create or push to one.** First push `7733b53` (master, rc/1.0.0-drill, v1.0.0), refs verified. **Activated ≠ executed** — a run counts only once read and recorded in CROSS_PLATFORM §9. Before going public Jesse must decide: the banned word survives in HISTORY (`0a58451`), author e-mail in every commit, CODEOWNERS placeholder. **First run RED → fixed `b4c5d7c`**: Miri needs `cargo +nightly` (rust-toolchain.toml OUTRANKS CI's toolchain), wasmtime 47.0.4 for RUSTSEC-2026-0268/0269, nightly opt-in via `vars.NIGHTLY`. `gh` installed (full path; Jesse logs in once). Then `8cf6a32` (snapshot/Survey reproducibility + macOS system libffi), pushed after a fresh-clone check → run 2 `34836508713`: **macOS RUNS — 1,654/1,655** (first Mac execution); its one failure exposed a legible refusal trapped in the detached daemon + a fresh `DELULU_STATE_DIR` that could not start the broker (both fixed, witnessed). Private runners are 2 vCPU: tests measuring the runner now say so. `2e78eb2` pushed → run 3 `34841317790`: **macOS GREEN end to end** (1,657/0, sweep 27/27, fuzz 50k) — REMAINING_WORK 7.1 CLOSED. Windows 1,646/1,647 (a PowerShell test driver too slow for the 2000 ms budget) → `697d003` (Python drivers) → run 4 `34844151767`: **Windows GREEN end to end (first time)** + Linux; macOS failed one dead-man test by runner STARVATION → fixed `4a3a7e8`, **pushed on Jesse's "push it" (13:33 UTC) → run 5 `34849980129`: GREEN on every job, all 3 OSes in one run — REMAINING_WORK 7.2 CLOSED**; docs recorded in `689949a` (`[skip ci]`, verified no run started); after that push every ref matched GitHub (master `689949a`, rc/1.0.0-drill, v1.0.0) and the tree was clean. Heavy-only button `7b71a7e` (2026-09-14). **2026-09-17: Jesse made the repo PUBLIC** (runners free, 4 CPUs on Linux/Windows/arm64) → in `15b3ea0` the cost restrictions were lifted: nightly now opt-OUT (`NIGHTLY=off` stops it), button defaults to `everything`, no more `[skip ci]`. **Lesson: the literal skip token anywhere in a commit message skips the push run** — it did; recovered by manual run `35147900141`. Ping-pong on 4-CPU runners: predicted at risk from pinned local runs, but it PASSED on CI (prediction wrong); heavy-gates' first run PASSED. **SECURITY.md (entrenched) updated at Jesse's word**: private vulnerability reporting + secret scanning + push protection ON, recorded in `ENTRENCHED_CHANGE_RECORD.md`; `security@`/PGP stay PENDING-PUBLIC. Pushed as `c450685` (push run `35149509824` started); miri-slow's first run: ALL 3 CANCELLED at 240 min, 0 UB (broker 124/150, syntax 104/131 stuck >3 h in the nesting test, check 30/237) → the nightly will end cancelled until REMAINING_WORK 5.6 shrinks those tests (Jesse's call whether to keep miri-slow in the nightly). Recorded in `14e3906`, pushed (push run `35172849871`).

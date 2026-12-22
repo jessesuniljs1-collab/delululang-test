@@ -201,7 +201,7 @@ the Constitution's own rule that where DeluluLang loses, the table says so.
 
 ### Closed 2026-10-23 (RW 2.10, D-V2-178): a field at its place, and the literal that had become quadratic
 
-Re-measured on the laptop (Windows 11, 16 logical CPUs) with a release build of `master` `3334f93` and of the fix, the
+Re-measured on the laptop (Windows 11, 16 logical CPUs) with a release build of `master` `d6e8daf` and of the fix, the
 same programs on both, best of three whole `delulu run` processes (start and check included, ~0.06 s). Each program
 builds a record of `fields` Int fields and then reads its last field 200,000 times, or writes it 200,000 times, or builds
 literals of it, 400,000 fields in all, written in a fixed shuffle of the declared order:

@@ -4,7 +4,7 @@
 last-served model both `claude-opus-5-5`, read from the session record; no model-fallback notice). **Commissioned by:** the owner's prompt
 [`docs/prompt/DeluluLang_Claude_Code_Cloud_Strategic_Verification_Prompt.md`](../prompt/DeluluLang_Claude_Code_Cloud_Strategic_Verification_Prompt.md),
 read in full, plus his request in this session to *"check for bugs and security and other issues also"*.
-**Tree examined:** `master` = `0670e0bb4db8160469d1f092ab0b088aa4b76220`. **Nature:** research, testing and a report. No
+**Tree examined:** `master` = `e56f180710975b184d293dd64ab5fb95f744662f`. **Nature:** research, testing and a report. No
 source, test, configuration, existing document or memory file was changed. This file is the only addition to the
 repository (§2.4 says exactly how it got there).
 
@@ -51,7 +51,7 @@ verify and research about everything once again"*, with no sub-agents. §19 reco
 above was corrected in place (C15's `build.rs` line); nothing else above §19 was rewritten.
 
 Evidence labels, used throughout: **OBSERVED HERE** (run in this cloud session, output retained) · **CURRENT SOURCE**
-(read in `0670e0b`) · **CURRENT CI** (a named run whose completed result and SHA I read) · **CODEX REPORTED** (from the
+(read in `e56f180`) · **CURRENT CI** (a named run whose completed result and SHA I read) · **CODEX REPORTED** (from the
 Codex review only) · **HISTORICAL DOC/DECISION** · **OFFICIAL EXTERNAL** (vendor page or repository, fetched
 2026-11-04) · **INFERENCE / RECOMMENDATION** · **UNKNOWN / BLOCKED**. Outcome words in result tables keep five things
 apart: **true failure**, **expected authority denial**, **unsupported-capability refusal**, **handled application error**,
@@ -127,19 +127,19 @@ a graph database the canonical source (§11.2); do not build GPU, robotics or AG
 | Item | Value |
 |---|---|
 | Working directory | `/home/user/delululang-test` (cloud checkout; no laptop paths are accessible) |
-| Branch / HEAD | `claude/dazzling-goodall-iaapyw` at `0670e0bb4db8160469d1f092ab0b088aa4b76220` = `origin/master` |
+| Branch / HEAD | `claude/dazzling-goodall-iaapyw` at `e56f180710975b184d293dd64ab5fb95f744662f` = `origin/master` |
 | Cleanliness at start | `git status --porcelain` empty; `git stash list` empty |
 | Origin | `https://github.com/jessesuniljs1-collab/delululang-test` (fetch and push) |
 | `git fetch origin` | run once at start (CLAUDE.md, *GitHub first*); **no ref moved** (`HEAD..origin/master` empty). Fetch metadata may have been refreshed, so this session made Git metadata writes, though no ref changed. |
-| Other branches | `launch/2.0.0` `728a582` (prepared, not launched: 1,044 commits not on `master` by ancestry, but only **36 files** of tree difference, all docs, release and editor packaging); `autosave/laptop` `052c2ce` (2026-11-04; per the sync log it holds only the prompt file); `autosave/dogfood` `ba3f0f2` (2026-10-24); `autosave/laptop-dl-launch`, `rc/1.0.0-drill`, `archive/superseded-2026-10-26`: historical |
-| Change since Codex's `e97c747` | 3 commits (`f45c565`, `83a506f`, `0670e0b`), **records only**: 9 files (`git diff --name-status e97c747..HEAD`), no source. **Every code-level finding of Codex applies to this exact code.** |
+| Other branches | `launch/2.0.0` `2673054` (prepared, not launched: 1,044 commits not on `master` by ancestry, but only **36 files** of tree difference, all docs, release and editor packaging); `autosave/laptop` `936824d` (2026-11-04; per the sync log it holds only the prompt file); `autosave/dogfood` `ba3f0f2` (2026-10-24); `autosave/laptop-dl-launch`, `rc/1.0.0-drill`, `archive/superseded-2026-10-26`: historical |
+| Change since Codex's `29d7cf3` | 3 commits (`22a859a`, `9b9772a`, `e56f180`), **records only**: 9 files (`git diff --name-status 29d7cf3..HEAD`), no source. **Every code-level finding of Codex applies to this exact code.** |
 | OS / hardware | Linux 6.18.44 x86_64 (Ubuntu 24.04 userland), 4 vCPU, 15 GiB RAM, no swap, **no `/dev/kvm`**, no `newuidmap` |
 | Toolchain | Rust 1.96.1 (pinned), Python 3.13.18, Node 22.23.4 |
 | Build | `cargo build --locked --release -j 4 -p delulu -p delulu-survey`, `CARGO_TARGET_DIR` in the session scratch directory, **default features** (`python`, `net`): **4 min 18 s**, exit 0. `delulu` = 41,768,640 bytes, SHA-256 `e82a774332935407b7436d55d3172811c5b1429df9da0d86f9a34277771a676a`, dynamically linked to `libpython3.13.so.1.0` |
 | Build identity | `delulu --version --json` → `"delulu_version":"1.0.0","commit":null,"target":"x86_64-unknown-linux-gnu"` |
 | State isolation | every run used `DELULU_HOME` and `DELULU_STATE_DIR` in scratch; programs, fixtures and logs lived only in scratch |
 | Agents | none in the first pass. **Second pass:** the session's direct page-fetch tool was withdrawn mid-session, so one *page-fetch* helper (the harness's stand-in for that tool; I did not choose its model) read seven public URLs (§3.3, §8.1). It wrote nothing and ran nothing. Its one consequential claim, that `github.com/delulu-lang` is a 404, I re-checked myself with GitHub's user search (0 results) |
-| Second-pass sync (2026-11-05) | `git fetch origin`: no ref moved; `origin/master` still `0670e0b`; the only new ref is this branch's own report commit |
+| Second-pass sync (2026-11-05) | `git fetch origin`: no ref moved; `origin/master` still `e56f180`; the only new ref is this branch's own report commit |
 | Scheduled routines (read only) | both **disabled** (`enabled: false`): `trig_01HFG6usfzmDAPQigiDu9DLq` (on demand, last fired 2026-11-02 07:11 UTC, run succeeded) and `trig_01GG41tCGxZXyt7bZUid8Vuu` (cloud period, ended). Nothing was changed, started or fired |
 
 ### 2.2 Health baseline: Survey and doctor first (OBSERVED HERE, clean tree)
@@ -155,11 +155,11 @@ a graph database the canonical source (§11.2); do not build GPU, robotics or AG
 
 | Run | SHA | What I read |
 |---|---|---|
-| [`41929573373`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41929573373) push, 2026-11-04 22:56–23:18 UTC | `0670e0b` (HEAD) | **success: 14 jobs success, 2 skipped** (`heavy-gates`, `miri-slow`, by design on push). Ran: test on ubuntu-24.04, macos-latest and windows-latest; arm64; lints; supply-chain; formal (TLC, Z3 58 obligations plus 14 teeth mutants, Lean plus 3 teeth mutants); fuzz; editor; microvm (KVM runner: build guest image, lifecycle tests, hostile-guest red team); microvm-reproducible; miri (diag, atlas, ffi) |
-| [`41813603704`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41813603704) schedule | `e97c747` | success, **18 jobs**: confirms Codex's "18/18" |
-| [`41619070519`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41619070519) schedule | `e97c747` | failure (recorded as a runner disk death, RW 7.26) |
-| [`41394552103`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41394552103) `openshell.yml` push | `4e63eb7` (2026-11-02) | success; prover job only, **OpenShell v0.1.2** |
-| [`37234907676`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/37234907676) `openshell.yml` dispatch | `fc676d1` (2026-10-04) | success: the **last** live run of the guest inside a real OpenShell sandbox (v0.1.2) |
+| [`41929573373`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41929573373) push, 2026-11-04 22:56–23:18 UTC | `e56f180` (HEAD) | **success: 14 jobs success, 2 skipped** (`heavy-gates`, `miri-slow`, by design on push). Ran: test on ubuntu-24.04, macos-latest and windows-latest; arm64; lints; supply-chain; formal (TLC, Z3 58 obligations plus 14 teeth mutants, Lean plus 3 teeth mutants); fuzz; editor; microvm (KVM runner: build guest image, lifecycle tests, hostile-guest red team); microvm-reproducible; miri (diag, atlas, ffi) |
+| [`41813603704`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41813603704) schedule | `29d7cf3` | success, **18 jobs**: confirms Codex's "18/18" |
+| [`41619070519`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41619070519) schedule | `29d7cf3` | failure (recorded as a runner disk death, RW 7.26) |
+| [`41394552103`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41394552103) `openshell.yml` push | `2630280` (2026-11-02) | success; prover job only, **OpenShell v0.1.2** |
+| [`37234907676`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/37234907676) `openshell.yml` dispatch | `0d54aa7` (2026-10-04) | success: the **last** live run of the guest inside a real OpenShell sandbox (v0.1.2) |
 
 **A green CI run is not a claim that a practical task works.** §6 is about tasks.
 
@@ -189,7 +189,7 @@ a graph database the canonical source (§11.2); do not build GPU, robotics or AG
 Codex's review (`docs/review/DeluluLang_Codex_Strategic_Review.md`, unchanged) was read in full for §§1–18; Appendices
 A, B (selected entries), C, E and F were audited where they back a conclusion. **Every one of the 35 Appendix A source files
 was rebuilt from the review and matched the SHA-256 Codex recorded** (OBSERVED HERE). Its appendix is therefore an exact,
-reproducible record, the strongest thing about the review. Because the code has not changed since `e97c747`, a
+reproducible record, the strongest thing about the review. Because the code has not changed since `29d7cf3`, a
 difference between its results and mine is a platform difference or an error, never staleness.
 
 ### 3.1 Claim ledger
@@ -203,7 +203,7 @@ difference between its results and mine is a platform difference or an error, ne
 | C05 | Largest files: `cli.rs` 11,866, `codegen.rs` 6,510, `brokerd.rs` 5,313 … (§3.2) | Count | Identical | **CONFIRMED** | §12 |
 | C06 | Fresh build 21 min, 35.45 MB portable Windows binary (§2.3) | Observed (Windows) | Linux: default profile 4 min 18 s (`-j 4`), 41,768,640 B (33,472,536 B stripped); portable profile (`--no-default-features --features net`) 5 min 27 s (`-j 3`), 41,652,600 B (33,403,408 B stripped), and it runs the utility correctly | **NOT REPRODUCIBLE HERE** (platform); order of magnitude **CONFIRMED** | Python costs only about 70 KB (it is linked dynamically); the bulk is Wasmtime/Cranelift, networking and crypto. A smaller edge profile means dropping or replacing those, not Python |
 | C07 | Survey and doctor failed freshness; the untracked `docs/prompt/` may explain it (§2.4) | Observed | On the clean tracked tree: **fresh**, 0 errors | **PARTIALLY CONFIRMED**: Codex's caution was right; no committed defect | None |
-| C08 | 18/18 CI on `e97c747` (§2.4) | CI | `41813603704`: 18 jobs, success | **CONFIRMED** | Run read |
+| C08 | 18/18 CI on `29d7cf3` (§2.4) | CI | `41813603704`: 18 jobs, success | **CONFIRMED** | Run read |
 | C09 | `root.args()`, `parse_json`, `sqrt`, `p.norm()`, `+=` refused; interpolation prints braces (§1, §5) | Observed | DL0405, DL0301, DL0301, DL0405, DL0202 respectively; `"hello {name}"` printed literally, and the only hint is a DL0414 "`name` never read" warning | **CONFIRMED** | P0 gaps (§6.2) |
 | C10 | `range` runs on the interpreter, fails WASM codegen (§1) | Observed | `DL1201 … a call to range (not a compilable function)`, exit 1, **at compile time: nothing ran** | **CONFIRMED** (failure is pre-execution) | `range` is the *documented* loop spelling (RW 2.36) |
 | C11 | Device APIs rejected by WASM (§1) | Observed | `DL1201 … the method .actuator` | **CONFIRMED** | Matrix needed |
@@ -239,7 +239,7 @@ difference between its results and mine is a platform difference or an error, ne
 | C41 | Java's Security Manager is no longer a sandbox strategy (§9) | External | JEP 486 (JDK 24) permanently disables it | **CONFIRMED** | — |
 | C42 | Zerolang ships data-format modules (§9) | External | Its repository docs (indexed copy) describe a `std.json` module (validation, parsing, cursor access) | **CONFIRMED** (secondary index) | DeluluLang's JSON gap is a competitive gap |
 | C43 | Appendix B: 102 executed commands and outputs | Observed | **All 102 re-run** (§3.3): 101 of 101 comparable exit codes equal; 87 identical in exit, stdout and first stderr line; 14 differ only by platform, line endings, build profile or timing | **CONFIRMED** (whole ledger) | Codex's evidence is reproducible |
-| C44 | Every source link in §§1–18 (26 distinct) | Source | All resolve to the cited text in `0670e0b`; `Cargo.toml#L24` is now one line above the `[[bin]]` it means | **CONFIRMED** | — |
+| C44 | Every source link in §§1–18 (26 distinct) | Source | All resolve to the cited text in `e56f180`; `Cargo.toml#L24` is now one line above the `[[bin]]` it means | **CONFIRMED** | — |
 
 ### 3.2 Codex's recommendations
 
@@ -272,7 +272,7 @@ The sentinel `forbidden.txt` kept its bytes throughout.
 |---|---|
 | Exit code equal to Codex's | **101 of 101** comparable (B096, the `rustc` control, is not a `delulu` command) |
 | Exit, stdout and first stderr line identical | **87** |
-| Same exit, stdout differs | 12, each explained: `target`/`commit` in `--version` (B001; Codex injected `DELULU_BUILD_COMMIT`, I did not); Windows vs Linux probe text (B063); byte offsets 1–3 lower in diagnostics because Codex's sources were CRLF (B035, B040, B060, B062, and the plugin's `dir` hash in B068); a trailing blank line (B012–B013); a `ms` field (B085); the Survey seeing documents added since `e97c747` (B080); Python compiled in here, not in Codex's build (B102) |
+| Same exit, stdout differs | 12, each explained: `target`/`commit` in `--version` (B001; Codex injected `DELULU_BUILD_COMMIT`, I did not); Windows vs Linux probe text (B063); byte offsets 1–3 lower in diagnostics because Codex's sources were CRLF (B035, B040, B060, B062, and the plugin's `dir` hash in B068); a trailing blank line (B012–B013); a `ms` field (B085); the Survey seeing documents added since `29d7cf3` (B080); Python compiled in here, not in Codex's build (B102) |
 | Same exit and stdout, stderr differs | 2 (B064, B100): AppContainer text on Windows, Landlock/seccomp text and "no `uidmap`" on Linux |
 
 **Every one of Codex's executed observations reproduces on Linux.** No result reverses. Its §§1–18 links (26 distinct)
@@ -957,7 +957,7 @@ the task succeeded.
 
 ## 18. Follow-up, 2026-11-05: what the AI-first pipeline audit changed in this report
 
-The audit ran on a provenance build of the same commit (`master` `0670e0b`, `DELULU_BUILD_COMMIT` injected, SHA-256
+The audit ran on a provenance build of the same commit (`master` `e56f180`, `DELULU_BUILD_COMMIT` injected, SHA-256
 `751c6458…`). It added an in-process stage harness, fresh-process timings with real peak memory, and a Sonnet 5.5
 security sub-agent whose findings I re-ran before using them. Its report is the companion
 [`DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md`](DeluluLang_AI_First_Compiler_Execution_Pipeline_Audit.md).
@@ -987,7 +987,7 @@ any machine-first input is widened.
 ## 19. Second follow-up, 2026-11-05: the third verification pass
 
 The pass replayed the companion audit's 71 probes (71 identical) and re-witnessed its seven defects on the same code,
-now `master` `6397a98`. It re-read every cited source line, refreshed the primary sources, and read CI for the PR and
+now `master` `5634464`. It re-read every cited source line, refreshed the primary sources, and read CI for the PR and
 for `master`. Both runs were green, 14 jobs each, with nothing to fix. The details are in the companion's §19.
 
 | Old claim (where) | New observation | Evidence | Effect on the recommendation |
@@ -1470,7 +1470,7 @@ edge5M-rust              rss_med=9.62  9.9 9.5 9.9 10.2 18.5 10.4 11.0 25.8 12.2
 
 ## Appendix D. Sources and references
 
-**Repository (CURRENT SOURCE, `0670e0b`):** `crates/delulu/Cargo.toml`; `crates/delulu/build.rs` (lines 1–17);
+**Repository (CURRENT SOURCE, `e56f180`):** `crates/delulu/Cargo.toml`; `crates/delulu/build.rs` (lines 1–17);
 `crates/delulu/src/mcp.rs` (lines 367–410, 469–508); `crates/delulu/src/lsp.rs` (lines 1213–1265); `crates/delulu/src/cli.rs` (lines 9468–9500);
 `crates/delulu/src/doctor.rs` (lines 60–120, 780–830); `crates/delulu-survey/src/main.rs` (lines 309–346);
 `crates/delulu-runtime/src/device.rs` (lines 520–575, 720–800); `crates/delulu-runtime/src/prim.rs` (lines 1023–1060);

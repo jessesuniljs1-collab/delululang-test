@@ -9,7 +9,7 @@ metadata:
 ---
 
 **Jesse's commission, 2026-08-06: "The goal is no longer adding features. The goal is eliminating
-uncertainty."** Overnight autonomous session. Commit **`7e9c5a3`** (local only, never pushed).
+uncertainty."** Overnight autonomous session. Commit **`f28443b`** (local only, never pushed).
 
 **F1/F2/F3 CLOSED.** All three had one cause: `⊑` is defined through `path::resolve`, which is
 **not injective**, and a relation defined through a non-injective function is a *preorder* on its
@@ -58,7 +58,7 @@ interpreting NONE of that code**. **`-Zmiri-disable-stacked-borrows` is REFUSED*
 pointer-aliasing detector, so "0 UB" would be a weaker claim wearing the same sentence. Correct
 nextest invocation is **`cargo miri nextest`**, NOT `cargo nextest run --miri`.
 
-**Later in the same session (commits after `7e4c7d4`):** the hand-written canonicalization CORPUS was
+**Later in the same session (commits after `0e67186`):** the hand-written canonicalization CORPUS was
 replaced/supplemented by **generated input** (20,000 paths + 3,000 sets) because the campaign's own
 rule is "do not write examples, generate inputs" and I had violated it on the most safety-critical
 function added. Both generated tests independently catch the dropped `./` prefix at iterations 67

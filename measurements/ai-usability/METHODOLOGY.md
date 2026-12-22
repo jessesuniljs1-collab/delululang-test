@@ -14,7 +14,7 @@ requires the committed `results.json`, so the numbers here are re-derivable from
 **Which documentation a run read.** `prepare` records the commit the knowledge packs were copied
 from, and whether those files had changes on top of it (`manifest.json`: `knowledge_commit`,
 `knowledge_changed_since_commit`). The first result's packs predate that field: they are the files
-at `fcd2c2f`, unmodified — before the Skill gained its "`main` takes the `Root`" and "the kit a first
+at `3e9cdf0`, unmodified — before the Skill gained its "`main` takes the `Root`" and "the kit a first
 program needs" paragraphs, which were written FROM this result's findings. A later run with the
 current Skill measures whether they helped.
 

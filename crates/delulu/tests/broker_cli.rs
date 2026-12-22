@@ -107,7 +107,7 @@ fn broker_start_creates_a_state_dir_that_does_not_exist_yet() {
 /// The daemon is spawned with the state directory as its working directory, and it was handed the same
 /// relative words: it served at `st/st`, one level down, while the caller waited at `st` and said "did not
 /// come up within 5s" — leaving a daemon running that nothing would stop (found by the red-team pass on
-/// FRAME-DRIP-1, 2026-09-30; red on `68b8888`). Resolved at the edge now: the daemon is given the absolute
+/// FRAME-DRIP-1, 2026-09-30; red on `20cf7c9`). Resolved at the edge now: the daemon is given the absolute
 /// path.
 #[test]
 fn broker_start_with_a_relative_state_dir_serves_where_the_caller_looks() {
@@ -379,7 +379,7 @@ fn a_broker_held_secret_is_sent_only_to_its_nodes_audience_and_the_send_is_recor
 /// run's memory. Under the daemon the bytes enter the run only to be sent, and before the send a scan of the run finds
 /// none; but the copies made on the way to the wire — the custody's answer as it is parsed, `reveal`'s copy, each header,
 /// reqwest's header value, hyper's serialized request — were freed without being cleared, and one of them was still in
-/// the run's heap when it ended (red on `9553ab7`: `…on: rw467-…`, in the arena of reqwest's runtime thread; the WASM
+/// the run's heap when it ended (red on `e4d6233`: `…on: rw467-…`, in the arena of reqwest's runtime thread; the WASM
 /// engine's send the same). So the run sends the secret over real TLS to a server that answers, then waits — on the
 /// interpreter for a line on its standard input, which allocates nothing, so a block freed on the run's own thread is not
 /// reused before the scan; on the WASM engine, which has no `readline`, in a second request to a listener that holds it —

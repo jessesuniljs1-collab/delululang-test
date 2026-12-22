@@ -385,7 +385,7 @@ fn a_sealed_artifact_runs_under_a_lease_and_the_daemon_with_its_trace() {
 
 /// RW 4.42 (routine run 7, AUDIT-TEXT-1's next surface): a delegation's scopes are the delegating party's
 /// strings, and `grants tree`, `grants list` and `grants inspect` printed them raw on the owner's terminal —
-/// witnessed on `634e9f0`: an escape set the title and cleared the screen, and a line break in a path began
+/// witnessed on `c4f15cd`: an escape set the title and cleared the screen, and a line break in a path began
 /// a forged line of its own. Each field is now shown escaped on its line; `--json` stays exact.
 #[test]
 fn a_delegations_strings_are_shown_escaped_in_tree_list_and_inspect() {

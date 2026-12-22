@@ -8,7 +8,7 @@ metadata:
   modified: 2026-08-23T17:12:31.514Z
 ---
 
-`docs/REMAINING_WORK.md` (created 2026-08-23, commit `2189554`) is the **one place** listing
+`docs/REMAINING_WORK.md` (created 2026-08-23, commit `39e5ead`) is the **one place** listing
 everything the repository specifies, describes or implies and does not build — 60 items in six
 categories, each with a *Verified* column saying how it was checked and a *what closing it takes*
 column. It is the join across `CHECKPOINT-1.0.md` §8/§9, `QUESTIONS.md` Part 5, `MATHEMATICS.md`
@@ -36,7 +36,7 @@ Cheapest high-value items, in order: run `cargo test --workspace` on any Mac · 
 committed NIST KAT vectors (`measurements/pqc/vectors/`) into a test · write the `cargo-fuzz`
 targets · register the CLI strings · grow the stdlib · restate Progress as progress-or-fault.
 
-## The microVM overclaim, and the one file it is still in (commit `cdcc1e5`)
+## The microVM overclaim, and the one file it is still in (commit `3a19352`)
 
 The unbuilt layer was being **counted as a source of strength**: README's *Honesty* section listed
 `type proof → WASM/WASI floor → microVM containment → human-held broker keys`, and so did
@@ -67,4 +67,4 @@ See [[delulu-reproduce-the-shape]] for the methodology trap this pass hit, and
 
 ## The index line this entry had in MEMORY.md until 2026-10-20 (kept whole)
 
-- [**Remaining-work inventory**](delulu-remaining-work-inventory.md) — **`docs/REMAINING_WORK.md` (2026-08-23, `2189554`+`cdcc1e5`) is the single gap list**, 60 items, each verified against the binary. The three structural gaps: **microVM layer is a probe that always fails**, **stdlib is 4 list methods**, **`CLI_STRINGS` is empty**. README/QUESTIONS/Book counted the unbuilt microVM as a source of strength — fixed; **CONSTITUTION §5.15 still does and is ENTRENCHED — ask Jesse, never quietly fix.** Check `query <id>` for ENTRENCHED before editing any `docs/design/` file.
+- [**Remaining-work inventory**](delulu-remaining-work-inventory.md) — **`docs/REMAINING_WORK.md` (2026-08-23, `39e5ead`+`3a19352`) is the single gap list**, 60 items, each verified against the binary. The three structural gaps: **microVM layer is a probe that always fails**, **stdlib is 4 list methods**, **`CLI_STRINGS` is empty**. README/QUESTIONS/Book counted the unbuilt microVM as a source of strength — fixed; **CONSTITUTION §5.15 still does and is ENTRENCHED — ask Jesse, never quietly fix.** Check `query <id>` for ENTRENCHED before editing any `docs/design/` file.

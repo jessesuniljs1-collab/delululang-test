@@ -130,25 +130,25 @@ skip branch, §11.2).
      by `⊑`" needs no new check.
   4. **Auto-approval** (`grants auto-approve --within BOUNDARY`) is P9-02 already: a proposal is auto-approvable exactly when
      `grants diff BOUNDARY PROPOSAL` adds nothing (D-V2-119).
-  **Step 1 built** (routine run 20, `c2dd5f0`, D-V2-121): the ordinary run's report records the refusal with its span; a
-  sandboxed run's report is next, then `grants propose`. **Step 1b built** (routine run 21, `ebf393c`, D-V2-122): a sandboxed
+  **Step 1 built** (routine run 20, `70bd438`, D-V2-121): the ordinary run's report records the refusal with its span; a
+  sandboxed run's report is next, then `grants propose`. **Step 1b built** (routine run 21, `eeccd92`, D-V2-122): a sandboxed
   run's report records the HOST's refusal at the call the guest's request named, placed only inside the program the host sent;
   the same code, message and span as the ordinary run's report. **Next: `grants propose`** — measured while 1b was built: the
   requirement list keeps only each grant's FIRST call (`push` deduplicates by grant), so a refusal at a second call of the same
   grant maps to no requirement's `at`; the walk must keep every minting call (`ScopeWalk.sites`), and the report records no
   grant set, so a proposal is the refused call's own static requirement, not a difference from what the run held.
-  **Step 2 built** (routine run 21, `93a74b7`, D-V2-123): `grants propose REPORT` — the report as a positional, not `--from` (a flag
+  **Step 2 built** (routine run 21, `94759d7`, D-V2-123): `grants propose REPORT` — the report as a positional, not `--from` (a flag
   documented for `grants` reaches every verb of it). Hypothesis 5's first half witnessed: a proposal is never wider than the
   refused call's requirement (mutants M309, the whole requirement list, and M310, any literal of the kind, red). **Next: step
   3, the store and approval** (item 3 above); the rest of hypothesis 5 (the run's node unchanged by an approval; a rejection's
-  reason reaching the agent) is witnessed there. **A package run's report is proposed for** since `9473789` (D-V2-124): the call
+  reason reaching the agent) is witnessed there. **A package run's report is proposed for** since `061367b` (D-V2-124): the call
   found in the flattened text the run executed.
-  **Step 3 built** (routine run 22, `45877b7`, D-V2-125): `grants propose REPORT --node g_ID` files the proposal with the broker
+  **Step 3 built** (routine run 22, `f7abbc2`, D-V2-125): `grants propose REPORT --node g_ID` files the proposal with the broker
   as the request of the node the refused run held; `grants proposals` lists it with what an approval would mint; `grants approve
   pp_ID --parent g_ID` delegates, under the APPROVER's node, the node's authority joined with the ask — the Guard's mint gate and
   `⊑` bound it, so a proposer's own approval is DL0802 — and `grants reject pp_ID --reason` keeps the reason for the proposer.
   Hypothesis 5's rest witnessed: the proposer's node is unchanged by an approval (a new node, re-run), and a rejection's reason
-  reaches the agent in `--json`. **Step 4 built** (the same run, `a7c409c`, D-V2-126): `grants auto-approve --parent g_B` — the
+  reaches the agent in `--json`. **Step 4 built** (the same run, `f1bf754`, D-V2-126): `grants auto-approve --parent g_B` — the
   standing boundary is a NODE, asked of what each approval MINTS (the join): every pending proposal whose mint is `⊑` B is
   approved under B by the broker's own check, each other one left pending with what `grants diff` finds it adds; never with
   the owner code, so guarded authority is approved by a person; revoking B revokes all it approved. **P9-03 complete.**
@@ -184,7 +184,7 @@ skip branch, §11.2).
   host at send time, embedded custody first; (c) the audience in the grant line and the refusal at a destination outside it,
   each redirect hop re-checked; (d) the broker's audience dimension and `secret_reach_expansion`; (e) `authority`'s
   per-secret destinations. Each a slice, each witnessed red first.
-  **Step (a) built** (routine run 23, `bee695f`, D-V2-128): `Cap[Http].get_with(url, headers: Map[Str, Str])` — the method in
+  **Step (a) built** (routine run 23, `6be09ec`, D-V2-128): `Cap[Http].get_with(url, headers: Map[Str, Str])` — the method in
   the NAME (so what a program does to a host stays readable from its calls, which P9-05 can decide statically), the URL
   argument one. The egress client judges the headers before anything is resolved (an RFC 9110 token per name; printable ASCII,
   space and tab per value, no whitespace at its ends; no two names differing only in case; bounds; none of `RESERVED_HEADERS`
@@ -199,7 +199,7 @@ skip branch, §11.2).
   `get_with_secret(url, headers, name, secret)`), the host resolving the bytes at send time — embedded custody first; under
   the daemon the bytes are the broker's (item 4), so the host asks the broker at send time, naming the destination. A guest
   holds no secret today (`guest.rs`'s `CARRIED`), so (b) is L0 first.
-  **Steps (b) and (c) built** (routine run 24, `91a1eb7`, D-V2-131): `Cap[Http].get_with_secret(url, headers, header,
+  **Steps (b) and (c) built** (routine run 24, `4946631`, D-V2-131): `Cap[Http].get_with_secret(url, headers, header,
   secret: Secret[Str])` — `Net`, no `Declassify`; the grant `secret:NAME@HOST[:PORT][,…]=VALUE`, each member parsed by the egress
   client's own URL parser (no path — P9-05's; no wildcard; none is the bottom: sent nowhere); the URL's origin judged against the
   audience before anything is resolved (reason `audience`), and again on every hop that would carry it, beside the origin rule
@@ -239,14 +239,14 @@ skip branch, §11.2).
      DL0904); a child delegated a narrower `secret_to` cannot send to the parent's other origin; revoking the node stops the
      next send; the chain holds the `send` with its destination and no byte of the secret; a lost record refuses the send; the
      model's mutant for the new dimension is red.
-  **Step (d)'s first half built** (routine run 25, `db88e98`, D-V2-133): `Scopes.secret_to` — items 2 and 4 above but the
+  **Step (d)'s first half built** (routine run 25, `79fe6c8`, D-V2-133): `Scopes.secret_to` — items 2 and 4 above but the
   send: the dimension in `⊑`, the meet, the wire, the certificate, a pair living only beside its name (canonicalization drops
   an orphan; the model's new §2c), `grants delegate --secret-to`, the issue-then-run node keeping its grant line's audience,
-  `grants_from_lease`, a proposal's join, `grants diff` between nodes. **Its second half built** (the same run, `6fe7076`,
+  `grants_from_lease`, a proposal's join, `grants diff` between nodes. **Its second half built** (the same run, `5e846b1`,
   D-V2-134): item 3 — the broker's `send` (the node's `secret_to`, the Guard on the pair, a `send` record; a lost record hands
   over nothing), asked by the interpreter only after `egress::prejudge_secret` has judged everything it can without the bytes;
-  a handle carrying its audience; the OCSF export names a `send` as HTTP Activity with its destination (`b8da460`). **Step (d)
-  complete.** **Step (e) built** (the same run, `b6128d1`, D-V2-135): `authority --json`'s `secret_destinations` — per
+  a handle carrying its audience; the OCSF export names a `send` as HTTP Activity with its destination (`145aefd`). **Step (d)
+  complete.** **Step (e) built** (the same run, `ce34c31`, D-V2-135): `authority --json`'s `secret_destinations` — per
   `get_with_secret` call, the secret's grant name and the URL literal's `host:port` as far as the source shows them, `null`
   where it does not. **P9-04 complete. Next: P9-05.**
   **Left open beside (d):** whether the language should reach the broker's whitelisted `secret_map` (`trim`, `upper`,
@@ -261,7 +261,7 @@ skip branch, §11.2).
      `broker.rs`'s `Grants::add`), the runtime (`prim::host_allowed` and the egress client's per-hop allowlist, both
      `prim::host_matches`, C85's dot boundary) and the broker (`validate.rs`'s `Op::Net` use check). The broker compared by
      EXACT STRING, so a pattern grant was refused under the daemon that embedded custody allowed — **NET-WILDCARD-1**, found
-     reading this step and fixed beside it (`c69506f`/`016b522`: one matcher, `delulu_broker::validate::host_matches`). `⊑`
+     reading this step and fixed beside it (`762bd52`/`3df8b69`: one matcher, `delulu_broker::validate::host_matches`). `⊑`
      between `net` sets stays exact-string (a pattern does not imply a host under it — conservative, sound).
   3. **Where a path would be judged.** The egress client parses every hop's URL (`parse_target`: the path is the text after the
      authority) — the per-hop check a path scope needs is there already. The broker never sees a path: the custody's `Net` op

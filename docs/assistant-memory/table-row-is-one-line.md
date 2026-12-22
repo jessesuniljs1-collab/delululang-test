@@ -16,7 +16,7 @@ a stub row plus loose paragraphs.
 **Why:** a broken row silently mangles the gap list every session plans from; nothing caught it for weeks.
 
 **How to apply:** an Edit's new_string inside a table row has no `\n`. The gate `repository_structure.rs`
-`every_remaining_work_row_is_one_line` (PR #45, `a47516c`) now fails on it; the joiner script that fixed them compared
+`every_remaining_work_row_is_one_line` (PR #45, `a01b0ea`) now fails on it; the joiner script that fixed them compared
 the file's word sequence before/after. Related: [[python-edit-eats-backslash]].
 
 **Same night, same class (CLOUD_SYNC_LOG.md):** anchoring a new entry's insert on a line in the MIDDLE of the previous entry

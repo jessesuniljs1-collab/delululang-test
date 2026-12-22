@@ -237,7 +237,7 @@ pub(crate) fn manifest_gate(
 /// Found by the red-team pass of on-demand routine run 5 (F4, RW 3.19): the `.dwx` path read the grants, `--json`, the
 /// seed and the clock, and accepted every other flag in silence — `--trace-effects`, `--trace-out` and `--assert-trace`
 /// wrote no trace, and `--broker daemon` and `--lease TOKEN` ran the artifact under no custody at all, with no broker
-/// running and a lease nobody redeemed, while since `275af08` the path is given the grant's write roots. The sandbox's rule
+/// running and a lease nobody redeemed, while since `2402b09` the path is given the grant's write roots. The sandbox's rule
 /// (`guest.rs`, `APPLIED_UNDER_SANDBOX`), for the same reason and in the same shape: an ALLOWLIST, so a flag added to `run`
 /// later is refused here until this path applies it. `--limits`, `--report-out`, `--break-glass` and `--isolation` are
 /// applied by `cmd_run` before the dispatch, for every path.

@@ -87,7 +87,7 @@ sharing that code, not copying it.
 **Built as written (D-V2-95), with three departures:** the broker starts when the guest is SENT its program, not before
 its launch (a microVM's boot is not charged against the first heartbeat — and since D-V2-110, at the guest's first request
 after it, so the guest's own check of the program is not charged either); `--sim-step` and `--signoff` were refused
-under `--sandbox` at first and applied the same run (`5b89f9f`); and witness 2 has two more forms — a guest wedged for ever loses the arm all the same, and a
+under `--sandbox` at first and applied the same run (`74a8ed0`); and witness 2 has two more forms — a guest wedged for ever loses the arm all the same, and a
 guest that only talks to its host is not beating it. M123 (the capability's own envelope check removed) survives on the
 broker's own check, the second wall; M123b (both removed) is red. Level 2 is read on the KVM runner, where M128 — the broker
 started before the launch — is red (a VM's boot revoked a 150 ms lease) though it survives every L1 witness.
@@ -139,27 +139,27 @@ still refuses before the plugin is called; a plugin that tries to name a capabil
 7. *Witnesses,* the list above — first against an in-process transport that logs the frames it is handed (so "refused
    before a frame is written" is read from that log), then against P8-03's.
 
-**Done by routine run 13 (`418dcca`):** step 2 (`adapter::Adapter`, the broker's slot `Option<Box<dyn Adapter>>`) and step
+**Done by routine run 13 (`1f47984`):** step 2 (`adapter::Adapter`, the broker's slot `Option<Box<dyn Adapter>>`) and step
 3's precondition (`Dir: Send`, asserted at compile time). **The next run starts at step 3 proper:** the `VerifiedAdapter`'s
 thread.
 
-**Done by routine run 14 (`45d1181`, D-V2-96):** steps 3 and 4 — `delulu_runtime::verified_adapter`: the logic's thread, a
+**Done by routine run 14 (`1b43966`, D-V2-96):** steps 3 and 4 — `delulu_runtime::verified_adapter`: the logic's thread, a
 fresh interpreter per call, one deadline over the exchange, the poison laws, and the interface as FOUR exports (a departure:
 `encode_command`, `decode_command`, `encode_read`, `decode_read`, each R-Get-checked to an empty row before the adapter
-exists), witnessed against an in-process device. **Steps 5–7 the same run (`a8040fd`, D-V2-97): P8-02 is complete** —
+exists), witnessed against an in-process device. **Steps 5–7 the same run (`9da09c7`, D-V2-97): P8-02 is complete** —
 `--adapter-dpx` read once and pinned to `--adapter-signer`, re-proved and interpreted from those bytes; the interface
 checked before `--adapter-transport` is looked up; every dropped-flag combination refused; both flags carried under
 `--sandbox`; `adapter::LineTransport` and `examples/line_driver` as the reference transport and driver; five end-to-end
 witnesses and M145–M153 red. **Next: P8-03**, the simulator as a device behind this transport across a real process
 boundary, then P8-04.
 
-### P8-03 — the reference transport and the sim as a device — **complete** (routine run 14, `e92870a`, D-V2-98)
+### P8-03 — the reference transport and the sim as a device — **complete** (routine run 14, `9b40ec4`, D-V2-98)
 
 A transport the tests and a lab can both use: a line or byte stream to the in-tree simulator run as a
 separate process, so P8-02 is witnessed across a real process boundary. A serial port or a CAN socket is
 a transport of the same shape, and is the operator's to wire — a real device stays out of reach here.
 
-**Built:** the transport is `adapter::LineTransport` (P8-02, `a8040fd`); the device is `delulu device sim`, running
+**Built:** the transport is `adapter::LineTransport` (P8-02, `9da09c7`); the device is `delulu device sim`, running
 `delulu_runtime::sim` — the simulator moved out of `device.rs`, so the broker and the device process drive ONE
 simulator. The bench's `--actuator` bounds are the device's own limits, not the grant's, so a hard stop is simulated by
 giving it a narrower range; the host's envelope refusal never reaches it. Witnessed by parity: the same program, seed and
@@ -193,9 +193,9 @@ one that fired, as OpenShell treats the loss of its fence's controller) or `cont
    reading — the rules read `query` at a `--since SEQ` and never anything the host did not record.
    **Measured by routine run 15 (2026-10-09): two of those claims were false.** (i) A refused command was NOT a `deny`:
    the broker records `use allow` on the RUN's node for the device's identity, and the envelope's refusal reached only
-   standard error — fixed (AUDIT-REFUSAL-1, `5cd4474`, D-V2-100): each envelope refusal is now a `use` `deny` citing the
+   standard error — fixed (AUDIT-REFUSAL-1, `ddb9b18`, D-V2-100): each envelope refusal is now a `use` `deny` citing the
    `allow` it overrides. (ii) `--since SEQ` was not a cursor: the daemon counted from 1 on every start and a sandboxed run's host
-   numbered its own records, and `--since` dropped a later revocation (AUDIT-SEQ-1 — closed the same run, `2546425`,
+   numbered its own records, and `--since` dropped a later revocation (AUDIT-SEQ-1 — closed the same run, `ee2f9a2`,
    D-V2-102). The monitor resumes after the last record HASH it read all the same: a hash also shows a chain rewritten
    under it. Still journaled only on the run's stderr: a dead lease's revocation (missed heartbeat, TTL),
    which a rule on "the device was lost" would need.
@@ -224,13 +224,13 @@ one that fired, as OpenShell treats the loss of its fence's controller) or `cont
      widen what any program may do. It still changes who may revoke, which is the Authority model's own rule, so it is
      put in front of the owner rather than taken under the delegation.
    Build (b) now, name (c) as what would make the claim exact, and record (a) as refused.
-   **Built by routine run 15 (`b0a5a80`, D-V2-101):** `delulu monitor watch`, with steps 4 (two of its four rules —
+   **Built by routine run 15 (`90fc790`, D-V2-101):** `delulu monitor watch`, with steps 4 (two of its four rules —
    `envelope`, `denies=N/MS`), 6 (the surface, its five gates) and 7 (the witnesses: the quarantine measured at 13 ms
    after the third refusal; a sibling's monitor reads everything and quarantines nothing; a grant attempt has no path —
-   the monitor sends only `Quarantine`). **Step 5 built by routine run 17 (`c299e47`, `3e9c496`, D-V2-106)**; next: the other two rules.
+   the monitor sends only `Quarantine`). **Step 5 built by routine run 17 (`73d23a6`, `19df155`, D-V2-106)**; next: the other two rules.
 4. **Measured by routine run 15:** `envelope` and `denies=N/MS` are built (D-V2-101); `special-use` waited on RW 4.46 (the
    egress client's refusal was not in the chain) — closed by routine run 18 (D-V2-112): a refused fetch is a `deny` with
-   `refused_by: egress` and its reason, citing its `allow` — and **`special-use` built the same run (D-V2-113)**; **`break-glass` built by routine run 19 (`0d3f514`, D-V2-116)** — the gate's
+   `refused_by: egress` and its reason, citing its `allow` — and **`special-use` built the same run (D-V2-113)**; **`break-glass` built by routine run 19 (`12675f1`, D-V2-116)** — the gate's
    record names no node (`audit_required` writes none, before a lease run has one), so a lease run records its use again on its
    own node once its lease is redeemed (`break-glass-run`), and the rule fires on that `allow`. All four rules are built. *The rules, declarative and few* (`V2_OPENSHELL_STUDY.md` §4.7): N `deny` records within T on one run's subtree; any
    envelope refusal on an actuator; any break-glass use (`breakglass.rs` records one); any special-use reach. Each is a

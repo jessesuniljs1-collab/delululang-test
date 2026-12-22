@@ -20,7 +20,7 @@ run.
 | G | macOS honest assessment | ⚠️ designed-for (cfg audit); UNVERIFIED (no Mac; C toolchain blocks cross-check) |
 | H | Documentation consistency + final full-suite | ✅ 124 test binaries green, both platforms |
 
-## Phase A — full-workspace suite baseline (commit `e5ae9ec`)
+## Phase A — full-workspace suite baseline (commit `f38d22d`)
 
 `cargo test --workspace` had not been run since the `DL1421` diagnostic shipped; it exposed two
 `delulu-conform` failures the targeted suites had missed (everything else — hundreds of tests — was
@@ -217,13 +217,13 @@ Survey stayed at 0/0 throughout and `doctor_cli` was 7/0 every time.
 
 | Phase | Outcome | Commit |
 |---|---|---|
-| A — full-workspace baseline | fixed 2 conformance gates (DL1421 witness + stale reference) | `e5ae9ec` |
-| B — LSP server + VS Code extension | verified live; the historical collision cannot recur | `d66e600` |
-| C — CLI + compiler dogfood | clean on both platforms; authority enforced; broken → diagnosed | `46be87e` |
-| D — deployability / install | portable archive builds, unpacks + runs; checksums intact | `9af4611` |
-| E — security discovery (hw adapter) | **found + fixed** a reply-framing desync (fail-closed) | `ffca9bd` |
-| F — Miri (small batches) | 0 UB on the interpretable unsafe; FFI out of reach (stated) | `6a55380` |
-| G — macOS honest assessment | designed-for; unverified (C toolchain blocks the cross-check) | `8f9e6c1` |
+| A — full-workspace baseline | fixed 2 conformance gates (DL1421 witness + stale reference) | `f38d22d` |
+| B — LSP server + VS Code extension | verified live; the historical collision cannot recur | `0b157fe` |
+| C — CLI + compiler dogfood | clean on both platforms; authority enforced; broken → diagnosed | `4ba45b5` |
+| D — deployability / install | portable archive builds, unpacks + runs; checksums intact | `b75231e` |
+| E — security discovery (hw adapter) | **found + fixed** a reply-framing desync (fail-closed) | `7d7f5eb` |
+| F — Miri (small batches) | 0 UB on the interpretable unsafe; FFI out of reach (stated) | `0b8f800` |
+| G — macOS honest assessment | designed-for; unverified (C toolchain blocks the cross-check) | `ec1e75a` |
 | H — doc-consistency + final full-suite | 124 test binaries green on Windows AND Linux | this commit |
 
 **The one real defect** was the hardware-adapter reply-framing gap (Phase E): an untrusted adapter
@@ -315,8 +315,8 @@ not enforcement; this detects, it does not prevent."* NEGATIVE result: the audit
 Eleven phases: the 8-phase production-readiness sweep (A–H, final full suite 124/124 green on Windows
 and Linux) plus three bonus discovery rounds (I found + fixed ROTATE-1; J and K are clean negatives).
 **Two real security defects found and fixed tonight, each witnessed against the old code:** the
-hardware-adapter reply-framing desync (Phase E, `ffca9bd`) and the `broker rotate-key` persistence gap
-(Phase I, `0676183`). Three surfaces re-verified solid and honestly scoped (Miri, foreign-worker,
+hardware-adapter reply-framing desync (Phase E, `7d7f5eb`) and the `broker rotate-key` persistence gap
+(Phase I, `891b929`). Three surfaces re-verified solid and honestly scoped (Miri, foreign-worker,
 audit chain). macOS designed-for and truthfully unverified. Survey 0/0 and `doctor_cli` 7/0 every
 phase; nothing pushed. Per the owner's direction, discovery now continues as a **multi-agent red-team
 round** — Haiku 4.5 and Sonnet 5 agents attack distinct untested surfaces, the head chef holds delulu
@@ -346,7 +346,7 @@ Honest caveat (Sonnet): the cert signature check's correctness rests on the real
 `delulu-runtime` (cert.rs uses a fake in tests) — a reasonable trust in an audited crate, recorded not
 hidden. NEGATIVE result: the core custody holds.
 
-### Multi-agent round 2 — daemon persistence → ADOPT-REPLAY-1 (the THIRD real defect, `6d3e9cf`)
+### Multi-agent round 2 — daemon persistence → ADOPT-REPLAY-1 (the THIRD real defect, `c046fcb`)
 
 Round 2 aimed the agents at the ROTATE-1 bug class directly: *what other security decision lives only
 in daemon memory and silently reverts on a restart?* Two surfaces returned clean negatives (device
@@ -389,8 +389,8 @@ auto-adopt on startup, so the re-presenter is an operator or a same-uid process 
 comment itself documents legitimate post-restart re-adoption as an **expected workflow**, so a revoked
 cert riding along in a routine re-adoption and silently undoing a revocation is a real safety defect,
 not only an attacker story. **Tally for the night: three real security defects, each witnessed against
-old code before the fix — adapter reply-framing (`ffca9bd`), ROTATE-1 (`0676183`), ADOPT-REPLAY-1
-(`6d3e9cf`).**
+old code before the fix — adapter reply-framing (`7d7f5eb`), ROTATE-1 (`891b929`), ADOPT-REPLAY-1
+(`c046fcb`).**
 
 ### Phase L — untrusted-input robustness → ADAPTER-LINE-1 (the FOURTH real defect, code fix)
 
@@ -421,7 +421,7 @@ Test: `an_unbounded_reply_line_fails_closed_rather_than_being_buffered_whole`. d
 163/0.
 
 **Tally for the night: FOUR real defects, each witnessed against old code before the fix — adapter
-reply-framing (`ffca9bd`), ROTATE-1 (`0676183`), ADOPT-REPLAY-1 (`6d3e9cf`), ADAPTER-LINE-1.** Two of
+reply-framing (`7d7f5eb`), ROTATE-1 (`891b929`), ADOPT-REPLAY-1 (`c046fcb`), ADAPTER-LINE-1.** Two of
 the four are on the D23 adapter — the untrusted-driver surface is the sharpest edge in the tree, as
 its own module docs anticipate.
 
@@ -458,7 +458,7 @@ returned reported INCIDENTs (exit 1), **zero** `panicked`/abort lines; the 600-d
 
 **No fifth defect here — and that is the point of a discovery pass: attack the surface, and when it
 holds, prove it holds and leave regression guards behind.** The batteries are those guards. Running
-tally of REAL defects stays at four (`ffca9bd`, `0676183`, `6d3e9cf`, `6d908f7`).
+tally of REAL defects stays at four (`7d7f5eb`, `891b929`, `c046fcb`, `aae59f8`).
 
 ### Phase N — dev-facing + cross-platform re-verification after this session's changes (all clean)
 
@@ -523,8 +523,8 @@ generated reference regenerated. delulu-syntax 235 + 128 / 0, delulu-check green
 doctor_cli 7/7, survey 0/0.
 
 **Tally for the night: FIVE real defects, each witnessed against old code before the fix — adapter
-reply-framing (`ffca9bd`), ROTATE-1 (`0676183`), ADOPT-REPLAY-1 (`6d3e9cf`), ADAPTER-LINE-1
-(`6d908f7`), PATTERN-DEPTH-1 (this commit).** Three surfaces additionally attacked and proved to hold
+reply-framing (`7d7f5eb`), ROTATE-1 (`891b929`), ADOPT-REPLAY-1 (`c046fcb`), ADAPTER-LINE-1
+(`aae59f8`), PATTERN-DEPTH-1 (this commit).** Three surfaces additionally attacked and proved to hold
 with regression guards left behind (federation parsers, dev-facing/cross-platform, and — before
 Phase O — the expression/type depth guards that made this finding's siblings). The recurring shape all
 five share: a construct that is safe in the normal case and unbounded in the adversarial one —
@@ -564,11 +564,11 @@ claim against the current binary.
 
 | # | Defect | Commit | One line |
 |---|--------|--------|----------|
-| 1 | Adapter reply-framing desync | `ffca9bd` | an untrusted adapter's extra reply line desynced the next command's reply → fail-closed poison |
-| 2 | ROTATE-1 | `0676183` | `broker rotate-key` never persisted the new key → a restart resurrected every "invalidated" token → persist-first |
-| 3 | ADOPT-REPLAY-1 | `6d3e9cf` | a federation cert revocation lived only in daemon memory → a restart re-adopted a revoked cert → persist the denylist |
-| 4 | ADAPTER-LINE-1 | `6d908f7` | the D23 adapter reader had no per-line byte bound → a hostile driver could OOM the host → 64 KiB cap |
-| 5 | PATTERN-DEPTH-1 | `d25ee5c` | `parse_pattern` had no depth guard → a deep match pattern crashed `delulu check` → DL0212 + linear recovery |
+| 1 | Adapter reply-framing desync | `7d7f5eb` | an untrusted adapter's extra reply line desynced the next command's reply → fail-closed poison |
+| 2 | ROTATE-1 | `891b929` | `broker rotate-key` never persisted the new key → a restart resurrected every "invalidated" token → persist-first |
+| 3 | ADOPT-REPLAY-1 | `c046fcb` | a federation cert revocation lived only in daemon memory → a restart re-adopted a revoked cert → persist the denylist |
+| 4 | ADAPTER-LINE-1 | `aae59f8` | the D23 adapter reader had no per-line byte bound → a hostile driver could OOM the host → 64 KiB cap |
+| 5 | PATTERN-DEPTH-1 | `1cf60fb` | `parse_pattern` had no depth guard → a deep match pattern crashed `delulu check` → DL0212 + linear recovery |
 | 6 | BLOCK-DEPTH-1 | *(this)* | `while`/`for` bodies recursed unguarded → deep loops crashed `delulu check` → DL0213 + linear recovery |
 
 **THREE surfaces attacked and proved to HOLD, with regression guards left behind:** the federation

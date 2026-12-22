@@ -51,7 +51,7 @@ compared to decide a security outcome, what else spells the same thing?**
 
 The commission was written as if **DISC-1 were unresolved** and instructed that opt-in strict
 anchored-root mode be designed and built. That premise is **stale**: strict mode shipped on
-2026-08-08 (`412fa98` → `2be5839` → `222f617`). Verified against the current tree before any work
+2026-08-08 (`a822ee5` → `5970192` → `e791828`). Verified against the current tree before any work
 began — `broker start --require-anchored-roots <anchor>`, `Broker::issue_root` gating `DL1421`,
 `Broker::issue` reduced to `pub(crate)` and reachable only through a verified `adopt`.
 
@@ -202,12 +202,12 @@ every shipped program so tooling cannot silently move the language.
 **It is not caused by this campaign's changes, and that was verified rather than assumed.** The diff
 contains only **four `+ NEW` cases and zero `~ CHANGED`** — the two conformance witness programs
 (`DL0212_deep_pattern.delulu`, `DL0213_deep_blocks.delulu`) added by the *previous* campaign in
-`d25ee5c` / `7dbd63b`, whose outputs were never recorded. `SNAPSHOT.txt` was last blessed at
-`8e57f1a`, before those files existed. Re-blessing produced **164 insertions and 0 deletions**,
+`1cf60fb` / `5e6cb90`, whose outputs were never recorded. `SNAPSHOT.txt` was last blessed at
+`bf7b484`, before those files existed. Re-blessing produced **164 insertions and 0 deletions**,
 confirming no existing core answer moved.
 
 **Why it matters more than the fix.** The 2026-08-09 campaign closed recording the full suite as
-green on Windows and Linux. For `cargo test --workspace` that was **not true** from `d25ee5c`
+green on Windows and Linux. For `cargo test --workspace` that was **not true** from `1cf60fb`
 onward — adding a shipped program adds a snapshot case, and the gate had been failing ever since.
 The likely mechanism is the same one that nearly caught this campaign an hour earlier: piping
 `cargo test` through `tail`, which reports the *pipe's* exit status, so a failing suite reads as
@@ -678,7 +678,7 @@ Doctor suite 11/11.
 
 ## Phase 4 — final verification across every shipped surface
 
-Run against `af2c024`, tree clean, on both executable platforms.
+Run against `0bae795`, tree clean, on both executable platforms.
 
 | Surface | Windows 11 | Linux (WSL2) |
 |---|---|---|

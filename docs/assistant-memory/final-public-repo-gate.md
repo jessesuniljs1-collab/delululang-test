@@ -39,7 +39,7 @@ decided. Pushes to the testing repo are unaffected: since 2026-09-17 every commi
    - Commit `0a58451` (2026-07-14) put it, with the tool's address, into its commit message and into
      `docs/design/SURFACE_ATLAS_PALETTE_ADDENDUM.md`. `f4ffd01` anonymised the file but not the
      history.
-   - HANDOFF.md also spells it, twice, in the rule lines of §1 and §11.1 (added in `c37c0ad`).
+   - HANDOFF.md also spells it, twice, in the rule lines of §1 and §11.1 (added in `9d22d4e`).
    - Suggestion for the testing repo: reword those two lines.
    - Suggestion for the final repo: a FRESH history.
 2. **The author e-mail**: all 342 commits (as of 2026-09-17) record Jesse's personal address as author

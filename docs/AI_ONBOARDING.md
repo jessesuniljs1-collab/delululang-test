@@ -70,8 +70,8 @@ digest. The full texts are in the files each line names, and the head chef's who
 
 | Never | Why / where |
 | --- | --- |
-| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (releases only; 2.0.0 is there) without his word for that push (D-V2-243). |
-| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). 2.0.0 was launched at the owner's word of 2026-12-22; the next release, tag or push to `DeluluLang` waits for his next one (D-V2-243). |
+| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (emptied on 2026-12-22) without his permission for that push: ask, and wait for the answer (D-V2-262). |
+| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). A release, a tag or a push to `DeluluLang` waits for the owner's permission, asked for by name (D-V2-262). |
 | Put CI's skip token (the bracketed word *skip* followed by *ci*) in a commit message. | It silently skips the push run, so nothing is tested. |
 | Write the word the owner banned: *graph* and *ify* as one word. | It may appear in no file, commit, branch or product surface. Check every diff with `grep -ci 'graph''ify'` before committing. |
 | Delete a `.md` file. | Move a superseded document to `docs/archive/`. |
@@ -150,7 +150,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
   lengthening sleeps, and give the test a control measured on the same machine. On Windows, `sleep(ZERO)` yields a time
   slice.
 - **Miri is about 100× slower.** Shrink a test under `cfg!(miri)` only where its size is not the witness. The broker's Miri
-  job took 3 h 11 min until on-demand routine run 19's fix (`04db8fb`); since then 2 h 01 min (`41416143488`),
+  job took 3 h 11 min until on-demand routine run 19's fix (`83c8733`); since then 2 h 01 min (`41416143488`),
   against a 4 h cap.
 - **macOS:** unix-socket paths are limited to 104 bytes; a socket answers `EOPNOTSUPP`, not `ENXIO`; and the clock is
   microsecond-grained. **Windows:** 8.3 short names and junctions are other spellings of a path.
@@ -283,8 +283,8 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 
 ## 10. Where the project stands (2026-12-22) — the newest sync-log entry supersedes this
 
-- **2.0.0 is released** (D-V2-243), from `github.com/jessesuniljs1-collab/DeluluLang`, at the owner's word. That repository
-  holds releases only. Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
+- **Nothing is released.** 2.0.1 is prepared here (D-V2-260). `github.com/jessesuniljs1-collab/DeluluLang` was emptied at the owner's word on
+  2026-12-22 and waits for his permission (D-V2-262). Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
 - **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
 - **Independent readings before the launch found holes in the checker, the engines and the package layer, closed in 2.0.0
   or listed** (D-V2-244 to D-V2-258). A run is held to its program's checked effects since (ROW-GATE-1). Among them: an
@@ -319,8 +319,8 @@ Read it before the list below, which is the state of 2026-11-05.
     240 on `41383380395`, 8,119 s of it in one test; path canonicalization's tests now do their work once, over the same
     inputs and laws.
   - #123, records: the everyday-program probe (RW 1.15, 2.33–2.40) and what touring every surface found (RW 6.50–6.53).
-- *(As it stood before the launch of 2026-12-22; that branch is merged and gone.)* `launch/2.0.0` was at `728a582`, prepared, not launched, with `LAUNCH-GATES=ok`. It holds `master` through `04db8fb`
-  (D-V2-208 is additive). CHECKLIST-2.0 cites `1487163`'s runs, read green. `728a582`'s `everything` `41416143488` and
+- *(As it stood before the launch of 2026-12-22; that branch is merged and gone.)* `launch/2.0.0` was at `2673054`, prepared, not launched, with `LAUNCH-GATES=ok`. It holds `master` through `83c8733`
+  (D-V2-208 is additive). CHECKLIST-2.0 cites `233b4c9`'s runs, read green. `2673054`'s `everything` `41416143488` and
   release dry run `41416147296` were read green by on-demand routine run 19 (18 of 18; the broker's Miri 2 h 01 min). The
   launch itself (a fresh history in the public repository, the tag, the release) waits for the owner's word.
   **At its next authorized sync (handoff, 2026-11-22):** it still locks wasmtime 48.0.8 and url 2.5.8, which `master`
@@ -333,7 +333,7 @@ Read it before the list below, which is the state of 2026-11-05.
 - **Two independent reviews (2026-11-04/05)**, both in `docs/review/`. Both are research only, and neither took a
   decision:
   - **Codex's** (#124), committed as received.
-  - **Claude's**, from a Claude Code cloud session on `master` `0670e0b`. It audited Codex's review and re-ran all 102
+  - **Claude's**, from a Claude Code cloud session on `master` `e56f180`. It audited Codex's review and re-ran all 102
     of its commands on Linux; every one reproduces. It found no containment or authority escape, and recommends:
     - CLI-first;
     - the compiler, LSP and VS Code client kept as they are;
@@ -379,7 +379,7 @@ Read it before the list below, which is the state of 2026-11-05.
       queue) was corrected on the laptop the same evening: the evidence excludes no cause, and neither red's cause is
       established (RW 7.25);
     - updated README and the editor, getting-started and questions pages for RW 4.95 and 6.72.
-    - landed as #128, `master` at `be40a92`, on a green run (`42020534572`, 14 of 14). `master`'s Windows job was
+    - landed as #128, `master` at `3e87148`, on a green run (`42020534572`, 14 of 14). `master`'s Windows job was
       re-run once and passed, and the scheduled run `42009076387` was 18 of 18 green, its three `miri-slow` jobs included.
 - **Open / next, in order:** as the newest `docs/CLOUD_SYNC_LOG.md` entry says. In short:
   - the owner's answers (the language basics, and the reviews' decisions above);
@@ -426,7 +426,7 @@ Read it before the list below, which is the state of 2026-11-05.
       ~~bitwise (2.35)~~ (done 2026-11-12, D-V2-226: begun by a cloud session on Fable 5.2 on
       `claude/eloquent-brown-7i7fhs`, finished by the laptop; its programs found RW 2.52, 2.53 and 3.33) →
       methods on a program's own types (2.33, with RW 2.50 and 2.51 first; **RW 2.50 is half-built on
-      `claude/relaxed-brown-2l78i1`, `d5e647d`, 2026-11-13 — finish it from there**, the newest sync-log entry lists what is left) → tuples, sets, keyed sorting, comprehensions (2.39) →
+      `claude/relaxed-brown-2l78i1`, `e633f02`, 2026-11-13 — finish it from there**, the newest sync-log entry lists what is left) → tuples, sets, keyed sorting, comprehensions (2.39) →
       argv, environment, exit code, sleep (2.40) → JSON (2.41) → interfaces (2.33, 2.9) → RW 3.24.
     - Each is built as surface syntax and prelude over the core, so no RFC period applies; one that would change
       `DELULU_CORE.md` gets its own decision.

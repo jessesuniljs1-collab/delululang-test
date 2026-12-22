@@ -8,7 +8,7 @@ metadata:
   modified: 2026-10-21T16:31:33.804Z
 ---
 
-Under the daemon, the custody gate (interp/channel/wasm `check_at`) runs BEFORE the effect's own first check (`prim::url_verdict`). The broker judged a `net` use by host only, so a request for a path outside the grant's patterns was recorded `use allow` and then refused DL0904 at the call. The chain said "allowed" for a use that never happened, with no path to tell which. Witnessed on `678dee6`'s binary (seq 9 `use allow`, run refused).
+Under the daemon, the custody gate (interp/channel/wasm `check_at`) runs BEFORE the effect's own first check (`prim::url_verdict`). The broker judged a `net` use by host only, so a request for a path outside the grant's patterns was recorded `use allow` and then refused DL0904 at the call. The chain said "allowed" for a use that never happened, with no path to tell which. Witnessed on `e112c98`'s binary (seq 9 `use allow`, run refused).
 
 Fixed in D-V2-169: the use carries `url_path` (`prim::request_path`, no query), the broker judges it with `netscope::judge_all` (`Denial::NetPath`, DL0904 in the call's words), and the payload names it beside `op`; `target` stays the host (OCSF reads it as hostname). Mutants M703–M717.
 

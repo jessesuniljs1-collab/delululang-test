@@ -8,13 +8,13 @@ metadata:
   modified: 2026-11-05T15:23:39.436Z
 ---
 
-**What landed (2026-11-05, all docs + Survey map, no code):** PRs #125 (Jesse merged, merge commit `6397a98`), #126–#129
+**What landed (2026-11-05, all docs + Survey map, no code):** PRs #125 (Jesse merged, merge commit `5634464`), #126–#129
 (fast-forwarded by the cloud session under Jesse's in-session word *"u can merge, No need to wait for my approval"* —
 scoped to that session, not a standing rule). Every PR and push run green; scheduled `42009076387` 18/18 incl. miri-slow.
-Laptop synced to `1414a58` the same evening.
+Laptop synced to `4b0e0db` the same evening.
 
 **The reviews (`docs/review/`; prompts in `docs/prompt/`, each byte for byte):**
-1. Codex (GPT-6 Astra) strategic review, 11-04, on `e97c747` (#124).
+1. Codex (GPT-6 Astra) strategic review, 11-04, on `29d7cf3` (#124).
 2. **Claude's Independent Strategic Verification** — re-ran all 102 Codex commands on Linux (all reproduce); found no
    containment/authority escape in its first passes. Verdicts: **CLI-first** over one typed service layer (split
    `cli.rs` 11,866 lines into services shared by CLI/MCP/LSP); keep compiler, LSP, 409-line VS Code client; **OpenShell =

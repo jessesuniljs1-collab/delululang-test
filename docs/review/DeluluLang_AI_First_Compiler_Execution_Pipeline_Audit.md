@@ -6,7 +6,7 @@ last-served model was `claude-opus-5-5`, read from the session record. **Commiss
 read in full. **Companion to:**
 [`DeluluLang_Claude_Independent_Strategic_Verification.md`](DeluluLang_Claude_Independent_Strategic_Verification.md),
 whose §18 is this audit's follow-up section.
-**Tree:** `master` = `0670e0bb4db8160469d1f092ab0b088aa4b76220`. The session's branch adds only documents (§2).
+**Tree:** `master` = `e56f180710975b184d293dd64ab5fb95f744662f`. The session's branch adds only documents (§2).
 **Nature:** research, experiments and documents. **Nothing in this file is implemented unless it says so**, and every
 proposal is marked **PROPOSED (not built)**.
 
@@ -17,11 +17,11 @@ They are suggestions only. No entrenched file was edited.
 
 **Third verification pass (2026-11-05, same session, on the owner's request to *"double verify and research about
 everything once again … test everything"*; no sub-agents).** §19 records it. Every probe of Appendix A.4 was replayed
-and every defect below re-witnessed on the same code, now `master` `6397a98`. It found **one new defect, the most
+and every defect below re-witnessed on the same code, now `master` `5634464`. It found **one new defect, the most
 serious of this audit: RW 4.95**, below. A few figures were corrected in place, each listed in §19.4.
 
 Evidence labels: **OBSERVED HERE** (run in this session, output retained in the session's scratch) · **CURRENT
-SOURCE** (read in `0670e0b`) · **CURRENT CI** (a named run whose result I read) · **HISTORICAL DOC** · **OFFICIAL
+SOURCE** (read in `e56f180`) · **CURRENT CI** (a named run whose result I read) · **HISTORICAL DOC** · **OFFICIAL
 EXTERNAL** (a vendor page or repository) · **THIRD-PARTY** · **SUB-AGENT** (a Sonnet 5.5 sub-agent's report; marked
 *re-verified* only where I re-ran it) · **INFERENCE** · **UNKNOWN**.
 
@@ -116,18 +116,18 @@ exit 2, even for a program that succeeded.
 | Item | Value (OBSERVED HERE) |
 |---|---|
 | Date | 2026-11-05, 06:11 UTC at the start |
-| Branch | `claude/dazzling-goodall-iaapyw`. It carries this session's earlier report commits (`a7f3515`, `43d66f5`, `dfb5b62`) on top of `master` `0670e0b` and differs from it only in documents (`git diff --stat origin/master HEAD -- crates Cargo.toml Cargo.lock rust-toolchain.toml editors scripts .github` is empty) |
-| Sync | `git fetch origin`: no ref moved; `HEAD..origin/master` empty; no stash; clean tree. `origin/autosave/laptop` `052c2ce` is an older snapshot (based on `f45c565`) of a prompt file `master` already supersedes; `launch/2.0.0` `728a582` unchanged |
-| CI read | `41929573373` (push, `0670e0b`): success, 14 jobs and 2 skipped by design (`heavy-gates`, `miri-slow`). It covers test on ubuntu-24.04, macos-latest, windows-latest and arm64, plus lints, supply-chain, formal, fuzz, editor, microvm and miri. No newer run exists |
+| Branch | `claude/dazzling-goodall-iaapyw`. It carries this session's earlier report commits (`c851260`, `59d8987`, `5d33581`) on top of `master` `e56f180` and differs from it only in documents (`git diff --stat origin/master HEAD -- crates Cargo.toml Cargo.lock rust-toolchain.toml editors scripts .github` is empty) |
+| Sync | `git fetch origin`: no ref moved; `HEAD..origin/master` empty; no stash; clean tree. `origin/autosave/laptop` `936824d` is an older snapshot (based on `22a859a`) of a prompt file `master` already supersedes; `launch/2.0.0` `2673054` unchanged |
+| CI read | `41929573373` (push, `e56f180`): success, 14 jobs and 2 skipped by design (`heavy-gates`, `miri-slow`). It covers test on ubuntu-24.04, macos-latest, windows-latest and arm64, plus lints, supply-chain, formal, fuzz, editor, microvm and miri. No newer run exists |
 | Toolchain | rustc and cargo 1.96.1 (pinned), Python 3.13.18, Node 22.23.4, GCC; Linux 6.18.44 x86-64, 4 vCPU, 15 GiB; no `/dev/kvm`; no `newuidmap` |
-| Build | `DELULU_BUILD_COMMIT=$(git rev-parse origin/master) cargo build --locked --release -j 4 -p delulu -p delulu-survey`: 4 min 07 s. `delulu` is 41,768,296 bytes, SHA-256 `751c6458a8cedef33d09c3f853bfe2ede5904ce755a2881393c997d415b3fafd`. `--version --json` gives `commit: 0670e0bb4db8160469d1f092ab0b088aa4b76220`, `target: x86_64-unknown-linux-gnu`. It links `libpython3.13.so.1.0` |
+| Build | `DELULU_BUILD_COMMIT=$(git rev-parse origin/master) cargo build --locked --release -j 4 -p delulu -p delulu-survey`: 4 min 07 s. `delulu` is 41,768,296 bytes, SHA-256 `751c6458a8cedef33d09c3f853bfe2ede5904ce755a2881393c997d415b3fafd`. `--version --json` gives `commit: e56f180710975b184d293dd64ab5fb95f744662f`, `target: x86_64-unknown-linux-gnu`. It links `libpython3.13.so.1.0` |
 | Health at start | `delulu-survey check`: ok (1619 nodes, 19143 edges). `findings`: 0 errors, 6 warnings. `doctor --check`: 26 checks passed (state in scratch) |
 | Read in full or at the parts the audit needs | the prompt (all 188 lines); `AI_ONBOARDING.md` §§1–10; `HANDOFF.md`'s commission, §1, §2, §4, §7, §10, §11 (headings and §§11.2, 11.5, 11.8); `STABILITY.md` (whole); `CONSTITUTION.md` §1, §2, §5.11–5.13, §8, §9, §10; `DELULU_CORE.md` header, §6–§8; `CONTRIBUTING.md` §4; `for-agents.md` (the `--report-out`, `edit` and P9-03 passages); `INSTALL.md` (the build configurations); both reviews; `REMAINING_WORK.md` §§2–8. The rest of `for-agents.md`, `DEPLOYMENT.md`, `README.md` and `SOUNDNESS_AUDIT.md` was read in this session's earlier passes, not again |
 | Sub-agents | two Sonnet 5.5 agents, each verified by quoting its own system prompt (*"You are powered by the model named Sonnet 5.5. The exact model ID is claude-sonnet-5-5"*): one for primary-source web research, one for an adversarial code read. Both were read-only on the repository. Appendix B lists what each did and what I re-ran |
 | Tree change in this commit | this file; a dated follow-up section (§18) in the earlier review; the prompt placed in `docs/prompt/`; rows and notes in current-state documents (§2 of the sync-log entry lists each); the regenerated Survey map. **No `.rs`, test, configuration, manifest, workflow, editor or entrenched file** |
 
 **Method.** Six kinds of evidence, each kept in the session scratch:
-1. **Code read:** every stage below is cited to a file and line in `0670e0b`.
+1. **Code read:** every stage below is cited to a file and line in `e56f180`.
 2. **An in-process stage harness:** a scratch Cargo project outside the repository that links the workspace crates by
    path and times each stage separately (Appendix A.2).
 3. **Fresh-process CLI timings:** 21 runs per case after one warm-up, with peak memory read by a small C
@@ -473,7 +473,7 @@ Two conclusions follow:
 
 ### 10.3 The earlier reviews' findings, re-tested as hypotheses (OBSERVED HERE; Appendix A.4)
 
-| Hypothesis | Result on `0670e0b` | Status |
+| Hypothesis | Result on `e56f180` | Status |
 |---|---|---|
 | no args/env/exit (RW 2.40) | `root.args()` → DL0405 | still open |
 | no JSON, math (RW 2.41, 2.38) | `parse_json`, `sqrt` → DL0301 | still open |
@@ -491,7 +491,7 @@ Two conclusions follow:
 | MCP output cap (RW 6.62) | `read_to_end` unchanged (CURRENT SOURCE) | still open |
 | Survey granularity (RW 6.63) | not re-run; code unchanged | still open |
 
-**Nothing the earlier reviews recorded has been fixed since `0670e0b`.** No code has changed since then.
+**Nothing the earlier reviews recorded has been fixed since `e56f180`.** No code has changed since then.
 
 ---
 
@@ -627,7 +627,7 @@ Each suggestion names the rule it would change. None was acted on.
 | B1 | Reword Constitution §5.11 rule (2) from *"only human-controlled policy"* to *"only an authorised principal's signed policy, held outside the program's own authority"* | Constitution §5.11; §5.14's *"the human holds the keys"* | Constitution §9 and `CONTRIBUTING.md` §4 are kind-blind; §5.11 and §5.14 are not, so the document contradicts itself, as §9 already admits it once did | An entrenched-adjacent change: an RFC and a `D-V2-nn`. The safety comes from N1–N5, not from the kind of signer |
 | B2 | Let scope refusals optionally be values: a pure `permits(path)` query first, or an opt-in `try_` primitive returning `Err(Refused)` | Delulu Core §4 `E-Fault`, §8 (*"no handler catches a fault"*); STABILITY (a program refused today stays refused) | Agents need fallbacks (RW 2.42) | Theorem 1 holds either way (fault or value). A query reveals the grant's shape to the program; an opt-in primitive keeps the old rule the default. Prefer the query |
 | B3 | Unfreeze the core for the named 2.0 basics by a recorded decision with a 3-day review, instead of RFCs with 14-day comment periods | `CONTRIBUTING.md` §5; README's change freeze since Stage 9 | There are no external users (*"Not distributed"*); the 14-day clocks are the critical path | Less public review; mitigated by the conformance anchors each addition needs anyway |
-| B4 | Stop committing the generated Survey map; build and check it in CI and in `doctor` | `AGENTS.md` and `HANDOFF.md` (*"regenerate the Survey after any change"*, a committed, freshness-tested map) | A documents-only commit changed 1,168 lines of `survey.json` (this session's commit `dfb5b62`), which costs review and merge friction for nothing a reviewer reads | The map's history per commit is lost unless CI keeps it as an artifact |
+| B4 | Stop committing the generated Survey map; build and check it in CI and in `doctor` | `AGENTS.md` and `HANDOFF.md` (*"regenerate the Survey after any change"*, a committed, freshness-tested map) | A documents-only commit changed 1,168 lines of `survey.json` (this session's commit `5d33581`), which costs review and merge friction for nothing a reviewer reads | The map's history per commit is lost unless CI keeps it as an artifact |
 | B5 | Allow a **different AI system run by the owner** (another vendor's model, recording its review in the PR) to be the independent reviewer for documentation-only and record-only PRs | `CONTRIBUTING.md` §4 rule 3; Constitution §9 (two-person review) | Today every cloud PR waits for the owner to read it. A second system is a distinct party; a sub-agent of the author is not | A model can rubber-stamp; require it to cite what it checked. Risk-class changes keep a human or a named sponsor |
 | B6 | Retire morph skins, or pin them by hash and allow only confusable-free aliases | Constitution §8.5's human layer; `SYNTAX_MORPH_SPEC.md` | None ships; the lookup changes meaning by working directory (RW 6.70) | Loses a human-language feature nobody uses yet |
 | B7 | Freeze PS-C (the microVM) and drop its GPL guest-image pipeline from the plan | the earlier commission's microVM program (D-NE-27, PS-C-05) | The earlier review's verdict; it also removes a licence obligation from the critical path | The L2 level stays as built; new VM-grade work goes to L3 |
@@ -709,11 +709,11 @@ sub-agents**. Everything in it is OBSERVED HERE by the head chef, or OFFICIAL EX
 
 | Item | Value |
 |---|---|
-| `master` | `6397a98`, the owner's merge commit of PR #125 (06:56 UTC, a merge commit rather than a fast-forward). `3d6c881` is its second parent and the two trees are identical. No code changed since `0670e0b` (`git diff --stat 0670e0b 6397a98 -- crates scripts .github Cargo.toml Cargo.lock editors` is empty), so the provenance build of §2 is this code |
-| PR run [`41983232404`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41983232404) on `3d6c881` | **success**: 14 jobs passed, 2 skipped by design (`heavy-gates`, `miri-slow`). Covered: tests on ubuntu-24.04, macos-latest, windows-latest and arm64; lints, supply-chain, formal, fuzz, editor, microvm, microvm-reproducible; miri for diag, atlas and ffi |
-| `master` push run [`41983782231`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41983782231) on `6397a98` | **success**, the same 14 jobs and 2 skips. Both runs are recorded on the PR ([comment](https://github.com/jessesuniljs1-collab/delululang-test/pull/125#issuecomment-6652265892)) |
+| `master` | `5634464`, the owner's merge commit of PR #125 (06:56 UTC, a merge commit rather than a fast-forward). `6ea2e33` is its second parent and the two trees are identical. No code changed since `e56f180` (`git diff --stat e56f180 5634464 -- crates scripts .github Cargo.toml Cargo.lock editors` is empty), so the provenance build of §2 is this code |
+| PR run [`41983232404`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41983232404) on `6ea2e33` | **success**: 14 jobs passed, 2 skipped by design (`heavy-gates`, `miri-slow`). Covered: tests on ubuntu-24.04, macos-latest, windows-latest and arm64; lints, supply-chain, formal, fuzz, editor, microvm, microvm-reproducible; miri for diag, atlas and ffi |
+| `master` push run [`41983782231`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41983782231) on `5634464` | **success**, the same 14 jobs and 2 skips. Both runs are recorded on the PR ([comment](https://github.com/jessesuniljs1-collab/delululang-test/pull/125#issuecomment-6652265892)) |
 | CI failures to fix | **none**: neither run had a red job |
-| `origin/autosave/laptop` | new snapshot `ea8a903` (06:27 UTC). Compared with its base `0670e0b`, it adds only the audit prompt, byte-identical to the committed one (SHA-256 `3dbe437e…`). Nothing to recover |
+| `origin/autosave/laptop` | new snapshot `110ecf2` (06:27 UTC). Compared with its base `e56f180`, it adds only the audit prompt, byte-identical to the committed one (SHA-256 `3dbe437e…`). Nothing to recover |
 
 ### 19.2 What was re-run
 

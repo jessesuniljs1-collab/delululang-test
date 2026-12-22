@@ -1701,7 +1701,7 @@ mod macos_tests {
     ///
     /// Read in a CHILD process (routine run 21): this test process is shared by every unit test's thread, and the allocator
     /// serves a new block from memory another thread freed — memory the footprint still counts — so touching 64 MiB moved
-    /// the peak only 39 MB on `187494a`'s macOS runner. Witnessed on a runner before this fix: a same-size block freed before
+    /// the peak only 39 MB on `4635a43`'s macOS runner. Witnessed on a runner before this fix: a same-size block freed before
     /// the first reading, and 64 MiB touched moved the peak from 69,878,912 to 69,911,744 (a block held and freed stays in
     /// the footprint — 128 MiB measured so — so it is reuse, not a footprint that falls under its peak). That window is kept
     /// open below, on purpose: this process's own memory no longer decides anything.

@@ -37,7 +37,7 @@ pub fn render_human_with(d: &Diagnostic, map: &SourceMap, palette: &Palette) -> 
 /// break or a tab — and the invisible characters that reorder or split a line — shown escaped
 /// (`\u{1b}`), so no string a program chose can drive the terminal: a pure program's `assert_eq` set
 /// the window title, erased a line and forged one of the host's, and a refusal quoted the program's
-/// path raw (witnessed on `3489b57`). Borrowed when there is nothing to escape. JSON never passes
+/// path raw (witnessed on `c50a8d8`). Borrowed when there is nothing to escape. JSON never passes
 /// through here: its own escaping is exact.
 pub fn terminal_safe(text: &str) -> Cow<'_, str> {
     escape_for_terminal(text, false)
@@ -91,7 +91,7 @@ fn escape_for_terminal(text: &str, one_line: bool) -> Cow<'_, str> {
 
 /// RW 4.34: a message keeps its own line breaks — one checker message lays itself out on three lines —
 /// but every line after its first is indented, so none that a program's string carries begins at column
-/// 0, where the host's own lines (`error[…]`, `sandbox: …`) begin. Witnessed on `41ac869`: an assertion's
+/// 0, where the host's own lines (`error[…]`, `sandbox: …`) begin. Witnessed on `96b1082`: an assertion's
 /// value put a forged `sandbox:` line and a forged `error[…]` line there.
 fn indented_continuations(text: &str) -> Cow<'_, str> {
     if text.contains('\n') {

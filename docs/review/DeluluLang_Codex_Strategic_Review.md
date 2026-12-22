@@ -1,11 +1,11 @@
 # DeluluLang: independent strategic review
 
-Research date: 4 November 2026. Repository: `D:\nelan\DeluluLang`. Inspected commit: `e97c74798fed941a369bbc931ed9d0a8c462753c` on `master`. This is a decision document, not an implementation or release record. The naming assessment in §18 includes the subsequent requests about KingLang and alternative names.
+Research date: 4 November 2026. Repository: `D:\nelan\DeluluLang`. Inspected commit: `29d7cf3deabd2749c0db96411ce14e2d2897d4e3` on `master`. This is a decision document, not an implementation or release record. The naming assessment in §18 includes the subsequent requests about KingLang and alternative names.
 
 
 > **Follow-up, 4 November 2026:** At the owner's explicit request, this report was checked against the original prompt, expanded with §7.1–7.3 and Appendix F, and copied to `D:/nelan/DeluluLang/docs/review/DeluluLang_Codex_Strategic_Review.md`. The external original is retained with identical contents. Earlier read-only/integrity statements describe the original research session; this authorized follow-up adds the report inside the checkout. No recommendations were implemented. Coverage does not mean that every proposed experiment or deployment has been verified.
 
-> **Repository copy, 5 November 2026 (Claude, head chef, at the owner's request to push it):** this copy differs from the external original in its links alone. 26 links written as absolute paths on the owner's disk (`D:/nelan/DeluluLang/<path>:<line>`) now point into the repository (`../../<path>#L<line>`); 43 links to this review's scratch files under `C:/Users/…/Temp/delulu-codex-review-20261104-75e41c98/` are written as plain paths, since those files exist only on that laptop. Its line endings were stored as LF (`.gitattributes`). No other text changed. Its findings are Codex's, made on `e97c747`, and are not re-verified here.
+> **Repository copy, 5 November 2026 (Claude, head chef, at the owner's request to push it):** this copy differs from the external original in its links alone. 26 links written as absolute paths on the owner's disk (`D:/nelan/DeluluLang/<path>:<line>`) now point into the repository (`../../<path>#L<line>`); 43 links to this review's scratch files under `C:/Users/…/Temp/delulu-codex-review-20261104-75e41c98/` are written as plain paths, since those files exist only on that laptop. Its line endings were stored as LF (`.gitattributes`). No other text changed. Its findings are Codex's, made on `29d7cf3`, and are not re-verified here.
 
 ## 1. Executive summary and recommendation
 
@@ -66,7 +66,7 @@ The exact fresh build was:
 
 ```powershell
 $env:CARGO_TARGET_DIR='C:/Users/jesse/AppData/Local/Temp/delulu-codex-review-20261104-75e41c98/target'
-$env:DELULU_BUILD_COMMIT='e97c74798fed941a369bbc931ed9d0a8c462753c'
+$env:DELULU_BUILD_COMMIT='29d7cf3deabd2749c0db96411ce14e2d2897d4e3'
 $env:CARGO_INCREMENTAL='0'
 cargo build --locked --offline --release -p delulu -p delulu-survey --no-default-features --features delulu/net -j 1
 ```
@@ -83,11 +83,11 @@ The Survey scans the filesystem, including the pre-existing untracked prompt; it
 
 | Run read | Commit / purpose | Actual conclusion |
 |---|---|---|
-| [41813603704](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41813603704) | Inspected `e97c747`, scheduled CI, 4 Nov | **Success, 18/18 jobs**, including all three OS test jobs, ARM64, formal, fuzz, Miri, supply chain, editor and microVM jobs. Completed update time `2026-11-04T12:09:32Z`. |
+| [41813603704](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41813603704) | Inspected `29d7cf3`, scheduled CI, 4 Nov | **Success, 18/18 jobs**, including all three OS test jobs, ARM64, formal, fuzz, Miri, supply chain, editor and microVM jobs. Completed update time `2026-11-04T12:09:32Z`. |
 | [41619070519](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41619070519) | Same SHA, 3 Nov | **Failure**. Ubuntu runner annotation reported `System.IO.IOException: No space left on device` writing its diagnostic log; 17 other jobs succeeded. This run is not relabeled green. |
 | [41459195468](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41459195468) | Same SHA, push CI | Success. |
 | [41455545104](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41455545104) | Same SHA, PR CI | Success. |
-| [41416143488](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41416143488) | Prepared launch `728a582…` | Success, 18/18. This is a different tree from the reviewed head. |
+| [41416143488](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41416143488) | Prepared launch `2673054…` | Success, 18/18. This is a different tree from the reviewed head. |
 | [41416147296](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41416147296) | Prepared launch dry run | Success; a dry run, not publication. |
 
 No full local workspace test/clippy/formal/Miri campaign was run. The local evidence is the release build and the targeted probes below. WSL, macOS, Linux, KVM, a live VS Code activation, real network services, actual devices, physical fail-states and aerospace certification were not locally validated. The protocol tests did launch the real LSP and MCP servers.
@@ -1493,7 +1493,7 @@ stdout:
 ````text
 {
   "command": "version",
-  "commit": "e97c74798fed941a369bbc931ed9d0a8c462753c",
+  "commit": "29d7cf3deabd2749c0db96411ce14e2d2897d4e3",
   "delulu_version": "1.0.0",
   "diagnostics": [],
   "schema": 1,
@@ -7267,10 +7267,10 @@ The public API screen used GitHub `search/repositories` with `q=<name> in:name i
 
 Self-audit: the recommended primary user is an AI agent completing a constrained task. The core roadmap concerns machine input/output, task semantics, authority, reproducibility and target support. The editor is optional; humans remain necessary for review and operations. Physical AI remains in the scope as simulation and staged deployment research, with the missing safety evidence explicitly named. No AGI/ASI capability or certification is invented.
 
-Final tracked-file verification compared all 1,158 baseline hashes: **zero changed tracked files**. Final local HEAD remains `e97c74798fed941a369bbc931ed9d0a8c462753c`; the live read-only `git ls-remote --heads origin master` check also returned that SHA. The initial and final Git status are identical:
+Final tracked-file verification compared all 1,158 baseline hashes: **zero changed tracked files**. Final local HEAD remains `29d7cf3deabd2749c0db96411ce14e2d2897d4e3`; the live read-only `git ls-remote --heads origin master` check also returned that SHA. The initial and final Git status are identical:
 
 ```text
-# branch.oid e97c74798fed941a369bbc931ed9d0a8c462753c
+# branch.oid 29d7cf3deabd2749c0db96411ce14e2d2897d4e3
 # branch.head master
 # branch.upstream origin/master
 # branch.ab +0 -0
@@ -7319,7 +7319,7 @@ Accessible project configuration and memory were used; raw Claude conversations 
 
 ### Version and branch comparison supplement
 
-Read-only local tracking-ref inspection during this follow-up showed `origin/master` at `e97c74798fed941a369bbc931ed9d0a8c462753c`, prepared `origin/launch/2.0.0` at `728a582a262074228c41072ae88f00880e16f0d9`, and `origin/autosave/laptop` at `4161879a3dfc68c0ed4f32f63937c4994de62290`. These are distinct refs: autosave is a snapshot, not a verified replacement for master; launch is prepared, not published. No `origin/claude/*` tracking refs were returned by that inspection. No fetch, recovery, merge or branch change was performed in this follow-up, and cached tracking refs are not represented as fresh remote verification.
+Read-only local tracking-ref inspection during this follow-up showed `origin/master` at `29d7cf3deabd2749c0db96411ce14e2d2897d4e3`, prepared `origin/launch/2.0.0` at `267305465d68dfc24e9ac42eb4e86a8a53ca1c77`, and `origin/autosave/laptop` at `ad496f301d58ebb36396f31953a3e5e3f8e89bf4`. These are distinct refs: autosave is a snapshot, not a verified replacement for master; launch is prepared, not published. No `origin/claude/*` tracking refs were returned by that inspection. No fetch, recovery, merge or branch change was performed in this follow-up, and cached tracking refs are not represented as fresh remote verification.
 
 The installed `C:/Users/jesse/.cargo/bin/delulu.exe` and the installed extension's `C:/Users/jesse/.vscode/extensions/delulu-lang.delulu-lang-1.0.0/package.json` retain last-write dates of 7 August 2026. Timestamps alone do not prove their commit; the report therefore distinguishes them from the fresh commit-identified test binary and records the installed binary's actual plain-text version behavior.
 

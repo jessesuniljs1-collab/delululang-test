@@ -82,16 +82,16 @@ does not show.
 
 | Item | Value |
 |---|---|
-| Repository | `origin/master` = `35f1a2d` (the third verification pass, fast-forwarded). `git diff 0670e0b..35f1a2d` touches no `.rs`, `Cargo.*` or `*.toml`, so the code is that of `0670e0b` |
-| Other branches | `origin/autosave/laptop` (`ea8a903`, 06:27 UTC) adds only the prompt already in `docs/prompt/`. `launch/2.0.0`, `autosave/laptop-dl-launch`, `autosave/dogfood` and `rc/1.0.0-drill` are older and unchanged. Nothing to recover |
-| Binary | A release build of `0670e0b` with `DELULU_BUILD_COMMIT` injected (`--version --json` shows the commit), SHA-256 `751c6458a8cedef3…`, 41,768,296 bytes, glibc, linking `libpython3.13.so.1.0`. **The binary every finding of the earlier audit was measured on** |
+| Repository | `origin/master` = `58d4ded` (the third verification pass, fast-forwarded). `git diff e56f180..58d4ded` touches no `.rs`, `Cargo.*` or `*.toml`, so the code is that of `e56f180` |
+| Other branches | `origin/autosave/laptop` (`110ecf2`, 06:27 UTC) adds only the prompt already in `docs/prompt/`. `launch/2.0.0`, `autosave/laptop-dl-launch`, `autosave/dogfood` and `rc/1.0.0-drill` are older and unchanged. Nothing to recover |
+| Binary | A release build of `e56f180` with `DELULU_BUILD_COMMIT` injected (`--version --json` shows the commit), SHA-256 `751c6458a8cedef3…`, 41,768,296 bytes, glibc, linking `libpython3.13.so.1.0`. **The binary every finding of the earlier audit was measured on** |
 | Comparison binary | The same tree built without default features (no Python; `commit: null`), 41,652,600 bytes |
 | Platform | Linux 6.18.44 x86-64, 4 vCPU, 15 GiB, Ubuntu 24.04 container. No Windows, macOS, ARM or KVM was available, so nothing here is evidence for those |
 | Isolation | Every probe ran in scratch with `DELULU_HOME`, `DELULU_STATE_DIR` and `DELULU_NO_FIRST_RUN=1` set. §5.9 shows that this does not isolate everything |
 | Timing | A Python harness forks and `exec`s the binary and reads peak RSS from `wait4`. It adds about 1 ms against a shell loop (`--version`: 4.2–4.5 ms in the harness, 3.5 ms in a 200-run `bash` loop). Medians, p10/p90 and the standard deviation are given. Comparisons are interleaved A/B, so drift cancels |
 | Survey | `survey check`: *ok: the Survey matches the tree (1624 nodes, 19328 edges)* |
 | doctor | `doctor --check`: *ok: 26 check(s) passed* (its count varies by machine) |
-| CI | Master's push run [41990062363](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41990062363) on `35f1a2d`: **success**. The branch's PR run [41988110890](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41988110890): **success**. There was no red job to fix |
+| CI | Master's push run [41990062363](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41990062363) on `58d4ded`: **success**. The branch's PR run [41988110890](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/41988110890): **success**. There was no red job to fix |
 
 ### 2.1 Earlier claims re-checked on this binary
 
@@ -616,7 +616,7 @@ fixed, the repository's code to be checked, and sub-agents to be used where they
 
 ### 11.1 State and CI
 
-**`master` = `5fb865c`** (this audit, PR #127). Its push run
+**`master` = `8f960b0`** (this audit, PR #127). Its push run
 [42015437785](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/42015437785) was **red**:
 - the failing job was `test (windows-latest)`, in `monitor_cli`'s `a_long_chain_does_not_kill_a_healthy_monitor`;
 - the same commit's PR run, 42012298873, was green on all 14 jobs, and the commit changes documents only;
@@ -636,7 +636,7 @@ fixed, the repository's code to be checked, and sub-agents to be used where they
   request and `docs/CLOUD_SYNC_LOG.md`.
 
 **The scheduled run** [42009076387](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/42009076387)
-on `35f1a2d`: 16 of 18 jobs green, `heavy-gates` among them; the two `miri-slow` jobs were still running when read.
+on `58d4ded`: 16 of 18 jobs green, `heavy-gates` among them; the two `miri-slow` jobs were still running when read.
 
 **A full local test suite could not be run.** A debug build of the workspace's tests filled this session's disk
 allowance at 22 GB. The run died and the cache was deleted. The suite's evidence is CI's: four platforms, green on this
@@ -737,7 +737,7 @@ The latency figures were not affected: every one was a parent-side wall clock.
   So a daemon costs about 2 ms per brokered effect, and nothing on a run that brokers none. An approval loop through the
   Guard was not measured.
 - **The Survey's `diff` and `path`, and the Atlas:**
-  - `survey diff 35f1a2d` names this pass's changed files and reaches 0 nodes from them;
+  - `survey diff 58d4ded` names this pass's changed files and reaches 0 nodes from them;
   - `survey path mod:crates/delulu/src/lsp.rs crate:delulu-check` is one hop, at `lsp.rs` line 21;
   - `atlas examples/greeter` maps both modules: 8 nodes, 11 edges, and the caveat that function values may be
     under-approximated.

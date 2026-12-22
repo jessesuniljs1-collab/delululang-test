@@ -1,6 +1,6 @@
 # PS-C-06 — the L2 red team: what was attacked, what held, what was fixed, what was not attempted
 
-**Date:** 2026-09-27. **Target:** `--isolation microvm` at `ab1bfdc` and after, on Linux x86_64 with
+**Date:** 2026-09-27. **Target:** `--isolation microvm` at `84234fb` and after, on Linux x86_64 with
 KVM — this machine's WSL2 (nested KVM, AMD) and GitHub's `ubuntu-latest` runner. **Rule:** every
 claim below was produced by a command in this repository, and every defence it credits was falsified
 by a mutant that let the attack through (the list is in §6). Kernel and hypervisor exploits are

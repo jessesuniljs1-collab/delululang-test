@@ -279,7 +279,7 @@ fn with_nobody_revoking_anything_the_same_supervisor_keeps_its_arm() {
     assert!(so.contains("SUPERVISOR DOWN"), "{so}");
     // The journal on standard error carries the WHY of any revocation — the program's own line says
     // `operator-revoke` for every probe that came back dead, an unanswered one included — so a failure
-    // shows both (it failed once on an arm64 runner, `ec4d39d`, with only the program's line to read).
+    // shows both (it failed once on an arm64 runner, `d951e17`, with only the program's line to read).
     assert!(
         !so.contains("REVOKED:") && !so.contains("REFUSED:"),
         "an unrevoked, in-envelope run loses nothing:\n{so}\n--- the journal ---\n{se}\n--- broker.log ---\n{}",

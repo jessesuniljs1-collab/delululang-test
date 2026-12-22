@@ -3599,7 +3599,7 @@ mod tests {
         let state = temp_state("dmidle");
         let handle = start_daemon(&state);
         let node = issue(&state);
-        // The arming's record written slowly — the chain held 200 ms, as a slow disk held it on a runner (`76f83a2`).
+        // The arming's record written slowly — the chain held 200 ms, as a slow disk held it on a runner (`9b0b2f1`).
         let log = delulu_broker::AuditLog::open(audit_dir(&state)).unwrap();
         let held = log.take_lock().expect("the test holds the chain");
         let arming = {
@@ -3623,7 +3623,7 @@ mod tests {
         assert_eq!(fired.len(), 1, "an idle daemon must fire the dead-man by itself — no request arrived after the arming");
         // "Never before its period" is measured between the daemon's own records — the arming's and the firing's — never
         // from when the test got the arming's answer: the daemon answers once the arming's record is written, so a slow
-        // write moved the test's clock and not the dead-man's (routine run 22: `76f83a2`'s Ubuntu run read 201 ms). Whole
+        // write moved the test's clock and not the dead-man's (routine run 22: `9b0b2f1`'s Ubuntu run read 201 ms). Whole
         // milliseconds of the wall clock: the firing is at least the period after the arming, less one for the truncation.
         let arming = delulu_broker::audit::query(audit_dir(&state), &delulu_broker::audit::QueryFilter::default())
             .unwrap()
@@ -3641,7 +3641,7 @@ mod tests {
         );
     }
 
-    /// **A beat sent in time keeps its dead-man, though the daemon answers it late** (routine run 22: `11c9d94`'s push run
+    /// **A beat sent in time keeps its dead-man, though the daemon answers it late** (routine run 22: `905104b`'s push run
     /// read `monitor_cli` red on Ubuntu — two healthy monitors revoked by their own dead-men, the daemon having served
     /// nothing for over 2 s). The daemon is serial: one request held — here waiting on an audit chain another writer holds,
     /// as RW 4.53 measured — holds every request queued behind it, and a holder's beats among them. Sent every 100 ms
@@ -5993,7 +5993,7 @@ mod tests {
     /// comment promised that a client which "dribbles a partial frame is dropped" after five seconds, so
     /// it cannot deny every other custody operation — the operator's e-stop revoke among them. The bound
     /// was on each READ, so a client sending one byte every two seconds was never dropped: red on
-    /// `dcf4fcb`, a `Status` behind the dribbler answered only when the dribbler stopped (~24 s) — on
+    /// `ccc5d77`, a `Status` behind the dribbler answered only when the dribbler stopped (~24 s) — on
     /// Windows, where a busy pipe refuses a second client, it was refused for as long (`witness.yml`
     /// `36651089599`). The whole request is now owed within the bound of its connection's acceptance.
     #[test]
@@ -6111,7 +6111,7 @@ mod tests {
         }
     }
 
-    /// RW 4.40's own bound (the head chef's re-read of `7c55af9`): a reader counted only while it READ, not
+    /// RW 4.40's own bound (the head chef's re-read of `8754e40`): a reader counted only while it READ, not
     /// while it waited to hand its whole request to a busy handler — so a flood of complete requests behind
     /// one the handler is still answering grew a thread per connection, without bound. Every reader is
     /// counted until its request is handed over, and a connection past the bound is dropped at once.
@@ -6245,7 +6245,7 @@ mod tests {
     /// hang)" — for a broker that accepted and never answered. Only the dead-man's probe
     /// (`request_timed`, DEADMAN-1) bounded its read; `request`, which every daemon-mode custody op and
     /// every operator command uses, waited for as long as the broker held the connection: red on
-    /// `9bf09b9`, 40 s — the acceptor's whole hold. Now it answers in words within its bound.
+    /// `66d7a34`, 40 s — the acceptor's whole hold. Now it answers in words within its bound.
     #[cfg(unix)]
     #[test]
     fn request_fails_closed_in_words_on_a_broker_that_accepts_but_never_answers() {
@@ -6272,7 +6272,7 @@ mod tests {
     /// The red-team pass on FRAME-DRIP-1 (F1): `request_timed` bounded each READ, so whatever answers on
     /// the broker's socket, sending its reply one byte at a time inside the dead-man probe's bound, kept
     /// the probe waiting — the pass's e-stop printed "revoked" while the arm kept moving. Red on
-    /// `9bf09b9`: 6 s of dribble against a 1 s bound. The whole answer is now owed within the bound.
+    /// `66d7a34`: 6 s of dribble against a 1 s bound. The whole answer is now owed within the bound.
     #[cfg(unix)]
     #[test]
     fn request_timed_bounds_the_whole_answer_not_each_read() {

@@ -246,7 +246,7 @@ fn a_foreign_call_that_never_returns_is_dl1409_within_the_deadline() {
 
 /// FRAME-DRIP-1 (RW 4.32's per-frame deadline, on the channel that exists to contain foreign code): the
 /// call's deadline was on each READ, so foreign code that answers one byte every 300 ms — each byte well
-/// inside the 1.5 s bound — held the host for as long as it liked. Red on `dcf4fcb`: the host was still
+/// inside the 1.5 s bound — held the host for as long as it liked. Red on `ccc5d77`: the host was still
 /// waiting when this test's own watchdog ended it. A call's whole reply is now owed within the deadline
 /// of the call.
 #[cfg(unix)]

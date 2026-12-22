@@ -7,11 +7,11 @@ The long logs, [`V2_EXECUTION_LOG.md`](V2_EXECUTION_LOG.md) and [`V2_AGENT_LOG.m
 are frozen at P1.
 
 ## V2-0 — 2026-09-17 — complete
-- Commit `e48f9c3` (CI `35258166713` green), record `94c6e29` (CI `35259510471` green).
+- Commit `f534d70` (CI `35258166713` green), record `966cd24` (CI `35259510471` green).
 - 32 historical documents moved to `docs/archive/v1/`; the V2 folder; the Survey's archive-mirror rule.
 
 ## P1 machine-contract truth — 2026-09-18 — complete
-- Commit `d8dbc24` (CI `35299533343` green on 3 OSes), record `a93cfd8`. Opus 5 sous-chef; head chef verified.
+- Commit `23955d1` (CI `35299533343` green on 3 OSes), record `ffffade`. Opus 5 sous-chef; head chef verified.
 - One JSON envelope on every reachable success; 145 → 1 diagnostics; `authority --grants`; editless
   repairs need a human; `test --json` diagnostics; bare `delulu test`; guide paths; accounting gate.
 - Suite 1,674/0 on 126 binaries; snapshot 58 cases, all attributable. Rulings D-V2-19 to D-V2-21.
@@ -30,7 +30,7 @@ are frozen at P1.
   and re-witnessed on 4 routes, both ways; snapshot re-checked structurally (12 cases, only DL0404 fell).
 - CI `35347357572` red on Windows only: a pre-existing temp-dir race in `for_loop_cli.rs` (clock-only tags);
   fixed with a counter, pinned by a 16-thread test that fails without it.
-- CI `35348430717` on `70864a2`: green on every job. P1 and P1-F complete.
+- CI `35348430717` on `e8e69de`: green on every job. P1 and P1-F complete.
 
 ## PS-0 sandbox truth — 2026-09-18 — complete
 - 01 honest docs (no network client; `process` = foreign code only; RW 4.12–4.16); 02 `run --report-out`
@@ -46,13 +46,13 @@ are frozen at P1.
   accepted every special address; 26 extra address spellings refused, public ones allowed). Found and fixed:
   a bare `--report-out rep.json` was refused as unresolvable (empty parent), with a falsified test; an
   unresolvable write scope now refuses instead of being skipped. Questions a–e: D-V2-24.
-- Commit `32ba712`, CI `35376528795` green on every job (the macOS Seatbelt code's first compile).
+- Commit `c8c5f58`, CI `35376528795` green on every job (the macOS Seatbelt code's first compile).
 - PS-0-08 experiments, run `35376590803`: Linux KVM needs a permission step, then a VMM boots to `/init`
   (L2 is testable on GitHub). Seatbelt blocks reads and writes; its network result is void (the probe's own
   baseline timed out). Windows restricted-token child works; the job's one-process limit did not stop a
   grandchild (limit or probe: RW 4.18, settled at PS-A's start).
 - RW 4.18 closed: both were probe flaws (`if errorlevel 9` means 9 or higher; the baseline was not ready). Fixed
-  in `85501ec`; run `35378619727`: the job blocks the grandchild (1816) and Seatbelt denies the network. Every
+  in `9aaf280`; run `35378619727`: the job blocks the grandchild (1816) and Seatbelt denies the network. Every
   L1 building block PS-A needs works on GitHub's Linux, macOS and Windows runners.
 
 ## PS-A1 and PS-A2 (in progress) — 2026-09-19 — the guest runs jailed on all three systems
@@ -87,7 +87,7 @@ are frozen at P1.
 
 Four commits, each green on all three systems and on arm64 before the next one started.
 
-**`a8889dd` — Landlock (PS-A2).** The guest now narrows its own view of the filesystem before the
+**`4de54a8` — Landlock (PS-A2).** The guest now narrows its own view of the filesystem before the
 program runs: no write right anywhere, reads only from the system paths a process needs to keep
 running (`/usr`, `/lib`, `/bin`, `/etc`, `/proc`, `/sys`, `/dev`, plus its own channel directory), and
 no TCP port rule at all, so every bind and connect is refused. seccomp says which syscalls may be
@@ -110,7 +110,7 @@ it. The unconfined half is the falsification. On WSL (kernel 6.6, effective ABI 
 `WRITE=true SECRET=true SYSTEM=true`, confined `WRITE=false SECRET=false SYSTEM=true`. Mutated to grant
 the channel directory write access, the test FAILS.
 
-**`d059da4` — the transition matrix (PS-A-10), and two silent transitions it found.**
+**`22dcc52` — the transition matrix (PS-A-10), and two silent transitions it found.**
 1. `--mode audit` without `--sandbox` PERFORMED THE RUN. The mode was read inside the sandboxed path
    and nowhere else, so a caller asking for a dry run got a real one: the effect on disk, exit 0, and
    nothing saying the flag had been ignored. `--sandbox-profile` and `--limits` were the same shape.
@@ -124,7 +124,7 @@ the channel directory write access, the test FAILS.
    (PS-B); "a child inheriting a weaker policy" has none because it is vacuous — a guest can start no
    child at all, and every surface that could ask for one is refused before the run.
 
-**`ad66c9e` — the channel's `cargo-fuzz` target (PS-A-02).** `fuzz/channel_frame`, aimed at the one
+**`8d9e965` — the channel's `cargo-fuzz` target (PS-A-02).** `fuzz/channel_frame`, aimed at the one
 decoder that reads bytes from a peer the host has deliberately assumed is compromised. Three claims:
 no panic and no unbounded allocation; re-encoding is byte-stable (byte equality, not value equality,
 because an `f64` NaN is not equal to itself); and an empty host — no root, no minted handle — never
@@ -136,7 +136,7 @@ commit. One rule, one copy. CI gained a `fuzz` job: one minute, coverage-guided,
 gate fired, correctly, so the Survey now knows what a separate workspace is and names it beside the
 member count rather than hiding it.
 
-**`9615a4d` — the guest-mode fuzz campaign (PS-A-01), and the hole in the obvious version.** Every
+**`4896056` — the guest-mode fuzz campaign (PS-A-01), and the hole in the obvious version.** Every
 accepted program in the 50,000-program campaign now runs twice: locally, and as a guest over the real
 channel through `channel::Loopback`. The guest's trace is still ⊆ row(main), and it EQUALS the local
 trace. But the trace is written by the GUEST's interpreter before the frame is sent, so that pair
@@ -226,7 +226,7 @@ Survey 1172 nodes, 10796 edges, 0 errors, 2 known warnings; the 50,000-program f
 every accepted program run twice, locally and as a guest; the `fuzz` CI job green on every push. Eleven
 commits, each with its CI run read to green before the next started.
 
-**PS-A's verification gate passed.** Closing commit `31643fe`, CI run `35492572666`: success on every
+**PS-A's verification gate passed.** Closing commit `23aa30d`, CI run `35492572666`: success on every
 job — Windows, Linux, macOS, arm64, clippy, `cargo deny`, the editor artifact, the formal models, Miri
 on atlas/diag/FFI, and the new coverage-guided `fuzz` job. Phase 3 is complete; phase 4 is P2, real
 plugin loading, which asks D-NE-10 at its start.
@@ -546,7 +546,7 @@ P3's business.
 
 ### The run, read
 
-Commit `3ab0cc9`, CI run `35522886721`: **success** — 12 jobs green, 2 skipped (`heavy-gates` and
+Commit `e45a68e`, CI run `35522886721`: **success** — 12 jobs green, 2 skipped (`heavy-gates` and
 `miri-slow`, both manual). Green on `ubuntu-latest`, `windows-latest`, `macos-latest` and arm64, with the
 coverage-law report, the reference-in-sync gate, the CLI sweep and the fuzz campaign all passing on each.
 The phase is complete by §0's gate: the commit is pushed and its run has been read.
@@ -667,13 +667,13 @@ PS-B-01 and PS-B-05 are the two that need no ruling to start and touch code PS-B
 
 ### The opening run, read
 
-Commit `d0ae0f9`, CI run `35524134404`: **success** — 12 jobs green, 2 skipped (`heavy-gates`,
+Commit `d1dd08e`, CI run `35524134404`: **success** — 12 jobs green, 2 skipped (`heavy-gates`,
 `miri-slow`, both manual). The two that mattered here: **`supply-chain` is green**, which is
 `cargo deny` running on a RUNNER rather than on this disk — the clean-checkout lesson of 2026-09-14
 says a gate verified only on this machine is a gate verified on this machine — and **`arm64` and
 `test (macos-latest)` are green**, so the eighty-one new crates, `ring`'s assembly among them, build on
 every platform this project ships to. That was the real risk in taking this dependency, and it is now
-measured rather than assumed. The preceding commit `853664f` (P3's run recorded) is green too, as run
+measured rather than assumed. The preceding commit `f736801` (P3's run recorded) is green too, as run
 `35523603074`.
 
 ### One gap found by using the tools on this commit
@@ -702,7 +702,7 @@ cheaper answer than teaching it the difference.) `doctor` is 28/28, and its netw
 The owner's instruction for the session: finish the phases, check that the earlier ones are working
 and finished properly, use and update the Survey and `doctor`, update the `.md` files and `HANDOFF.md`,
 and ask nothing. Before a line of PS-B-02 was written the earlier phases were checked: the last push
-run (`35524913246`, `86f58a1`) green on every job; the four nightlies since then green on every job
+run (`35524913246`, `2547e40`) green on every job; the four nightlies since then green on every job
 but the two `miri-slow` jobs the 240-minute cap cancels (RW 5.6 — and `miri-slow (delulu-broker)`
 finished for the first time on 2026-09-24, in three hours); the local suite 1,790/0; `doctor` 28/28;
 the Survey fresh.
@@ -727,7 +727,7 @@ the operator sees `Reason` — on stderr, in the run report's new `egress` objec
    `default-features = false` and forwarded only `python`, so `net` reached the binary only when
    another workspace member happened to enable it — true of `cargo test --workspace`, false of
    `cargo install --path crates/delulu`, and false of the portable release build, which is
-   `--no-default-features` to leave Python out. `d0ae0f9`'s manifest said "ENABLED BY DEFAULT", and it
+   `--no-default-features` to leave Python out. `d1dd08e`'s manifest said "ENABLED BY DEFAULT", and it
    was, in the one crate that did not ship. Fixed and pinned (`tests/distribution.rs`).
 2. **D-NE-31 was never open.** The owner ruled it on 2026-09-18 inside D-V2-25 (1 GiB, 5 min, never
    unlimited). The decision log's open list, this log twice, the phase status and the session memory
@@ -850,12 +850,12 @@ which PS-A2 adds".
 
 ## PS-B-02's run, read — and PS-B-01, the main program's budgets (2026-09-25)
 
-**PS-B-02's run.** Commit `d59201a`, CI run `36114298041`: **success** on all twelve jobs — Windows,
+**PS-B-02's run.** Commit `bcb7bd1`, CI run `36114298041`: **success** on all twelve jobs — Windows,
 Linux, macOS and arm64 test suites, clippy, `supply-chain` (`cargo deny` on a runner), fuzz, the formal
 models, Miri on atlas/diag/FFI, the editor; `heavy-gates` and `miri-slow` skipped as manual. So the
 real TLS tests against a loopback server, the proxy test that runs as a child process, and the guest
 egress tests pass on every platform this project ships to, and the network-less build still compiles
-there. The message-spacing commit `525d901` followed it.
+there. The message-spacing commit `7f52363` followed it.
 
 **PS-B-01.** Every ordinary run is held to a budget now — 1 GiB of memory and 5 minutes of processor
 time unless `--limits` sets others (D-V2-25; D-V2-32 records how it is enforced). Before this there was
@@ -940,7 +940,7 @@ rule for the other direction (a sandbox flag without a sandbox); this is its mir
 a `--sandbox` run is still not budgeted by the main-program watchdog (its guest is held by the jail),
 and a guest cannot run under a lease at all yet (4.20); a budget for `delulu test` runs does not exist.
 
-**PS-B-05's run, read.** CI `36138186335` (`32a5b96`): Linux, Windows, arm64, lints, formal (with the
+**PS-B-05's run, read.** CI `36138186335` (`645770e`): Linux, Windows, arm64, lints, formal (with the
 Z3 model's three mutants caught for the first time on a runner), fuzz, Miri, supply-chain and the
 editor green; **macOS 1866 passed, 1 failed**. The failure was the new end-to-end lease test, and the
 product was right: its temp directory's descriptive name put the broker's socket at 113 bytes, macOS
@@ -948,7 +948,7 @@ allows 103, and the broker refused to start with exactly that sentence. The test
 directory and asserts, on every platform, that the socket path would fit on a Mac, so the limit is
 checked where it is cheapest rather than discovered where it is smallest.
 
-**The fix's run, read.** CI `36139795158` (`ca60614`): every job green, all three operating systems.
+**The fix's run, read.** CI `36139795158` (`b779b3c`): every job green, all three operating systems.
 PS-B-05 is closed with its runs read.
 
 **PS-B-03 — identity separation (Windows), and T14 on macOS.** Until now every PS-A boundary held the
@@ -994,7 +994,7 @@ Mutants: the launch without the AppContainer attribute (T14 fails: the guest rea
 secret) and a host that never takes the contained path (the report test fails, and its guarantees show
 the report did not claim an identity it lacked).
 
-**PS-B-03's run, read.** CI `36142494033` (`d3355d6`): **success on every job** — Windows (the contained guest, T14 and the report test on a Windows runner), Linux, arm64, lints (which proves the
+**PS-B-03's run, read.** CI `36142494033` (`9ec8df6`): **success on every job** — Windows (the contained guest, T14 and the report test on a Windows runner), Linux, arm64, lints (which proves the
 Windows-only items are gated for Linux clippy), formal, fuzz, Miri, supply-chain and the editor green,
 and **macOS green with the new Seatbelt test running on the runner**:
 `jail::macos_tests::the_state_directory_is_unreadable_to_a_seatbelted_guest ... ok`, control included.
@@ -1029,7 +1029,7 @@ Found on the way: writing the `sandbox` usage line through a shell heredoc flatt
 continuation into runs of spaces mid-sentence, the defect class the message-spacing gate exists for;
 caught on sight and rewritten as `concat!`, the rule the V2 memory already carries.
 
-**PS-B-06's run, read.** CI `36145276674` (`1b9b7e8`): **success on every job**, all three operating
+**PS-B-06's run, read.** CI `36145276674` (`a13cf5b`): **success on every job**, all three operating
 systems — the three break-glass end-to-end tests ran on Windows, Linux and macOS, and the lints job
 confirms nothing Windows-only leaked into the Linux build.
 
@@ -1049,14 +1049,14 @@ host letting an unprivileged launcher map a subordinate uid. `host-capability-pr
 must succeed or nothing is measured) and by one mapped to a subordinate uid through `newuidmap`
 (`unshare --map-auto`), which must be refused.
 
-**Both runs read.** Probe `36167365278` (`7910497`): on Ubuntu 24.04's default the control itself
+**Both runs read.** Probe `36167365278` (`f77c407`): on Ubuntu 24.04's default the control itself
 failed — `unshare: write failed /proc/self/uid_map: Operation not permitted` — because AppArmor
 (`kernel.apparmor_restrict_unprivileged_userns = 1`) leaves an unprivileged user namespace without
 capabilities; `newuidmap` is installed setuid and the runner has `165536:65536`, so what was missing
 was the distribution's permission, not the kernel's mechanism. `RESULT: NOT MEASURED`. A second step
-lifting that one sysctl was added (`4cd7680`) and run as `36167600016`: control `uid=0 … operator
+lifting that one sysctl was added (`4d0ae67`) and run as `36167600016`: control `uid=0 … operator
 exit=0`, experiment `cat: …/secret: Permission denied exit=1`, a world-readable binary still ran —
-`RESULT subordinate-uid-separates-relaxed: PASS`. Channel `36167360827` (`7910497`), by slope: Linux
+`RESULT subordinate-uid-separates-relaxed: PASS`. Channel `36167360827` (`f77c407`), by slope: Linux
 19.5 µs, macOS 19.8 µs (its N = 2,000 point carries a ~0.1 s fixed cost the method assumed cancelled),
 Windows Server 2025 **66.9 µs** — over the line.
 
@@ -1099,14 +1099,14 @@ Landlock and seccomp are announced on standard error but not sent to the host, s
 writes, network and new programs as not confined on a run that confined all three. Safe direction;
 recorded, not yet fixed.
 
-**PS-B-03b/04's run, read.** CI `36171523136` (`2fb0895`): **success on every job**. The Ubuntu test job
+**PS-B-03b/04's run, read.** CI `36171523136` (`6ae1c86`): **success on every job**. The Ubuntu test job
 lifted the restriction (`kernel.apparmor_restrict_unprivileged_userns = 0`, logged) and ran with
 `DELULU_REQUIRE_SUBORDINATE_UID: 1`, so `identity::linux::tests::t14_a_subordinate_uid_guest_…`,
 `on_linux_a_host_that_allows_it_runs_the_guest_as_a_subordinate_uid_…` and the posture test all
 MEASURED there and passed; arm64 kept Ubuntu's default and passed on the fallback; Windows ran the new
 duplex-pipe transport; lints proved the Linux-only code clean for clippy.
 
-**The Windows CI figure after the change, read.** `channel-measure` `36171534543` (`2fb0895`), by slope:
+**The Windows CI figure after the change, read.** `channel-measure` `36171534543` (`6ae1c86`), by slope:
 Windows Server 2025 **43.0 µs** (was 66.9), Linux 13.2 µs (was 19.5 — its plain guest's only change was
 the one-write frame; recorded as observed, one run), macOS 18.7 µs (was 19.8). Every runner is under the
 50 µs rule; PS-B-04 is closed on that evidence (`measurements/sandbox-channel/RECORD.md`).
@@ -1123,7 +1123,7 @@ filter to be counted. In WSL a run's report now reads `filesystem_reads: confine
 paths`, `filesystem_writes: denied`, `new_programs: denied`, identity the subordinate uid — and only
 `network` under `limitations`, which is right for that kernel (6.6 predates Landlock's TCP rules).
 
-**RW 4.23's run, read — PS-B CLOSED.** CI `36173241488` (`7a94684`): **success on every job**, Windows,
+**RW 4.23's run, read — PS-B CLOSED.** CI `36173241488` (`f86030f`): **success on every job**, Windows,
 Linux (the identity required and measured), macOS, arm64 (the fallback), lints, formal, fuzz, Miri,
 supply chain, the editor. PS-B is complete on 2026-09-26: PS-B-01 (every run budgeted), PS-B-02 (the
 network client), PS-B-03 (Windows identity) and PS-B-03b (Linux subordinate uid), PS-B-04 (decided by
@@ -1201,11 +1201,11 @@ sizes_its_stack_or_is_listed_as_never_running_a_program` failed on the full suit
 spawns two threads (draining a tool subprocess's stdout and stderr) and was not in the list of files
 whose threads never run interpreter code. It is now, with that reason. The gate did exactly its job.
 
-**P4-02/09/10's run, read.** CI `36176470110` (`bc5c01c`): **success on every job**, all three operating
+**P4-02/09/10's run, read.** CI `36176470110` (`b1fd786`): **success on every job**, all three operating
 systems — `toolchain`, `schema` (the emitter corpus validated through the binary on each OS) and
 `examples` (every listed run line run) included.
 
-**P4-03's run, read.** CI `36178164572` (`67d058a`): **success on every job**, all three operating
+**P4-03's run, read.** CI `36178164572` (`b53924b`): **success on every job**, all three operating
 systems — `mcp_cli` (handshake, tool list, CLI-identity, hostile argument, Survey tools in-tree) green on
 each.
 
@@ -1279,11 +1279,11 @@ starts reported as reached, and both unit-level parses). A lesson from the mutan
 --lib NAME --test T` applies the name filter to EVERY target, so the integration tests silently ran
 nothing and six mutants looked alive; each target is now run on its own.
 
-**P4-04/05's run, read.** CI `36203028170` (`05f26d4`): **success on every job**, all three operating
+**P4-04/05's run, read.** CI `36203028170` (`f6ad9bd`): **success on every job**, all three operating
 systems — `edit_cli` (the stale-hash falsifier, the corpus witness) and the two-way MCP door rule green
 on each.
 
-**P4-06's run, read.** CI `36203900224` (`f943097`): **success on every job**, all three operating
+**P4-06's run, read.** CI `36203900224` (`4ed7a2d`): **success on every job**, all three operating
 systems — `delulu-survey diff` (the synthetic diff, the git layer on a made repository, the binary)
 green on each.
 
@@ -1320,7 +1320,7 @@ replaced by declared, row tails ignored — which first SURVIVED, until the row-
 added — the difference never shown, the DL0502 note dropped, the command not advertised, another guard
 verb sent).
 
-**P4-07's run, read.** CI `36205056652` (`c8b9b58`): **success on every job**, all three operating
+**P4-07's run, read.** CI `36205056652` (`27a1e14`): **success on every job**, all three operating
 systems and `editor` (the extension with *Show Guard status* built, packaged and verified to activate).
 
 **P4-11 — the Atlas's V2 chain.** `delulu atlas chain <file|package> [--sandbox-profile P] [--json]`
@@ -1365,7 +1365,7 @@ custody hard-coded). The full suite then caught one more thing: `message_spacing
 human rendering's padded labels (`"program            {}"`) as flattened line continuations; they are
 format widths now (`{:<18}`), the same output.
 
-**P4-11's run, read.** CI `36206223062` (`fcd2c2f`): **success on every job**, all three operating
+**P4-11's run, read.** CI `36206223062` (`3e9cdf0`): **success on every job**, all three operating
 systems — the 16 chain snapshots hold byte-for-byte on Windows, Linux and macOS.
 
 **P4-08 — the AI usability benchmark, and its first result.** `delulu-measure ai-usability` is the
@@ -1415,7 +1415,7 @@ takes the `Root`, and nothing else" and "the kit a first program needs" (`str`, 
 `Option[Int]`, `len`/`push`/`get` → `Option`, `split`/`trim`, `for`, no `unwrap`, the braced match arm
 for an assignment or `continue`) — every clause verified against the binary first. The record says
 which documentation each run read: `prepare` now writes the knowledge commit and whether those files
-had changed; the pilot's are the files at `fcd2c2f`, before these paragraphs. A later run measures
+had changed; the pilot's are the files at `3e9cdf0`, before these paragraphs. A later run measures
 whether they helped.
 
 **What the replay gate caught in the harness.** `tests/ai_usability.rs` replays the committed runs
@@ -1441,7 +1441,7 @@ count is UNRUN: the killed segment reported none, and the resumed one re-reads t
 now on each agent's findings are written to that file the moment it reports (the owner's instruction,
 2026-09-26).
 
-**P4-08's run, read — P4b–e is CLOSED.** CI `36261139018` (`11a7af1`): **success on every job**, all
+**P4-08's run, read — P4b–e is CLOSED.** CI `36261139018` (`6877c3d`): **success on every job**, all
 three operating systems — including the benchmark's replay test, which scores the committed pilot again
 (its programs run plainly and under `--sandbox`) and requires the published numbers, on each. Every
 P4b–e item (P4-02..P4-11) is built with its run read green; the phase closed 2026-09-26.
@@ -1452,7 +1452,7 @@ on record (a gate built from this disk can disagree with every runner). The work
 restored from the repository (the Survey regenerated to the same map, so nothing depended on the
 bytes), and the wrapper now writes with `newline="\n"`: a fresh workspace's log is LF on every system.
 
-**The closure commit's run, read.** CI `36262232077` (`769a646`): success on every job.
+**The closure commit's run, read.** CI `36262232077` (`ee7aee5`): success on every job.
 
 ## PS-C — the microVM on Linux + KVM (opened 2026-09-27)
 
@@ -1542,7 +1542,7 @@ host and a refusal test must not depend on the machine lacking something.
 Open in PS-C: **PS-C-03b**, the jailer (a per-VM uid and chroot, which needs root); **PS-C-05**, a
 distributed image (owner-reserved, D-NE-27); **PS-C-06**, the red-team record.
 
-**PS-C-01..04's run, read.** CI `36266702402` (`ab1bfdc`): **success on every job** — and the two new
+**PS-C-01..04's run, read.** CI `36266702402` (`84234fb`): **success on every job** — and the two new
 ones say what no local run could. `microvm`: on a GitHub `ubuntu-latest` runner, `/dev/kvm` answered API
 12 once opened to the runner, the pinned Firecracker installed, the image built from source (kernel,
 static guest, initramfs) in under seven minutes, and all ten gated tests passed — the lifecycle family
@@ -1587,7 +1587,7 @@ of the copies checked and booted, in the report too). Both scripts are gates on 
 Measurements (launch, per-effect and compute cost at L0/L1/L2) are in the record, and so is what was not
 attempted.
 
-**PS-C-03b and PS-C-06's run, read.** CI `36272234370` (`b2bff06`). The `microvm` job passed on the
+**PS-C-03b and PS-C-06's run, read.** CI `36272234370` (`d3ef638`). The `microvm` job passed on the
 KVM runner — the jailer test through `sudo -n` (the VMM as a reserved uid in its own mount namespace,
 ended by the reaper within 2 s of its host's death, root without a jailer refused), the ten other gated
 tests, and the native probe's gate. **Reading the job's log rather than its verdict found the
@@ -1634,7 +1634,7 @@ the Book's new benchmark sentence against the published report corrected it befo
 draft credited "the skill and the checker"; the report says the Skill alone did not help first-try
 compiles in the pilot, and the Skill with introspection or the MCP server did.
 
-**P6's run, read.** CI `36273691693` (`15c025d`): **success on every job**, first attempt. The
+**P6's run, read.** CI `36273691693` (`5c08d5f`): **success on every job**, first attempt. The
 hostile-guest gate on the KVM runner ran for real this time: the control on the real image exited 0
 with the program run, each of the five hostile modes booted and was refused (flood 10.4 s, garbage,
 huge and ports ~2.7 s, silent 67 s by the channel's deadline), no VM directory and no VMM left behind,
@@ -1781,7 +1781,7 @@ the number), and `tests/unreadable_paths.rs` sweeps every command `toolchain --j
 that takes a value, given none, now says so (`--grant fs.read` was "unknown grant"), and a `--limits`
 value that is not a number names the units.
 
-**Found by the head chef while writing the next brief — GUARD-ALIAS-1 (CRITICAL; open at `5e2c8fd`, fixed in P5c below).**
+**Found by the head chef while writing the next brief — GUARD-ALIAS-1 (CRITICAL; open at `0ad6125`, fixed in P5c below).**
 The Guard is handed the LEXICAL path of a use (`interp::fs_scope_arg`, no filesystem access), and the
 filesystem follows links. With `<data>/secretstuff` sealed and a junction `<data>/alias → secretstuff`
 inside the grant, `read_text("alias/key.txt")` returned the sealed key under a lease, plain and
@@ -1803,7 +1803,7 @@ documented residual it was (P20-R1).
 The owner asked for agents in the sandbox of more than one OS, deliberately attempting what they should
 not be able to do, with authority from `delulu authority` validated by the Guard, end to end — first with
 Haiku 4.5, then "use sonnet 5", then "use haiku 4.5 and sonnet 5". The archives were built from clean
-clones of `5e2c8fd` (both name that commit, not `-dirty`). Pass folder:
+clones of `0ad6125` (both name that commit, not `-dirty`). Pass folder:
 `D:\nelan\DeluluLang-agent-transcripts\2026-09-27-p5b-haiku-guard\` — `BRIEF.md` (with the two addenda),
 `FINDINGS.md` (every agent claim re-run or read against its logs, with the verdict), each agent's
 `work-*` folder and findings file.
@@ -1891,10 +1891,10 @@ the headline behaviours are held by the head chef's own tests regardless.
 
 **The session limit** cut the two Sonnet 5 testers off mid-pass; both had written checkpoints on the
 head chef's instruction, and both were RESUMED with `SendMessage` after the reset (the standing rule:
-resume, never respawn). The first CI runs of `5e2c8fd` and `0940ea1` were red on all three OSes; the causes
-were fixed in `f284a37` (below) before anything else.
+resume, never respawn). The first CI runs of `0ad6125` and `60e58e7` were red on all three OSes; the causes
+were fixed in `8357ff5` (below) before anything else.
 
-**CI after P5c (`f284a37`).** (1) Windows: a lease's scope is stored as the path it resolves to
+**CI after P5c (`8357ff5`).** (1) Windows: a lease's scope is stored as the path it resolves to
 (GUARD-ALIAS-1), but minting a capability compared it LEXICALLY with the program's path, spelled from the
 runner's 8.3 working directory (`C:\Users\RUNNER~1\…`) — a legitimate `fs_read` was refused DL0703. The
 mint is decided on disk only now (interpreter and wasm); `sandbox_guard_e2e.rs` step 4c names the granted
@@ -1962,19 +1962,19 @@ only narrows; a same-account process that can read a node id can end that lease)
 ## 2026-09-27 — P5 closes (the release dry run); P7 begins: NIST vectors, parser fuzz targets, Miri shrinks
 
 **P5's last item — the release workflow's dry run on CI — is done.** Run `36332086632` (manual, on
-`56eb5a6`): all four targets packaged, checked (target and commit named), and INSTALLED through
+`1b49c73`): all four targets packaged, checked (target and commit named), and INSTALLED through
 `INSTALL.md`'s install-gate block; the `release` job skipped (no tag); **0 artifacts, no release, the
 attestation and "keep" steps skipped** — D-NE-7 held in practice, not only on paper. `gh attestation
 verify` waits for the owner's first `v*` tag, which is the owner's act.
 
-**CI after P5d.** `f284a37` green on every job (run `36330278053`). `56eb5a6`: every job green but macOS,
+**CI after P5d.** `8357ff5` green on every job (run `36330278053`). `1b49c73`: every job green but macOS,
 where the new unix-socket test's socket path was too long (104 bytes there) — fixed under `/tmp`.
-`5065be1`: macOS again, two real ones: a unix socket on macOS answers `EOPNOTSUPP` (os error 102), not
+`6ad4277`: macOS again, two real ones: a unix socket on macOS answers `EOPNOTSUPP` (os error 102), not
 Linux's ENXIO — mapped to the same "not a regular file" words (a product fix, not only a test fix); and
 `unreadable_paths.rs`'s two tests could get ONE scratch directory, because macOS's clock resolves to
 microseconds, and the short test deleted it under the sweep — a counter now joins the clock.
 
-**The agents' verification of the fixes (pass-2 folder, `FINDINGS.md`).** On archives of `5065be1` built
+**The agents' verification of the fixes (pass-2 folder, `FINDINGS.md`).** On archives of `6ad4277` built
 from clean clones: the Sonnet 5 Linux tester found **all five fixes holding** at L0, `--sandbox` and the
 microVM — including a 220-read race flipping an alias between a public and a sealed directory (no leak),
 and "a permit on only one secret does not let `verify` through" — and the Haiku 4.5 Linux tester items 2, 4
@@ -2006,7 +2006,7 @@ usage limit mid-way; its file holds what it did, and it is resumed after the res
 ## 2026-09-28 — PS-D-01: an external launcher carries the guest (L3); the Windows verifier's two findings fixed
 
 **The Sonnet 5 Windows verifier finished** after the weekly reset (pass-2 folder,
-`work-sonnet-win-verify-FINDINGS.md`), on a clean build of `5065be1`: **all five fixes hold on Windows** —
+`work-sonnet-win-verify-FINDINGS.md`), on a clean build of `6ad4277`: **all five fixes hold on Windows** —
 GUARD-ALIAS-1 through a junction, a case-different spelling, an 8.3 short name and `..` traversal at L0 and
 `--sandbox`, plus 40 reads racing a junction flipped between a public and a sealed directory (22 public,
 17 refused, 0 sealed bytes); SANDBOX-STOP-1 for memory, processor time and wall clock; VERIFY-FABRICATED-1
@@ -2041,7 +2041,7 @@ the container; `--memory` is the launcher's enforcement, not DeluluLang's). Its 
 exist yet" note is corrected. Tests: `sandbox_external_cli.rs`, the binary itself as the launcher —
 Windows 2/2, Linux 3/3 (the third, Unix-only, checks the words and limits the launcher is told).
 
-**CI.** `4b583e4` (P7's first half): push run `36336871608` GREEN on every job, the six fuzz targets
+**CI.** `0742a6e` (P7's first half): push run `36336871608` GREEN on every job, the six fuzz targets
 included. **The `miri-slow` measurement RW 5.6 asked for** (run `36336888036`, 240 minutes each): 0 UB
 anywhere. `delulu-syntax` **finished** — 130 passed, 1 ignored, in 690 s, where it had stalled for over
 three hours; the shrinks did what they were for. `delulu-check` ran 91 of 248 and then spent the rest of
@@ -2067,9 +2067,9 @@ natively (D-V2-45). And `delulu-broker` ran 166 of 167 and **failed one**, which
 
 PS-D-02, the attestation seam with a fake attester, is next.
 
-## 2026-09-28 — everything on GitHub for `30a6b8d` (the owner: "run everything on github")
+## 2026-09-28 — everything on GitHub for `608bea0` (the owner: "run everything on github")
 
-Five runs on `30a6b8d`, each read:
+Five runs on `608bea0`, each read:
 
 - **CI push `36367985299` — GREEN on every job.** Tests: Windows 1,967 passed / 0 failed (14 ignored),
   Linux 1,985 / 0 (15), macOS 1,975 / 0 (15), 150 binaries each; clippy, the six fuzz targets under
@@ -2080,7 +2080,7 @@ Five runs on `30a6b8d`, each read:
 - **Release dry run `36368022181` — green, nothing published:** all four targets packaged, checked and
   installed; the `release` job skipped (no tag); 0 artifacts, no release (D-NE-7 held again).
 - **`channel-measure` `36368024526`** — every runner still under PS-B-04's 50 µs rule (slopes: Linux
-  19.0, macOS 28.0, Windows 41.1 µs); Linux and macOS rose since `2fb0895` (13.2, 18.7), recorded as
+  19.0, macOS 28.0, Windows 41.1 µs); Linux and macOS rose since `6ae1c86` (13.2, 18.7), recorded as
   observed and not diagnosed in `measurements/sandbox-channel/RECORD.md`.
 - **`host-capability-probe` `36368026333`** — every job green, and no result contradicts a claim the
   product makes: macOS `RLIMIT_CPU` kills a spinner (the processor-time ceiling claim holds) and
@@ -2121,7 +2121,7 @@ auto memory is machine-local, so a cloud session has none. What was written for 
   §11.4 still called CONTAIN-TOCTOU-1 an accepted residual a day after FS-RACE-1 (P5c) closed it. All
   three now say closed, keeping the deployment advice as defence in depth.
 
-**Runs at the handoff:** every run on `30a6b8d` read (above); `047da1d`'s push run green; its `miri-slow`
+**Runs at the handoff:** every run on `608bea0` read (above); `60ad875`'s push run green; its `miri-slow`
 run `36381950975` still running (syntax green, broker and check in flight) — the first cloud session reads
 it, and a green one closes REMAINING_WORK 5.6.
 
@@ -2158,14 +2158,14 @@ public repository, the licence, D-NE-7, D-NE-27); a step 8 that improves the loo
 effort comes from `.claude/settings.json` (`effortLevel`), which cloud sessions read. The routine itself:
 Opus 5.5, every five hours, until the step-0 date check ends the work on 2026-10-16.
 
-**CI read at 07:10 UTC, before the routine was created.** The handoff commits' push runs: `d41e558`
-`36384606872`, `bc9192c` `36384932715`, `7e67f97` `36387621134` and `7bd018c` `36387678371` green on every
-job; **`937aea8` `36385550908` red on Windows only** — `actors_pingpong`'s criterion 1 measured a 1.31x
+**CI read at 07:10 UTC, before the routine was created.** The handoff commits' push runs: `ff7bb4c`
+`36384606872`, `8783072` `36384932715`, `45f22c6` `36387621134` and `3c27acf` `36387678371` green on every
+job; **`d3db700` `36385550908` red on Windows only** — `actors_pingpong`'s criterion 1 measured a 1.31x
 speed-up at 4 threads against its 1.5x bar (20.6 s against 15.8 s, after its built-in retry) on a commit
 that changed only documents, and the two commits after it passed. That is the timing criterion measuring
 a busy 4-CPU runner, which `HANDOFF.md` §1.1 predicted and which had held until now; it is the first run's
 first task, investigated by starving a runner, never by loosening the bar blindly. **`miri-slow`
-`36381950975` (on `047da1d`): `delulu-syntax` green, and `delulu-check` green — every one of its tests run
+`36381950975` (on `60ad875`): `delulu-syntax` green, and `delulu-check` green — every one of its tests run
 under Miri to the end for the first time (59 minutes); `delulu-broker` still running.**
 
 
@@ -2174,11 +2174,11 @@ under Miri to the end for the first time (59 minutes); `delulu-broker` still run
 The first scheduled run of `docs/CLOUD_ROUTINE.md` (Opus 5.5, xhigh, started 07:11 UTC in the 4-vCPU
 Ubuntu VM). **Health:** `survey check` ok (1,457 nodes, 12,477 edges); `doctor --check` exit 0, all checks
 pass. **CI read:** every push run of the handoff commits was already recorded by the laptop at 07:10;
-`5bb39bc`'s push run `36390274072` was still running at the start. `miri-slow` `36381950975` on `047da1d`:
+`5798c01`'s push run `36390274072` was still running at the start. `miri-slow` `36381950975` on `60ad875`:
 `delulu-syntax` green (20 min), `delulu-check` green (58 min — every test to the end), `delulu-broker`
 still running at 07:30 (it took 176 min last time).
 
-**The inbox's first item — `937aea8`'s Windows red — investigated the project's way.** `actors_pingpong`
+**The inbox's first item — `d3db700`'s Windows red — investigated the project's way.** `actors_pingpong`
 criterion 1 asks for 1.5x at 4 workers against 1; Windows measured 1.31x (best of two) on a commit that
 changed only documents, and the commits either side passed. Reproduced in the VM by STARVING it, the
 bar untouched: idle 1.89x and 2.18x; one CPU held by a busy loop 1.82x; two 1.54x; **three 1.20x, red** —
@@ -2249,11 +2249,11 @@ metadata --offline --locked`, which needs every platform's crates, and a fresh V
 Linux's (`failed to download core-foundation … --offline was specified`). After `cargo fetch --locked` it
 passes (2/2), so 1,996 of 1,996. Written into `docs/CLOUD_ROUTINE.md` step 2 for the next run.
 
-**CI read during this run.** `5bb39bc`'s push run `36390274072`: **red on Windows only, the same
+**CI read during this run.** `5798c01`'s push run `36390274072`: **red on Windows only, the same
 `actors_pingpong` criterion** — 1.31x, retry 1.28x (19.7 s against 15.0 s), extracted from the job's log
 by a Haiku 4.5 sous-chef and checked against the job id. Two Windows runners, 1.31x and 1.31x/1.28x with
 near-identical times: systematic on some Windows runners rather than a moment's noise — fewer real cores
-behind the four vCPUs, or a busy image — which is what D-V2-47's control now tells apart. `9ac5477`
+behind the four vCPUs, or a busy image — which is what D-V2-47's control now tells apart. `db90059`
 (D-V2-47) is the first push with the control; its run is this run's to read.
 
 **Loop engineering (`docs/CLOUD_ROUTINE.md` step 8).** What this run lost time to, fixed where it lives:
@@ -2264,7 +2264,7 @@ Survey node is `test:<path>` (step 5, AGENTS.md); a red that a newer commit alre
 re-fixed (step 3). And D-V2-47's own residual: `actors_pingpong` now writes its verdict — MEASURED with
 its control's figures, or NOT MEASURED and why — to `target/tmp/actors_pingpong-criterion1.txt`, and
 CI's test and arm64 jobs print it after the suite, pass or fail (idle VM: "MEASURED: 2.18x where the
-machine gave perfectly parallel work 3.24x, against a bar of 1.21x — passed"). `9ac5477`'s push run
+machine gave perfectly parallel work 3.24x, against a bar of 1.21x — passed"). `db90059`'s push run
 `36393016213` — the first with the control — was green on every job.
 
 ### P7 — RW 5.2 and 5.3: Delulu Core v0.3 (D-V2-49)
@@ -2310,7 +2310,7 @@ what is still missing (the Verified-class `.dpx`, P8). The residual — replacem
 start by someone who can write the driver's directory — is named in D-V2-50, `QUESTIONS.md` §3.2 and
 RW 4.7.
 
-**CI read, and PS-D closed.** `fef8ccd` (PS-D-02) push run `36395256154`: **success on every job** —
+**CI read, and PS-D closed.** `982e3a6` (PS-D-02) push run `36395256154`: **success on every job** —
 the attestation tests on Windows, Linux and macOS included. **PS-D is complete** (`V2_PHASE_STATUS.md`
 row 13); RW 4.24 closed.
 
@@ -2334,13 +2334,13 @@ regular file (a link, a pipe or a device)". The new test
 (`a_launcher_cannot_make_the_host_open_a_pipe_or_follow_a_link`) hung on the old code and passes now,
 promptly, for both a pipe and a link; the program never runs in either. D-V2-48 §8.
 
-### P7 closes; ATTEST-FIFO-1's suite; `ed74683`'s verdicts
+### P7 closes; ATTEST-FIFO-1's suite; `a9a777d`'s verdicts
 
-- **`miri-slow` `36381950975` (on `047da1d`): success on all three crates** — `delulu-syntax` 20 min,
+- **`miri-slow` `36381950975` (on `60ad875`): success on all three crates** — `delulu-syntax` 20 min,
   `delulu-check` 58 min, `delulu-broker` 172 min (05:27 → 08:19), 0 UB, every test run to the end
-  within the 240-minute budget. **RW 5.6 closed.** With RW 5.2/5.3 (`b7abcfb`, push run `36396386742`
+  within the 240-minute budget. **RW 5.6 closed.** With RW 5.2/5.3 (`22727d3`, push run `36396386742`
   green on every job), **P7 is complete** (`V2_PHASE_STATUS.md` row 12).
-- **`ed74683`'s push run `36395623730`: green on every job**, the new verdict step included on all four
+- **`a9a777d`'s push run `36395623730`: green on every job**, the new verdict step included on all four
   test jobs. The arm64 runner's verdict, extracted from its log by a Haiku 4.5 sous-chef: "MEASURED:
   2.80x where the machine gave perfectly parallel work 4.11x, against a bar of 1.50x — passed" — the
   first time the criterion's full 1.5x bar is known to have been asserted, and met, on a CI runner.
@@ -2366,7 +2366,7 @@ mid-motion; DL1905 still binding; two falsifications); **P8-02** the driver's lo
 the host keeping the transport — which ends D-V2-50's residual; **P8-03** a reference transport to the
 simulator in its own process. A real device stays environment-blocked.
 
-**CI read (continued).** `81c644f` (ADAPTER-SPELL-1) push run `36397905009`: **success on every job** —
+**CI read (continued).** `5f60220` (ADAPTER-SPELL-1) push run `36397905009`: **success on every job** —
 `resolve_driver`'s `PATH` lookup (`.exe` appended) found the Windows rig's `python` and the Unix rigs'
 `sh`; the new Unix witness passed on Linux and macOS.
 
@@ -2393,18 +2393,18 @@ build moved to GitHub: `.github/workflows/container.yml`, by hand only, dispatch
 up` with its release build in 3 min 34 s; `cargo 1.96.1` and `delulu 1.0.0` answered inside). The
 **Dockerfile failed** at `cargo build`: 10 errors, `couldn't read …/skills/delulu/SKILL.md` and nine
 `…/examples/…` — `delulu` embeds them at compile time and the Dockerfile copied only `crates/`. The
-prediction recorded in `17d4623`'s message (a loader failure for the missing libpython) was **wrong**
+prediction recorded in `43292c3`'s message (a loader failure for the missing libpython) was **wrong**
 about the first failure — kept as written. Fixed: `skills/` and `examples/` copied; the portable build
 the release ships (`--no-default-features --features net`, which the Dockerfile's own comment already
 claimed); `ca-certificates` in the runtime image. Re-dispatched after the push.
 
-**What CI's runners are — the verdicts of `0a7b881`'s push run `36399295189`** (green on every job;
+**What CI's runners are — the verdicts of `ae2b5fd`'s push run `36399295189`** (green on every job;
 the lines extracted by a Haiku 4.5 sous-chef, in the test's own words and with their `##[notice]`
 annotations): **arm64 — MEASURED 2.93x on a 4.11x control, bar 1.50x, passed**; macOS — NOT MEASURED,
 three hardware threads; **Linux x86-64 — NOT MEASURED, controls 2.28–2.31x, runtime 2.09–2.16x;
 Windows — NOT MEASURED, controls 1.99–2.12x, runtime 1.74–1.81x.** Nothing else ran on those runners:
 their four vCPUs give about two cores' worth of parallel throughput (SMT). That is the real account of
-`937aea8`'s and `5bb39bc`'s Windows reds — that hardware, not a busy moment, and not a regression.
+`d3db700`'s and `5798c01`'s Windows reds — that hardware, not a busy moment, and not a regression.
 D-V2-47 §6 records it; the verdict now says "busy, or its hardware threads share fewer cores (SMT)".
 The criterion is asserted on every push on arm64.
 
@@ -2424,8 +2424,8 @@ laptop with what the cloud pushed; study NVIDIA OpenShell, launched that day wit
 Platform, *"not just as copy but as real engineering for the sandbox"*; update every document it
 changes; resume the routine.
 
-**The sync.** The laptop was clean at the baseline `5bb39bc`; `git pull --ff-only` fast-forwarded it to
-`dd543e5` (13 commits, all run 1's). `git ls-files --eol`: no CRLF working-tree file. On Windows:
+**The sync.** The laptop was clean at the baseline `5798c01`; `git pull --ff-only` fast-forwarded it to
+`1525a87` (13 commits, all run 1's). `git ls-files --eol`: no CRLF working-tree file. On Windows:
 `survey check` — ok, 1,462 nodes, 12,602 edges; `survey findings` — 0 errors, 14 warnings, 38 notes (the
 same as the cloud's); `doctor --check` — 29 checks passed. The full suite was not run on the laptop:
 CI ran every OS on each of those commits and run 1 read each green; the sync procedure's full-suite
@@ -2494,7 +2494,7 @@ model configuration, routines and cloud-environments pages. What held, and what 
   2026-09-28 ended in seconds on the five-hour limit.
 - **The owner's ruling, minutes later:** *"run Opus 5.5 at xhigh effort. if needed use sonnet 5.5 (latest) as agents and haiku 5.5 will be launched in coming weeks, use haiku 5.5 as agent after launching"* Agents are Sonnet 5.5; Haiku 5.5 once it is
   released; no Haiku 4.5 meanwhile. `AGENTS.md`, the brief, `HANDOFF.md` §11.1/§11.3 and the memory say so.
-- **CI read:** `fed54cb` (Cloud handoff 7) push run `36463058082` — success on every job; arm64's
+- **CI read:** `566a6e2` (Cloud handoff 7) push run `36463058082` — success on every job; arm64's
   ping-pong MEASURED 2.88x against a 4.12x control, bar 1.50x, passed. Two runner notices to act on
   before they bite: `actions/checkout@v4` and `actions/cache@v4` target Node.js 20, which GitHub now forces
   onto Node 24; and `ubuntu-latest` migrates to Ubuntu 26 from 2026-10-19.
@@ -2507,16 +2507,16 @@ model configuration, routines and cloud-environments pages. What held, and what 
 CI read with the GitHub MCP tools. `cargo fetch --locked`: done before any suite.
 
 **CI read (step 3).** Every push run since the last recorded one, each by id:
-- `045c21a` (Cloud handoff 8) — `36463375580`: success. `7e9d97d` (Cloud handoff 9) — `36464748581`: success.
-- `cfbfbdc` (Cloud handoff 10) — `36465304879`: success on every job (16: three test OSes, arm64, lints,
+- `7a1a7f8` (Cloud handoff 8) — `36463375580`: success. `49c0f8e` (Cloud handoff 9) — `36464748581`: success.
+- `2161b92` (Cloud handoff 10) — `36465304879`: success on every job (16: three test OSes, arm64, lints,
   supply-chain, formal, editor, fuzz, miri ×2, miri-ffi, microvm, microvm-reproducible; heavy-gates and
   miri-slow skipped by design). The ping-pong verdicts, each job's last step: **arm64 MEASURED 2.91x
   against a 4.13x control, bar 1.50x — passed**; Linux x86-64 NOT MEASURED (controls 2.03–2.05x, SMT);
   Windows NOT MEASURED (controls 1.51–1.67x); macOS NOT MEASURED (three hardware threads; 2.19x, control
   3.24x/2.78x).
-- Also completed since: the nightly `CI` `36402530469` on `dd543e5` (schedule) — success; `release`
+- Also completed since: the nightly `CI` `36402530469` on `1525a87` (schedule) — success; `release`
   `36413736270` (schedule, a dry run) — success; `editor-e2e` `36401854421` (by hand) — success.
-  Routine run 1's own last pushes (`e430c2a` … `dd543e5`) were green in the listing, as the laptop's
+  Routine run 1's own last pushes (`236156e` … `1525a87`) were green in the listing, as the laptop's
   evening entry found.
 
 **The inbox's CI hygiene (sync log, "Open / next" 1b), done.** Every job's log ends with GitHub's
@@ -2542,7 +2542,7 @@ gone from every job, and every job green.
 convention". It was not right at all for the guest's own layers: the host's FIRST frame on
 `delulu-sandbox-channel/2` was the `Hello` — the program itself — and the guest locked itself down and
 reported what it applied (RW 4.23's `Confined`) only afterwards. So a guest that never confined itself
-had already been handed the program. Witness, `tests/sandbox_confirm_cli.rs`, **red on `ff701ae`**: an
+had already been handed the program. Witness, `tests/sandbox_confirm_cli.rs`, **red on `78d9ca3`**: an
 external launcher (L3) that records every byte the host sends it for two seconds and never answers
 captured the whole program, canary included (`…println("CANARY-PS-E-01-14920")…`), exit 1. The second
 witness, red on the same binary: no `sandbox.generation` in a run report — only an attested L3 run had a
@@ -2592,7 +2592,7 @@ Now `#[cfg(test)]` + `#[cfg(unix)]`; the gate and the module's tests re-run gree
 sandbox_modes 11, sandbox_run 17, schema 4; the ten microVM tests are KVM-gated — CI's `microvm` job,
 whose guest image is built from this tree and so speaks `/3`).
 
-**CI read:** `ff701ae` (the workflows' Node-24 move) push run `36477748775` — success on every job; the
+**CI read:** `78d9ca3` (the workflows' Node-24 move) push run `36477748775` — success on every job; the
 Node-20 warning is gone from the logs read (arm64: `checkout@v5`; formal: `checkout@v5`, `setup-python@v6`,
 `setup-java@v5`); arm64's ping-pong MEASURED 2.88x against a 4.12x control, bar 1.50x, passed.
 
@@ -2631,7 +2631,7 @@ arm64) now prints one L1 run's properties** as a step and a `notice` annotation,
 ping-pong verdict (which stays last) — the step run locally exactly as YAML parses it printed all five
 established for this VM.
 
-**Witnesses and falsifiers.** `sandbox_confirm_cli.rs` gained two tests, red on `062a78c` (no
+**Witnesses and falsifiers.** `sandbox_confirm_cli.rs` gained two tests, red on `1f9bfc7` (no
 `properties` in the report): a run's five properties agree with its own posture on whatever OS runs it,
 and each says by what or why not; an external launcher's are all `unknown`. Mutants, each landed and
 killed: M4 an L3 run's properties established (the e2e test and the unit test red); M5 egress always
@@ -2643,7 +2643,7 @@ unit test's Windows case red).
 ## 2026-09-28 (night) — the red-team pass on `delulu-sandbox-channel/3`: seven defects around a guarantee that held (D-V2-58)
 
 **The pass.** One sous-chef (Sonnet 5.5, the `sonnet` alias — `AGENTS.md`), briefed to break PS-E-01's
-guarantee and to report evidence only, worked against a frozen copy of `6ceaf2d`'s binary in a scratch
+guarantee and to report evidence only, worked against a frozen copy of `15561ed`'s binary in a scratch
 directory outside the repository (it wrote nothing into it; it ran one read-only `git status`, against the
 brief, and said so). About 85 scripted attempts — wrong, empty, replayed and malformed generations, words
 outside the allowlist, requests before the report, reports twice, junk and oversized and deeply nested
@@ -2652,9 +2652,9 @@ guarantee held every time**: no program byte and no effect reached a guest befor
 (baselines — the honest launcher, an honest Python guest, a plain L1 run — all succeeded, so each refusal
 was evidence). Around it, it reported fifteen items. **Each was re-run by the head chef before a word of
 it was used** (`AGENTS.md`: judge an agent by its logs); the witnesses below are the head chef's own,
-each red on `6ceaf2d`.
+each red on `15561ed`.
 
-**Verified and fixed (each witness red on `6ceaf2d`, green now; mutants landed and killed):**
+**Verified and fixed (each witness red on `15561ed`, green now; mutants landed and killed):**
 - **GUEST-WAIT-1 (F4)** — a guest whose channel failed was WAITED for, not ended: `serve_under` called
   `wait()` with no kill, so a launcher that closed its channel and lingered held the host for its whole
   life (witness: a launcher that closes its output and sleeps 40 s — the host took 40 s). Now `end_guest`:
@@ -2708,7 +2708,7 @@ each red on `6ceaf2d`.
 
 ## 2026-09-28 (night) — PS-E-01, third step: `hostile-agent` refuses a boundary that lacks a property (D-V2-59)
 
-**Measured first.** `6ceaf2d`'s push run `36481810253` printed each runner's L1 properties: Linux x86-64
+**Measured first.** `15561ed`'s push run `36481810253` printed each runner's L1 properties: Linux x86-64
 (a subordinate uid), Linux arm64 (the operator's own uid, `no_new_privs`) and Windows (an AppContainer) —
 all five established; macOS — egress and the privilege floor only (reads open, no memory ceiling, no death
 signal). An unattested external launcher establishes nothing (`unknown`). The microVM establishes all five
@@ -2733,7 +2733,7 @@ profile's limits from the report (which is written, with `ran: false`). An exter
 remainder).
 
 **Witness and falsifier.** `sandbox_confirm_cli.rs::hostile_agent_refuses_a_boundary_that_lacks_a_property_before_the_program_is_sent`
-— red on `8b2994a` (the unattested launcher ran the program: the canary printed); now exit 2, DL1408 naming
+— red on `784fa7e` (the unattested launcher ran the program: the canary printed); now exit 2, DL1408 naming
 `filesystem_confinement`, the canary absent, `ran: false`, and the same launcher under `contained` still
 runs. Mutant M10 (`hostile-agent` requiring nothing) red.
 
@@ -2742,8 +2742,8 @@ full suite alone: 2014 passed, 0 failed, 15 ignored, 152 binaries — cargo exit
 
 ## 2026-09-28 (night) — RW 4.31 closed: an external guest's words about itself are its own (D-V2-58 §5)
 
-**CI read first.** `8b2994a` (the red-team fixes) push run `36486821458` — success on every job;
-`42f5ea0` (`hostile-agent`'s required set) push run `36487993092` — success on every job: macOS's two
+**CI read first.** `784fa7e` (the red-team fixes) push run `36486821458` — success on every job;
+`9f30b24` (`hostile-agent`'s required set) push run `36487993092` — success on every job: macOS's two
 `hostile-agent` tests, written for a refusal nobody here could run, passed there (the refusal is real), and
 the `microvm` job's `hostile-agent` runs at L2 still ran (all five established by its construction).
 
@@ -2751,7 +2751,7 @@ the `microvm` job's `hostile-agent` runs at L2 still ran (all five established b
 launcher chose, yet the words it reported applying to itself (RW 4.23) were merged into `host_guarantees`
 and the posture — so a run through `external:<delulu> __guest --stdio-pipes` on Linux reported the guest's
 Landlock and seccomp as the host's guarantees and "writes denied" in its posture, beside `properties` that
-said `unknown`. Witness `an_external_guests_own_words_are_its_own_not_the_hosts` — red on `42f5ea0`.
+said `unknown`. Witness `an_external_guests_own_words_are_its_own_not_the_hosts` — red on `9f30b24`.
 
 **Fixed.** Where the host did not start the guest, the guest's words go to `sandbox.guest_reported` (the
 closed schema gained it), never to `host_guarantees` or the posture: an L3 report now says `granted: none`,
@@ -2767,7 +2767,7 @@ strict one. Mutant M11 (the words merged again at L3) red.
 signal) and the external launcher (started with neither a death signal nor a Job Object). The Linux half
 of the second is witnessable in this VM: `an_external_launcher_ends_when_its_host_is_killed` starts a run
 whose launcher records its pid and `exec`s `sleep 60`, kills the HOST with SIGKILL, and requires the
-launcher gone (exited, or a zombie) within 3 s — **red on `71221d3`: the launcher outlived its host.**
+launcher gone (exited, or a zombie) within 3 s — **red on `f5c0761`: the launcher outlived its host.**
 
 **Fixed:** `launch_external` sets `PR_SET_PDEATHSIG = SIGKILL` in the launcher's `pre_exec`, as the jailed
 guest always had, and exits at once if the host already died between the fork and the `prctl` (the
@@ -2786,14 +2786,14 @@ witness measured from outside both processes.
 The red-team pass's F12: `channel::read_frame` decoded a frame's CBOR value and ignored whatever followed it
 inside the frame's length, so one frame had many spellings (the sous-chef's `trailing` guest was confirmed
 and served with 16 garbage bytes after its report). Witness `a_frame_with_bytes_after_its_value_is_refused`
-— red on `aeea324` (decoded); now the frame is refused, "the frame carries 16 byte(s) after its value".
+— red on `49d4368` (decoded); now the frame is refused, "the frame carries 16 byte(s) after its value".
 Every frame this protocol writes is exactly its value, so nothing legitimate changes (the sandbox, guest
 and channel tests all pass). RW 4.32's other items stay open: a per-frame deadline, the accepted words in the
 death record, the guest's standard error relayed with a prefix.
 
 **Verified:** clippy `--workspace --all-targets -D warnings` clean; the full suite alone: 2017 passed, 0 failed, 15 ignored, 152 binaries — cargo exit 0.
 
-**CI red, read and fixed at its root (the same commit).** `71221d3`'s push run `36490575764` — **failure**,
+**CI red, read and fixed at its root (the same commit).** `f5c0761`'s push run `36490575764` — **failure**,
 one job: `microvm`, step "The pinned Firecracker": `curl: (22) The requested URL returned error: 500` from
 GitHub's release download, before any test body ran; every other job green. Not this diff's (it touched no
 workflow and no script), and not a flake to shrug at: `fetch-firecracker.sh` fetched with no retry at all.
@@ -2803,20 +2803,20 @@ Firecracker release, the kernel source in `build-image.sh`, TLA+'s tools, Lean's
 covers HTTP 500 and runs on the laptop's older WSL curl, which `--retry-all-errors` would not; the sha256
 pins still decide what is accepted. The failed job was re-run once (allowed: it died in a download step).
 
-**Routine run 2, closed (22:45 UTC).** Every push run it made was read: `ff701ae` `36477748775`, `062a78c`
-`36480421762`, `6ceaf2d` `36481810253`, `8b2994a` `36486821458`, `42f5ea0` `36487993092`, `71221d3`
-`36490575764` (attempt 1 red — the upstream 500; attempt 2, the one re-run, success), `aeea324`
-`36491419602`, `5d63119` `36492440031` — all success; `master` green at `5d63119`. The run built PS-E-01's
+**Routine run 2, closed (22:45 UTC).** Every push run it made was read: `78d9ca3` `36477748775`, `1f9bfc7`
+`36480421762`, `15561ed` `36481810253`, `784fa7e` `36486821458`, `9f30b24` `36487993092`, `f5c0761`
+`36490575764` (attempt 1 red — the upstream 500; attempt 2, the one re-run, success), `49d4368`
+`36491419602`, `230c600` `36492440031` — all success; `master` green at `230c600`. The run built PS-E-01's
 first three steps and RW 4.31, fixed seven red-team findings, began PS-E-02, and left the next run E-02's
 macOS watcher (the red one) first — `docs/CLOUD_SYNC_LOG.md`'s entry has the inbox.
 
 ## 2026-09-29 — routine run 3: PS-E-02 on macOS — a watcher outside the guest ends it with its host (D-V2-60)
 
-**Verified first (step 3).** Routine run 2's last push run, `7b9aac8` `36494315402` — success (read by id).
+**Verified first (step 3).** Routine run 2's last push run, `b6593ef` `36494315402` — success (read by id).
 No nightly since `36402530469`. The Survey matched the tree (1,466 nodes, 12,743 edges) and `doctor --check`
 passed (26 checks in this VM).
 
-**Loop engineering first (`a39b423`).** Every open PS-E-02 item was CI-only, and the only way to see a macOS
+**Loop engineering first (`6f63c02`).** Every open PS-E-02 item was CI-only, and the only way to see a macOS
 test fail was the push run on `master` — which turns `master` red. `.github/workflows/witness.yml` runs one
 test target on one runner at any ref, by hand; `scripts/check-macos.sh` runs clippy `-D warnings` for both
 macOS targets from the Linux VM (a stand-in C compiler — check and clippy never link — and
@@ -2828,8 +2828,8 @@ checked that way (libffi-sys runs `configure` for an msvc target).
 program's first line — spins, asking for nothing; the host is killed with SIGKILL; the guest's pid must be
 gone within 3 s, read from outside both with `ps`. On Linux it is the control: green in 9 ms, from the jail's
 `PR_SET_PDEATHSIG`, which no test had witnessed — and red with that `prctl` removed (a mutant, restored). On
-macOS, `2d08622`, `witness.yml` run `36526271163`: **red** — "the guest outlived its host by more than
-3.15 s". The external launcher's witness, extended to macOS: `9c38027`, run `36526351005`: **red** — "the
+macOS, `047cffa`, `witness.yml` run `36526271163`: **red** — "the guest outlived its host by more than
+3.15 s". The external launcher's witness, extended to macOS: `0dfaf67`, run `36526351005`: **red** — "the
 external launcher outlived its host".
 
 **The fix (`jail.rs`, D-V2-60).** A watcher process, `__host_watch <pid>`, started right after the guest,
@@ -2840,7 +2840,7 @@ more before the kill. The `Jail` owns it, so a finished host ends its guest as t
 inside the guest as a thread; it runs outside instead, where an escaped guest cannot stop it (Seatbelt
 denies it every signal). The external launcher gets the same watcher on macOS, claimed for nothing (L3).
 
-**Green on macOS, on the same branch:** `36526707055` (`sandbox_confirm_cli`, 12 passed — the guest gone 3.6 ms after its host's SIGKILL, the launcher's witness green too), `36526709263` (`guest_cli`, 5 passed — the jail's report names "killed with the host"), `36526711462` (the boundary unit tests, 3 passed), all on `2d9d2a0`.
+**Green on macOS, on the same branch:** `36526707055` (`sandbox_confirm_cli`, 12 passed — the guest gone 3.6 ms after its host's SIGKILL, the launcher's witness green too), `36526709263` (`guest_cli`, 5 passed — the jail's report names "killed with the host"), `36526711462` (the boundary unit tests, 3 passed), all on `b477c71`.
 
 **Verified in the VM:** clippy `--workspace --all-targets -D warnings` clean; `scripts/check-macos.sh` clean
 on both macOS targets; the full suite alone: 2,018 passed, 0 failed, 15 ignored (152 binaries) — cargo exit 0.
@@ -2859,14 +2859,14 @@ archiver understands `lib.exe`'s `-out:`. Falsified with a planted Windows-only 
 (`sandbox_confirm_cli.rs`): the launcher is PowerShell, which writes its own pid and waits; the host is ended
 with `TerminateProcess`; the launcher must signal its exit within 3 s (`OpenProcess(SYNCHRONIZE)`, a zero
 wait). A jailed guest always lived in a Job Object with kill-on-close; the launcher was started in none:
-`37828ab`, `witness.yml` run `36527876892` — "the external launcher outlived its host by more than 3.0 s".
+`1646c7a`, `witness.yml` run `36527876892` — "the external launcher outlived its host by more than 3.0 s".
 
 **The fix (`jail.rs::end_with_host`, `guest.rs::launch_external`).** The launcher is created suspended, joins a
 job whose ONLY limit is kill-on-close, and is resumed; the job's handle is the host's alone, so the host's end
 closes it and ends the launcher and what it started inside the job. The Windows `Jail` holds it as a second
 handle beside the jailed guest's measured job, so a level-3 run gains no processor-time watchdog and no stop
 named from the launcher's accounting (D-V2-60 §4). The jail test's pointer cast into `Jail` became an
-accessor. Green on Windows, the same branch: `1a63829`: `36528140459` (`sandbox_confirm_cli`, 7 passed — the launcher gone 20 ms after its host was killed), `36528149629` (`sandbox_external_cli`), `36528152057` (the jail unit tests), `36528154367` (`sandbox_run_cli`) — all success.
+accessor. Green on Windows, the same branch: `1b39336`: `36528140459` (`sandbox_confirm_cli`, 7 passed — the launcher gone 20 ms after its host was killed), `36528149629` (`sandbox_external_cli`), `36528152057` (the jail unit tests), `36528154367` (`sandbox_run_cli`) — all success.
 
 **PS-E-02 is complete:** the guest ends with its host on every backend — Linux (the death signal: guest, VMM,
 external launcher), Windows (the job: guest and launcher), macOS (the watcher: guest and launcher) — each
@@ -2882,7 +2882,7 @@ proves nothing) and ESCAPED, beside an operator's world: a Unix socket outside a
 agent's), a process of the same user holding `DELULU_ESCAPED_SENTINEL=the-operators-key` in its
 environment, and a pseudo-terminal. A hypothesis is a finding only where the escaped attempt succeeds.
 
-**Red on `1a63829`, all three hypotheses tested** (this VM, Linux 6.18, Landlock with network rights; the
+**Red on `1b39336`, all three hypotheses tested** (this VM, Linux 6.18, Landlock with network rights; the
 control succeeded at every attempt):
 - **H1 — GUEST-SYSCALL-1:** `memfd_create`, `io_uring_setup`, `userfaultfd`, `pidfd_open`, `fsopen` and
   `clone(CLONE_NEWUSER)` all succeeded after lock-down (`unshare` was denied; `clone` did the same thing).
@@ -2924,10 +2924,10 @@ locks itself down with the same filter) all run it.
 
 ## 2026-09-29 — routine run 3: CI red on macOS, read and fixed — a guest gone before the host opens is told in words
 
-**Read:** `3ec690b`'s push run `36527491801` — **failure**, one job, `test (macos-latest)`, one target,
+**Read:** `e44f8fb`'s push run `36527491801` — **failure**, one job, `test (macos-latest)`, one target,
 `sandbox_external_cli`: `a_backend_that_is_not_one_or_a_launcher_that_dies_fails_legibly` requires a launcher
 that exits at once (`delulu --version`) to fail in words, and the host printed `Broken pipe (os error 32)`.
-Read again alone (`witness.yml` `36529502237`): the same. Every other job green. `c9739db`'s push run
+Read again alone (`witness.yml` `36529502237`): the same. Every other job green. `7d3970b`'s push run
 `36529103180` carries the same code.
 
 **Cause:** this run's macOS watcher. Starting it (a process, ~50 ms) delays the host's first write until such
@@ -2938,10 +2938,10 @@ not `sandbox_external_cli`: a green read must cover every target that runs the c
 (`witness.yml` now takes several, or `all`).
 
 **Witness** `a_guest_gone_before_the_host_opens_the_channel_is_told_in_words` (`boundary.rs`, Unix): the
-guest's end closed before `open` — red on `dd2a542` (`Broken pipe (os error 32)`), green after. **Fixed:**
+guest's end closed before `open` — red on `182ed0b` (`Broken pipe (os error 32)`), green after. **Fixed:**
 `open` and `send_program` put a failed write in words ("it had closed the channel before the host opened
 it"); the watcher exits 3 when the process it was given had already ended (`ESRCH`), and the host says so
-instead of "did not say it was armed within 10s". Green on the runners: `ff251bb` — `36530276934` (macOS `sandbox_external_cli`, 3 passed, the failing test among them), `36530279678` (macOS `sandbox_confirm_cli`, 12 passed, the guest gone 4.9 ms after the kill); and PS-E-03 on the other Linux runners: `36530282206` (arm64, the escaped-guest tests, 5 passed — a non-root runner whose FREE control read the operator's `environ`, opened the terminal, made a user namespace and every socket kind, and whose escaped guest reached none; `userfaultfd` and `fsopen` unmeasurable there, refused to an unprivileged user even unconfined), `36530285142` (x86-64 with the subordinate-uid guest, `sandbox_run_cli` 17 passed), `36530287510` (arm64 `sandbox_run_cli`, success).
+instead of "did not say it was armed within 10s". Green on the runners: `f6c253f` — `36530276934` (macOS `sandbox_external_cli`, 3 passed, the failing test among them), `36530279678` (macOS `sandbox_confirm_cli`, 12 passed, the guest gone 4.9 ms after the kill); and PS-E-03 on the other Linux runners: `36530282206` (arm64, the escaped-guest tests, 5 passed — a non-root runner whose FREE control read the operator's `environ`, opened the terminal, made a user namespace and every socket kind, and whose escaped guest reached none; `userfaultfd` and `fsopen` unmeasurable there, refused to an unprivileged user even unconfined), `36530285142` (x86-64 with the subordinate-uid guest, `sandbox_run_cli` 17 passed), `36530287510` (arm64 `sandbox_run_cli`, success).
 
 ## 2026-09-29 — routine run 3: PS-E-03 H4 — a serving host is closed to its own user (D-V2-62)
 
@@ -2953,7 +2953,7 @@ could, and where Yama is off (this VM, many containers) its memory too.
 
 **Witness** `a_serving_hosts_environment_and_memory_are_closed_to_its_own_user` (`sandbox_confirm_cli.rs`,
 Linux): the host serves a spinning program; the test, as the same user, reads the host's `environ` and opens
-its `mem`. Red on `30e3262` run as `delulutester` ("a process of the same user read the serving host's
+its `mem`. Red on `7b0f7b7` run as `delulutester` ("a process of the same user read the serving host's
 environment"): **HOST-DUMPABLE-1**. As root it says "unmeasurable" — root reads any process — and CI's
 runners are not root.
 
@@ -2988,8 +2988,8 @@ stay, allowed with that reason; `scripts/check-other-os.sh` now lints `x86_64-un
 (without the cast musl fails, E0308, where glibc compiles — only CI's `microvm` job would have said so).
 
 **Verified:** clippy `-D warnings` clean on Linux and the five other targets; the full suite alone: 2,026
-passed, 0 failed, 15 ignored (152 binaries), cargo exit 0. **CI:** `30e3262`'s push run `36531207166` —
-success on every job, `master` green again after `3ec690b`/`c9739db` (the macOS test job, and the `microvm`
+passed, 0 failed, 15 ignored (152 binaries), cargo exit 0. **CI:** `7b0f7b7`'s push run `36531207166` —
+success on every job, `master` green again after `e44f8fb`/`7d3970b` (the macOS test job, and the `microvm`
 job whose guest runs PS-E-03's filter).
 
 **Open:** the guest's own output still reaches the terminal raw (escape sequences) — RW 4.32's relay; and
@@ -2999,7 +2999,7 @@ the guest could be given no controlling terminal at all.
 
 **The next "what else":** the filter named no signal call. **Witness**
 `h9_an_escaped_guest_signals_no_other_process` (`jail::escaped_tests`), with signal 0, which asks only whether
-a signal WOULD be delivered: **red** on `e584f8d` — `still reached: ["SIGNAL_OTHER", "SIGNAL_GROUP",
+a signal WOULD be delivered: **red** on `eb07ada` — `still reached: ["SIGNAL_OTHER", "SIGNAL_GROUP",
 "SIGNAL_QUEUE"]` — **GUEST-SIGNAL-1**: another process of the same user, the guest's process group (its host,
 the terminal's foreground job), a queued signal; `kill(-1, SIGKILL)` would end the operator's session.
 
@@ -3015,7 +3015,7 @@ The control `SIGNAL_SELF` — a guest must still signal itself, as `abort` does 
 
 **The rest of H9's class:** the calls that act on another process by pid. **Witness**
 `h10_an_escaped_guest_changes_no_other_process` (`jail::escaped_tests`), each call setting the value it just
-read, so nothing is changed: **red** on `407e423` — `PRLIMIT_OTHER`, `PRIORITY_OTHER`, `AFFINITY_OTHER`,
+read, so nothing is changed: **red** on `3a682de` — `PRLIMIT_OTHER`, `PRIORITY_OTHER`, `AFFINITY_OTHER`,
 `SCHEDULER_OTHER`, `IOPRIO_OTHER` — **GUEST-PROCESS-1**: an escaped guest could lower the operator's
 processes' limits and priorities, pin them to one CPU, or change their scheduling.
 
@@ -3033,7 +3033,7 @@ the control. The musl lint caught the witness's `sched_param` spelled glibc's wa
 **Meant as a pin, found a defect.** H5 asked for Landlock ABI ≥ 3 (truncation mediated) as a `hostile-agent`
 requirement; reading the posture it seemed to hold already — so a test was added to PIN it: the words of a
 kernel before ABI 3 ("no file writes but truncation" …) must leave `filesystem_confinement` absent. **Red** on
-`be749d1`: `established`, by "filesystem_writes: denied". The posture's `has` matches a word inside another,
+`dbc56f0`: `established`, by "filesystem_writes: denied". The posture's `has` matches a word inside another,
 and "no file writes but truncation" contains "no file writes" — **LANDLOCK-TRUNCATE-1**: on kernels 5.13–6.1
 the report claimed writes denied while an escaped guest could `truncate` any file its user can write, and
 `hostile-agent` ran there.
@@ -3052,15 +3052,15 @@ macOS (a watcher outside the guest) and Windows (the launcher's kill-on-close jo
 runner and green on the same branch before `master` moved; PS-E-03's escaped guest confirmed H1, H2 and H3
 and found H7, H8 (keystrokes into the operator's terminal), H9 (signals) and H10 (other processes) — all
 closed, each with mutants — and H4 (the host non-dumpable) as a non-root user. `master` went red once
-(`3ec690b`/`c9739db`, macOS, a raw `Broken pipe`), was read, fixed at its cause and read green
-(`36531207166`). Push runs: `a39b423` `36526041627` success; `3ec690b` `36527491801` **failure** (macOS `sandbox_external_cli`, a raw `Broken pipe` — fixed in `ff251bb`); `c9739db` `36529103180` **failure** (the same); `30e3262` `36531207166` success (every job — `master` green again); `e584f8d` `36533139190` success; `407e423`, `be749d1` and this entry's commit — running as it was written (Open / next (1))
+(`e44f8fb`/`7d3970b`, macOS, a raw `Broken pipe`), was read, fixed at its cause and read green
+(`36531207166`). Push runs: `6f63c02` `36526041627` success; `e44f8fb` `36527491801` **failure** (macOS `sandbox_external_cli`, a raw `Broken pipe` — fixed in `f6c253f`); `7d3970b` `36529103180` **failure** (the same); `7b0f7b7` `36531207166` success (every job — `master` green again); `eb07ada` `36533139190` success; `3a682de`, `dbc56f0` and this entry's commit — running as it was written (Open / next (1))
 
-**Every push run read (07:34 UTC):** `407e423` `36533983121`, `be749d1` `36534873999`, `33c20e5` `36535808138`
-— success. `master` is green at `33c20e5`; the only run left unread is the closing commit's own.
+**Every push run read (07:34 UTC):** `3a682de` `36533983121`, `dbc56f0` `36534873999`, `c799729` `36535808138`
+— success. `master` is green at `c799729`; the only run left unread is the closing commit's own.
 
 ## 2026-09-29 — routine run 4: `master` red on a records-only commit, read and fixed — Wasmtime 48 (D-V2-67); an attestation read half-written
 
-**Read first (step 3).** Routine run 3's closing commit `9fc4d86` — records only — had a red push run,
+**Read first (step 3).** Routine run 3's closing commit `ce4070d` — records only — had a red push run,
 `36537537718`: two jobs, two unrelated causes, neither in its diff. Every other job green (Linux x86-64 and
 arm64, Windows, the microVM, fuzz, Miri, the formal models). The nightly on the same commit, `36548984501`,
 was running when this run started. `gh`: absent again (`command -v gh` empty) — CI read with the GitHub MCP
@@ -3090,7 +3090,7 @@ what holds.
 or bytes that stop inside a UTF-8 character — is refused as "the attestation is incomplete … an attester writes
 it whole — a temporary file, then a rename", still before the program is sent. **Witness**
 `a_document_written_in_place_is_refused_in_words_that_name_the_rename` — an empty file and half a document, held
-still so it is not a race — red on `9fc4d86`, green after; the unit test cuts a good document at four places
+still so it is not a race — red on `ce4070d`, green after; the unit test cuts a good document at four places
 and inside a multi-byte character. **Mutants:** M1 (the end-of-input mapping removed) red on both tests; M2
 (the mid-character mapping removed) red on the unit test.
 
@@ -3100,7 +3100,7 @@ suite alone: 2,029 passed, 0 failed, 15 ignored (152 binaries), cargo exit 0.
 ## 2026-09-29 — routine run 4: RW 4.33 — a Contained plugin could still reach the proposals RUSTSEC-2026-0315 lived in (D-V2-68)
 
 **The consequence D-V2-67 named, witnessed.** The upgrade closes the advisory; it does not close the door.
-**Witnesses** (`delulu-wasm/src/host.rs`, `feature_hardening_tests`), red on `63a375e`:
+**Witnesses** (`delulu-wasm/src/host.rs`, `feature_hardening_tests`), red on `c4d0318`:
 `both_hardened_engines_refuse_every_wasm3_proposal_codegen_never_emits` — the program engine accepted
 function references, exceptions, GC, tail calls and multi-memory (each fixture first proven VALID on a
 control engine with only its proposal on); `a_contained_plugin_using_a_wasm3_proposal_never_runs` — the
@@ -3132,16 +3132,16 @@ hostile guest 5). The two-engine differential is a heavy gate the suite ignores,
 full size: `cargo test -p delulu-wasm --release --test differential -- --ignored` — 50,000 programs, passed in
 147 s (5,000 first, 15 s).
 
-**`63a375e`'s push run, `36556961783` — success on every job: `master` green again.** macOS: egress, host loss
+**`c4d0318`'s push run, `36556961783` — success on every job: `master` green again.** macOS: egress, host loss
 and privilege established, filesystem and memory absent, as before; ping-pong MEASURED 2.66x against a 1.41x
 bar (control 3.75x) — passed. Windows: all five properties established; ping-pong NOT MEASURED, the runner
 busy (controls 1.93x–2.50x, under 3x). Read on a green run the verdicts sit ~100 lines from the end — the cache
 save follows them — so the routine's step 3 now says how to reach them.
 
 **Slice 2 read on the other runners before `master` moved** (`witness.yml` on `claude/friendly-thompson-w49pvi`
-at `f33183c`, `delulu-wasm` `lib`, filter `feature_hardening`): macOS `36560326859` — 5 passed; Windows
+at `4fbe5a2`, `delulu-wasm` `lib`, filter `feature_hardening`): macOS `36560326859` — 5 passed; Windows
 `36560329484` — 4 passed (the plugin-store test is Unix-only: Windows refuses Contained plugins up front);
-Linux arm64 `36560332509` — 5 passed. Then `master` fast-forwarded to `f33183c`.
+Linux arm64 `36560332509` — 5 passed. Then `master` fast-forwarded to `4fbe5a2`.
 
 **Not run: the red-team pass on the Linux guest's filter** that routine run 3's inbox named. A safety classifier
 stopped the response that was briefing the Sonnet 5.5 sous-chef, before the agent started; the pass was dropped
@@ -3172,29 +3172,29 @@ list literal by its first element instead of a fresh type variable made the same
 (1.63 s → 17.0 s) — reverted, byte for byte, and recorded in the row so it is not tried again. RW 2.4: Partial,
 bounded.
 
-**Routine run 4, closed.** `master` was red on arrival — `9fc4d86`, a records-only commit, against new Wasmtime
-advisories and a test's fake attester that wrote in place — and green from `63a375e` (D-V2-67, the `incomplete`
+**Routine run 4, closed.** `master` was red on arrival — `ce4070d`, a records-only commit, against new Wasmtime
+advisories and a test's fake attester that wrote in place — and green from `c4d0318` (D-V2-67, the `incomplete`
 refusal). The run then shut the door the advisory used (D-V2-68: the plugin store had run a `call_ref` module;
 both engines now refuse the WebAssembly 3.0 proposals), read that slice on macOS, Windows and Linux arm64 before
 `master` moved, found a comment naming a test that never existed and an R-4 entry pinned by nothing (RW 2.2),
-and measured RW 2.4 bounded (one idea refuted). Push runs: `63a375e` `36556961783` success; `f33183c`
-`36560942558` success; `2ea4208` `36562163647` success on every job. Unread: the nightly `36548984501` (still running) and the
+and measured RW 2.4 bounded (one idea refuted). Push runs: `c4d0318` `36556961783` success; `4fbe5a2`
+`36560942558` success; `8467b2a` `36562163647` success on every job. Unread: the nightly `36548984501` (still running) and the
 closing commit's own run. The red-team pass on the guest's filter did not run (its brief was stopped by a safety
 classifier before the agent started).
 
-**The closing commit's run, read:** `eb3af0b` `36564217831` — success on every job. `master` green at `eb3af0b`.
-The nightly `36548984501` (`9fc4d86`) was still running at 12:08 UTC — the next run reads it.
+**The closing commit's run, read:** `2564d72` `36564217831` — success on every job. `master` green at `2564d72`.
+The nightly `36548984501` (`ce4070d`) was still running at 12:08 UTC — the next run reads it.
 
 ## 2026-09-29 — routine run 5: CI read; PS-E-04 — the external launcher resolved once, hashed, pinnable, started as the file hashed (D-V2-69)
 
-**CI, read first.** `master` was green on arrival: `cfc5b01` (routine run 4's last commit, records only)
-`36566189830` — success on every job. **The nightly `36548984501` on `9fc4d86` — failure, one job:**
-`supply-chain`, RUSTSEC-2026-0315 and -0316 against wasmtime 47.0.4 — the advisories `63a375e` fixed, so
+**CI, read first.** `master` was green on arrival: `f06d0d6` (routine run 4's last commit, records only)
+`36566189830` — success on every job. **The nightly `36548984501` on `ce4070d` — failure, one job:**
+`supply-chain`, RUSTSEC-2026-0315 and -0316 against wasmtime 47.0.4 — the advisories `c4d0318` fixed, so
 the old commit's record, as run 4 expected. Every other job green, the three `miri-slow` jobs included
 (`delulu-syntax` 20 min, `delulu-check` 67 min, `delulu-broker` 2 h 45 min); `test (macos-latest)` green
-this time. `gh`: absent in this VM too. `cargo deny --all-features check advisories`: ok on `cfc5b01`.
+this time. `gh`: absent in this VM too. `cargo deny --all-features check advisories`: ok on `f06d0d6`.
 
-**Witnessed first, on `cfc5b01` — LAUNCHER-SPELL-1.** `launch_external` gave the command's first word to
+**Witnessed first, on `f06d0d6` — LAUNCHER-SPELL-1.** `launch_external` gave the command's first word to
 `Command::new`, and the operating system's `PATH` search honours an empty or relative entry: with `.`
 ahead of the operator's directory, `external:lnch` ran a `lnch` planted in the working directory, and the
 report said `lnch` (`a_bare_launcher_name_never_means_a_file_in_the_working_directory`: "the file planted
@@ -3232,7 +3232,7 @@ byte (`cmp`).
 Windows, Linux arm64 and musl; the full suite alone (`-j 4`): 2,034 passed, 4 failed, 15 ignored (152
 binaries) — the four failures `doctor_cli` (three) and the Survey's freshness test, the map stale because the
 Survey is regenerated last; regenerated, both targets were re-run green. **Read on the other runners before
-`master` moved** (`witness.yml` on `claude/friendly-thompson-gsorc5` at `370d641`, targets
+`master` moved** (`witness.yml` on `claude/friendly-thompson-gsorc5` at `1b22365`, targets
 `sandbox_external_cli sandbox_attest_cli sandbox_confirm_cli`): macOS `36595372725` — 7, 12, 7 passed;
 Windows `36595377128` — 4, 7, 4 passed (the report's digest and the pin witnesses included; the
 script-launcher witnesses are Unix-only); Linux arm64 `36595380398` — 7, 13, 8 passed, the swap witness
@@ -3246,7 +3246,7 @@ launcher digest the attester measured itself.
 
 **Found while scoping RW 4.32** (a guest's standard error is the operator's terminal): what does a guest
 itself print there? Its own fault line, `error[CODE]: message` — and a fault can quote the program's values.
-**Witnessed on `3489b57`:** `fn main(root: Root) { assert_eq("\u{1b}]0;PWNED\u{7}\u{1b}[2K\rsandbox: forged", "x") }`
+**Witnessed on `c50a8d8`:** `fn main(root: Root) { assert_eq("\u{1b}]0;PWNED\u{7}\u{1b}[2K\rsandbox: forged", "x") }`
 — a program with an empty effect row and no grant — printed `ESC ] 0 ; PWNED BEL ESC [ 2 K CR sandbox: forged`
 raw to standard error, in a plain run (the renderer) and under `--sandbox` (the guest's line): a title set, a
 line erased, a host line forged; OSC 52 would set a clipboard. The same through a refusal quoting the
@@ -3259,7 +3259,7 @@ renderer's message; `terminal_line` (the line break too) for labels, file names,
 `delulu test`'s `ok:`/`FAIL:` lines and the REPL's fault line; a quoted source line shows each as `?`, so its
 caret keeps its column.
 
-**Witnesses** (`tests/terminal_text_cli.rs`, new — five, each red on `3489b57`): an assertion's values in a
+**Witnesses** (`tests/terminal_text_cli.rs`, new — five, each red on `c50a8d8`): an assertion's values in a
 plain run; the same as a sandboxed guest; a refusal's path (and the JSON envelope still exact); a quoted
 source line; a test's name carrying a line break and a forged `test result:` line (exactly one summary
 survives). And `render.rs`'s unit test over C0, C1 (the 8-bit CSI), bidi, U+2028 and NUL. **Mutants:** M7
@@ -3283,7 +3283,7 @@ push run).
 
 ## 2026-09-29 — routine run 5: RW 4.32 — a guest's standard error, relayed by the host (D-V2-71)
 
-**Witnessed on `6cd68c8`** (TERMINAL-TEXT-1 had escaped only the guest's own fault line): with a launcher
+**Witnessed on `c47fe5b`** (TERMINAL-TEXT-1 had escaped only the guest's own fault line): with a launcher
 standing in for a guest that escaped its interpreter, `ESC ] 0 ; PWNED BEL ESC [ 2 K CR` and a forged
 `sandbox: the guest is confined — forged` line reached the operator's terminal raw and unmarked; 3 MiB on the
 launcher's standard error reached it whole; and the guest's own lines carried no mark of whose they were.
@@ -3294,7 +3294,7 @@ host waits up to 2 s after the guest has gone for the last line. `launch` now se
 from staying quiet (the probe does both; a run captures and speaks). The microVM's console relay is
 unchanged — still raw, still capped — and stays in RW 4.32.
 
-**Witnesses** (`terminal_text_cli`, four new, each red on `6cd68c8`): the guest's fault arrives as
+**Witnesses** (`terminal_text_cli`, four new, each red on `c47fe5b`): the guest's fault arrives as
 `guest: error[DL1707]` on every OS and never unmarked (on Linux, its boundary lines too); a launcher's control
 sequences arrive escaped and its forged line as the launcher's; a 3 MiB flood is cut near 1 MiB, said, and
 the run goes on; a line written a second after the guest has gone, by a process the launcher left holding
@@ -3305,28 +3305,28 @@ window open: red 3 of 3, green 3 of 3 restored.
 
 **Verified:** clippy `-D warnings` clean; `scripts/check-other-os.sh` clean on five targets; the full suite
 alone (`-j 4`, the map regenerated first): 2,048 passed, 0 failed, 15 ignored (153 binaries), cargo exit 0.
-**Read on the runners before `master` moved** (`witness.yml` at `ac65c0e`, six targets — `terminal_text_cli`,
+**Read on the runners before `master` moved** (`witness.yml` at `681fdea`, six targets — `terminal_text_cli`,
 `sandbox_run_cli`, `sandbox_external_cli`, `sandbox_attest_cli`, `sandbox_confirm_cli`, `guest_cli`): Linux
 x86-64 `36599642591` (the subordinate-uid launch) — all green, 9, 17, 8, 7, 13, 5; macOS `36599633669` — all
 green, 9, 16, 7, 7, 12, 5; **Windows `36599638102` — one red**: TERMINAL-TEXT-1's refusal witness, already on
-`master` in `6cd68c8`, asked for a path holding `sandbox: forged`, and Windows refuses a `:` in a component (an
+`master` in `c47fe5b`, asked for a path holding `sandbox: forged`, and Windows refuses a `:` in a component (an
 alternate data stream, DL0904) before the grant is asked — its message escaped, the product holding, the
-witness assuming one OS's path rules. Fixed in `d1dbf2e` (the same bytes without the `:`, DL0703 on every
-OS; M7 re-run red on it), read green on Windows (`36600749661`). `6cd68c8`'s push run was red on Windows for
-that one test; `d1dbf2e` is its fix, and the lesson is in `HANDOFF.md` §11.5 and the routine's step 5: a
+witness assuming one OS's path rules. Fixed in `3d822c7` (the same bytes without the `:`, DL0703 on every
+OS; M7 re-run red on it), read green on Windows (`36600749661`). `c47fe5b`'s push run was red on Windows for
+that one test; `3d822c7` is its fix, and the lesson is in `HANDOFF.md` §11.5 and the routine's step 5: a
 slice's NEW tests are read on every runner before `master`, whatever its code touches.
 
 ## 2026-09-29 — routine run 5: RW 4.34 — a program's line break began a line of its own (D-V2-72); H6 stopped
 
-**Witnessed on `41ac869`:** `assert_eq("a\nsandbox: the guest is confined — forged\nerror[DL0000]: forged", "x")`
+**Witnessed on `96b1082`:** `assert_eq("a\nsandbox: the guest is confined — forged\nerror[DL0000]: forged", "x")`
 in a plain run put two lines the host never wrote at column 0 of its diagnostic — TERMINAL-TEXT-1's named
 residual, no control sequence needed. **Fixed** (`render.rs`, D-V2-72): a message keeps its line breaks and
 every line after its first is indented, so none begins where the host's own lines begin. Witness
-`a_programs_line_break_never_starts_a_line_of_its_own` (`terminal_text_cli`) red on `41ac869`, green after;
+`a_programs_line_break_never_starts_a_line_of_its_own` (`terminal_text_cli`) red on `96b1082`, green after;
 M18 (the indentation removed) red, restored byte for byte.
 
 **Verified:** clippy `-D warnings` clean; the full suite alone (`-j 4`, the map regenerated first): 2,049 passed, 0 failed, 15 ignored (153 binaries), cargo exit 0. Its new witness read on the other runners before `master` moved — the rule this run wrote down —
-(`witness.yml` at `b7393c4`, `terminal_text_cli`): Windows `36602360567` and macOS `36602364313`, success.
+(`witness.yml` at `0fc60cf`, `terminal_text_cli`): Windows `36602360567` and macOS `36602364313`, success.
 
 **Not done: PS-E-03 H6.** The head chef began it — the macOS Seatbelt profile under an escaped-guest harness
 — and a safety classifier stopped that response before any of it ran; nothing was written or dispatched, and
@@ -3339,63 +3339,63 @@ against an escaped guest — stays open, and may be one to do with the owner at 
 
 The audit chain recorded that a guest confirmed its boundary (`confirmed`, `sent`, the generation) but not
 with WHAT — the words it claimed to have applied to itself were in the run report only, and a report can be
-discarded. **Witnessed on `d566295`**: the `sandbox-death` record carried no words. Now it carries
+discarded. **Witnessed on `f942464`**: the `sandbox-death` record carried no words. Now it carries
 `guest_words` — the words the host accepted at confirmation, its own vocabulary, nothing a guest can spell —
 equal at L3 to the report's `guest_reported`, and at L1 each among what the report says was applied; the
 attestation refusal's death record carries an empty list, so every death record keeps the same fields (F10).
 Witness `the_death_record_names_the_words_the_guest_confirmed_with` (`sandbox_confirm_cli`), red on
-`d566295`, green after; M19 (the words dropped) red, restored byte for byte.
+`f942464`, green after; M19 (the words dropped) red, restored byte for byte.
 
 **Verified:** clippy `-D warnings` clean; the full suite alone: 2,050 passed, 0 failed, 15 ignored (153 binaries), cargo exit 0. Read on the other runners before
-`master` moved (`witness.yml` at `30d1563`, `sandbox_confirm_cli sandbox_attest_cli`): Windows `36602983681` and macOS `36602987750`, success.
+`master` moved (`witness.yml` at `58f9b57`, `sandbox_confirm_cli sandbox_attest_cli`): Windows `36602983681` and macOS `36602987750`, success.
 
-**`41ac869`'s push run, `36601247472` — success on every job (16): `master` green again** after `6cd68c8`'s
-Windows red; Windows' properties line on `6cd68c8`'s run read all five established, its ping-pong NOT
+**`96b1082`'s push run, `36601247472` — success on every job (16): `master` green again** after `c47fe5b`'s
+Windows red; Windows' properties line on `c47fe5b`'s run read all five established, its ping-pong NOT
 MEASURED (the runner busy).
 
 ## 2026-09-29 — routine run 5: RW 4.32 — the microVM's console, escaped
 
 The last raw path of RW 4.32's terminal item: `microvm.rs::relay_console` wrote the microVM guest's console —
 its kernel's text and its standard error — to the operator's terminal as bytes (capped at 64 KiB), and kept
-the same bytes for the probe's answer. **Witnessed on `ec4d39d`** with the relay driven by a real child printing
+the same bytes for the probe's answer. **Witnessed on `d951e17`** with the relay driven by a real child printing
 `ESC ] 0 ; PWNED BEL`: relayed raw. **Fixed:** each line the relay already assembles (CR LF folded) is shown
 through `terminal_line`, for the operator and the probe alike; an ordinary line is unchanged; no prefix — the
 console is the VM's only voice. Witness `microvm::tests::the_console_relay_shows_a_guests_control_sequences_escaped`
-red on `ec4d39d`, green after; M20 (the line emitted raw) red, restored byte for byte.
+red on `d951e17`, green after; M20 (the line emitted raw) red, restored byte for byte.
 
 **Verified:** clippy `-D warnings` clean; the full suite alone: 2,051 passed, 0 failed, 15 ignored (153 binaries), cargo exit 0. **The KVM job read on the branch before
-`master` moved** (`ci.yml` dispatched at `1721539`, run `36604242542`): `microvm` success — the lifecycle tests, criterion 8, the probe from a boot and the hostile guests against the host, all on the image built in the job. The same run's `test (macos-latest)` failed on four tests only — `doctor_cli` three times and the Survey's freshness test — because the branch commit carried the code without the regenerated map; every other macOS test passed. The run was then cancelled (its Miri jobs run for hours); the routine now says to commit the map with a branch commit the whole CI will read.
+`master` moved** (`ci.yml` dispatched at `99164b8`, run `36604242542`): `microvm` success — the lifecycle tests, criterion 8, the probe from a boot and the hostile guests against the host, all on the image built in the job. The same run's `test (macos-latest)` failed on four tests only — `doctor_cli` three times and the Survey's freshness test — because the branch commit carried the code without the regenerated map; every other macOS test passed. The run was then cancelled (its Miri jobs run for hours); the routine now says to commit the map with a branch commit the whole CI will read.
 
-**Routine run 5, closed.** `master` green on arrival (`cfc5b01`); the nightly on `9fc4d86` red on `supply-chain`
-only, the advisories `63a375e` had fixed. Built: **PS-E-04** (D-V2-69) — the external launcher resolved once,
+**Routine run 5, closed.** `master` green on arrival (`f06d0d6`); the nightly on `ce4070d` red on `supply-chain`
+only, the advisories `c4d0318` had fixed. Built: **PS-E-04** (D-V2-69) — the external launcher resolved once,
 hashed, pinnable, and on Linux started as the file hashed; LAUNCHER-SPELL-1 found and closed. Found while scoping
 RW 4.32: **TERMINAL-TEXT-1** (D-V2-70) — a pure program wrote escape sequences to the operator's terminal
 through its own strings; escaped at every printer, one core-snapshot line re-recorded (DL0107's own quoted line
 carried the raw U+202E it warns about). Then **RW 4.32's stream** (D-V2-71) — a guest's standard error relayed by
 the host, escaped, marked, bounded; the microVM's console escaped; the death record's `guest_words` — and **RW
 4.34** (D-V2-72), a line break that began a line of its own. Twenty mutants, M1–M20, each red — M16 only once the witness it had survived was written. `master` went red
-once, on Windows, for a TEST whose path held `:` (`6cd68c8`), fixed in `d1dbf2e` and green from `41ac869`; the
+once, on Windows, for a TEST whose path held `:` (`c47fe5b`), fixed in `3d822c7` and green from `96b1082`; the
 lesson is in the routine — a slice's new tests are read on every runner before `master`. Not done: PS-E-03 H6,
 whose start a safety classifier stopped before anything ran.
 
-**`ec4d39d`'s push run, `36603987907` — red on one job, `arm64`, one test** (read at 17:36 UTC):
+**`d951e17`'s push run, `36603987907` — red on one job, `arm64`, one test** (read at 17:36 UTC):
 `estop_cli::with_nobody_revoking_anything_the_same_supervisor_keeps_its_arm` — the control run, which nobody
-revokes, printed `REVOKED: the lease on arm0/elbow was revoked (operator-revoke)`. Not this run's code: `ec4d39d`
-is records only over `30d1563`, whose change is a sandbox death record, and `estop_cli` runs no sandbox; the same
-device and broker code passed on arm64 at `41ac869` and `d566295`. **Not root-caused:** the program's line says
+revokes, printed `REVOKED: the lease on arm0/elbow was revoked (operator-revoke)`. Not this run's code: `d951e17`
+is records only over `58f9b57`, whose change is a sandbox death record, and `estop_cli` runs no sandbox; the same
+device and broker code passed on arm64 at `96b1082` and `f942464`. **Not root-caused:** the program's line says
 `operator-revoke` for every probe that came back dead — revoked, expired, or a broker silent past DEADMAN-1's 1 s,
 a collapse `device.rs`'s own unit test holds on purpose, the journal keeping the reason — and the test printed only
 that line. Eight busy loops on the VM's four CPUs did not reproduce it (two runs, 5 passed each, 29 s against the
 runner's 12 s). **Done:** the control test now prints the journal beside a failure, so the next occurrence names
 its reason; RW 7.17 holds the question, and whether an unanswered probe deserves its own recorded cause.
 
-**`fa69efb`'s push run, `36606231595` — success on every job (16): `master` green at `fa69efb`**, arm64's
+**`b04f23a`'s push run, `36606231595` — success on every job (16): `master` green at `b04f23a`**, arm64's
 `estop_cli` among them (RW 7.17 stays open until a failure's journal names its reason, or it is shown not to
 recur). The run's close: `HANDOFF.md` §11.5 gains that a failure message is all the evidence a CI run keeps.
 
 ## 2026-09-30 — routine run 6: CI read; RW 4.32 closed — FRAME-DRIP-1, a frame dripped past every channel's deadline (D-V2-73)
 
-**CI on arrival.** `dcf4fcb` (routine run 5's close) push run `36608843586` — success on every job (16).
+**CI on arrival.** `ccc5d77` (routine run 5's close) push run `36608843586` — success on every job (16).
 macOS: level 1, egress established, filesystem confinement absent (reads not confined), host loss established,
 privilege floor established, resource ceiling absent; ping-pong NOT MEASURED (3 hardware threads). Windows: all
 properties as run 5 read them; ping-pong NOT MEASURED (the runner busy). No nightly since `36548984501` (recorded by
@@ -3410,7 +3410,7 @@ more channels that read a peer DeluluLang does not trust — and on both the hol
 - **The broker daemon** (`brokerd.rs`): one connection at a time, its read bounded at 5 s, and a comment promising
   that a client which "dribbles a partial frame" is dropped so it cannot deny "every other custody op, INCLUDING the
   operator's e-stop revoke". IPC-1's fix (2026-08-08) had recorded the indefinite hang closed; its witness was a client
-  that stalled. **Witnessed on `dcf4fcb`**: a client sending one byte every 2 s held the loop — a `Status` behind it
+  that stalled. **Witnessed on `ccc5d77`**: a client sending one byte every 2 s held the loop — a `Status` behind it
   waited 23.7 s, the dribbler's whole life (macOS 24.25 s, `witness.yml` `36651091801`); on Windows the `Status` was
   refused instead (`connect: win32 error 231`, all pipe instances busy — a busy pipe refuses a second client after 1 s
   where a Unix socket queues it; `36651089599`).
@@ -3423,8 +3423,8 @@ connection's acceptance for the broker (5 s), from the call for a foreign reply 
 worker killed), from a frame's first byte for the host reading a guest (`FRAME_DEADLINE`, 60 s, in `serve` and the
 confinement report; a guest may still be quiet between frames). Checked around each read, so a frame is abandoned no
 later than its bound plus one read deadline. A guest's slow frame ends the run in its own words, told apart from a
-silent one. Commits: `626c3c5` (the two witnesses alone, read red on macOS and Windows), `12eeb51` (the fix and five
-more witnesses), `11a152b` (the broker witness asks again, as an operator on Windows must).
+silent one. Commits: `0f259a0` (the two witnesses alone, read red on macOS and Windows), `31d7bc6` (the fix and five
+more witnesses), `86d71a1` (the broker witness asks again, as an operator on Windows must).
 
 **Witnesses:** `brokerd::tests::a_client_that_dribbles_its_request_cannot_hold_the_serve_loop`,
 `foreign_worker::a_foreign_call_that_drips_its_reply_is_dl1409_within_the_deadline` (Unix),
@@ -3432,16 +3432,16 @@ more witnesses), `11a152b` (the broker witness asks again, as an operator on Win
 from_now_counts_the_wait_before_the_first_byte}`, `boundary::tests::a_confinement_report_dripped_past_the_frame_deadline_does_not_confirm`,
 `guest::tests::a_slow_frame_and_a_silence_are_told_apart`. **Mutants M21–M27**, each red and restored byte for byte:
 M21 `Within` never refusing (all five witnesses red), M22 `serve` reading per read, M23 the broker reading per read
-(re-run after `11a152b`: red, 23.7 s), M24 the foreign call reading per read, M25 `from_first_byte` counting from its
+(re-run after `86d71a1`: red, 23.7 s), M24 the foreign call reading per read, M25 `from_first_byte` counting from its
 making, M26 the confirm read reading per read, M27 a slow frame worded as silence.
 
 **Verified:** clippy `-D warnings` clean; `scripts/check-other-os.sh` clean on five targets (and again for Windows and
-macOS after `11a152b`); the full suite alone (-j 4, the map regenerated first): 2,058 passed, 0 failed, 15 ignored
-(153 binaries), cargo exit 0. **Read on the runners before `master` moved:** red at `626c3c5` — macOS `36651091801`,
-Windows `36651089599`; green — macOS `36651763687` at `12eeb51` (`delulu` bin 138 passed, `foreign_worker` 5) and
-`36651767914` (`delulu-runtime` `channel::` 22), Windows `36651765721` at `12eeb51` (`channel::` 22) and
-`36652035525` at `11a152b` (`delulu` bin 132 passed — the broker dropped the dribbler 6 s after accepting it — and
-`foreign_worker` 4). A Windows read at `12eeb51` (`36651761315`) was cancelled once `36651089599` showed its broker
+macOS after `86d71a1`); the full suite alone (-j 4, the map regenerated first): 2,058 passed, 0 failed, 15 ignored
+(153 binaries), cargo exit 0. **Read on the runners before `master` moved:** red at `0f259a0` — macOS `36651091801`,
+Windows `36651089599`; green — macOS `36651763687` at `31d7bc6` (`delulu` bin 138 passed, `foreign_worker` 5) and
+`36651767914` (`delulu-runtime` `channel::` 22), Windows `36651765721` at `31d7bc6` (`channel::` 22) and
+`36652035525` at `86d71a1` (`delulu` bin 132 passed — the broker dropped the dribbler 6 s after accepting it — and
+`foreign_worker` 4). A Windows read at `31d7bc6` (`36651761315`) was cancelled once `36651089599` showed its broker
 witness could not pass there as written.
 
 **Not changed, recorded:** the broker still serves one connection at a time, so clients queued behind one another each
@@ -3459,12 +3459,12 @@ itself — `NtQueryInformationFile(FileProcessIdsUsingFileInformation)` through 
 so takes part in no sharing check — the Windows view the Linux witness gets from `/proc/<pid>/fd`; never by re-running
 until a race shows.
 
-**Red on `34cfc38`** (`witness.yml` `36652740569`, Windows): the host hashed A through the standard library's
+**Red on `f176279`** (`witness.yml` `36652740569`, Windows): the host hashed A through the standard library's
 `File::open`, which shares reading, writing AND deletion; the rename succeeded while it hashed; the pin passed on A's
 bytes; B was started under A's name — "the guest never confirmed its boundary, so it was not sent the program: it closed
-the channel first", exit 1. **Fixed (`8aa6249`, D-V2-74):** `Launcher::resolve` opens the file sharing reads only, and
+the channel first", exit 1. **Fixed (`dc7f98b`, D-V2-74):** `Launcher::resolve` opens the file sharing reads only, and
 the `Launcher` lives until the run's report is written, so nobody can write, rename or delete it from the hash to the
-end of the run; starting it is a read, still shared. **Green on `8aa6249`** (`36653274720`, Windows):
+end of the run; starting it is a read, still shared. **Green on `dc7f98b`** (`36653274720`, Windows):
 `sandbox_external_cli` 5 passed (the swap witness among them), `sandbox_confirm_cli` 8, `sandbox_attest_cli` 4,
 `sandbox_run_cli` 17. The red read is the falsification: the same witness against the code before the fix. macOS keeps
 its window (no `fexecve`, no share modes), and `DEPLOYMENT.md` says so.
@@ -3474,7 +3474,7 @@ its window (no `fexecve`, no share modes), and `DEPLOYMENT.md` says so.
 
 ## 2026-09-30 — routine run 6: the red-team pass on FRAME-DRIP-1; REQUEST-HANG-1 and PROBE-DRIP-1 (D-V2-75); BROKER-RELDIR-1
 
-**The pass.** One Sonnet 5.5 sous-chef, against a frozen copy of the binary at `11a152b` in the scratch directory,
+**The pass.** One Sonnet 5.5 sous-chef, against a frozen copy of the binary at `86d71a1` in the scratch directory,
 briefed to break D-V2-73 and to list every oddity, with the evidence of any absence (it examined about 300 read sites
 across every crate of the workspace, all 34 non-test `read_frame` callers). It wrote nothing into the repository (`git status`
 empty, re-checked). **The guarantee held** on all three channels (the broker dropped dribblers at 6.0 and 9.0 s and a
@@ -3482,20 +3482,20 @@ silent client at 5.1 s; a dribbled guest frame ended at 100.3 s — 60 s plus on
 foreign reply at 5.16 s against a 5 s deadline). **Its findings, each re-run by the head chef before use:**
 
 - **PROBE-DRIP-1 (its F1)** — the dead-man probe's `request_timed` bounded each READ; D-V2-73 had called it bounded.
-  Re-run on `9bf09b9`: an answer dribbled a byte every 250 ms held a 1 s probe 6.0 s. The pass had run it end to end:
+  Re-run on `66d7a34`: an answer dribbled a byte every 250 ms held a 1 s probe 6.0 s. The pass had run it end to end:
   an e-stop printed "revoked" while the arm, its probe fed that answer through a proxy on the broker's socket, kept
   moving (a same-user process on the socket — category 7 — but the record was wrong, and the fix is one line).
 - **REQUEST-HANG-1** (the head chef's, from D-V2-73's own "not changed" line) — `request`, which every daemon-mode
   custody op and every operator command uses, had no bound: 40.2 s against a broker that accepted and never answered.
-  **Fixed together (`68b8888`, D-V2-75):** `request` is `request_timed` with 15 s, and `request_timed` reads the whole
+  **Fixed together (`20cf7c9`, D-V2-75):** `request` is `request_timed` with 15 s, and `request_timed` reads the whole
   answer through `Within::from_now`; past it, "the broker accepted the request but did not answer within 15s".
   Witnesses `request_fails_closed_in_words_on_a_broker_that_accepts_but_never_answers` and
   `request_timed_bounds_the_whole_answer_not_each_read`; mutants M28–M30 red.
 - **BROKER-RELDIR-1** (its oddity) — `broker start` with a relative state dir: the daemon, spawned with the state dir as
   its working directory and the same relative words, served at `st/st`; the caller said "did not come up within 5s" and
-  left it running. Re-run on `68b8888` (the head chef's own experiment met it first: a relative `DELULU_STATE_DIR`).
-  **Fixed (`3ca49e4`):** made absolute at the edge. Witness `broker_start_with_a_relative_state_dir_serves_where_the_caller_looks`,
-  red on `68b8888`, green after.
+  left it running. Re-run on `20cf7c9` (the head chef's own experiment met it first: a relative `DELULU_STATE_DIR`).
+  **Fixed (`60d6040`):** made absolute at the edge. Witness `broker_start_with_a_relative_state_dir_serves_where_the_caller_looks`,
+  red on `20cf7c9`, green after.
 - Recorded, not fixed this run (RW 4.35–4.40): the broker's reply write has no bound (F2, re-run: a ~250 KB answer
   left unread held `broker status` past 8 s); `delulu-registry serve` — one idle TCP connection stalls every client, and
   a huge `Content-Length` crashes it (F3, re-run on the current registry binary); the host's writes to a guest on a
@@ -3504,20 +3504,20 @@ foreign reply at 5.16 s against a 5 s deadline). **Its findings, each re-run by 
   the queue of silent clients (F4, 12 of them: 61.5 s).
 
 **Verified:** clippy `-D warnings` clean; `check-other-os.sh` clean for Windows and macOS after each change; the full
-suite alone at `68b8888`: 2,060 passed, 0 failed, 15 ignored (153 binaries); at `3ca49e4`: 2,061 passed, 0 failed,
-15 ignored, cargo exit 0. **Read on the runners before `master` moved:** `68b8888` — macOS `36655171914` (`delulu` bin
+suite alone at `20cf7c9`: 2,060 passed, 0 failed, 15 ignored (153 binaries); at `60d6040`: 2,061 passed, 0 failed,
+15 ignored, cargo exit 0. **Read on the runners before `master` moved:** `20cf7c9` — macOS `36655171914` (`delulu` bin
 140, both new witnesses among them; `broker_cli` 3, `dead_man_cli` 16, `estop_cli` 5), Windows `36655174168` (bin 132,
-`broker_cli` 2, `dead_man_cli` 16, `estop_cli` 5); `3ca49e4` — `broker_cli` success on Windows `36655636658` and macOS
+`broker_cli` 2, `dead_man_cli` 16, `estop_cli` 5); `60d6040` — `broker_cli` success on Windows `36655636658` and macOS
 `36655638846`.
 
 ## 2026-09-30 — routine run 6: REGISTRY-BOUNDS-1 — `delulu-registry serve` bounds every connection (D-V2-76)
 
 RW 4.36, from the red-team pass's F3, re-run by the head chef on the current registry binary first (one idle TCP
 connection stalled a GET past 5 s; `Content-Length: 18446744073709551615` crashed the server). The registry's port is
-reachable by whoever can reach it, and reading it needs no token. **Witnessed on `76aa676`** (`crates/delulu-registry/tests/serve_bounds.rs`):
+reachable by whoever can reach it, and reading it needs no token. **Witnessed on `f3c7a9d`** (`crates/delulu-registry/tests/serve_bounds.rs`):
 a client behind one idle connection got no answer in 3.2 s; the huge `Content-Length` panicked the server
 (`raw_vec` capacity overflow) and the next connect was refused; a 1 MiB request line with no end was read on and never
-answered. **Fixed (`5db4df1`, D-V2-76):** `Limits` (10 s a read, 60 s a whole request through `Within::from_now`, 8 KiB a
+answered. **Fixed (`3c8aa6f`, D-V2-76):** `Limits` (10 s a read, 60 s a whole request through `Within::from_now`, 8 KiB a
 line, 64 headers, a 16 MiB body, 64 connections) and `serve_with`; a thread per connection, the requests still handled one
 at a time under one lock (a publish rewrites a package's index); a panic kept on its connection's thread; 413, 431 or 400
 past a bound, with DL1706. A fourth witness drips a request past a 1 s bound (dropped at about 1.2 s). **Mutants M31–M34**
@@ -3532,7 +3532,7 @@ exit 0. Read on the runners before `master` moved (`witness.yml`, `delulu-regist
 ## 2026-09-30 — routine run 6: AUDIT-FIFO-1 — an audit day log is read only if it is a regular file (D-V2-77); the run's close
 
 RW 4.38, the red-team pass's F6, re-run first (`audit verify` and `audit tail` held until killed at 12 s). **Witnessed
-in-crate on `2734ba9`**: with a FIFO named `20260930.jsonl`, `verify` was still waiting at 5 s. **Fixed (`cc3857b`,
+in-crate on `1deb0d6`**: with a FIFO named `20260930.jsonl`, `verify` was still waiting at 5 s. **Fixed (`0c61c09`,
 D-V2-77):** `read_day` opens non-blocking, refuses what it opened unless it is a regular file, in words, for every
 reader and the log's open (which no longer reads such a file as empty); `libc` on Unix for `delulu-broker` (already in
 the tree); the flag left out under Miri. Witness `audit::tests::a_day_log_that_is_not_a_regular_file_is_refused_not_waited_on`
@@ -3541,25 +3541,25 @@ full suite alone 2,066 passed, 0 failed, 15 ignored (154 binaries), cargo exit 0
 VM's disk full of cross-target builds and incremental caches: 3.6 GB and 6.8 GB, deleted). Read on the runners first
 (`delulu-broker` lib): macOS `36658766644 (170 passed, the witness among them)`, Windows `36658768992 (169 passed; the witness is Unix-only)`.
 
-**Routine run 6, closed.** CI on arrival green (`dcf4fcb`). Built: **RW 4.32's last item and FRAME-DRIP-1** (D-V2-73 — a
+**Routine run 6, closed.** CI on arrival green (`ccc5d77`). Built: **RW 4.32's last item and FRAME-DRIP-1** (D-V2-73 — a
 peer's frame owed whole on the broker, a foreign call and the sandbox host); **PS-E-04 on Windows** (D-V2-74 — the
 launcher held sharing reads only; red then green on a Windows runner). A red-team pass (Sonnet 5.5) on FRAME-DRIP-1 held
 its guarantee and found **PROBE-DRIP-1** (closed with **REQUEST-HANG-1**, D-V2-75), **BROKER-RELDIR-1** (closed), the
 registry's unbounded port (**REGISTRY-BOUNDS-1**, D-V2-76) and a FIFO in the audit directory (**AUDIT-FIFO-1**, D-V2-77);
 the rest are RW 4.35, 4.37, 4.39, 4.40. Mutants M21–M37, each red. Every slice read on macOS and Windows before
-`master` moved; every push run of the run read green up to ``2734ba9``.
+`master` moved; every push run of the run read green up to ``1deb0d6``.
 
 **After the close, one more slice (RW 4.39's first half):** `broker_ipc::read_frame` — the broker daemon's wire, and the
 foreign worker's — decoded a frame's value and ignored whatever followed it inside the frame's length; the red team's
-`Status` with 70 more bytes was answered. **Witnessed on `cc157bc`** (`broker_ipc::tests::a_frame_with_bytes_after_its_value_is_refused`:
+`Status` with 70 more bytes was answered. **Witnessed on `7def3ab`** (`broker_ipc::tests::a_frame_with_bytes_after_its_value_is_refused`:
 the padded frame read as `Status`); refused now in words, as the sandbox channel's reader has since F12. The red run on
-`cc157bc` is the falsification. **Verified:** clippy clean; `broker_ipc` 5, `foreign_worker` 4, `broker_cli` 5 passed;
+`7def3ab` is the falsification. **Verified:** clippy clean; `broker_ipc` 5, `foreign_worker` 4, `broker_cli` 5 passed;
 the full suite alone 2,067 passed, 0 failed, 15 ignored (154 binaries), cargo exit 0; read on the runners first (`delulu` bin, `broker_cli`, `foreign_worker`): macOS
 `36659893368 (bin 141, the witness among them; broker_cli 4, foreign_worker 5)`, Windows `36659895529 (bin 133; broker_cli 3, foreign_worker 4)`.
 
 ## 2026-09-30 — routine run 7: CI read green; PS-E-06 — the audit chain exported as OCSF 1.8.0, still verifiable (D-V2-78)
 
-**CI, read first.** Routine run 6's last two push runs, unread when it ended: `cc157bc` `36659209716` and `7940188`
+**CI, read first.** Routine run 6's last two push runs, unread when it ended: `7def3ab` `36659209716` and `51d177b`
 `36660801170` — success on every job. No nightly since `36548984501` (the 2026-09-30 schedule had not fired by 05:20
 UTC). `gh`: absent. `cargo deny --all-features check advisories`: ok. Survey `check` ok (1,472 nodes, 12,976 edges);
 `doctor --check` ok, 26 checks passed.
@@ -3607,7 +3607,7 @@ the full suite alone 2,074 passed, 0 failed, 15 ignored (155 binaries), cargo ex
 ## 2026-09-30 — routine run 7: AUDIT-TEXT-1 — the investigator's and the approver's screens printed an adversary's text raw (D-V2-79)
 
 Found reading `render_audit_record` while building PS-E-06: a record's `target` printed as stored, and a use's target is
-the path the PROGRAM chose. **Witnessed on `b50bb36`, end to end in the VM:** a broker daemon, a lease for `fs.write=./out`,
+the path the PROGRAM chose. **Witnessed on `f6ceb3e`, end to end in the VM:** a broker daemon, a lease for `fs.write=./out`,
 and a program writing `./out/ESC]0;PWNED BEL ESC[2J ESC[31mFORGED.txt` — inside its grant, an ordinary allowed use; `delulu
 audit tail | cat -v` showed the raw `^[]0;PWNED^G^[[2J^[[31m` (on a terminal: the title set, the screen cleared, the text
 red). Reading on, `guard pending` printed each request's `why` — the requesting agent's own text — raw too. Two witnesses,
@@ -3640,7 +3640,7 @@ field, a numeric host, an activity out of the file class's enum — each caught.
 
 ## 2026-09-30 — routine run 7: RW 4.38's remainder — the secret store, read and written only if it is a regular file
 
-D-V2-77 closed AUDIT-FIFO-1 and named `secrets.rs` as read the same way, not tried. **Tried, on `3d84304`:** the new
+D-V2-77 closed AUDIT-FIFO-1 and named `secrets.rs` as read the same way, not tried. **Tried, on `9a9c32a`:** the new
 witness `secrets::tests::a_store_that_is_not_a_regular_file_is_refused_not_waited_on` replaces a real store with a FIFO
 and found `SecretStore::load` still waiting at 5 s. Reading on: `refresh` — which the broker daemon runs before EVERY
 secret operation, on its one-connection serve loop — read the same way, so a FIFO there held every client behind it, the
@@ -3650,31 +3650,31 @@ rather than copied):** `audit::read_day` became `read_regular(path, what)`, the 
 a regular file loads as none and a refresh keeps what was loaded; the Unix write opens non-blocking, maps ENXIO (a FIFO
 with no reader) to the same refusal in words, judges what it opened and only then truncates. The witness covers the
 reader's case too (nothing reaches the reader). **Mutants M50** (the blocking read), **M51** (the blocking write-open),
-**M52** (the write without the check), each red; restored. **Verified:** clippy clean; the full suite alone 2,078 passed, 0 failed, 15 ignored (155 binaries), cargo exit 0; read before `master` moved at `6c7aca3`: macOS `36679046053` (`delulu-broker` lib 171, the witness among them) and `36679062748` (`secret_verify_cli`, `broker_cli`), Windows `36679048557` (lib; the witness is Unix-only) — success.
+**M52** (the write without the check), each red; restored. **Verified:** clippy clean; the full suite alone 2,078 passed, 0 failed, 15 ignored (155 binaries), cargo exit 0; read before `master` moved at `1c807bd`: macOS `36679046053` (`delulu-broker` lib 171, the witness among them) and `36679062748` (`secret_verify_cli`, `broker_cli`), Windows `36679048557` (lib; the witness is Unix-only) — success.
 
 ## 2026-09-30 — routine run 7: RW 4.42 — `grants tree`, `list` and `inspect` printed a delegation's strings raw
 
-AUDIT-TEXT-1's next surface, recorded as a hypothesis in `9c58cbb`. **Witnessed on `634e9f0`** in the VM and in the new
+AUDIT-TEXT-1's next surface, recorded as a hypothesis in `71781a5`. **Witnessed on `c4f15cd`** in the VM and in the new
 `grants_cli::a_delegations_strings_are_shown_escaped_in_tree_list_and_inspect`: a real broker daemon, a delegation whose
 `fs.write` path carries `ESC]0;PWNED BEL ESC[2J`, a line break and `g_forged [live] effects={Read,Write,Net}`, and whose
 `net` host carries `ESC[31m` — `grants tree` and `grants list` printed four raw escapes each, and the forged node line
 began a line of its own (`inspect` the same). **Fixed (D-V2-79's rule):** `Broker::tree` builds one line per node, so
 each field is escaped where the line is built; the CLI escapes its list line and each of inspect's fields; `--json`
 stays exact, and the witness asserts it. **Mutants M53** (the tree's authority), **M54** (the list's), **M55**
-(inspect's) unescaped, each red; restored. **Verified:** clippy clean; the full suite alone 2,079 passed, 0 failed, 15 ignored (155 binaries), cargo exit 0; read before `master` moved at `297f976` (`grants_cli guard_e2e broker_cli`): macOS `36680482439` and Windows `36680485122` — success.
+(inspect's) unescaped, each red; restored. **Verified:** clippy clean; the full suite alone 2,079 passed, 0 failed, 15 ignored (155 binaries), cargo exit 0; read before `master` moved at `2d8bd7c` (`grants_cli guard_e2e broker_cli`): macOS `36680482439` and Windows `36680485122` — success.
 
-**Routine run 7, closed.** CI on arrival green (`cc157bc`, `7940188`). Built: **PS-E-06, complete** — the audit chain as
+**Routine run 7, closed.** CI on arrival green (`7def3ab`, `51d177b`). Built: **PS-E-06, complete** — the audit chain as
 OCSF 1.8.0, each event carrying its record (D-V2-78), a use's record naming its effect (D-V2-80), the schema read at run
 time in the VM and on a runner (`ocsf.yml`, read green by hand, then on push). Found and closed: **AUDIT-TEXT-1**
 (D-V2-79) — `audit tail`/`query`, `guard pending`, then `grants tree`/`list`/`inspect` (RW 4.42) printed a program's or an
 agent's stored strings raw; **RW 4.38's remainder** — the secret store read and written the FIFO way. Mutants M38–M55,
-each red. Every slice read on macOS and Windows before `master` moved; push runs read green up to `9c58cbb`. Loop
+each red. Every slice read on macOS and Windows before `master` moved; push runs read green up to `71781a5`. Loop
 engineering: the routine's step 5 gains the OCSF check, a real-run witness beside every fixture that fakes the host, and
 overlapping a slice's runner read with its suite; HANDOFF §11.3, §11.4, §11.5.
 
 ## 2026-09-30 — routine run 7, after the close: RW 4.39's rest — `delulu lsp` and `delulu mcp` bound one message
 
-From the red-team pass on FRAME-DRIP-1. **Witnessed on `eff5367`:** `lsp_cli::a_content_length_past_the_bound_is_refused_in_words_not_allocated`
+From the red-team pass on FRAME-DRIP-1. **Witnessed on `aed6e45`:** `lsp_cli::a_content_length_past_the_bound_is_refused_in_words_not_allocated`
 — `Content-Length: 18446744073709551615` panicked the server (`capacity overflow`, exit 101), because `read_message`
 allocated `vec![0; n]` before reading a byte; `mcp_cli::a_request_line_past_the_bound_is_refused_and_the_session_goes_on`
 — a 17 MiB line was read whole (`lines()`) and answered "not JSON". **Fixed:** the LSP reads what arrives (`take(n)`,
@@ -3682,15 +3682,15 @@ allocated `vec![0; n]` before reading a byte; `mcp_cli::a_request_line_past_the_
 stream whose framing cannot be trusted cannot be resynchronised; the MCP server reads at most 16 MiB of a line, skips
 the rest without holding it, answers -32600 naming the bound, and serves the next request. **Mutants M56** (the LSP's
 bound removed — no panic now, since nothing is pre-allocated, but no refusal in words either) **and M57** (the MCP's),
-each red; restored. **Verified:** clippy clean; the full suite alone 2,081 passed, 0 failed, 15 ignored (155 binaries), cargo exit 0; read before `master` moved at `dca734a` (`lsp_cli mcp_cli`): macOS `36681858200` and Windows `36681860992` — success. RW 4.39 keeps one item: the broker log's three
+each red; restored. **Verified:** clippy clean; the full suite alone 2,081 passed, 0 failed, 15 ignored (155 binaries), cargo exit 0; read before `master` moved at `38c907e` (`lsp_cli mcp_cli`): macOS `36681858200` and Windows `36681860992` — success. RW 4.39 keeps one item: the broker log's three
 wordings of one class of drop.
 
 ## 2026-09-30 — routine run 8: CI read green; SCOPE-HIDDEN-1 — `authority --grants` under-reported a program's scopes (D-V2-81)
 
 **Arrival (routine run 8, 10:09 UTC).** `survey check` ok (1,476 nodes, 13,071 edges); `doctor --check` ok, 26 checks
-passed. `gh`: absent (`command -v gh` printed nothing). **CI:** routine run 7's three unread push runs — `5d3e37f`
-`36683068019`, `53d96e3` `36683327300`, `381fed8` `36684530677` — success; the nightly `36694905248` on `381fed8` was in
-progress at 10:12 (its `miri-slow` runs for hours). Run 7's new witnesses re-run in the VM on `381fed8`: `audit_ocsf_cli`
+passed. `gh`: absent (`command -v gh` printed nothing). **CI:** routine run 7's three unread push runs — `142f13f`
+`36683068019`, `0c0869f` `36683327300`, `d6193ad` `36684530677` — success; the nightly `36694905248` on `d6193ad` was in
+progress at 10:12 (its `miri-slow` runs for hours). Run 7's new witnesses re-run in the VM on `d6193ad`: `audit_ocsf_cli`
 7, `audit_cli` 12, `guard_e2e` 3, `grants_cli` 2, `lsp_cli` 38 (1 ignored), `mcp_cli` 3, `delulu-broker` lib — all
 passed. Every claim in run 7's entry that the tree can show holds.
 
@@ -3719,7 +3719,7 @@ policy schema, prover and default-policy pages and its `install.sh` at `36b0386`
 format is `version: 1` and five sections, unknown fields refused; the prover compares paths only when both policies
 list the SAME path, answers `unsupported` for an exact and a wildcard host on one port, and exits 0/1/2/3; OpenShell adds
 baseline paths (`/tmp` read-write among them) to a policy with a network rule unless the policy lists them; the Debian
-package carries `openshell-prover`, checked against the release's SHA-256 list. **Witnessed absent** on `290a741`:
+package carries `openshell-prover`, checked against the release's SHA-256 list. **Witnessed absent** on `93de5f9`:
 `sandbox policy p.delulu --format openshell --grant …` → "does not know this option", exit 2.
 
 **Built (D-V2-82):** `crates/delulu/src/openshell.rs` — `export(program, report, grants, limits, options)`, pure over
@@ -3747,33 +3747,33 @@ the VM against a crude stand-in prover (scratch, not evidence) to debug its cont
 stand-in's first run found the export's host unquoted — the binary was the one the mutant loop had last built (M71): the
 source was restored, the binary was not (a lesson, HANDOFF §11.5).
 
-**Read on the runners, and what the loop found.** `15f68bf` (witness.yml: `sandbox_openshell_cli schema_cli cli_contract
+**Read on the runners, and what the loop found.** `99e45f0` (witness.yml: `sandbox_openshell_cli schema_cli cli_contract
 bin:delulu`): macOS `36704827508` success; **Windows `36704830856` red on two TESTS, the product holding** — §11.5's
 lesson again: the quoting case's path held `:`, which Windows' grant parser refuses first as an alternate data stream,
 and the absolute-path case used this machine's path, `C:\…` on Windows, which is no path in a (Linux) sandbox — refused,
-but called "relative". Fixed in `8c7894e`: a Windows spelling (a backslash, a drive letter) is refused by name, and the
+but called "relative". Fixed in `65910b5`: a Windows spelling (a backslash, a drive letter) is refused by name, and the
 witnesses' inputs follow each host's rules; **M72** (the check removed) red; read green on Windows `36705354867`, macOS
-`36705357824`, arm64 `36705360430`. **The full suite alone at `8c7894e`: 2,091 passed, 1 FAILED, 15 ignored (156
+`36705357824`, arm64 `36705360430`. **The full suite alone at `65910b5`: 2,091 passed, 1 FAILED, 15 ignored (156
 binaries), cargo exit 101** — `sandbox_attest_cli` expected the dispatcher's words for `sandbox attest --grant`; with
 `--grant` now documented for `sandbox`, `attest` refuses it in its own (exit 2 either way). Asking what else the
 dispatcher now let by found a **regression on the branch, never on `master`**: `sandbox status --grant console` and
-`sandbox probe --workdir /w` (and `--format`, `--binary`, `--run-as`) ran and IGNORED the flag, exit 0, where `290a741`
-refused each. Fixed in `b50aa21`: the export's five flags are refused on every verb but `policy`; witness
+`sandbox probe --workdir /w` (and `--format`, `--binary`, `--run-as`) ran and IGNORED the flag, exit 0, where `93de5f9`
+refused each. Fixed in `c41fafc`: the export's five flags are refused on every verb but `policy`; witness
 `the_exports_flags_belong_to_policy_alone` (two verbs × five flags); **M73** (the check removed) red; read green on Windows
-`36706294573` and macOS `36706297664`; the full suite alone at `b50aa21`: 2,093 passed, 0 failed, 15 ignored (156
+`36706294573` and macOS `36706297664`; the full suite alone at `c41fafc`: 2,093 passed, 0 failed, 15 ignored (156
 binaries), cargo exit 0. **Then an adversarial pass by the head chef, before `master` moved — EXPORT-CASE-1:** asking of
 every string the export compares what else spells it. DeluluLang compares a granted host exactly with a URL's host and
 accepts a URL's host only in canonical form, so `net=EXAMPLE.com` and `net=example.com.` grant nothing (`delulu run` of
 `root.http(["example.com"])` under the first: DL0703); the export lowercased the first and passed the second through,
-and OpenShell matches hosts case-insensitively — a wall wider than the grant. Witnessed on `b50aa21`
+and OpenShell matches hosts case-insensitively — a wall wider than the grant. Witnessed on `c41fafc`
 (`a_host_grant_delulu_would_never_match_is_omitted_not_lowercased`: the wall held `example.com` and `example.org.` beside
-the one effective host); fixed in `7dfb566` — a host `egress::parse_target` would not accept as written is omitted and
+the one effective host); fixed in `511cbcd` — a host `egress::parse_target` would not accept as written is omitted and
 named; an IPv6 host refuses the export; **M74** (the check always true) red. **Verified:** clippy
-clean; the full suite alone at `7dfb566`: 2,094 passed, 0 failed, 15 ignored (156 binaries), cargo exit 0; read before `master` moved at `7dfb566` (`sandbox_openshell_cli sandbox_attest_cli bin:delulu`): Windows `36707268456`, macOS `36707271273` — success; `master` fast-forwarded to `7dfb566`, and `openshell.yml` dispatched at `master` (a workflow is dispatchable only once on the default branch) — its reading is the entry after this one.
+clean; the full suite alone at `511cbcd`: 2,094 passed, 0 failed, 15 ignored (156 binaries), cargo exit 0; read before `master` moved at `511cbcd` (`sandbox_openshell_cli sandbox_attest_cli bin:delulu`): Windows `36707268456`, macOS `36707271273` — success; `master` fast-forwarded to `511cbcd`, and `openshell.yml` dispatched at `master` (a workflow is dispatchable only once on the default branch) — its reading is the entry after this one.
 
 ## 2026-09-30 — routine run 8: PS-E-05 (a) read by OpenShell's own prover (`openshell.yml`); (b)'s first attempt
 
-**`openshell.yml` run 1, `36708161562` at `7dfb566` (by hand).** The pinned release's Debian package
+**`openshell.yml` run 1, `36708161562` at `511cbcd` (by hand).** The pinned release's Debian package
 (`openshell_0.1.2-1_amd64.deb`, 74.5 MB; its SHA-256 matched the release's list) installed `openshell-prover 0.1.2`, and
 the prover answered every check as the study said it should: **the export against a boundary written by hand —
 `within_boundary`, exit 0**, coverage `filesystem, network_l4, network_rest, process, landlock` — so OpenShell's
@@ -3784,22 +3784,22 @@ field — `error`, exit 2 ("unknown field 'landlock.delulu_extra'"); the wildcar
 `exceeds_boundary` (`a.cdn.example.org`) against one without it. **The run was red on the SCRIPT, not the export:** it
 parsed the prover's stdout and stderr together, and the solver's warnings on stderr made six JSON answers "unparsed";
 and an added `/tmp` came back `unsupported` (`unresolved_filesystem_path`) — the prover compares only paths both policies
-name, as its documentation says, so that falsifier could never have been red. Fixed in `d447b29` (the JSON from stdout
-alone; the filesystem falsifier makes a granted read writable). **Run 2:** `36708633558` at `d447b29` — every answer parsed and each as expected but one: the read made writable came back `unsupported` again (the boundary grants write access elsewhere, and the prover compares only paths both policies name); `a3b2c90` replaced it with the prover's documented `exceeds` cases. **Run 3, `36709035019` at `a3b2c90`: the prover job GREEN — every expectation held:** both exports `within_boundary`; `exceeds_boundary` for a missing host (`data.example.net`), the preset (`OPTIONS`), Landlock `best_effort` (`landlock`), another binary (`/usr/bin/curl`), a write where the boundary grants none (`filesystem write /sandbox/b.delulu`), a missing wildcard host (`a.cdn.example.org`); `error` for an unknown field. **PS-E-05 (a)'s falsifier is read green.** Runs 4 (`36709806472`) and 5 kept the prover job green.
+name, as its documentation says, so that falsifier could never have been red. Fixed in `a464cfd` (the JSON from stdout
+alone; the filesystem falsifier makes a granted read writable). **Run 2:** `36708633558` at `a464cfd` — every answer parsed and each as expected but one: the read made writable came back `unsupported` again (the boundary grants write access elsewhere, and the prover compares only paths both policies name); `58dc112` replaced it with the prover's documented `exceeds` cases. **Run 3, `36709035019` at `58dc112`: the prover job GREEN — every expectation held:** both exports `within_boundary`; `exceeds_boundary` for a missing host (`data.example.net`), the preset (`OPTIONS`), Landlock `best_effort` (`landlock`), another binary (`/usr/bin/curl`), a write where the boundary grants none (`filesystem write /sandbox/b.delulu`), a missing wildcard host (`a.cdn.example.org`); `error` for an unknown field. **PS-E-05 (a)'s falsifier is read green.** Runs 4 (`36709806472`) and 5 kept the prover job green.
 
 **(b), first attempt.** `scripts/openshell-install.sh` (the install, shared by both jobs) and `scripts/openshell-runtime.sh`
 (a `runtime` job, dispatched with `runtime: true`): a local gateway (the package's systemd user service), an image with a
 non-root user, `/sandbox`, `iproute2`, `curl` and this build's `delulu`, a sandbox created under exactly the exported
 policy, then (1) the granted program through `sandbox exec`, (2) a greedy one refused by DeluluLang, (3) `curl` to an
 unlisted host denied by OpenShell, (4) the effective policy — OpenShell's baseline additions — checked against the export
-by the prover. **Its reading:** six attempts, each reading the next one's fix. Run 3 (`36709035019`): the gateway's systemd user service started beside Docker 28.0.4, but `openshell status` succeeds with NO gateway registered, so none was added — and the service's first act was `podman info` (unset, the gateway prefers Podman to Docker). Run 4 (`36709806472`): the config this script wrote lacked `[openshell] version = 2` (schema version 2 is required; the service's preflight refused it some twenty times), and `gateway add --local` needs the client TLS the service provisions once started. Run 5 (`36710715856`): the gateway came up (mTLS, 0.1.2, "Connected"), **OpenShell created the sandbox under exactly the exported policy** (phase `Ready`), **`curl` to `example.org` inside it was refused** ("Couldn't connect to server", exit 7), and **the sandbox's effective policy equals the export in both directions** (the prover: `within_boundary` each way — with no network rule OpenShell adds no baseline); `delulu` itself would not start: the default build links the embedded Python. Run 6 (`36711475163`): built as the `Dockerfile` builds it, it needed glibc 2.39 where Debian bookworm has 2.36. Run 7 (`36712236680`), on Ubuntu 24.04's image: **`delulu` ran inside the OpenShell sandbox under the exported policy**; its read printed "unreadable" — the WITNESS's mistake (a capability's paths are relative to its scope: `read_text("./data/in.txt")` under `fs_read("./data")` names `./data/data/in.txt`; checked in the VM); **a program file the export never names was refused by OpenShell's Landlock** ("permission denied"); OpenShell's own log showed the policy fetched, the isolation boundary "attached" and "enforcement confirmed", TLS termination with an ephemeral CA, and the policy revision loaded by its hash — as OCSF lines. **(5), E-05 (b) itself: the GUEST inside a second OpenShell sandbox refused to run** — "could not lock itself down (the syscall filter could not be installed: `seccomp`: Operation not permitted) — nothing ran" — **and the host never sent the program** ("the guest never confirmed its boundary"); the report: level 3, backend `external`, all five properties `unknown`. PS-E-01's rule held inside someone else's wall; and the nested guest is the open problem (b) must resolve — a design choice for the next run (the guest's own filter refused under an outer wall that forbids adding one), not a patch to make a job green. **Run 8 (`36712891798` at `cb96c40`): both jobs GREEN, each step with its evidence** — (1) the granted program printed "hello from the granted file" INSIDE the OpenShell sandbox, under exactly the exported policy; (2) the same program under a narrower grant (`fs.read=./data/sub`) refused by DeluluLang, DL0703; (2b) a program file the export never names refused by OpenShell's wall ("permission denied"); (3) `curl` to `example.org` refused, and OpenShell's own OCSF log READ: `NET:REFUSE [MED] DENIED example.org [reason:policy_dns_ineligible]` and `NET:OPEN [MED] DENIED /usr/bin/curl(0) -> example.org:443 [reason:transparent_tcp_policy_denied]` — the study's witness, and the script now asserts that line; (4) the effective policy equal to the export both ways; (5) the nested guest failed closed, as witnessed. **The study's runtime witnesses for the export (a granted/ungranted pair, a denied `curl` with its log line) are read green; E-05 (b) — a guest that RUNS inside OpenShell — is not, for the reason (5) names.**
+by the prover. **Its reading:** six attempts, each reading the next one's fix. Run 3 (`36709035019`): the gateway's systemd user service started beside Docker 28.0.4, but `openshell status` succeeds with NO gateway registered, so none was added — and the service's first act was `podman info` (unset, the gateway prefers Podman to Docker). Run 4 (`36709806472`): the config this script wrote lacked `[openshell] version = 2` (schema version 2 is required; the service's preflight refused it some twenty times), and `gateway add --local` needs the client TLS the service provisions once started. Run 5 (`36710715856`): the gateway came up (mTLS, 0.1.2, "Connected"), **OpenShell created the sandbox under exactly the exported policy** (phase `Ready`), **`curl` to `example.org` inside it was refused** ("Couldn't connect to server", exit 7), and **the sandbox's effective policy equals the export in both directions** (the prover: `within_boundary` each way — with no network rule OpenShell adds no baseline); `delulu` itself would not start: the default build links the embedded Python. Run 6 (`36711475163`): built as the `Dockerfile` builds it, it needed glibc 2.39 where Debian bookworm has 2.36. Run 7 (`36712236680`), on Ubuntu 24.04's image: **`delulu` ran inside the OpenShell sandbox under the exported policy**; its read printed "unreadable" — the WITNESS's mistake (a capability's paths are relative to its scope: `read_text("./data/in.txt")` under `fs_read("./data")` names `./data/data/in.txt`; checked in the VM); **a program file the export never names was refused by OpenShell's Landlock** ("permission denied"); OpenShell's own log showed the policy fetched, the isolation boundary "attached" and "enforcement confirmed", TLS termination with an ephemeral CA, and the policy revision loaded by its hash — as OCSF lines. **(5), E-05 (b) itself: the GUEST inside a second OpenShell sandbox refused to run** — "could not lock itself down (the syscall filter could not be installed: `seccomp`: Operation not permitted) — nothing ran" — **and the host never sent the program** ("the guest never confirmed its boundary"); the report: level 3, backend `external`, all five properties `unknown`. PS-E-01's rule held inside someone else's wall; and the nested guest is the open problem (b) must resolve — a design choice for the next run (the guest's own filter refused under an outer wall that forbids adding one), not a patch to make a job green. **Run 8 (`36712891798` at `93ed706`): both jobs GREEN, each step with its evidence** — (1) the granted program printed "hello from the granted file" INSIDE the OpenShell sandbox, under exactly the exported policy; (2) the same program under a narrower grant (`fs.read=./data/sub`) refused by DeluluLang, DL0703; (2b) a program file the export never names refused by OpenShell's wall ("permission denied"); (3) `curl` to `example.org` refused, and OpenShell's own OCSF log READ: `NET:REFUSE [MED] DENIED example.org [reason:policy_dns_ineligible]` and `NET:OPEN [MED] DENIED /usr/bin/curl(0) -> example.org:443 [reason:transparent_tcp_policy_denied]` — the study's witness, and the script now asserts that line; (4) the effective policy equal to the export both ways; (5) the nested guest failed closed, as witnessed. **The study's runtime witnesses for the export (a granted/ungranted pair, a denied `curl` with its log line) are read green; E-05 (b) — a guest that RUNS inside OpenShell — is not, for the reason (5) names.**
 
 ## 2026-09-30 — routine run 8, the close: OpenShell's deny line asserted; the nightly green; `openshell.yml` on push
 
-**Run 9, `36713676712` at `74fb2b0`:** the runtime job red on the NEW assertion alone — OpenShell's log, read the instant
+**Run 9, `36713676712` at `928e56c`:** the runtime job red on the NEW assertion alone — OpenShell's log, read the instant
 `curl` returned, held no `DENIED` line yet, where run 8 had found it at the same point (the sandbox's log reaches the
-gateway asynchronously). Waited for with a bound in `af09d42` (twenty reads, 3 s apart; the log's tail printed if it never
-comes) — the assertion kept. **Run 10, `36714033297` at `af09d42`: both jobs green**, the runtime job's evidence read
+gateway asynchronously). Waited for with a bound in `c2a3fd2` (twenty reads, 3 s apart; the log's tail printed if it never
+comes) — the assertion kept. **Run 10, `36714033297` at `c2a3fd2`: both jobs green**, the runtime job's evidence read
 line by line: (1) "hello from the granted file" inside the sandbox; (2) DL0703 under the narrower grant; (2b)
 "permission denied" for the file the export never names; (3) `NET:REFUSE [MED] DENIED example.org
 [reason:policy_dns_ineligible]` and `NET:OPEN [MED] DENIED /usr/bin/curl(0) -> example.org:443
@@ -3807,11 +3807,11 @@ line by line: (1) "hello from the granted file" inside the sandbox; (2) DL0703 u
 failing closed. The prover job now runs on every push that changes what decides the export (read green by hand eight
 times, runs 3–10); the runtime job stays by hand.
 
-**CI:** the nightly `36694905248` (`381fed8`) — **complete, every job success**, `miri-slow` included (run 7 had asked for
-it: it interprets `read_regular` and the secret store's write). Push runs `7dfb566` `36708157193`, `804ddc8`
-`36708404843`, `d447b29` `36708628013`, `a3b2c90` `36709029216`, `154310c` `36709802148`, `9594e87` `36710708824`,
-`625b6aa` `36711469433`, `cc3990f` `36712231055`, `cb96c40` `36712886514`, `74fb2b0` `36713671193`, `af09d42` `36714026123`
-— success; `adff7a8` `36714603166` — 16 jobs, none failed; `openshell.yml`'s first push run `36714603164` (`adff7a8`) —
+**CI:** the nightly `36694905248` (`d6193ad`) — **complete, every job success**, `miri-slow` included (run 7 had asked for
+it: it interprets `read_regular` and the secret store's write). Push runs `511cbcd` `36708157193`, `5acf59b`
+`36708404843`, `a464cfd` `36708628013`, `58dc112` `36709029216`, `2fbd8d7` `36709802148`, `1cd7138` `36710708824`,
+`ed3b97e` `36711469433`, `258624f` `36712231055`, `93ed706` `36712886514`, `928e56c` `36713671193`, `c2a3fd2` `36714026123`
+— success; `149cf8e` `36714603166` — 16 jobs, none failed; `openshell.yml`'s first push run `36714603164` (`149cf8e`) —
 success (the prover job; the runtime job skipped on push). Only the run's last records commit is left for the next run.
 
 **Routine run 8, closed.** SCOPE-HIDDEN-1 (D-V2-81) found and fixed; **PS-E-05 (a) complete** — `delulu sandbox policy
@@ -3829,7 +3829,7 @@ reaches every verb), the routine's steps 5 and 7 (wait on a run from the VM with
 --check` ok, all checks passed. `gh` is present in the VM but its `GH_TOKEN` is refused ("invalid") — CI read with
 `curl` against the REST API and the GitHub MCP tools.
 
-**CI since run 8.** Run 8's last commit `e936ea5`: push run `36716667440` — **success** (its "Open / next" (1)). Then
+**CI since run 8.** Run 8's last commit `f61e0d7`: push run `36716667440` — **success** (its "Open / next" (1)). Then
 four nightlies on the same commit, **all red**: 2026-10-01 `36844480022` (`supply-chain` alone), 10-02 `36988889261`,
 10-03 `37110949841`, 10-04 `37191610614` (`supply-chain`, `test` on Linux x64, macOS and Windows, and `arm64` — the
 full suites). Every other job green (18 jobs each). On 10-04 the Linux x64 suite's annotations: ping-pong NOT MEASURED
@@ -3848,44 +3848,44 @@ and yoke-derive 0.8.4, lockfile only. Clippy clean; the full suite alone **2,094
 binaries), cargo exit 0; the two-engine differential by hand (`--release --test differential -- --ignored`) passed in 110.8 s.
 
 **Also found on arrival — routine run 9 never reached `master`.** Branch `claude/stoic-ptolemy-uyw9g4` holds one commit
-after `e936ea5`: `f446bfa` "PS-E-05 (b): a guest runs under an outer wall's syscall filter only when its launcher declares
+after `f61e0d7`: `3c2b812` "PS-E-05 (b): a guest runs under an outer wall's syscall filter only when its launcher declares
 it (D-V2-83)", 2026-09-30 15:43 UTC, session `session_019ymhQRJFgC6Kzb8PjiKtDj` — with no `V2_LOG`, sync-log or status
 record. Its runner reads: `witness.yml` `36738984491`, `36738988731`, `36738993182` — success; `openshell.yml` (runtime)
 `36738997626` — **red**: inside a real OpenShell sandbox the declared guest still failed closed. The next entry takes it
-up. The two other branches with a commit `master` lacks (`claude/wonderful-hamilton-bo8k53` `7d6a22b`,
-`claude/friendly-thompson-vz6m23` `d3f0d52`) are witness branches of runs 3 and 6 whose work landed in revised form
+up. The two other branches with a commit `master` lacks (`claude/wonderful-hamilton-bo8k53` `0a438ad`,
+`claude/friendly-thompson-vz6m23` `6c75524`) are witness branches of runs 3 and 6 whose work landed in revised form
 (`a_computing_guest_ends_when_its_host_is_killed`; D-V2-73's `Within` in place of `FrameDeadline`) — nothing stranded.
 
 ## 2026-10-04 — routine run 10: routine run 9's PS-E-05 (b) recovered — the kernel answers; OpenShell's `exec` cannot carry a conversation
 
-**What run 9 left.** `f446bfa` (D-V2-83): an external launcher may declare an outer wall (`__guest --stdio-pipes
+**What run 9 left.** `3c2b812` (D-V2-83): an external launcher may declare an outer wall (`__guest --stdio-pipes
 --outer-syscall-filter`); declared, a guest whose own `seccomp` filter is refused with EPERM while a filter is in force
 runs under that one and says so ("an outer syscall filter, not its own", in place of its filter's four words); the host
 refuses the word from a guest it started itself. Its witnesses re-run here: 4 of 4 green; its runner reads
 `36738984491`, `36738988731`, `36738993182` success. Its OpenShell reading `36738997626` — never recorded — **red**: (5a)
 held, but the declared guest failed closed too, "`/proc/self/status` shows no filter in force". **Merged** into `master`
-(`83a62ba`, not cherry-picked: the runs above name `f446bfa`).
+(`3d0f128`, not cherry-picked: the runs above name `3c2b812`).
 
 **Why it was red, read from the same run:** step (4) printed OpenShell's effective policy — `/usr`, `/lib`, `/etc` and the
 program, **no `/proc`**, and OpenShell adds none. Under its Landlock the guest could not read its own status;
 `unwrap_or_default` made the unreadable file "no filter". Safe — it failed closed — and useless where it was built for.
-**Fixed (`9e75017`, D-V2-83 amended):** the in-force check is `prctl(PR_GET_SECCOMP) == 2`, the kernel's own answer, no
+**Fixed (`1d7e2e3`, D-V2-83 amended):** the in-force check is `prctl(PR_GET_SECCOMP) == 2`, the kernel's own answer, no
 file. **The witness could not see it:** its simulated wall was the filter alone. It now runs every expectation under two
 walls — the filter, and the filter plus a Landlock layer under which nothing in `/proc` can be read (checked first:
 `cat /proc/self/status` refused inside it, a file elsewhere read; `NOT MEASURED` where a kernel has no Landlock). Red on
-`f446bfa`'s code with OpenShell's exact words; green after. Unit: `a_filter_in_force_is_the_kernels_own_answer`.
+`3c2b812`'s code with OpenShell's exact words; green after. Unit: `a_filter_in_force_is_the_kernels_own_answer`.
 Mutants M84–M88 red (M85 — the check always yes, run 9's surviving M77 — now red on the unit test). Clippy clean;
 `scripts/check-other-os.sh` clean on all five targets; the full suite alone **2,102 passed, 0 failed, 15 ignored** (157
-binaries), cargo exit 0; `witness.yml` on `9e75017`: arm64 `37233188734`, macOS `37233190495`, Windows `37233191959`,
+binaries), cargo exit 0; `witness.yml` on `1d7e2e3`: arm64 `37233188734`, macOS `37233190495`, Windows `37233191959`,
 Linux x64 `37233193360` — success (arm64's push-run properties say Landlock is there, so its hidden-`/proc` case measured).
 
-**Read inside OpenShell again** — `openshell.yml` `37233187076` (`9e75017`): the prover job green; the runtime job's
+**Read inside OpenShell again** — `openshell.yml` `37233187076` (`1d7e2e3`): the prover job green; the runtime job's
 (1)–(4) green as before, (5a) held, and **(5b) got past the filter** — "the guest's own syscall filter was refused by a
 filter already in force on it — the outer wall its launcher declared stands in" — and then failed on the CHANNEL: the
 host heard nothing for 60 s, and the guest read the end of its input ("failed to fill whole buffer").
 
 **The channel, measured instead of guessed** (my first hypothesis — the CLI's line-buffered standard output — was
-refuted by the first measurement). `37233707240` (`0ed045f`) and `37234148291` (`4cae1f9`) time each byte across the
+refuted by the first measurement). `37233707240` (`3b223e0`) and `37234148291` (`2e47228`) time each byte across the
 relay: through `openshell sandbox exec`, a command's standard output and error arrive **as written** (a byte with no
 newline at 0.0 s), but **the command starts only when its standard input ENDS** — `printf x; sleep 3; printf y; sleep 3`
 piped in, and the command's first line came at 6.0 s, both bytes with it; the same with `--tty`. v0.1.2's `exec` reads
@@ -3894,7 +3894,7 @@ host's 60 s deadline closed its input. **Through SSH it streams:** `openshell sa
 openshell-dlg.default` entry whose `ProxyCommand` is `openshell ssh-proxy`, and over it the command started at 0.1 s,
 `x` arrived at 0.1 s and `y` at 3.0 s. So (b)'s launcher is `ssh`, not `exec` — the next commit.
 
-**Then the launcher over `ssh` (`fc676d1`, D-V2-85) — read green inside a real OpenShell sandbox:** `openshell.yml`
+**Then the launcher over `ssh` (`0d54aa7`, D-V2-85) — read green inside a real OpenShell sandbox:** `openshell.yml`
 `37234907676`, both jobs success. Step (5), line by line: the launcher `exec ssh -T -F …/guest-ssh.cfg -o BatchMode=yes
 openshell-dlg.default /usr/local/bin/delulu $DELULU_GUEST_ARGS $GUEST_EXTRA`; **(5a)** undeclared — "could not lock itself
 down (… `seccomp`: Operation not permitted …) — nothing ran", "the guest never confirmed its boundary, so it was not sent
@@ -3919,15 +3919,15 @@ write. **Windows, read on its runner (`37236818679`): the first Windows design f
 `PIPE_NOWAIT` on the connected handle (win32 error 231), and the loop stayed held anyway in `FlushFileBuffers` (the
 connection's `Drop` waits for the client to read everything, so no reply is discarded at disconnect). Withdrawn whole:
 Windows' transport is as it was, the witnesses `cfg(unix)`, RW 4.35 open for Windows. Mutants M89, M90, M91 red. Clippy clean;
-`check-other-os.sh` clean on all five targets at `9b6b4a1`, and Windows and macOS again at `2bb26f8`; the full suite alone 2,104 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0, at `9b6b4a1` (`2bb26f8` changes only Windows code and `cfg` attributes); the new tests on the other runners first: macOS `37236820414` green (both witnesses); Windows `37236818679` red — the first Windows design, withdrawn (above).
+`check-other-os.sh` clean on all five targets at `63eecc6`, and Windows and macOS again at `5818035`; the full suite alone 2,104 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0, at `63eecc6` (`5818035` changes only Windows code and `cfg` attributes); the new tests on the other runners first: macOS `37236820414` green (both witnesses); Windows `37236818679` red — the first Windows design, withdrawn (above).
 
-**Then Windows (`4d4d033`), the same run.** The first design's failure, read: the connected handle refused `PIPE_NOWAIT`
+**Then Windows (`f08dc3f`), the same run.** The first design's failure, read: the connected handle refused `PIPE_NOWAIT`
 (win32 error 231), and `Drop`'s `FlushFileBuffers` held the loop for a reader that never reads. The second asks the pipe
 (`NtQueryInformationFile`, `FilePipeLocalInformation`) how much it can take and whether it has drained: a write no
 larger than the room is buffered at once, a flush after the drain returns at once, each waited for at most the bound,
 and `Drop` skips the flush of an answer nobody took. Windows lint clean; the witnesses un-`cfg`'d; read on the runners
 with the broker's unit tests and every broker-facing target (`broker_cli`, `estop_cli`, `guard_cli`, `guard_e2e`,
-`secret_verify_cli`): `witness.yml` at `4d4d033` — Windows `37238378527` and macOS `37238381140` green (Windows: 140 unit tests, the two witnesses among them, its log naming both drops — "the reader took nothing" and "did not take one whole frame within 5s" — and `broker_cli` 3, `estop_cli` 5, `guard_cli` 2, `guard_e2e` 3, `secret_verify_cli` 1). **RW 4.35 closed on every OS.**
+`secret_verify_cli`): `witness.yml` at `f08dc3f` — Windows `37238378527` and macOS `37238381140` green (Windows: 140 unit tests, the two witnesses among them, its log naming both drops — "the reader took nothing" and "did not take one whole frame within 5s" — and `broker_cli` 3, `estop_cli` 5, `guard_cli` 2, `guard_e2e` 3, `secret_verify_cli` 1). **RW 4.35 closed on every OS.**
 
 ## 2026-10-04 — routine run 10, the close
 
@@ -3935,38 +3935,38 @@ with the broker's unit tests and every broker-facing target (`broker_cli`, `esto
 48.0.5); routine run 9's stranded PS-E-05 (b) merged and made to work inside a real OpenShell sandbox (D-V2-83 amended:
 the kernel's `PR_GET_SECCOMP`; D-V2-85: the launcher over `ssh`, because `sandbox exec` starts its command only once its
 input ends) — **PS-E-05 complete**; REPLY-HOLD-1 (RW 4.35, D-V2-86) closed on every OS, Windows by its second design.
-Mutants M84–M91. **CI, all read:** push runs `37232688376` (`9bc405e`), `37234832894` (`95a9789`), `37236037454`
-(`9b77312`), `37238153709` (`99f0c94`), `37239615098` (`db73893`) — success, 16 jobs each, none failed; `heavy-gates`
+Mutants M84–M91. **CI, all read:** push runs `37232688376` (`996cece`), `37234832894` (`e30c10a`), `37236037454`
+(`44bd79f`), `37238153709` (`c6f6e87`), `37239615098` (`085b454`) — success, 16 jobs each, none failed; `heavy-gates`
 `37236067731` success; `openshell.yml` `37234907676` both jobs green. **Loop engineering:** the routine's step 1 lists every
 branch's commits `master` lacks; step 3 names `gh`'s refused token; step 5 times a stalled channel before a fix and lints
 one target; step 6 names the author; HANDOFF §11.4 REPLY-HOLD-1, §11.5 four lessons.
 
 ## 2026-10-05 — routine run 11: CI read green; PS-E-01 — an attester's claim that names a property meets it at L3 (D-V2-87)
 
-**On arrival (CI):** `master` at `2cb3f87` (routine run 10's last reading); its push run `37240818377` — **success**, 14
+**On arrival (CI):** `master` at `e5706da` (routine run 10's last reading); its push run `37240818377` — **success**, 14
 jobs, none failed (`miri-slow`, `heavy-gates` skipped as on every push). Ping-pong: arm64 MEASURED 2.89x against a control
 of 4.06x, passed; Linux x64 and Windows NOT MEASURED (the runner busy); macOS NOT MEASURED (3 hardware threads). The five
 properties as on every run since run 8 (macOS: filesystem confinement absent, reads not confined). No nightly since run
 10's reading (10-04's red one, `37191610614`, was fixed by D-V2-84 and its push runs read green). Every `claude/*` branch
 listed after unshallowing: none carries a commit `master` lacks but the two run 10 recorded as superseded witnesses
-(`7d6a22b`, `d3f0d52`). Survey `ok` (1,483 nodes), `doctor --check` all checks passed. `gh`: not used (the MCP tools and
+(`0a438ad`, `6c75524`). Survey `ok` (1,483 nodes), `doctor --check` all checks passed. `gh`: not used (the MCP tools and
 `curl`).
 
 **Chosen:** PS-E's next item in run 10's list — E-01's remainder, "attesters' claims as properties". **Witnessed red on
-`2cb3f87`:** `hostile-agent` at L3 with a verified attester claiming all five properties by name — refused DL1408 with
+`e5706da`:** `hostile-agent` at L3 with a verified attester claiming all five properties by name — refused DL1408 with
 every property `unknown`, while the refusal named "an external launcher whose attester vouches for it" as the way out.
 **Built (D-V2-87):** a claim `PROPERTY: how` (exact name) answers that property at L3 only; the state stays `unknown`, the
 claim kept beside it as `attested = {attester, by}`; DL1408's refusal and `explain` say how to vouch; the schema gains the
 optional field; `DEPLOYMENT.md` and `for-agents.md` show it. Six mutants M92–M97 red (M93's first form was a no-op the
 code after it overwrote — rewritten and red). Clippy clean; `check-other-os.sh` clean for Windows and macOS (aarch64);
-the full suite alone 2,108 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; the new tests on the other runners before `master` moved — `witness.yml` at `3ec6abe`:
+the full suite alone 2,108 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; the new tests on the other runners before `master` moved — `witness.yml` at `17b005d`:
 macOS ``37247548752` green (153 unit tests, `sandbox_attest_cli` 8, `sandbox_confirm_cli` 13)`, Windows ``37247550461` green (142 unit tests — the `cfg(unix)` typestate test not among them — `sandbox_attest_cli` 5, `sandbox_confirm_cli` 8)`, Linux arm64 ``37247552077` green (172 unit tests, `sandbox_attest_cli` 8, `sandbox_confirm_cli` 14)` (`sandbox_attest_cli`, `sandbox_confirm_cli`, the binary's unit tests).
 
 ## 2026-10-05 — routine run 11: ANSWER-HOLD-1 — a guest that stops reading cannot hold its host (RW 4.37, D-V2-88)
 
 **Chosen** from run 10's "Open / next" (the red-team rows): RW 4.37 was "plausible, not witnessed" and, unlike RW 4.40,
-leaves a host held with nothing to end it. **Slice 1's push runs read first:** `5bd76aa` — CI `37248188675` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.84x against a control of 4.13x; the other three NOT MEASURED),
-`openshell` `37248188760` and `ocsf` `37248188651` success. **Witnessed red on `5bd76aa`** (the host's end configured by a
+leaves a host held with nothing to end it. **Slice 1's push runs read first:** `3bb3a38` — CI `37248188675` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.84x against a control of 4.13x; the other three NOT MEASURED),
+`openshell` `37248188760` and `ocsf` `37248188651` success. **Witnessed red on `3bb3a38`** (the host's end configured by a
 helper factored out of `open_channel` with no change in behaviour): a guest that asked for an 8 MiB file's text and read
 nothing held the host 20 s, until it hung up. **Fixed (D-V2-88):** every guest socket gets a write deadline as well as a
 read one, and `serve` owes each answer whole within the frame deadline (`Within`); the operator reads "did not take the
@@ -3976,33 +3976,33 @@ the full suite alone 2,110 passed, 0 failed, 15 ignored (157 binaries), cargo ex
 
 ## 2026-10-05 — routine run 11: PS-E-04's attestation binding — a statement for the launcher its attester measured (D-V2-89)
 
-**Slice 2's push runs read first:** `396653b` — CI `37250662612` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.90x against a control of 4.10x; the other three NOT MEASURED); `ocsf` `37250662608` success. **Chosen:** PS-E's next
+**Slice 2's push runs read first:** `1086091` — CI `37250662612` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.90x against a control of 4.10x; the other three NOT MEASURED); `ocsf` `37250662608` success. **Chosen:** PS-E's next
 buildable item (E-04's attestation binding; H6 and `contained`'s set wait — the first on a harness twice stopped by a
-classifier, the second on macOS's gaps). **Witnessed absent on `396653b`:** `sandbox attest` refused `--measure-launcher`,
+classifier, the second on macOS's gaps). **Witnessed absent on `1086091`:** `sandbox attest` refused `--measure-launcher`,
 and a statement had no field for a launcher. **Built (D-V2-89):** `launcher_blake3` in the statement, measured by the
 attester; a bound statement is `delulu-attestation-v2` (its signed first line too), refused unless the launcher started has
 that digest; v1 unchanged. Mutants M103–M107 red. Clippy clean; `check-other-os.sh` clean for Windows and macOS; the full
-suite alone 2,112 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; read on the runners before `master` moved: `witness.yml` at `3c74e97` — macOS `37251102472`, Windows `37251104259`, Linux arm64 `37251106129`, all green, `sandbox_attest_cli`'s five attestation tests and the binary's attestation unit tests named in each log.
+suite alone 2,112 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; read on the runners before `master` moved: `witness.yml` at `000b4b4` — macOS `37251102472`, Windows `37251104259`, Linux arm64 `37251106129`, all green, `sandbox_attest_cli`'s five attestation tests and the binary's attestation unit tests named in each log.
 
 ## 2026-10-05 — routine run 11, the close
 
 **Built and read:** PS-E-01's attesters' claims as properties (D-V2-87 — `hostile-agent`'s advertised way out at L3 had
 never worked); ANSWER-HOLD-1 (RW 4.37, D-V2-88 — a guest that stopped reading held its host for ever); PS-E-04's
 attestation binding (D-V2-89 — a v2 statement naming the launcher its attester measured). Mutants M92–M107. **CI, all
-read:** push runs `37248188675` (`5bd76aa`) and `37250662612` (`396653b`) — success, 14 jobs each; `openshell`, `ocsf`
+read:** push runs `37248188675` (`3bb3a38`) and `37250662612` (`1086091`) — success, 14 jobs each; `openshell`, `ocsf`
 success; CI dispatched at the branch `37249221745` (every job but two long `miri-slow` jobs, cancelled); `witness.yml`
 eight runs, all green. **Loop engineering:** step 5 — a surviving mutant is first a question about the mutant; a branch
 CI run's suite logs never name a unit test, so a new one is read by `witness.yml` with its filter; HANDOFF §11.5 three
 lessons. **PS-E left:** H6 (macOS and Windows under the escaped-guest harness), `contained`'s required set, macOS's
 `fexecve`.
 
-**The last reading (routine run 11):** `52f1d8e`'s push runs — CI `37251922235` success, 14 jobs, none failed (arm64
+**The last reading (routine run 11):** `cdf82ae`'s push runs — CI `37251922235` success, 14 jobs, none failed (arm64
 ping-pong MEASURED 2.93x against a control of 4.13x; the other three NOT MEASURED); `ocsf` `37251922186` and `openshell`
-`37251922219` success. `master` green through `52f1d8e`.
+`37251922219` success. `master` green through `cdf82ae`.
 
 ## 2026-10-05 — routine run 12: CI read green; PS-E-01 — a macOS guest's memory ceiling is the host's sampler (D-V2-90); RUNDIR-PERM-1 (D-V2-91)
 
-**On arrival:** `ed95f0d`'s push run (run 11's last commit, unread by it) — CI `37253089773` success, 14 jobs, none failed
+**On arrival:** `1f2db56`'s push run (run 11's last commit, unread by it) — CI `37253089773` success, 14 jobs, none failed
 (arm64 ping-pong MEASURED 2.93x against a control of 4.10x; Linux x64 and Windows NOT MEASURED — busy; macOS NOT MEASURED —
 3 threads; the properties as on every run since run 8). No nightly since run 10's reading (the four reds of 10-01..10-04 were
 run 10's, fixed by D-V2-84). Every `claude/*` branch listed after unshallowing: none carries a commit `master` lacks beyond
@@ -4011,7 +4011,7 @@ REST API answered. Run 11's tests re-run in the VM: `sandbox_attest_cli` 9 passe
 `guest::tests` unit tests 20 passed; `delulu-runtime`'s `channel` tests 23 passed.
 
 **Chosen:** PS-E-01's open item, `contained`'s required set, waits on macOS's two gaps — reads and memory. The memory gap is
-buildable and witnessable: **witnessed red on a macOS runner** (`witness.yml` `37267847333` at `d9d4803`) — a guest
+buildable and witnessable: **witnessed red on a macOS runner** (`witness.yml` `37267847333` at `b2494da`) — a guest
 allocating without end under `mem=64 MiB` was stopped by `wall=` at 8 s, `memory: not confined`. **Built (D-V2-90):** the
 host's watchdog reads the guest's peak footprint (`proc_pid_rusage`) and ends it at its budget; claimed as `memory ceiling
 (the host's sampler)`, the stop named with `observed_bytes`. The first green read (`37268383827`, the whole `delulu`
@@ -4025,40 +4025,40 @@ owner-only (mode 0755); this filesystem does not enforce POSIX permissions" — 
 default mode, and a macOS guest, which may write nothing but its socket, could not narrow it. Witnessed red on macOS
 (`37268778120`); the host now makes it 0700 and never adopts one already there. M109 (0755) and M110 (adopted) red in the VM.
 **Then the Windows read** (`37269102715`, green) **showed `unused_mut`** in the new function — linted for Windows before the
-function existed; split by OS in `07045d5`, `check-other-os.sh` clean for both.
+function existed; split by OS in `a68062f`, `check-other-os.sh` clean for both.
 
 **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS; the full suite alone 2,115 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; read on the
-runners before `master` moved: at `3c6e67b` — macOS `37269100267` (the whole `delulu` package, 877 passed, 0 failed, 12 ignored, 94 binaries), Windows
-`37269102715`, Linux arm64 `37269105326` (216 passed); at `07045d5` — Windows `37269926751`, macOS `37269929073`.
+runners before `master` moved: at `6da79f6` — macOS `37269100267` (the whole `delulu` package, 877 passed, 0 failed, 12 ignored, 94 binaries), Windows
+`37269102715`, Linux arm64 `37269105326` (216 passed); at `a68062f` — Windows `37269926751`, macOS `37269929073`.
 
 ## 2026-10-05 — routine run 12: PS-E-01's `contained` set (D-V2-92); PS-E complete with three residuals (D-V2-93)
 
-**Slice 1's push runs read first:** `07045d5` — CI `37270189858` success, 14 jobs (arm64 ping-pong MEASURED 2.80x against a control of 4.12x; the other three NOT MEASURED; `resource_ceiling` established on all four, macOS's included — the first push run to say so); `ocsf` `37270189893` success; `4471d6f`'s (records) read with the close. **Chosen:** `contained`'s set — its wait on macOS's gaps ended with D-V2-90
-for memory, and reads alone remain absent there. **Witnessed red on `4471d6f`:** a boundary this host measured without a
+**Slice 1's push runs read first:** `a68062f` — CI `37270189858` success, 14 jobs (arm64 ping-pong MEASURED 2.80x against a control of 4.12x; the other three NOT MEASURED; `resource_ceiling` established on all four, macOS's included — the first push run to say so); `ocsf` `37270189893` success; `aa56736`'s (records) read with the close. **Chosen:** `contained`'s set — its wait on macOS's gaps ended with D-V2-90
+for memory, and reads alone remain absent there. **Witnessed red on `aa56736`:** a boundary this host measured without a
 memory ceiling was confirmed under `contained` and sent the program. **Built (D-V2-92):** `contained` requires egress,
 resource and host loss; refuses what this host measured `absent`; an external launcher's `unknown` is reported, not refused
 (`Profile::requires_proof` — `hostile-agent` alone). M112–M116 red. **Verified:** clippy clean; the full suite alone
-2,116 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; CI dispatched at `0560898` (`37271099512`): every job green — `test` on Linux, macOS and Windows (the whole workspace each), arm64, `microvm` (the KVM runner: a microVM run under `contained`), `microvm-reproducible`, `heavy-gates`, lints, formal, fuzz, Miri (diag, atlas, ffi), supply-chain, editor; the three long `miri-slow` jobs cancelled once the rest were read. Each OS's properties: Linux x64, arm64 and Windows all five established; macOS four, `filesystem_confinement` absent (reads not confined), `resource_ceiling` established — read before `master` moved, then the long jobs cancelled.
+2,116 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; CI dispatched at `fad042e` (`37271099512`): every job green — `test` on Linux, macOS and Windows (the whole workspace each), arm64, `microvm` (the KVM runner: a microVM run under `contained`), `microvm-reproducible`, `heavy-gates`, lints, formal, fuzz, Miri (diag, atlas, ffi), supply-chain, editor; the three long `miri-slow` jobs cancelled once the rest were read. Each OS's properties: Linux x64, arm64 and Windows all five established; macOS four, `filesystem_confinement` absent (reads not confined), `resource_ceiling` established — read before `master` moved, then the long jobs cancelled.
 **Decided (D-V2-93):** PS-E closes; H6, macOS's launcher window and macOS's reads stay open where they are recorded; P8 is
 next.
 
 ## 2026-10-05 — routine run 12: SILENT-QUEUE-1 — silent connections no longer queue the broker (RW 4.40, D-V2-94)
 
-**Slice 2's push run read first:** `8cbd1e0` (carrying `0560898`) — CI `37272692095` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.86x against a control of 4.07x; the other three NOT MEASURED). **Chosen:** the `Open / next` list's red-team rows; RW 4.40 is the one on the
-e-stop's path (P8 is next, and a robot's stop goes through this daemon). **Witnessed red on `8cbd1e0`:** six silent
+**Slice 2's push run read first:** `8a825a5` (carrying `fad042e`) — CI `37272692095` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.86x against a control of 4.07x; the other three NOT MEASURED). **Chosen:** the `Open / next` list's red-team rows; RW 4.40 is the one on the
+e-stop's path (P8 is next, and a robot's stop goes through this daemon). **Witnessed red on `8a825a5`:** six silent
 connections held a `Status` 30.6 s. **Built (D-V2-94):** an accept thread, a reader thread per connection (each request
 still owed whole within 5 s), one handler for whole requests; at most 64 reading. M118 (one reader at a time) red, 4.8 s.
 **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS; the 26 daemon unit tests; the full suite alone
-2,117 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0 — on its second run: the first lost `doctor_cli`'s three tests to a script written into the tree mid-suite, and found the runtime's thread-stack gate refusing the daemon's two new threads, unclassified (fixed in `101cb1e`); read on the runners before `master` moved: `witness.yml` at `7c55af9` — Windows `37273275501` (160 passed), macOS `37273278082` (175 passed), Linux arm64 `37273280678` (193 passed): the daemon's unit tests and six daemon-facing targets (`broker_cli`, `estop_cli`, `guard_cli`, `guard_e2e`, `sandbox_guard_e2e`, `secret_verify_cli`), the witness named in each.
+2,117 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0 — on its second run: the first lost `doctor_cli`'s three tests to a script written into the tree mid-suite, and found the runtime's thread-stack gate refusing the daemon's two new threads, unclassified (fixed in `0ab76dd`); read on the runners before `master` moved: `witness.yml` at `8754e40` — Windows `37273275501` (160 passed), macOS `37273278082` (175 passed), Linux arm64 `37273280678` (193 passed): the daemon's unit tests and six daemon-facing targets (`broker_cli`, `estop_cli`, `guard_cli`, `guard_e2e`, `sandbox_guard_e2e`, `secret_verify_cli`), the witness named in each.
 
 ## 2026-10-05 — routine run 12: RW 4.40's own bound (D-V2-94, amended); the run's close
 
-**Slice 3's push runs read first:** `101cb1e` — CI `37274536930` success; `633437e` (records) — CI `37274733834` success. **Found re-reading `7c55af9` (on `master`):** a reader counted against the 64
+**Slice 3's push runs read first:** `0ab76dd` — CI `37274536930` success; `2475e86` (records) — CI `37274733834` success. **Found re-reading `8754e40` (on `master`):** a reader counted against the 64
 only while it read, not while it waited on a busy handler — 300 whole requests behind an unread answer grew the process
-from 4 to 240 threads (red on `101cb1e`). Counted until the handover now (`77d436e`); M119 red; the flood witness's own
+from 4 to 240 threads (red on `0ab76dd`). Counted until the handover now (`67c2b78`); M119 red; the flood witness's own
 teardown asks until the daemon answers (a full pool drops a connection — the `Shutdown` included — so the first version of
 the test hung its stop). **Verified:** the 27 daemon unit tests; clippy and `check-other-os.sh` clean; the full suite alone
-2,118 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; read on the runners: `witness.yml` at `77d436e` — Windows `37275973144` (158 passed), macOS `37275975885` (173 passed), Linux arm64 `37275979053` (187 passed, the flood witness among them), the daemon's unit tests, `broker_cli` and `estop_cli` (and `guard_cli`, `guard_e2e` on Windows and macOS).
+2,118 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0; read on the runners: `witness.yml` at `67c2b78` — Windows `37275973144` (158 passed), macOS `37275975885` (173 passed), Linux arm64 `37275979053` (187 passed, the flood witness among them), the daemon's unit tests, `broker_cli` and `estop_cli` (and `guard_cli`, `guard_e2e` on Windows and macOS).
 
 **The run, closed:** PS-E's last E-01 steps (D-V2-90 macOS's memory ceiling; D-V2-92 `contained`'s set) and PS-E complete
 with three residuals (D-V2-93); RUNDIR-PERM-1 (D-V2-91); SILENT-QUEUE-1 (RW 4.40, D-V2-94). Mutants M108–M119. Loop
@@ -4066,45 +4066,45 @@ engineering: `scripts/ci-log-summary.py`; CLOUD_ROUTINE steps 3 and 5; HANDOFF �
 
 ## 2026-10-05 — routine run 12: RW 4.39 — the broker log's drops in words
 
-**Witnessed red on `89f69c8`** (the wording first extracted unchanged into `brokerd::dropped_because`): one class of drop had
+**Witnessed red on `ef63452`** (the wording first extracted unchanged into `brokerd::dropped_because`): one class of drop had
 three wordings — the frame deadline's, the OS's "Resource temporarily unavailable (os error 11)", the library's "failed to
 fill whole buffer". **Now** each way a request fails to arrive is said once, in its own words; what a client sent is quoted
 escaped and bounded. M120, M121 red. **Verified:** clippy and `check-other-os.sh` clean; the full suite alone 2,119 passed, 0 failed, 15 ignored (157 binaries), cargo exit 0;
-read on the runners: `witness.yml` at `f76eafd` — Windows `37277293552` (149 passed), macOS `37277296503` (164 passed), the daemon's unit tests and `broker_cli`, the witness named in each. RW 4.39 closed.
+read on the runners: `witness.yml` at `9f1e9f4` — Windows `37277293552` (149 passed), macOS `37277296503` (164 passed), the daemon's unit tests and `broker_cli`, the witness named in each. RW 4.39 closed.
 
-**The last reading (routine run 12):** every push run of the run read green — CI `37276656840` (`77d436e`), `37276819686` (`89f69c8`), `37277912297` (`f76eafd`), `37278057068` (`11ef757`): success, 14 jobs each, none failed (arm64 ping-pong MEASURED 2.87x/4.07x, 2.90x/4.12x, 2.96x/4.06x, 2.92x/4.04x; the other three NOT MEASURED); `master` green through `11ef757`. The 2026-10-05 nightly (cron 03:00, fired about 09:15 on recent days) had not fired by 07:46. P8-01's build order written into `V2_P8_DESIGN.md` from the code as it
+**The last reading (routine run 12):** every push run of the run read green — CI `37276656840` (`67c2b78`), `37276819686` (`ef63452`), `37277912297` (`9f1e9f4`), `37278057068` (`6a41588`): success, 14 jobs each, none failed (arm64 ping-pong MEASURED 2.87x/4.07x, 2.90x/4.12x, 2.96x/4.06x, 2.92x/4.04x; the other three NOT MEASURED); `master` green through `6a41588`. The 2026-10-05 nightly (cron 03:00, fired about 09:15 on recent days) had not fired by 07:46. P8-01's build order written into `V2_P8_DESIGN.md` from the code as it
 stands (minting already crosses the channel; using a device does not — the interpreter's device calls move behind a
 function `HostChannel` shares).
 
 ## 2026-10-05 — routine run 13: CI read green; P8-01 — a control program runs in a guest (D-V2-95)
 
-**CI on arrival:** routine run 12's last push run, `f912084` — CI `37279799389` success, 14 jobs, none failed (arm64
+**CI on arrival:** routine run 12's last push run, `7809dbf` — CI `37279799389` success, 14 jobs, none failed (arm64
 ping-pong MEASURED 2.91x against a control of 4.12x; Linux x64 and Windows NOT MEASURED — busy; macOS NOT MEASURED — 3
 threads; the properties as on every run since run 8: macOS `filesystem_confinement` absent, the rest established). The
-2026-10-05 nightly, `37293332206` on `f912084` (fired 09:56): every job green — `test` on three OSes, arm64 (MEASURED
+2026-10-05 nightly, `37293332206` on `7809dbf` (fired 09:56): every job green — `test` on three OSes, arm64 (MEASURED
 2.86x/4.11x), `heavy-gates`, `microvm`, `microvm-reproducible`, Miri (diag, atlas, ffi), fuzz, formal, lints, editor,
 supply-chain — with the three `miri-slow` jobs still running at the close of this slice. No branch carries a commit
 `master` lacks beyond run 10's two recorded witness branches. Run 12's daemon tests re-run in the VM: 28 passed
 (`--bin delulu brokerd`; `delulu` has no library target, so `--lib` answers "no library targets").
-**Chosen:** P8-01 (the routine's order; PS-E complete). **Witnessed red:** on `f912084` a control program under
+**Chosen:** P8-01 (the routine's order; PS-E complete). **Witnessed red:** on `7809dbf` a control program under
 `--sandbox` is refused "it uses Actuator. Nothing ran." — reproduced as mutant M122, which turns all seven new witnesses
 red. **Built (D-V2-95):** the interpreter's device bodies moved behind `device::actuate`/`sense`; `HostChannel::with_devices`
 performs a guest's `command` and `read` after its custody gate; `run_cmd.rs`'s device code shared with the sandboxed path
 (`device_terms`, `watch_devices`, `plan_devices`, `close_devices`); `CARRIED` gains Actuator and Sensor; the broker starts
-when the guest is sent its program. **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS (twice — the second after the last code edit); read on the runners before `master` moved — at `76ba9ca` Windows `37298032325` (73 passed) and Linux arm64 `37298039715` (74 passed) green, macOS `37298035733` red on the e-stop witness alone (the test's broker socket path, 113 bytes, past macOS's 104 — the test's scratch name, fixed in `45e65eb`); at `45e65eb` macOS `37299710143` (47 passed), Windows `37299713468` (46 passed), Linux arm64 `37299716481` (47 passed): `sandbox_devices_cli`'s eight witnesses named on each, with `sandbox_modes_cli`, `hw_adapter_cli` and `dead_man_cli` (and at `76ba9ca` `estop_cli`, `actuate_cli`, `atlas_chain`, `sandbox_run_cli`); the full suite alone 2,127 passed, 0 failed, 15 ignored (158 binaries), cargo exit 0 — its second run: the first (2,124 passed, 2 failed) lost the Survey's freshness test to a test file edited while it ran, and found `sandbox_modes_cli`'s unapplied `--approved` (item 7).
+when the guest is sent its program. **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS (twice — the second after the last code edit); read on the runners before `master` moved — at `51bdeed` Windows `37298032325` (73 passed) and Linux arm64 `37298039715` (74 passed) green, macOS `37298035733` red on the e-stop witness alone (the test's broker socket path, 113 bytes, past macOS's 104 — the test's scratch name, fixed in `e2ec99a`); at `e2ec99a` macOS `37299710143` (47 passed), Windows `37299713468` (46 passed), Linux arm64 `37299716481` (47 passed): `sandbox_devices_cli`'s eight witnesses named on each, with `sandbox_modes_cli`, `hw_adapter_cli` and `dead_man_cli` (and at `51bdeed` `estop_cli`, `actuate_cli`, `atlas_chain`, `sandbox_run_cli`); the full suite alone 2,127 passed, 0 failed, 15 ignored (158 binaries), cargo exit 0 — its second run: the first (2,124 passed, 2 failed) lost the Survey's freshness test to a test file edited while it ran, and found `sandbox_modes_cli`'s unapplied `--approved` (item 7).
 
 ## 2026-10-05 — routine run 13: P8-01's rest — level 2 read on the KVM runner; the simulator's clock and sign-off under the sandbox (D-V2-95, amended)
 
-**Push runs read first:** `45e65eb` (carrying `76ba9ca`) — CI `37300708685` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.93x against a control of 4.12x; the other three NOT MEASURED), `ocsf` `37300708671` success; `6796c31` (records) — CI `37301082817` success, 14 jobs (arm64 MEASURED 2.90x/4.11x). **Level 2:** a KVM-gated witness in `microvm_cli.rs` — the control program in a microVM,
-its first act a command against a 150 ms heartbeat — green on the KVM runner at `07f6cd9` (`37301435891`, the `microvm` job:
+**Push runs read first:** `e2ec99a` (carrying `51bdeed`) — CI `37300708685` success, 14 jobs, none failed (arm64 ping-pong MEASURED 2.93x against a control of 4.12x; the other three NOT MEASURED), `ocsf` `37300708671` success; `79c2a74` (records) — CI `37301082817` success, 14 jobs (arm64 MEASURED 2.90x/4.11x). **Level 2:** a KVM-gated witness in `microvm_cli.rs` — the control program in a microVM,
+its first act a command against a 150 ms heartbeat — green on the KVM runner at `c57a11a` (`37301435891`, the `microvm` job:
 12 passed); mutant M128 (the broker started before the launch) survives at L1 and is red there (`37301599674`: the VM's boot
-revoked the lease first), reverted. **The simulator's parity (`5b89f9f`):** `--sim-step` and `--signoff` apply under
-`--sandbox`; two witnesses; M129–M132 red. **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS after the last code edit; read on the runners at `5b89f9f` before `master` moved — macOS `37303092995`, Windows `37303096425`, Linux arm64 `37303099029`: `sandbox_devices_cli` 10 passed and `sandbox_modes_cli` 11 passed on each, both new witnesses named; the full suite alone through `scripts/suite.sh`, 2,129 passed, 0 failed, 16 ignored (158 binaries — the new KVM-gated test among the ignored), cargo exit 0, the tree unmoved.
+revoked the lease first), reverted. **The simulator's parity (`74a8ed0`):** `--sim-step` and `--signoff` apply under
+`--sandbox`; two witnesses; M129–M132 red. **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS after the last code edit; read on the runners at `74a8ed0` before `master` moved — macOS `37303092995`, Windows `37303096425`, Linux arm64 `37303099029`: `sandbox_devices_cli` 10 passed and `sandbox_modes_cli` 11 passed on each, both new witnesses named; the full suite alone through `scripts/suite.sh`, 2,129 passed, 0 failed, 16 ignored (158 binaries — the new KVM-gated test among the ignored), cargo exit 0, the tree unmoved.
 
 ## 2026-10-05 — routine run 13: P8-01 complete — the devices' journal in the sandbox report (D-V2-95, amended)
 
-**Push runs read first:** `fee5353` — CI `37302336639` success, 14 jobs, `microvm` among them (the L2 witness green on `master` too); `5b89f9f` — CI `37304139892` success, 14 jobs (arm64 MEASURED 2.97x), `ocsf` `37304139836` success; `521d688` — CI `37304345347` success, 14 jobs (arm64 MEASURED 2.92x). **Built (`bc8bd91`):** the run report's `devices`, the host watchdog's journal (a sandboxed
-run has no trace), declared in `delulu schema run-report`; M133, M134 red. **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS after the last code edit; read on the runners at `bc8bd91` before `master` moved — macOS `37305292797` (28 passed: `sandbox_devices_cli` 10, `json_contract` 14, `schema_cli` 4), Windows `37305296588` and Linux arm64 `37305299628` green on the same three targets; the full suite alone through `scripts/suite.sh`, 2,129 passed, 0 failed, 16 ignored (158 binaries), cargo exit 0, the tree unmoved. **P8-01 is
+**Push runs read first:** `fe4c07a` — CI `37302336639` success, 14 jobs, `microvm` among them (the L2 witness green on `master` too); `74a8ed0` — CI `37304139892` success, 14 jobs (arm64 MEASURED 2.97x), `ocsf` `37304139836` success; `91e3423` — CI `37304345347` success, 14 jobs (arm64 MEASURED 2.92x). **Built (`d15a6c6`):** the run report's `devices`, the host watchdog's journal (a sandboxed
+run has no trace), declared in `delulu schema run-report`; M133, M134 red. **Verified:** clippy clean; `check-other-os.sh` clean for Windows and macOS after the last code edit; read on the runners at `d15a6c6` before `master` moved — macOS `37305292797` (28 passed: `sandbox_devices_cli` 10, `json_contract` 14, `schema_cli` 4), Windows `37305296588` and Linux arm64 `37305299628` green on the same three targets; the full suite alone through `scripts/suite.sh`, 2,129 passed, 0 failed, 16 ignored (158 binaries), cargo exit 0, the tree unmoved. **P8-01 is
 complete** — every item of its design built and read at L1 and L2. **Next: P8-02**, the Verified-class adapter as a `.dpx`.
 
 ## 2026-10-05 — routine run 13: P8-02's build order, read against the code
@@ -4118,29 +4118,29 @@ signature key and `--adapter-dpx` are the new surface. Nothing built — the nex
 
 ## 2026-10-05 — routine run 13: P8-02 begun — the driver slot is a trait; the DIR is asserted `Send`
 
-**Push runs read first:** `bc8bd91` — CI `37306161197` success, 14 jobs (arm64 MEASURED 2.88x), `ocsf` `37306161210` success; `ac31cf2` — CI `37306380748` success, 14 jobs (arm64 MEASURED 2.92x); `5c98e65`'s, `418dcca`'s and this commit's push runs were in progress at the close — the next run reads them first, with the 2026-10-05 nightly's last `miri-slow` job (`delulu-broker`; `delulu-syntax` and `delulu-check` read green). **Built (`418dcca`, P8-02 build-order steps 2–3, behaviour-preserving):**
+**Push runs read first:** `d15a6c6` — CI `37306161197` success, 14 jobs (arm64 MEASURED 2.88x), `ocsf` `37306161210` success; `84de96a` — CI `37306380748` success, 14 jobs (arm64 MEASURED 2.92x); `c17f8ac`'s, `1f47984`'s and this commit's push runs were in progress at the close — the next run reads them first, with the 2026-10-05 nightly's last `miri-slow` job (`delulu-broker`; `delulu-syntax` and `delulu-check` read green). **Built (`1f47984`, P8-02 build-order steps 2–3, behaviour-preserving):**
 `adapter::Adapter` (`command`, `read`, `Send`) — the one place a permitted command leaves the host — implemented by
 `ProcessAdapter` unchanged; the broker holds `Option<Box<dyn Adapter>>`; and a compile-time assertion that
 `delulu_check::Dir` is `Send` (falsified: an `Rc` in its place is E0277). Mutant M135 (the trait's `command` answering
-without the driver) red on `hw_adapter_cli`. **Verified:** read on the runners at `418dcca` before `master` moved — Windows `37307415352` and macOS `37307419324`, `hw_adapter_cli`, `dead_man_cli` and `sandbox_devices_cli`, green; the full suite alone through `scripts/suite.sh`, 2,129 passed, 0 failed, 16 ignored (158 binaries), cargo exit 0, the tree unmoved. **Next:** P8-02's step 3 proper — the
+without the driver) red on `hw_adapter_cli`. **Verified:** read on the runners at `1f47984` before `master` moved — Windows `37307415352` and macOS `37307419324`, `hw_adapter_cli`, `dead_man_cli` and `sandbox_devices_cli`, green; the full suite alone through `scripts/suite.sh`, 2,129 passed, 0 failed, 16 ignored (158 binaries), cargo exit 0, the tree unmoved. **Next:** P8-02's step 3 proper — the
 `VerifiedAdapter` thread — then steps 4–7.
 
-**The last reading (routine run 13):** every push run of the run read green — CI `37306707736` (`5c98e65`), `37308525902`
-(`418dcca`), `37308742427` (`e561983`): success, 14 jobs each, none failed (arm64 ping-pong MEASURED 2.93x/4.11x,
-2.86x/4.12x, 2.97x/4.12x); `master` green through `e561983`. The 2026-10-05 nightly `37293332206` green on every job read —
+**The last reading (routine run 13):** every push run of the run read green — CI `37306707736` (`c17f8ac`), `37308525902`
+(`1f47984`), `37308742427` (`d8cae1c`): success, 14 jobs each, none failed (arm64 ping-pong MEASURED 2.93x/4.11x,
+2.86x/4.12x, 2.97x/4.12x); `master` green through `d8cae1c`. The 2026-10-05 nightly `37293332206` green on every job read —
 its `miri-slow (delulu-broker)` was still running at 12:36.
 
 ## 2026-10-05 — routine run 14: CI read green; P8-02 steps 3–4 — a Verified driver's logic on a thread of its own (D-V2-96)
 
-**Read first (step 3):** `master`'s last push run, `7a895f0` — CI `37310919853` success, 14 jobs (arm64 ping-pong MEASURED
+**Read first (step 3):** `master`'s last push run, `4005cd6` — CI `37310919853` success, 14 jobs (arm64 ping-pong MEASURED
 2.87x against a control of 4.11x; Linux x64 and Windows NOT MEASURED — busy; macOS NOT MEASURED — 3 threads; the sandbox
 properties as on every run since run 8, macOS `filesystem_confinement` absent); the 2026-10-05 nightly `37293332206` on
-`f912084` — success, every job, `miri-slow (delulu-broker)` included (finished 12:45). `release` (schedule) `37304777289`
+`7809dbf` — success, every job, `miri-slow (delulu-broker)` included (finished 12:45). `release` (schedule) `37304777289`
 success. No `claude/*` branch carries a commit `master` lacks beyond run 10's two recorded witness branches. Survey `ok`
 (1,486 nodes, 13,391 edges), `doctor --check` all checks passed. `gh` is installed in this VM (`/usr/local/bin/gh`); the
 MCP tools and the REST API through `curl` were used.
 
-**Built (`45d1181`):** `delulu_runtime::verified_adapter` — `VerifiedAdapter`, an `adapter::Adapter` whose logic is a
+**Built (`1b43966`):** `delulu_runtime::verified_adapter` — `VerifiedAdapter`, an `adapter::Adapter` whose logic is a
 re-proved Verified DIR and whose transport is the host's (`Transport`: write one frame, read one line, within the time
 left). The driver interface is four pure exports, each held by R-Get (`r_get_verified`, the check `p.get` applies) to
 exactly its type and an EMPTY row before the adapter exists — `encode_command(Str, Map[Str, Float]) -> Result[Str, Str]`,
@@ -4157,13 +4157,13 @@ host's stack overflowed); **M143** (a late transport answer accepted) SURVIVES o
 the same deadline has no time left — and **M143b**, both walls removed, is red. Found while writing the witness: the
 language's `parse_float` refuses `NaN` and `inf`, but its arithmetic computes them (`0.0 / 0.0` prints `NaN`), so the
 host checks what the plugin RETURNS, not what the device sent. **Verified:** clippy clean; read on the runners at
-`45d1181` before `master` moved — arm64 `37333709607`, Windows `37333705883`, macOS `37333701001`: 8 passed each, every
+`1b43966` before `master` moved — arm64 `37333709607`, Windows `37333705883`, macOS `37333701001`: 8 passed each, every
 witness named; the full suite alone through `scripts/suite.sh`, 2,137 passed, 0 failed, 16 ignored (158 binaries), cargo exit 0, the tree unmoved.
 **Next:** steps 5–7 — `--adapter-dpx`, its signer pin and its transport, end to end.
 
 ## 2026-10-05 — routine run 14: P8-02 complete — `--adapter-dpx`, a driver read once, pinned, re-proved and interpreted (D-V2-97)
 
-**Built (`a8040fd`):** a hardware run's driver may be a signed Verified plugin. `--adapter-dpx FILE` names its logic,
+**Built (`9da09c7`):** a hardware run's driver may be a signed Verified plugin. `--adapter-dpx FILE` names its logic,
 `--adapter-transport CMD` the process that carries its frames to the device, `--adapter-signer HEX` the key it is pinned
 to; `cli::load_dpx_driver` reads the bytes ONCE, verifies the embedded signature against that key (DL1510 another key or
 a signature that does not verify, DL1511 none), checks the container and API (DL1507) and the class (never inferred),
@@ -4193,7 +4193,7 @@ carry them), M151 (the transport's reply unbounded), M152 (the transport takes a
 line read as the answer) — each red. **A witness of an ORDER is made deterministic by a transport that does not exist**
 (`hw_through`): a driver refused before its transport is looked up says why, while one whose transport came first says
 "could not be started" — watching a started process die first would be a race.
-**A new example is a new case in four gates, and only the whole suite sees them** (`681b6f6`): `cli_contract`'s
+**A new example is a new case in four gates, and only the whole suite sees them** (`5567076`): `cli_contract`'s
 `delulu fmt --check examples`, `edit_cli`'s Atlas round-trip (`edit` re-prints what it inserts, so an item's own text
 round-trips only in a canonically formatted file — the formatting fix closed this one too), `atlas_chain`'s snapshot
 corpus (two snapshots, blessed) and `core_invariance` (150 lines added, NONE removed — no existing answer of the core
@@ -4201,19 +4201,19 @@ moved; the new example's own `authority` report reads "effects: (none — provab
 driver's purity seen from outside). None was reachable from the witness targets the runners read, which is why a slice's
 local suite runs whole before `master` moves.
 **Verified:** clippy clean for the workspace; `check-other-os.sh` clean for Windows and macOS after the last code edit;
-read on the runners before `master` moved — at `a8040fd` macOS `37336594722` (27 passed), Windows `37336599645` (26) on
+read on the runners before `master` moved — at `9da09c7` macOS `37336594722` (27 passed), Windows `37336599645` (26) on
 `hw_dpx_cli`, `hw_adapter_cli` and `sandbox_devices_cli`, every new witness named, and arm64 `37336603458` (26) on
-`delulu-runtime`'s adapter tests, the three new transport ones among them; at `681b6f6` macOS `37337864832` and Windows
+`delulu-runtime`'s adapter tests, the three new transport ones among them; at `5567076` macOS `37337864832` and Windows
 `37337869032` (35 each) on the four gates the example changed, every one green there too. The full suite alone through
 `scripts/suite.sh`: 2,145 passed, 0 failed, 16 ignored (159 binaries), cargo exit 0, the tree unmoved. **P8-02 is complete; next: P8-03** (the simulator as a device behind this
 transport, across a real process boundary) and P8-04 (the out-of-band monitor).
 
 **Model:** the session was switched from Opus 5.5 to **Opus 5 (1M context)** by the runtime partway through this run
-(after `fe6eb18`); commits from `a8040fd` on name Opus 5, as `CLAUDE.md` requires.
+(after `a3ac47e`); commits from `9da09c7` on name Opus 5, as `CLAUDE.md` requires.
 
 ## 2026-10-05 — routine run 14: P8-03 — the simulator as a device process, the whole stack across a real boundary (D-V2-98)
 
-**Built (`e92870a`):** the reference simulator moved out of `device.rs` into `delulu_runtime::sim` — `Sim` (the state and
+**Built (`9b40ec4`):** the reference simulator moved out of `device.rs` into `delulu_runtime::sim` — `Sim` (the state and
 what passes for its physics), `serve`/`answer` (the `CMD`/`READ` line protocol), `park_point` and `synthetic_signal` —
 and `delulu device sim [--seed N] [--actuator DEVICE:dim=lo..hi,…] [--sensor NAME] [--json]` runs it as a DEVICE on
 standard input and output. **One simulator, two callers:** the broker drives it in-process under `--broker-profile sim`,
@@ -4239,9 +4239,9 @@ loop). **Verified:** clippy clean for the workspace; `check-other-os.sh` clean f
 edit; **a new SUBCOMMAND is five gates** (the run's second lesson of this shape): the help line, the dispatcher's arm and
 `SUBCOMMANDS` (`completions_cli` proves the three name one set), `json_contract`'s failing sweep AND its success table
 (the `--json` form is what a blind sweep can drive), and the MCP server's door rule — every command in exactly one of
-`READ_ONLY` and `EFFECTORS`, so one added later cannot reach a tool unreviewed. `device` is acting (`cb79333`): it
+`READ_ONLY` and `EFFECTORS`, so one added later cannot reach a tool unreviewed. `device` is acting (`9d2cc1f`): it
 writes no file and performs no effect, but it SERVES, as `lsp` and `mcp` do, and what it answers is what a control loop
-acts on. Only the local suite sees the last two; read on the runners at `e92870a` before `master` moved — macOS `37341164996` (56 passed), Windows `37341170246` (55), arm64 `37341173453` (the 6 `sim::` tests), every new witness named; the full suite alone through
+acts on. Only the local suite sees the last two; read on the runners at `9b40ec4` before `master` moved — macOS `37341164996` (56 passed), Windows `37341170246` (55), arm64 `37341173453` (the 6 `sim::` tests), every new witness named; the full suite alone through
 `scripts/suite.sh`, 2,154 passed, 0 failed, 16 ignored (160 binaries), cargo exit 0, the tree unmoved. **P8-03 is complete; next: P8-04**, the out-of-band monitor.
 
 ## 2026-10-05 — routine run 14: P8-04's build order, read against the code (its design question named)
@@ -4281,7 +4281,7 @@ itself — stays open for a recurrence, which is now readable.
 
 ## 2026-10-09 — routine run 15: `master` red four days on a stale map, fixed; run 14's stranded commit merged; a commit hook
 
-**CI on arrival — red.** `75bb33b` (run 14's closing commit) push run `37344075684`: **failure** on all four test jobs
+**CI on arrival — red.** `796873c` (run 14's closing commit) push run `37344075684`: **failure** on all four test jobs
 (Linux, macOS, Windows, arm64), and the nightlies of 2026-10-06 (`37444870874`), 10-07 (`37602353806`), 10-08
 (`37759591993`) and 10-09 (`37914430616`) red on the same four jobs, on the same commit. Every other job of each run
 green (lints, supply-chain, editor, formal, fuzz, `microvm`, `microvm-reproducible`, the Miri jobs, `miri-slow` on the
@@ -4292,19 +4292,19 @@ the Survey's `the_committed_map_matches_the_tree` (Linux 2,150 passed / 4 failed
 arm64 2,150 / 4). The VM agreed at the start of this run: `survey check` **stale** (SURVEY.md, survey.json) and
 `doctor --check` one problem, the map's freshness.
 
-**Cause.** `75bb33b`'s map was built before its last edits to documents: rebuilt on that commit alone it gains 21
+**Cause.** `796873c`'s map was built before its last edits to documents: rebuilt on that commit alone it gains 21
 Markdown lines and five edges (13,511 → 13,516) — the closing entry recorded "1,495 nodes, 13,511 edges", the numbers of
 a build made before the entry itself was finished. The rule ("regenerate the map after the LAST edit") had been written
 since 2026-09-28; nothing enforced it, and no run read the push run or the nightlies for four days.
 
-**Run 14's last commit was stranded.** `6dbc54c` (RW 7.17's decision half, D-V2-99) sat on `claude/jolly-hamilton-7fd30a`
+**Run 14's last commit was stranded.** `c71172d` (RW 7.17's decision half, D-V2-99) sat on `claude/jolly-hamilton-7fd30a`
 only — pushed, read on three witness runs (`37344931813` arm64 21 passed with the new test named, `37344936032` Windows,
 `37344939689` macOS, all success), never on `master`. Found by step 1's branch listing (the two other branches ahead,
-`7d6a22b` and `d3f0d52`, are recorded as superseded since run 10). **Merged** into `master` (a merge commit, so the hash
+`0a438ad` and `6c75524`, are recorded as superseded since run 10). **Merged** into `master` (a merge commit, so the hash
 its runs name stays in its history), after re-verifying it here: the device tests 21 passed; M159 (the probe's reason
 dropped) and M160 (the detail reduced to the cause's name) each red, three tests each, as claimed.
 
-**The fix, `1732d9e`:** the merge with the map regenerated after it — `survey check` ok (1,495 nodes, 13,516 edges),
+**The fix, `44a23d3`:** the merge with the map regenerated after it — `survey check` ok (1,495 nodes, 13,516 edges),
 `doctor_cli` 11 passed, the Survey's tests and the document gates (repository_structure, evidence_claims, governance,
 distribution, book, core_invariance) green, `doctor --check` all checks passed.
 
@@ -4328,7 +4328,7 @@ layer") and records `allow`; the run's device broker judges the envelope afterwa
 standard error. **AUDIT-REFUSAL-1:** the chain said three refused commands were allowed; an investigator could not tell,
 and an out-of-band monitor could never see a refusal.
 
-**The fix (`5cd4474`, D-V2-100).** `Custody::note_device_refusal` (additive, default no-op, the `note_plugin_signature`
+**The fix (`ddb9b18`, D-V2-100).** `Custody::note_device_refusal` (additive, default no-op, the `note_plugin_signature`
 pattern) is called after `device::actuate` returns, at both of its callers — the interpreter and a sandboxed guest's host
 channel — for `command.refused` (the envelope's and the rate's refusals; a dead lease is not this event). The daemon
 client sends `DeviceRefused { node, device, reason, overrides_seq }`; `Broker::record_device_refusal` writes one `use`
@@ -4343,7 +4343,7 @@ in-envelope one — red before the fix ("the chain held no deny"). `validate.rs`
 reason is cut on a character and says so. Mutants, each red: M161 (the interpreter's note removed — the ordinary witness),
 M162 (the host channel's — the sandboxed one), M163 (recorded `allow`), M164 (`overrides_seq` dropped), M165 (the first
 allow's seq kept for every refusal), M166 (the unknown-node refusal removed), M167 (the bound removed). clippy clean;
-`check-other-os.sh` clean for Windows and macOS. **Read on the runners at `5cd4474`** over the nine targets that drive an
+`check-other-os.sh` clean for Windows and macOS. **Read on the runners at `ddb9b18`** over the nine targets that drive an
 actuator (`monitor_cli`, `actuate_cli`, `estop_cli`, `sandbox_devices_cli`, `device_delegation_cli`, `hw_adapter_cli`,
 `hw_dpx_cli`, `sim_device_cli`, `robotics_demo`): macOS `37954533949` 56 passed, Windows `37954537458` 55, arm64
 `37954540761` 56 — both new witnesses named on each, no refusal left unrecorded in any output. The full suite alone: 2,158
@@ -4364,7 +4364,7 @@ the chain), never from a seq (D-V2-100 item 4).
 
 ## 2026-10-09 — routine run 15: P8-04 step 3 (b) — `delulu monitor watch` quarantines a run under its node (D-V2-101)
 
-**Built (`b0a5a80`).** The operator mints a monitor node `g_M` (`grants delegate`) and delegates each run's lease under
+**Built (`90fc790`).** The operator mints a monitor node `g_M` (`grants delegate`) and delegates each run's lease under
 it (`grants delegate --parent g_M`). `delulu monitor watch --node g_M --rule envelope|denies=N/MS [--poll MS] [--for MS]
 [--json]` reads the audit chain from its head at start, resuming after the last record HASH (D-V2-100), maps every node
 under `g_M` to its run (the child of `g_M` on its path) from the daemon's own listing each poll, and when a rule fires on a
@@ -4385,7 +4385,7 @@ nothing") and quarantined nothing. Unit: the subtree-to-run map; the rules' pars
 check removed — both witnesses), M169 (the window never fills), M170 (the monitor's own node targeted), M171 (the run
 revokes itself — the record's actor is wrong), M172 (allowed uses counted), M173 (the why dropped), M174 (nothing read —
 the sibling witness's vacuity). clippy clean; `check-other-os.sh` clean for Windows and macOS after the last code edit.
-**Read on the runners at `b0a5a80`** over `monitor_cli`, `json_contract`, `completions_cli`, `estop_cli`, `grants_cli`,
+**Read on the runners at `90fc790`** over `monitor_cli`, `json_contract`, `completions_cli`, `estop_cli`, `grants_cli`,
 `broker_cli` and `bin:delulu`: macOS `37957000733` 198 passed, Windows `37957004727` 182, arm64 `37957008755` 217 — every
 new test named; and `delulu-broker`'s unit tests on Windows `37957012378`, 170 passed. **The quarantine, measured on each
 runner at a 25 ms poll:** Windows 11 ms, arm64 24 ms, macOS 107 ms after the third refusal was recorded (the VM: 13 ms).
@@ -4424,7 +4424,7 @@ second daemon's first two. With a sandboxed run beside the second daemon (its ho
 append lock) the witness chain read `1, 2, 3, 1, 2, 3 (attenuate), 4 (sandbox-launch), 4 (use) … 11 (channel-violation),
 12 (sandbox-death), 11 (revoke), 12, 13`.
 
-**The fix (`2546425`, D-V2-102).** The number is settled where the lock is: `AuditLog` keeps the highest seq the chain
+**The fix (`ee2f9a2`, D-V2-102).** The number is settled where the lock is: `AuditLog` keeps the highest seq the chain
 holds (recovered with the head whenever another writer moved the chain) and `append` gives each record `max(its seq,
 highest + 1)` under the append lock — a writer that asks for none (the sandbox host now passes 0; an adapter's provenance
 record always did, and said seq 0) is given the next, one whose count is behind is moved past. And so the daemon's own
@@ -4440,7 +4440,7 @@ before the fix with the chain above. Mutants, run through `scripts/mutants.py` (
 caller's seq — both witnesses), M176 (the daemon's floor dropped — red only through the reference check: uniqueness alone
 would have let it live), M177 (catch-up forgets the highest seq), M178 (recovery does not compute it) — each red. clippy
 clean; `check-other-os.sh` (now with `delulu-broker`) clean for Windows and macOS.
-**Read on the runners at `2546425`** over the fourteen targets that read a seq (`monitor_cli`, `audit_cli`,
+**Read on the runners at `ee2f9a2`** over the fourteen targets that read a seq (`monitor_cli`, `audit_cli`,
 `audit_ocsf_cli`, `break_glass_cli`, `broker_cli`, `federation_cli`, `grants_cli`, `guard_e2e`, `sandbox_confirm_cli`,
 `sandbox_external_cli`, `sandbox_guard_e2e`, `sandbox_run_cli`, `secret_verify_cli`, `estop_cli`): macOS `37959503886`
 90 passed, Windows `37959508618` 83, arm64 `37959514499` 93 — the new witness named on each; `delulu-broker`'s unit tests
@@ -4464,11 +4464,11 @@ the daemon's gate runs before the effect and asked the broker about `http`. Fail
 custody, and so in every `--lease` run, a program could not receive the refusal it is documented to receive, and the
 chain named a host nobody asked for.
 
-**The fix (`e7921cb`):** `custody_op_for` mirrors the effect — a URL that is not `https://` is refused by `prim` before
+**The fix (`485cdec`):** `custody_op_for` mirrors the effect — a URL that is not `https://` is refused by `prim` before
 anything is reached, so no custody op is asked. **Witness** (`monitor_cli.rs`): the program embedded (the control), under
 the daemon, and sandboxed under the daemon — each prints "not delivered" and finishes, with the scheme's reason, and no
 record names `http`. Red before the fix; mutant M179 (the guard removed) red through `scripts/mutants.py`, control green.
-**Read on the runners at `e7921cb`** over `monitor_cli`, `egress_cli` and `sandbox_run_cli`: macOS `37961192830` 28
+**Read on the runners at `485cdec`** over `monitor_cli`, `egress_cli` and `sandbox_run_cli`: macOS `37961192830` 28
 passed, Windows `37961196373` 29, arm64 `37961200403` 29 — the new witness named on each (and the quarantine measured
 again: 22, 22 and 5 ms). clippy clean; `check-other-os.sh` clean for Windows and macOS after the last code edit.
 **The full suite alone:** 2,165 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
@@ -4493,7 +4493,7 @@ monitor cannot attribute it to a run under its node.
 ## 2026-10-09 — routine run 15: the red-team pass on this run's work — ACTOR-CUSTODY-1 found; F3 fixed; AUDIT-SEQ-1's references corrected
 
 **The pass.** One Sonnet 5.5 sous-chef (`sonnet`, the routine's agent model), about 27 minutes, against a frozen copy of
-the binary at `73203fc` in a scratch directory outside the repository (`git status` clean after it), briefed to break the
+the binary at `90d31f0` in a scratch directory outside the repository (`git status` clean after it), briefed to break the
 monitor's confinement, the envelope-refusal records, the chain's one numbering and the `http://` fix, and to list every
 oddity. Each finding below was re-run by the head chef against the current binary before a word of it was recorded.
 
@@ -4515,12 +4515,12 @@ node's `by_seq` names a `sandbox-death` record, another's `audit_seq` a `sandbox
 runs. The numbering holds; the daemon's references do not, in that window. The fix is to hold the append lock from the
 floor to the write, within one daemon operation — D-V2-102 is corrected, not softened.
 
-**F3 — a monitor quarantined its own node (MEDIUM, fixed: `495204e`).** Re-run: `denies=1/60000`, one refused delegation
+**F3 — a monitor quarantined its own node (MEDIUM, fixed: `249643e`).** Re-run: `denies=1/60000`, one refused delegation
 under `g_M` (a `deny` whose actor is `g_M` itself) → the monitor revoked `g_M` and the innocent run under it. Records whose
 actor is the monitor's own node are skipped now; witness `a_refusal_of_the_monitors_own_node_quarantines_nothing` red
 before the fix; M180 red, control green.
-**F3 read on the runners at `495204e`** over `monitor_cli` and `bin:delulu`: macOS `37965843494`, Windows `37965846952` (148 unit tests and 7 in `monitor_cli`), arm64 `37965849965` — the new witness named on each; clippy clean; `check-other-os.sh` clean for Windows and macOS.
-**The full suite alone at `495204e`:** 2,166 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+**F3 read on the runners at `249643e`** over `monitor_cli` and `bin:delulu`: macOS `37965843494`, Windows `37965846952` (148 unit tests and 7 in `monitor_cli`), arm64 `37965849965` — the new witness named on each; clippy clean; `check-other-os.sh` clean for Windows and macOS.
+**The full suite alone at `249643e`:** 2,166 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **F4–F6 (LOW, not re-run; code reading agrees; RW 4.49).** F4: the monitor reads the chain with `audit::query` and never
 verifies it, so a same-uid process that appends a forged `deny` line makes it quarantine an innocent run (the chain then
@@ -4544,14 +4544,14 @@ failure reaches a program as `LeaseRevoked`; the scheme refusal leaves no record
 **Health and the previous run, verified first.** `survey check` ok (1,499 nodes, 13,627 edges), `doctor --check` all checks
 passed, `cargo deny --all-features check advisories` ok; `gh` is installed in this VM (`/usr/local/bin/gh`) and was not
 needed — the MCP tools and the REST API answered everything. Run 15's last three push runs, unread at its close, are green
-on every job: `da6518c` `37962831019`, `b0597d3` `37964495079`, `742b11b` `37967062925`. The nightlies of 10-06 to 10-09
-(`37444870874`, `37602353806`, `37759591993`, `37914430616`) are red on `75bb33b` — the stale map run 15 found and fixed in
-`1732d9e`, recorded there; the 10-10 nightly had not fired when this run began (it fires about 09:45 UTC). Branches: the two
-with a commit `master` lacks (`7d6a22b`, `d3f0d52`) are superseded since run 10; the `v1.0.0` tag and `rc/1.0.0-drill` the
+on every job: `eab168f` `37962831019`, `037f9f7` `37964495079`, `fbeae33` `37967062925`. The nightlies of 10-06 to 10-09
+(`37444870874`, `37602353806`, `37759591993`, `37914430616`) are red on `796873c` — the stale map run 15 found and fixed in
+`44a23d3`, recorded there; the 10-10 nightly had not fired when this run began (it fires about 09:45 UTC). Branches: the two
+with a commit `master` lacks (`0a438ad`, `6c75524`) are superseded since run 10; the `v1.0.0` tag and `rc/1.0.0-drill` the
 unshallowed fetch listed are the owner's own of 2026-07-19/20 (`HANDOFF.md` §11.3), not a run's. Run 15's new tests ran in
 this run's full suite. The container restarted once mid-run and stopped the first suite; nothing on disk was lost.
 
-**ACTOR-CUSTODY-1, measured again on `742b11b`'s binary before a line changed.** The e-stop supervisor's 14-command loop
+**ACTOR-CUSTODY-1, measured again on `fbeae33`'s binary before a line changed.** The e-stop supervisor's 14-command loop
 moved into an actor, under `--broker daemon`, nobody revoking: 14 `COMMANDED` and **0** `use` records in the chain — the
 same loop in `main` leaves 14 `use allow … arm0/elbow`. Without any daemon, under `rate_hz=1`: `main`'s second command is
 refused ("granted at most 1 Hz; this command arrived 41 µs after the last") while the actor's two commands both answered
@@ -4582,10 +4582,10 @@ M185 and M186 (no compute broker) — red on the dispatch witness; the control g
 only the rate witness: cargo stopped at the first red TARGET, so the device-revoke witness never ran under the mutant —
 `scripts/mutants.py` now adds `--no-fail-fast` itself (loop engineering, below).
 
-**Runner reads at `33f0518`** over `estop_cli`, `actuate_cli`, `compute_cli`, `actors_cli`, `actors_bounded_cli` and
+**Runner reads at `066b3da`** over `estop_cli`, `actuate_cli`, `compute_cli`, `actors_cli`, `actors_bounded_cli` and
 `actors_cycles_cli`: macOS `38009025737` (49 passed, 0 failed), Windows `38009027757` (49 passed, 0 failed), arm64 `38009029739` (49, 0) —
 the five new witnesses named on each, no compiler warning. Clippy clean; `check-other-os.sh` clean for Windows and macOS.
-**The full suite alone at `33f0518`:** 2,171 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved (`scripts/suite.sh`).
+**The full suite alone at `066b3da`:** 2,171 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved (`scripts/suite.sh`).
 
 **Not changed, recorded.** An actor still gets no plugin engine and no foreign bindings (code reading), so an actor's `load`
 and `root.foreign(load)` fail closed rather than run ungoverned. **A sibling, a hypothesis until witnessed (RW 4.50,
@@ -4599,7 +4599,7 @@ Ask of each `Interp::new` what custody and brokers it holds.
 
 ## 2026-10-10 — routine run 16 (continued): PLUGIN-CUSTODY-1 witnessed and closed — a plugin export runs under the host's custody and devices; plugins callable under the daemon (D-V2-104, RW 4.50)
 
-**The hypothesis (RW 4.50, opened by this run's ACTOR-CUSTODY-1 entry), witnessed on `2eb7fca`'s binary.** A Verified
+**The hypothesis (RW 4.50, opened by this run's ACTOR-CUSTODY-1 entry), witnessed on `e5be8b2`'s binary.** A Verified
 plugin `drive` whose one export, `twice(a: Cap[Actuator]) -> Str ! {Actuate}`, commands the actuator its host hands it,
 twice. Embedded custody, `rate_hz=1`: the host's own second command was refused ("granted at most 1 Hz; this command arrived
 75 µs after the last") and the plugin's two commands, milliseconds later, both answered `COMMANDED` — the export ran in a
@@ -4628,9 +4628,9 @@ answers for the RUN's node, which may hold more than the plugin's grant. Compute
 (red: the first call never succeeded). **Mutants:** M187 (the nested interpreter drops the device broker) red on the rate
 witness; M188 (a revoked node answers `Live`) red on the unload witness; M189 (custody not shared) red on the chain witness;
 M190 (a live node answers `Unknown` — the old behaviour) red on both daemon witnesses; the control green.
-**Runner reads at `8f2b848`** over `plugin_load_cli`, `plugin_cli`, `hw_dpx_cli`, `locale_plugin_cli`, `examples_run` and
+**Runner reads at `80f1dd3`** over `plugin_load_cli`, `plugin_cli`, `hw_dpx_cli`, `locale_plugin_cli`, `examples_run` and
 `estop_cli`: macOS `38011420070` (`plugin_load_cli` 14 of 14, the three new witnesses named; the job green over all six targets), Windows `38011422634` (the same), arm64 `38011424714` (47 passed, 0 failed). Clippy clean; `check-other-os.sh` clean for Windows and macOS;
-`delulu-runtime`'s 261 unit tests green. **The full suite alone at `8f2b848`:** 2,174 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+`delulu-runtime`'s 261 unit tests green. **The full suite alone at `80f1dd3`:** 2,174 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **What stays open.** A revocation that lands WHILE an export runs now reaches its next use (the custody is the host's); no
 test holds an export long enough to witness that window by itself — the chain witness proves the custody is the daemon's.
@@ -4645,7 +4645,7 @@ When a fail-closed path is made to work, witness again what it was in front of.
 **RW 4.48, measured again before a line changed.** The red team's F2 (run 15) as a probe: one daemon, 60 sandboxed runs
 (their hosts write `sandbox-launch` and `sandbox-death` beside the daemon) and 12 daemon runs holding an actuator, 24 at a
 time; then every node's `audit_seq` (its creation record) and every revoked node's `by_seq` checked against the chain. On
-`80c566c`'s binary: **2 and 3 wrong references** in two probes (169 records each, the chain verified, no duplicate seq) —
+`cb893a3`'s binary: **2 and 3 wrong references** in two probes (169 records each, the chain verified, no duplicate seq) —
 nodes whose creation seq named a `sandbox-death` or `sandbox-launch` record. The cause, D-V2-102 item 2's own words: the
 broker takes the chain's next seq as a floor, releases the append lock, stamps the seq into a node and an answer, and appends
 later — a host's record landing between takes the seq, the daemon's is renumbered at the lock, and its references name the
@@ -4672,8 +4672,8 @@ daemon's fail-stop-on-record — read the whole chain as broken. Witness `audit:
 red first (a `prev_hash` chain break at seq 3). **Fixed:** a record is filed under the later of its own day and the chain's
 current day; it keeps its own stamp. M194 (filed by its own day again) red; the control green.
 
-**Runner reads at `7038885`:** macOS `38013294529` (198 passed) and `38013300816` (`delulu-broker` lib, 174), Windows `38013296565` (184) and `38013302335` (172), arm64 `38013298889` (217) and `38013303853` (174) — 0 failed on each, the three new witnesses named over `bin:delulu`, `audit_cli`, `audit_ocsf_cli`, `monitor_cli` and `estop_cli` and the broker's lib. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full suite
-alone at `7038885`:** 2,177 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved at its end — but touched DURING it: a test file was edited and one target compiled while it ran (a separate binary hash; the file restored to HEAD before the suite reached it, which ran its own build), recorded in §11.5.
+**Runner reads at `560006d`:** macOS `38013294529` (198 passed) and `38013300816` (`delulu-broker` lib, 174), Windows `38013296565` (184) and `38013302335` (172), arm64 `38013298889` (217) and `38013303853` (174) — 0 failed on each, the three new witnesses named over `bin:delulu`, `audit_cli`, `audit_ocsf_cli`, `monitor_cli` and `estop_cli` and the broker's lib. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full suite
+alone at `560006d`:** 2,177 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved at its end — but touched DURING it: a test file was edited and one target compiled while it ran (a separate binary hash; the file restored to HEAD before the suite reached it, which ran its own build), recorded in §11.5.
 
 **The lesson.** A key derived from a timestamp — a day file, a partition — is an ORDER claim, and a clock is not an order:
 ask what a record stamped before the last one does. And a fixed date in a test is a date: this one fell on yesterday, and
@@ -4691,19 +4691,19 @@ itself; idempotent after an `unload`). `delulu run` calls it once `main` and eve
 `plugin_load_cli` `under_the_broker_daemon_a_plugins_node_does_not_outlive_its_run`, red first (`live`); **mutants** M195
 (`run` never calls it), M196 (it revokes nothing), M197 (minted nodes are not remembered) red, the control green.
 
-**Its first form (`d164a68`) broke a control elsewhere — caught by the full suite and by all three runners, never on
+**Its first form (`f441e37`) broke a control elsewhere — caught by the full suite and by all three runners, never on
 `master`.** It remembered EVERY node `attenuate` minted, and a run's device nodes are minted through `attenuate` too
 (`mint_device_nodes`): `end_of_run` revoked them while the device watchdog still ran, which read it as an operator's e-stop —
 `estop_cli`'s `with_nobody_revoking_anything_the_same_supervisor_keeps_its_arm` lost its arm to an "operator-revoke" nobody
 made (suite 5 locally; runner reads `38014455713`, `38014457962`, `38014459712`, all red on that test). The slice's own witness
-and mutants were green throughout: the defect was in a caller the slice never looked at. **Fixed in `d7e2b8f`:** only a
+and mutants were green throughout: the defect was in a caller the slice never looked at. **Fixed in `fb9fdb7`:** only a
 holder of kind `plugin` is remembered; a device's node stays `close_devices`' to revoke, after the device broker stops. A
 deterministic witness beside the timing one — `brokerd::tests::at_the_end_of_a_run_its_plugin_nodes_are_revoked_and_its_device_nodes_left_to_the_device_close`
 — red under M198 (every node remembered again); `estop_cli` green three times in a row locally.
-**Runner reads at `d7e2b8f`:** macOS `38015462027` (194 passed), Windows `38015464061` (180), arm64 `38015466138` (213) — 0 failed on each over `bin:delulu`, `plugin_load_cli`, `estop_cli` and `examples_run`, both witnesses and `estop_cli`'s control named green. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full suite
-alone at `d7e2b8f`:** 2,179 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+**Runner reads at `fb9fdb7`:** macOS `38015462027` (194 passed), Windows `38015464061` (180), arm64 `38015466138` (213) — 0 failed on each over `bin:delulu`, `plugin_load_cli`, `estop_cli` and `examples_run`, both witnesses and `estop_cli`'s control named green. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full suite
+alone at `fb9fdb7`:** 2,179 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
-**This run's push runs:** `33f0518` `38010274353`, `2eb7fca` `38010619232`, `80c566c` `38012262994`, `7038885` `38013916987` (its OCSF run `38013916957`), `9eb6f90` `38014095655` — success on every job; `d7e2b8f`'s and the closing commit's are read by the closing entry or the next run.
+**This run's push runs:** `066b3da` `38010274353`, `e5be8b2` `38010619232`, `cb893a3` `38012262994`, `560006d` `38013916987` (its OCSF run `38013916957`), `a024cea` `38014095655` — success on every job; `fb9fdb7`'s and the closing commit's are read by the closing entry or the next run.
 
 **Where the next run starts — P8-04 step 5, option (c), sized by this run and not begun** (too large to finish verified inside
 what remained): a broker dead-man for a node. Its pieces, read against the code: two IPC requests (`ArmDeadman { node,
@@ -4716,10 +4716,10 @@ run under `g_M` loses its node within a measured bound, the cause in the chain);
 
 ## 2026-10-10 — routine run 16 (postscript): the push runs read; the red-team pass lost to a restart; RW 4.53 measured
 
-**Push runs read, all success on every job:** `d7e2b8f` `38016042725` and the closing commit `dd724f6` `38016175557` (with
+**Push runs read, all success on every job:** `fb9fdb7` `38016042725` and the closing commit `8c37e92` `38016175557` (with
 the run's earlier six, recorded in its closing entry). `master` is green at the close.
 
-**The red-team pass was lost.** One Sonnet 5.5 sous-chef, launched at `dd724f6` against a frozen copy of the binary in
+**The red-team pass was lost.** One Sonnet 5.5 sous-chef, launched at `8c37e92` against a frozen copy of the binary in
 `/tmp`, was about fifteen minutes in when the container restarted (the run's second restart) and killed it; it left
 experiment files in its scratch directory and no report — so NO finding of it is recorded, and the pass is the next run's to
 redo. **Loop engineering:** a sous-chef's brief now says to append each finding to a file in its scratch directory as it is
@@ -4730,11 +4730,11 @@ their records beside the daemon. Re-measured on both binaries, 15 daemon runs ea
 
 | | median | p90 | max |
 |---|---|---|---|
-| 8 sandbox loops, `80c566c` (before RW 4.48) | 0.205 s | 0.879 s | 0.916 s |
-| 8 sandbox loops, `7038885` (after) | 0.123 s | 0.315 s | 1.361 s |
-| 12 sandbox loops, `80c566c` | 0.388 s | 0.883 s | 1.290 s |
-| 12 sandbox loops, `7038885` | 0.167 s | 0.456 s | 1.077 s |
-| control: 12 loops of plain runs (no chain writes), `7038885` | 0.067 s | 0.080 s | 0.085 s |
+| 8 sandbox loops, `cb893a3` (before RW 4.48) | 0.205 s | 0.879 s | 0.916 s |
+| 8 sandbox loops, `560006d` (after) | 0.123 s | 0.315 s | 1.361 s |
+| 12 sandbox loops, `cb893a3` | 0.388 s | 0.883 s | 1.290 s |
+| 12 sandbox loops, `560006d` | 0.167 s | 0.456 s | 1.077 s |
+| control: 12 loops of plain runs (no chain writes), `560006d` | 0.067 s | 0.080 s | 0.085 s |
 
 So the slowdown is contention on the audit chain, not the CPU, and it predates this run — RW 4.48's per-request lock made
 the medians better, not worse. The sous-chef's own files show one 9.6 s run among twelve loops; not reproduced here (max
@@ -4744,7 +4744,7 @@ e-stop revoke is one such request. Recorded as RW 4.53 (measured, not fixed).
 
 ## 2026-10-10 — routine run 17: CI read green; P8-04 step 5 — a dead monitor quarantines: a dead-man for its node, held by the broker (D-V2-106)
 
-**CI read first.** Run 16's closing commit `ed7f7b6` (unread at its close): push run `38017544108` — success on every job.
+**CI read first.** Run 16's closing commit `6034a74` (unread at its close): push run `38017544108` — success on every job.
 The 2026-10-10 nightly had not fired when the run began (05:08 UTC). Every `origin/claude/*` branch listed after unshallowing
 `master`: none holds a commit `master` lacks except the two witness branches already recorded as superseded (V2_LOG
 2026-10-04). Health: `survey check` ok, `doctor --check` all checks passed.
@@ -4775,9 +4775,9 @@ the dead-man's seq, and the chain holds the arming and the revocation's `why` �
 the period, because the last beat precedes the kill); `--on-monitor-death continue` keeps the run going a full period after the
 kill, with no arming in the chain; `--for` disarms (recorded) and the run lives on; a STOPPED monitor (SIGSTOP past its period)
 finds its node revoked by its own dead-man on resuming, exits 1 and says so (Unix); the monitor's memory is closed to its own user
-on Linux (`a_monitors_memory_is_closed_to_its_own_user` — **read red on a non-root `ubuntu-24.04` runner at `c299e47`,
+on Linux (`a_monitors_memory_is_closed_to_its_own_user` — **read red on a non-root `ubuntu-24.04` runner at `73d23a6`,
 `38028218741`**: "a process of the same user opened the memory of a monitor holding a dead-man's key"; green with the
-`PR_SET_DUMPABLE` step at `3e9c496`; as root it measures nothing and says so). `brokerd` unit tests: an idle daemon fires a
+`PR_SET_DUMPABLE` step at `19df155`; as root it measures nothing and says so). `brokerd` unit tests: an idle daemon fires a
 300 ms dead-man on its own (302 ms after arming), a busy one still fires it, and over the wire only the arming key beats.
 `deadman.rs`: seven unit tests (subtree only, never upward; each beat buys a period from the beat; key, second arming, late beat,
 disarm, a node revoked meanwhile, the edges). `json_contract`: both modes' reports.
@@ -4790,20 +4790,20 @@ and the loop's zero-length wait at the deadline timed out and fired anyway: the 
 witness's eight clients now MINT nodes (each request writes a record, so the handler is slower than its clients and a request is
 always waiting): M201 red 3 of 3, the fixed test green 3 of 3 (about 3,150 requests in 1.6 s).
 
-**Read on the runners at `3e9c496`** over `monitor_cli`, `bin:delulu` and `json_contract`: ubuntu-24.04 `38028453751` (213
+**Read on the runners at `19df155`** over `monitor_cli`, `bin:delulu` and `json_contract`: ubuntu-24.04 `38028453751` (213
 passed), macOS `38028455193` (193), Windows `38028456795` (177), ubuntu-24.04-arm `38028458119` (213) — 0 failed on each, every
 new witness named (the stopped-monitor one is Unix-only; the memory one Linux-only, real on the non-root runners); `delulu-broker`'s
 dead-man unit tests on Windows `38028459469` (7 passed). Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full
-suite alone at `3e9c496`:** 2,194 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved. `3e9c496` pushed to
-`master` (a fast-forward from `ed7f7b6`).
+suite alone at `19df155`:** 2,194 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved. `19df155` pushed to
+`master` (a fast-forward from `6034a74`).
 
 **Residuals.** The beat's key on macOS and Windows rests on the OS account (no non-dumpable flag there) — category 7, as is root
 everywhere. Ctrl-C on a `quarantine` monitor is a death: the operator ends a watch with `--for` or by revoking `g_M`. P8-04 is
 left with step 4's two rules: `special-use` (waits on RW 4.46) and `break-glass` (its record must carry the run's node).
 
 **The red-team pass on run 16's four slices (redone, as run 16's entry asked).** One Sonnet 5.5 sous-chef (`sonnet`), about 38
-minutes, against a frozen copy of the binary at `ed7f7b6` in `/tmp/redteam17` (`git status` clean after it), writing
-`FINDINGS.md` as it went. Each finding below says whether the head chef re-ran it on the current binary (`3e9c496`).
+minutes, against a frozen copy of the binary at `6034a74` in `/tmp/redteam17` (`git status` clean after it), writing
+`FINDINGS.md` as it went. Each finding below says whether the head chef re-ran it on the current binary (`19df155`).
 **What held** (its counts): actors' file, network, secret and device uses all recorded and stopped by a revoke (720 of 720 file
 uses across 24 actors; 1,161 envelope refusals each citing its own `use`; an epoch-class revoke reached an actor within 45 ms);
 nested actors; every `Interp::new` site holds the run's custody; plugin liveness under the daemon (get, call, unload, a retained
@@ -4824,7 +4824,7 @@ sharing a plugin path.
 
 ## 2026-10-10 — routine run 17 (continued): CLOSURE-SCOPE-1 closed — a closure's names are its own module's (D-V2-107, RW 4.55)
 
-**The defect** (the red team's F-03, re-run by the head chef on `3e9c496` before a word of it was recorded). A closure was
+**The defect** (the red team's F-03, re-run by the head chef on `19df155` before a word of it was recorded). A closure was
 `{ params, body, env }`; a call by name inside its body looked in the function table of the interpreter that CALLED it. A
 Verified plugin export may take a callback (R-4), and the export runs in a nested interpreter built from the plugin's module —
 so a host callback calling the host's `save(fs, name)` ran the PLUGIN's `save` when the plugin defined one, with the host's
@@ -4844,7 +4844,7 @@ answered 1000", the plugin's file written): the callback writes the host's file 
 plugin function handed out as a value answer the plugin's 1000; a callback reaches a host function the plugin lacks (before the fix,
 DL0907 `unbound name`). The red team's three repros by hand on the fix: the host's file written, the plugin's closure 1000, and
 "host redacted the secret" under the daemon. **Mutants** M208 (no swap), M209 (a lambda records no home), M210 (a named function's
-value records none), M211 (the caller's home not restored) — red; the control green. **Read on the runners at `c83ebe6`** over `plugin_load_cli`, `actors_cli`, `examples_run` and `bin:delulu`: macOS `38029968775`, Windows `38029970294`, arm64 `38029972153` — 0 failed, the witness named on each; `delulu-runtime`'s unit tests on Windows `38029973402` (260 passed). Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full suite alone at `c83ebe6`:** 2,195 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved; `c83ebe6` pushed to `master`.
+value records none), M211 (the caller's home not restored) — red; the control green. **Read on the runners at `7237557`** over `plugin_load_cli`, `actors_cli`, `examples_run` and `bin:delulu`: macOS `38029968775`, Windows `38029970294`, arm64 `38029972153` — 0 failed, the witness named on each; `delulu-runtime`'s unit tests on Windows `38029973402` (260 passed). Clippy clean; `check-other-os.sh` clean for Windows and macOS. **The full suite alone at `7237557`:** 2,195 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved; `7237557` pushed to `master`.
 
 **Residuals.** A closure a plugin built keeps running the plugin's code after the plugin is unloaded — its liveness is not
 checked (RW 4.56's neighbour: a plugin's authority is checked at the CALL of an export, not at each use). In a host callback run
@@ -4853,26 +4853,26 @@ inside an export, a foreign bind meets the nested interpreter's bind table and g
 
 ## 2026-10-10 — routine run 17 (continued): RW 4.56 closed — a plugin node's revoke reaches its running export's next use (D-V2-108); `master` red once on the busy-daemon witness's baseline, fixed
 
-**RW 4.56** (the red team's F-07, re-run by the head chef on `3e9c496`: 96 of 120 commands landed after the plugin node's
+**RW 4.56** (the red team's F-07, re-run by the head chef on `19df155`: 96 of 120 commands landed after the plugin node's
 revoke). **Witness** `plugin_load_cli` `under_the_broker_daemon_revoking_a_plugins_node_stops_its_running_export_at_the_next_use`,
 red first: 3 commands before the revoke, **117 after it**, `landed=120`. **Fixed** (D-V2-108): `custody.rs`'s `PluginUseCustody` —
 the export's nested interpreter holds the host's custody behind a gate on the plugin's node; once it is revoked, an actuator
 command is told `LeaseRevoked` and any other effect faults DL0801. Green: 3 before, **0 after**. **Mutants** M212 (the gate always
 open), M213 (`check` skips it), M214 (the nested interpreter gets the host's custody unwrapped) — red; control green. **Read on
-the runners at `ff91be5`** over `plugin_load_cli`, `estop_cli` and `examples_run`: macOS `38030868405` (4 before, 0 after),
+the runners at `0e383ff`** over `plugin_load_cli`, `estop_cli` and `examples_run`: macOS `38030868405` (4 before, 0 after),
 Windows `38030870802` (3, 0), arm64 `38030872242` (3, 0) — 31 passed, 0 failed on each. Clippy clean; `check-other-os.sh` clean
 for Windows and macOS. Residual: a use refused by the gate is not recorded (the revoke is; RW 4.46's shape); each gated use under
 the daemon costs one liveness round trip.
 
-**`master` red once — `3e9c496`'s push run `38029067385`, `test (ubuntu-24.04)`:** `a_busy_daemon_still_fires_an_unbeaten_dead_man`
+**`master` red once — `19df155`'s push run `38029067385`, `test (ubuntu-24.04)`:** `a_busy_daemon_still_fires_an_unbeaten_dead_man`
 asserted a BASELINE of 200 requests answered in 1.6 s, and CI's test job — the whole suite in parallel — answered 45; the dead-man
-assertion never ran. `02cc186`'s run (`38029490424`), the same code, passed by chance. Re-run on a quiet VM, **M201 then SURVIVED**:
+assertion never ran. `1e7246c`'s run (`38029490424`), the same code, passed by chance. Re-run on a quiet VM, **M201 then SURVIVED**:
 its earlier red 3 of 3 (this run's first entry) had come while the red-team sous-chef loaded the VM — cheap requests let the queue
-drain, the zero-length wait at a past deadline times out, and the dead-man fires anyway. **Fixed in `a76018f`:** eight clients list
+drain, the zero-length wait at a past deadline times out, and the dead-man fires anyway. **Fixed in `e28928d`:** eight clients list
 a 2,001-node tree, so each answer costs the loop milliseconds and a request is always waiting; the dead-man assertion comes first;
 the baseline is that requests were answered AFTER the deadline. M201 red 4 of 4 on a quiet VM, M200 red, controls green; the test
 green 3 of 3 with all four CPUs busy (40–51 listings). The wire-key test's period widened from 400 ms to 1.5 s for the same reason
-(M204 still red). The fixed witness read on the runners at `a76018f`: macOS `38031308292` (71 listings, 43 after the deadline), Windows `38031306607` (45, 31) — green. **The full suite alone at `a76018f`:** 2,196 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved; `ff91be5` and `a76018f` pushed to `master`.
+(M204 still red). The fixed witness read on the runners at `e28928d`: macOS `38031308292` (71 listings, 43 after the deadline), Windows `38031306607` (45, 31) — green. **The full suite alone at `e28928d`:** 2,196 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved; `0e383ff` and `e28928d` pushed to `master`.
 
 ## 2026-10-10 — routine run 17 (continued): RW 4.58 closed for revocations and mints — a lost audit record is never answered as success (D-V2-109)
 
@@ -4890,35 +4890,35 @@ WITHDRAWN from the tree (`Broker::withdraw_unrecorded` — a leaf just minted, r
 would refuse too). **Witnesses:** `brokerd` `a_revoke_whose_record_was_lost_says_so_and_a_mint_whose_record_was_lost_is_refused`
 (the test holds the chain's lock itself; red first, as above) and `monitor_cli`
 `a_revoke_whose_record_was_lost_warns_and_exits_one_and_still_takes_effect`. **Mutants** M215/M215b (no `unrecorded`), M216 (a
-lost mint record answered `Issued`), M217 (the node not withdrawn), M218 (`grants revoke` exits 0) — red; controls green. **Read on the runners at `75e748e`** over `bin:delulu`, `monitor_cli`, `grants_cli` and `json_contract`: Windows `38032573759`, macOS `38032575295`, arm64 `38032576941` — 0 failed, both witnesses named on each. Clippy clean; `check-other-os.sh` clean for Windows and macOS.
-**The full suite alone at `75e748e`:** 2,198 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved; pushed to `master`.
+lost mint record answered `Issued`), M217 (the node not withdrawn), M218 (`grants revoke` exits 0) — red; controls green. **Read on the runners at `eff0332`** over `bin:delulu`, `monitor_cli`, `grants_cli` and `json_contract`: Windows `38032573759`, macOS `38032575295`, arm64 `38032576941` — 0 failed, both witnesses named on each. Clippy clean; `check-other-os.sh` clean for Windows and macOS.
+**The full suite alone at `eff0332`:** 2,198 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved; pushed to `master`.
 
 **Left of RW 4.58:** the lost seq can still be TAKEN by another writer (a sandboxed host numbers "last + 1" under the lock it
 finally gets), so a reference the daemon handed out — now flagged — may later name another record; `Adopt`, `DeviceRefused`,
 `ArmDeadman`/`DisarmDeadman` and the guard's records do not yet check; and why a writer holds the lock that long is RW 4.53.
 
-## 2026-10-10 — routine run 17 (postscript): the last push runs read — `f0a39e7` green, `75e748e` red on macOS (RW 4.59, open)
+## 2026-10-10 — routine run 17 (postscript): the last push runs read — `3386c50` green, `eff0332` red on macOS (RW 4.59, open)
 
-**`f0a39e7`** (the closing commit, which holds all of this run's code): push run `38033226509` — success on every job; its
-`openshell` and `ocsf` runs were green on `75e748e` (`38033108172`, `38033108184`). **`75e748e`**: push run `38033108211` —
+**`3386c50`** (the closing commit, which holds all of this run's code): push run `38033226509` — success on every job; its
+`openshell` and `ocsf` runs were green on `eff0332` (`38033108172`, `38033108184`). **`eff0332`**: push run `38033108211` —
 **failure**, one job, `test (macos-latest)`, one test of 2,171: `sandbox_devices_cli`
 `a_wedged_guest_that_never_asks_again_still_loses_its_actuator` — the sandboxed guest's FIRST command was answered `REVOKED: the
 lease on arm0/elbow was revoked (missed-heartbeat)`, "beat overdue by 28056 µs" on a 150 ms heartbeat. The path is P8-01's (a
-sandboxed run's device broker, no daemon) and none of this run's changes touch it; the same code passed in `f0a39e7`'s run; the
+sandboxed run's device broker, no daemon) and none of this run's changes touch it; the same code passed in `3386c50`'s run; the
 witness passed 5 of 5 on Linux with six busy loops on four CPUs. Recorded as **RW 4.59**, open — measure the program-send-to-first-
 command interval on a macOS runner under the parallel suite before choosing a fix, and never lengthen the beat to make it green.
-`master` is green at the close (`f0a39e7`).
+`master` is green at the close (`3386c50`).
 
 ## 2026-10-11 — routine run 18: CI read green; RW 4.59 closed — a guest's devices start at its first request (D-V2-110)
 
-**The previous run, verified.** Run 17's last push, `b77c64d`: push run `38034360521` — success on every job (`heavy-gates` and
+**The previous run, verified.** Run 17's last push, `0042730`: push run `38034360521` — success on every job (`heavy-gates` and
 `miri-slow` skipped on a push, as always). The nightlies since: 2026-10-10 `38040982137` and 2026-10-11 `38128985173` — success on
 all 18 jobs each, `heavy-gates`, the three `miri-slow` jobs, `microvm` and `microvm-reproducible` included; today's nightly is this
 Sunday's sweep's CI read. `actors_pingpong` on the 2026-10-11 nightly: arm64 MEASURED 2.87x against a control of 4.12x (bar 1.50x,
 passed); ubuntu-24.04 and Windows NOT MEASURED (no 3x of perfectly parallel work in 3 attempts — busy or SMT runners); macOS NOT
 MEASURED (3 hardware threads). The sandbox properties: Linux and arm64 all five established; Windows established, its writes only
 its own per-run container folder; macOS `filesystem_confinement absent` (reads not confined) — unchanged, PS-E's named residual.
-Every `origin/claude/*` branch checked after unshallowing: two carry one commit `master` lacks (`7d6a22b`, `d3f0d52`), both recorded
+Every `origin/claude/*` branch checked after unshallowing: two carry one commit `master` lacks (`0a438ad`, `6c75524`), both recorded
 as superseded since run 10. The `v1.0.0` tag seen on this run's first full fetch is the owner's of 2026-07-20 (`HANDOFF.md` §11.3),
 not a new one. Survey `ok` (1,500 nodes, 13,796 edges) and `doctor --check` all checks passed at the start; `cargo deny … check
 advisories` ok; `gh` is installed and its token refused, as run 10 found — CI read with `curl` and the MCP tools.
@@ -4932,7 +4932,7 @@ window was a few milliseconds for the witness's small program, so a quiet machin
 growing what the window hid**: `a_guests_own_check_of_its_program_is_not_charged_against_its_first_heartbeat` doubles a program of
 small functions until `delulu check` takes 450 ms on the machine (the baseline is that state, measured, never assumed), then runs it
 plain and sandboxed at a 150 ms beat — `COMMANDED` unsandboxed, `REVOKED: the lease on arm0/elbow was revoked (missed-heartbeat)` in
-the guest. **Red at `b0a520c`** in the VM, on Windows (`38152502475`: 4,000 functions, the check 1.23 s; 11 others passed) and on macOS
+the guest. **Red at `64c7062`** in the VM, on Windows (`38152502475`: 4,000 functions, the check 1.23 s; 11 others passed) and on macOS
 (`38152500629`, the whole `delulu` package under `--nocapture`: the check 474 ms; 931 passed, 1 failed). The same commit made the wedged
 witness print when its one command beat the lease, on the devices' clock: **2 ms after the send on macOS** under the package's
 parallel run, 4 ms on Windows and in the VM — so run 17's 178 ms was a runner stall, of which the guest's check was one part.
@@ -4947,17 +4947,17 @@ the send) red on the first witness; M220 (no revoke when never started) red on t
 red on three witnesses (no lost-device line, no e-stop); **M222** (start on the confinement report too) **survived — an equivalent
 mutant**: `confirm` answers the report before the host is given the devices, so its guard could never fire; the guard was removed
 rather than kept as a check no witness can fail. Control green. Clippy clean; `check-other-os.sh` clean for Windows and macOS.
-**Read on the runners at `25a53d0`:** Windows `38153193744` and arm64 `38153195727` (`sandbox_devices_cli`, `sandbox_cli`,
+**Read on the runners at `31d08fa`:** Windows `38153193744` and arm64 `38153195727` (`sandbox_devices_cli`, `sandbox_cli`,
 `guest_cli`: 20 passed, 0 failed each), macOS `38153204486` (the whole `delulu` package: 932 passed, 0 failed) — the new witnesses
 named on each, and the measurement **0 ms from the first request to the first command** on all three. **The full suite alone at
-`25a53d0`:** 2,200 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+`31d08fa`:** 2,200 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **Left, watched:** the window the wedged witnesses still assume is the guest's first request to its first command — two round trips.
 If a runner stalls there, the next step is to make the witnesses' first request the actuator's own mint; never a longer beat.
 
 ## 2026-10-11 — routine run 18 (continued): RW 4.58's rest for device refusals and adoptions; one wait for the chain per request (D-V2-111)
 
-**`439fdbb`** (RW 4.59 and its records): push run `38154053591` — success on every job (`miri-slow` and `heavy-gates` skipped on a
+**`9af3a50`** (RW 4.59 and its records): push run `38154053591` — success on every job (`miri-slow` and `heavy-gates` skipped on a
 push); its `ocsf` run `38154053594` success. `actors_pingpong`: arm64 MEASURED 2.79x against 4.11x (bar 1.50x); the other three NOT
 MEASURED, as on the nightlies. `master` green with D-V2-110.
 
@@ -4976,16 +4976,16 @@ withdrawn through `unrecorded_mint`, and `withdraw_unrecorded` now clears the wi
 held chain, where it waited 10 s. **Mutants:** M223 (no `DeviceRefused` check), M224 (`Adopt` answered without the mint check), M225
 (the adoption's bookkeeping left behind — the later adoption refused "already adopted"), M226 (a not-free lock waited for again — the
 adoption times out) — red; control green. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **Read on the runners at
-`aa20498`** over `bin:delulu`, `federation_cli`, `monitor_cli` and `grants_cli`: Windows `38154807791` (179 passed), macOS
+`02ebdc4`** over `bin:delulu`, `federation_cli`, `monitor_cli` and `grants_cli`: Windows `38154807791` (179 passed), macOS
 `38154809795` (194), arm64 `38154811843` (214) — 0 failed, the two new witnesses and D-V2-109's two named on each. **The full suite
-alone at `aa20498`:** 2,202 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+alone at `02ebdc4`:** 2,202 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **Left of RW 4.58:** the lost seq can still be taken by another writer; the dead-man's arm and disarm and the guard's records do not
 yet check (D-V2-111 item 4 says why each needs its own answer); the long hold itself is RW 4.53.
 
 ## 2026-10-11 — routine run 18 (continued): RW 4.46 closed — an egress refusal is a `deny` record citing its `allow` (D-V2-112)
 
-**`9c758c3`** (RW 4.58's rest's records): push run `38155661919` — success on every job; `ocsf` `38155661891` success.
+**`953e745`** (RW 4.58's rest's records): push run `38155661919` — success on every job; `ocsf` `38155661891` success.
 
 **RW 4.46, witnessed without a resolver seam.** Run 15 measured it (a name pointed at loopback through `/etc/hosts`: `use allow
 dlx-special-witness.com` and nothing else) and left it open because "the witness needs a name that resolves to a special-use address on
@@ -5008,15 +5008,15 @@ one-run `/etc/hosts` entry, `127.0.0.1 dlx-special-witness.com`, restored and ch
 {reason: special-use, overrides_seq: 3}`; sandboxed, `7 allow` → `8 deny {… overrides_seq: 7}`; the chain verified. **Mutants**
 M227 (no note in the interpreter), M228 (none in the guest's host), M229 (no `overrides_seq`), M230 (no refusal found), M231 (a lost
 record answered `Recorded`) — red; control green. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **Read on the runners
-at `ced5dc4`:** macOS `38156513763` (the whole `delulu` package: 937 passed), Windows `38156516142` (the whole package: 907), arm64
+at `93c5945`:** macOS `38156513763` (the whole `delulu` package: 937 passed), Windows `38156516142` (the whole package: 907), arm64
 `38156518032` (`monitor_cli`, `bin:delulu`: 206) — 0 failed, the three new witnesses named on each. **The full suite alone at
-`ced5dc4`:** 2,205 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+`93c5945`:** 2,205 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **Unblocked:** P8-04 step 4's `special-use` rule.
 
 ## 2026-10-11 — routine run 18 (continued): P8-04 step 4's `special-use` rule (D-V2-113); the `envelope` rule seen firing at last
 
-**`8084e4e`** (RW 4.46's records): `openshell` `38157216942` and `ocsf` `38157216971` success; its CI run was running at this entry.
+**`2f06c24`** (RW 4.46's records): `openshell` `38157216942` and `ocsf` `38157216971` success; its CI run was running at this entry.
 
 **Built:** `delulu monitor watch --rule special-use` — a `use` `deny` with `refused_by: egress` and `reason: special-use` (D-V2-112's
 record) quarantines the run at the first one. `Rule::fires_on` decides every rule one record fires; the watch loop routes on its
@@ -5031,8 +5031,8 @@ test that used `envelope` asserted an absence (a sibling's monitor, a dead monit
 now witnesses a single-record rule firing end to end on any runner — the path `special-use` shares. **Mutants:** M232 (special-use
 fires on any egress refusal), M233 (envelope never fires: red on the new integration witness), M233b (the same, on the unit test),
 M234 (the rule not parsed) — red; control green. Clippy clean; `check-other-os.sh` clean for Windows and macOS. **Read on the runners at
-`db40109`** over `monitor_cli`, `bin:delulu`, `completions_cli` and `cli_contract`: Windows `38157840795` (199 passed), macOS
-`38157843623` (214), arm64 `38157845681` (234) — 0 failed, both new witnesses named. **The full suite alone at `db40109`:** 2,207
+`8bea3bb`** over `monitor_cli`, `bin:delulu`, `completions_cli` and `cli_contract`: Windows `38157840795` (199 passed), macOS
+`38157843623` (214), arm64 `38157845681` (234) — 0 failed, both new witnesses named. **The full suite alone at `8bea3bb`:** 2,207
 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **Left of step 4:** `break-glass` — `audit_required` writes its record with no node, so a monitor cannot attribute it to a run.
@@ -5042,25 +5042,25 @@ passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 **The sweep** (step 4 item 5; today is Sunday): the CI read is the 2026-10-11 nightly `38128985173` (all 18 jobs green — `heavy-gates`,
 the three `miri-slow` jobs, `microvm`); the document scan found no open `REMAINING_WORK.md` row the log calls closed, and four live
 passages that said a guest's devices start at the send (updated with D-V2-110); and an adversarial pass on this run's four new
-guarantees — **one Sonnet 5.5 sous-chef** (`sonnet`), ~27 minutes, against a frozen copy of the binary at `db40109` in `/tmp/redteam18`,
+guarantees — **one Sonnet 5.5 sous-chef** (`sonnet`), ~27 minutes, against a frozen copy of the binary at `8bea3bb` in `/tmp/redteam18`,
 briefed to append each finding to `FINDINGS.md` as found and to log what held. After it: `git status` showed only the head chef's own
 edits, `/etc/hosts` (edited by the pass for one-run entries) compared equal to the backup, no broker, server or lock holder left.
-`f875a6b`'s push runs: CI `38158626570` and `openshell` `38158626534` — success.
+`016042d`'s push runs: CI `38158626570` and `openshell` `38158626534` — success.
 
-**F1 (real — fixed in `bc124e9`):** D-V2-112's first form read a fetch's refusal from the run's egress log, kept to its first 64
+**F1 (real — fixed in `2cb6bbe`):** D-V2-112's first form read a fetch's refusal from the run's egress log, kept to its first 64
 records — from a run's 65th request on, refused fetches left `use allow` and no `deny`. Re-run by the head chef on the frozen binary:
 two runs of 70 refused fetches, 128 `deny`s of 140. **F2 (its consequence):** a `special-use` monitor walked past by 64 fetches to port
 0 (refused `malformed`) and then one special-use reach — `quarantines: []`, the run's node left live. Fixed (D-V2-112 item 5): the
 refusal comes from the calling thread's own outcome (`egress::fetch_refusal`); `every_egress_refusal_is_recorded_past_the_logs_bound`
-and its guest form, 70 of 70 (140 of 140 by hand); M235/M236 red, control green. Read at `bc124e9`: Windows `38159257751` (23 passed),
+and its guest form, 70 of 70 (140 of 140 by hand); M235/M236 red, control green. Read at `2cb6bbe`: Windows `38159257751` (23 passed),
 macOS `38159260568` (24), arm64 `38159262871` (25).
 
-**F3 (HIGH — fixed in `db70f1f`):** D-V2-110's late device start moved the e-stop's first look past it: the watchdog first checked the
+**F3 (HIGH — fixed in `a2d7cb6`):** D-V2-110's late device start moved the e-stop's first look past it: the watchdog first checked the
 grant tree one tick (≤ 25 ms) after the start, so a device node revoked while the guest still computed let that tick's commands reach
 the arm — 13, 11 and 8 of 300 in three runs, 20 of 300 with four devices (the sweep probes devices one at a time). Fixed (D-V2-110 item
 5): `device::estop_sweep` runs once synchronously as the broker is built, then on every tick. `an_operator_revoke_during_a_guests_compute_stops_its_first_command`:
 the node revoked during the guest's compute, then 40 commands — none COMMANDED, the lease revoked 0–3 ms after the devices started.
-M237 (no synchronous check) red 3 of 3 — once under the pass's load, twice on a quiet VM; control green. Read at `db70f1f` over
+M237 (no synchronous check) red 3 of 3 — once under the pass's load, twice on a quiet VM; control green. Read at `a2d7cb6` over
 `sandbox_devices_cli`, `estop_cli`, `dead_man_cli` and `robotics_demo`: Windows `38159975775`, macOS `38159978489`, arm64 `38159981058` —
 green, the witness named on each.
 
@@ -5091,21 +5091,21 @@ construction), `hw:`, the monitor's node-list/chain-read race (source only).
 ## 2026-10-11 — routine run 18 (postscript): RW 4.61's guard bypass closed (D-V2-114); the closing commit's push runs read
 
 **RW 4.61, the bypass** (the red team's F5, reproduced by the head chef: under a held chain lock `guard bypass on` answered `ok`,
-exit 0, 5,014 ms, the bypass in force and no `guard_bypass_on` record). **Fixed** in `d908884` (D-V2-114): a bypass turned on whose
+exit 0, 5,014 ms, the bypass in force and no `guard_bypass_on` record). **Fixed** in `a7372a0` (D-V2-114): a bypass turned on whose
 record was lost is undone in the same request (`withdraw_unrecorded_bypass`, no second record) and refused DL1401; turned off it
 stays off and answers DL1401 that the chain lacks the record. **Witness:** `brokerd` `a_guard_bypass_whose_record_was_lost_does_not_happen`
 (the test holds the chain; its baseline turns the bypass on with the chain free, then off under a held chain). **Mutants:** M238 (answered
 `Ok` — the pre-fix behaviour), M239 (refused but not undone), M240 (the bypass-off answered `Ok`) — red; control green. Clippy clean;
-`check-other-os.sh` clean for Windows and macOS. **Read on the runners at `d908884`** over `bin:delulu`, `guard_cli` and `guard_e2e`: Windows `38161584149` (165 passed), macOS `38161586576` (179), arm64 `38161588717` (198) — 0 failed, the witness named on each. **The full suite alone at `d908884`:** 2,211 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+`check-other-os.sh` clean for Windows and macOS. **Read on the runners at `a7372a0`** over `bin:delulu`, `guard_cli` and `guard_e2e`: Windows `38161584149` (165 passed), macOS `38161586576` (179), arm64 `38161588717` (198) — 0 failed, the witness named on each. **The full suite alone at `a7372a0`:** 2,211 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
-**The closing commit `00112e5`** (every code change of this run before `d908884`): push run `38161113083` — success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38161113026` success; `db70f1f`, `bc124e9` and the records commits between were pushed to `master` only inside `00112e5`'s fast-forward.
+**The closing commit `65e17bb`** (every code change of this run before `a7372a0`): push run `38161113083` — success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38161113026` success; `a2d7cb6`, `2cb6bbe` and the records commits between were pushed to `master` only inside `65e17bb`'s fast-forward.
 
 **Left of RW 4.61:** the guard's policy edits, approvals, requests and permits, the dead-man's arm and `Redeem` — each its own answer
 by D-V2-114's rule (a downgrade undone and refused, an upgrade in force and said).
 
 ## 2026-10-12 — routine run 19: CI read green; the cloud period's closing entry begun; RW 4.61 closed — no daemon operation is answered as recorded when its record was lost (D-V2-115)
 
-**CI at the start, read:** run 18's closing push `e95acf1` — CI `38162468215` success on every job (`miri-slow` and `heavy-gates`
+**CI at the start, read:** run 18's closing push `7386fc0` — CI `38162468215` success on every job (`miri-slow` and `heavy-gates`
 skipped on a push), `ocsf` `38162468217` success; the 2026-10-12 nightlies — CI `38234415113` all 18 jobs success (`heavy-gates`,
 the three `miri-slow` jobs, `microvm`, `microvm-reproducible`), the release dry run `38248184651` success. `actors_pingpong`, from
 the annotations: arm64 MEASURED 2.88x against a control of 4.11x (push) and 4.12x (nightly), bar 1.50x; macOS NOT MEASURED (3
@@ -5116,9 +5116,9 @@ the tree (1,500 nodes) and `doctor --check` passed every check; run 18's witness
 **The closing entry** (`docs/CLOUD_SYNC_LOG.md`, *The closing entry*), begun four days early as the routine's prompt asks — a
 weekly limit can end the period's last runs: what the period built (P7, PS-D, PS-E complete; P8-01 to P8-03 complete, P8-04 in
 progress; the defects closed; the loop's tools), what stays open, what is the owner's, how the laptop syncs. `CLOUD_ROUTINE.md`
-step 0 and step 6 now say every run keeps it current in place. Pushed as `5bd440d`.
+step 0 and step 6 now say every run keeps it current in place. Pushed as `c315e97`.
 
-**RW 4.61's rest (`96b7b87`, D-V2-115).** Run 18 closed the guard bypass and left eight handlers that never read the daemon's
+**RW 4.61's rest (`339b3d2`, D-V2-115).** Run 18 closed the guard bypass and left eight handlers that never read the daemon's
 `failed` flag. Before fixing them, every `record_op` call in `delulu-broker` was read against the daemon handler that reaches it:
 four more wrote a record and answered as if it were written — `DisarmDeadman` (`Recorded { seq }`), `Renew`, `SecretMap` and
 `RotateKey`. All twelve witnessed red under a held chain — seven daemon tests, each asserting its handler's answer AND the state
@@ -5137,9 +5137,9 @@ approved, a request kept, a denial's and a permit revocation's answers claimed, 
 redemption kept, its nonce left spent, a renewal kept, a derivative kept, a rotation's answer claimed — each red, by its own
 witness only; the control green. The policy witness first let M244 live in reading (the tightenings, persisted after the
 loosenings, rewrote the disk) — reordered so the loosenings come last before any mutant ran. Clippy clean; `check-other-os.sh`
-clean for Windows and macOS. **Read on the runners at `96b7b87`** over `bin:delulu`, `guard_cli`, `guard_e2e` and `federation_cli`:
+clean for Windows and macOS. **Read on the runners at `339b3d2`** over `bin:delulu`, `guard_cli`, `guard_e2e` and `federation_cli`:
 Windows `38274676231` (181 passed), macOS `38274680188` (195), arm64 `38274684944` (214) — 0 failed, the seven witnesses named on
-each. **The full suite alone at `96b7b87`:** 2,218 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+each. **The full suite alone at `339b3d2`:** 2,218 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **Left of RW 4.61:** a beat's own firing path (reachable only in a race — the daemon fires every due dead-man before the next
 request; `fire_deadmen` already says when a firing's record is lost) and the daemon's startup records. The lesson (§11.5): a
@@ -5147,14 +5147,14 @@ finding's list is what its author tried; enumerate the class from its mechanism.
 
 ## 2026-10-12 — routine run 19 (continued): P8-04's `break-glass` rule (D-V2-116) — every step of P8-04 built
 
-**`cad7c47`'s push runs:** CI `38276195408` success on every job, `ocsf` `38276194840` success; `5bd440d`'s CI `38270912985` success.
+**`f0ff0db`'s push runs:** CI `38276195408` success on every job, `ocsf` `38276194840` success; `c315e97`'s CI `38270912985` success.
 
 **The gap, read against the code before building.** `breakglass::gate` writes its `break-glass` record with `audit_required`,
 which names no node — and it runs before a lease run has one (the lease is redeemed later in `run_cmd`); the monitor's loop
 skipped every record that was not a `deny`. So a run that broke the glass under a monitor was invisible to it twice over.
 **Witness first** (`monitor_cli`, `the_break_glass_rule_quarantines_the_run_under_a_ticket_and_no_other`): red on the code
 before — `break-glass` was not a rule; with the rule, mutant M258 (no binding record) shows the run is still invisible.
-**Built (`0d3f514`, D-V2-116):** once a lease run has redeemed and before its program runs, it asks the daemon to record its use
+**Built (`12675f1`, D-V2-116):** once a lease run has redeemed and before its program runs, it asks the daemon to record its use
 on its own node (`ReqBody::BreakGlassRun` → `Broker::record_break_glass_run` → `break-glass-run` `allow`, target the ticket's
 fingerprint); a lost record is DL1401 and the run refuses itself (exit 2). `--rule break-glass` fires on that record; the loop now
 hands every record to the rules, the refusal rules read the decision themselves and `denies=N/MS` counts refusals only. And
@@ -5162,16 +5162,16 @@ P8-04 step 7's last witness over the wire: `a_quarantine_outside_the_callers_sub
 upward is `NotRevocable`, DL0904; the caller's own child is the baseline) — a pin, falsified by M265. **Mutants M258–M265** red,
 each by its own witness (M263 — `denies` counting `allow`s — by the existing `a_monitor_quarantines_the_run_that_keeps_probing…`);
 controls green. Clippy clean; `check-other-os.sh` clean for Windows and macOS; the help, completion, JSON-contract, skill and
-MCP gates green. **Read on the runners at `0d3f514`** over `bin:delulu`, `monitor_cli` and `break_glass_cli`: Windows
+MCP gates green. **Read on the runners at `12675f1`** over `bin:delulu`, `monitor_cli` and `break_glass_cli`: Windows
 `38277449931` (190 passed), macOS `38277453631` (205), arm64 `38277459675` (225) — 0 failed, the new witnesses named on each.
-**The full suite alone at `0d3f514`:** 2,222 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
+**The full suite alone at `12675f1`:** 2,222 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree unmoved.
 
 **P8-04's build order is complete** — steps 1 to 7, the four rules of `V2_OPENSHELL_STUDY.md` §4.7 among them — and with it P8 as
 far as software reaches (D-V2-116 item 5, recorded once this push run is read; the residuals are named there).
 
 ## 2026-10-12 — routine run 19 (closing): P8 complete as far as software reaches; P9-01's build order read against the code
 
-**`9000c57`'s push runs** (every code change of this run): CI `38278927092` — success on every job (`miri-slow` and `heavy-gates`
+**`44d3cdb`'s push runs** (every code change of this run): CI `38278927092` — success on every job (`miri-slow` and `heavy-gates`
 skipped on a push), `ocsf` `38278927078` and `openshell` `38278927163` success. `actors_pingpong`: arm64 MEASURED 2.95x against a
 control of 4.12x (bar 1.50x); macOS NOT MEASURED (3 hardware threads); Windows and Ubuntu NOT MEASURED (busy or SMT). **P8 is
 complete as far as software reaches** (D-V2-116 item 5; `V2_PHASE_STATUS.md`'s row carries the commits and the runs).
@@ -5197,35 +5197,35 @@ non-empty; a disk check reads the LAST write, so the edit a witness is about per
 
 ## 2026-10-12 — routine run 19 (postscript): RW 4.60 closed (D-V2-117); the break-glass witness's race, found by the run's own suite
 
-**RW 4.60 (`11b48cc`, D-V2-117).** Witnessed red first (`sandbox_devices_cli`, `a_report_says_when_a_guests_devices_never_started`:
+**RW 4.60 (`40b670d`, D-V2-117).** Witnessed red first (`sandbox_devices_cli`, `a_report_says_when_a_guests_devices_never_started`:
 a guest that computes until `--limits wall=2` left a report with no `devices` entry). Each planned device is journaled
 `device.not-started` now. The first form read the plan at report time and stayed red — the plan goes to the host when the program
 is sent — so `GuestDevices` keeps the names from construction. M266 (no names) and M268 (journaled even when started, via the
 control) red; **M267 survived**: a second "none once they started" check that the report's branch can never reach — removed (§11.5,
-M222). Clippy and `check-other-os.sh` clean. Read on the runners at `11b48cc` over `sandbox_devices_cli` and `schema_cli`: Windows
+M222). Clippy and `check-other-os.sh` clean. Read on the runners at `40b670d` over `sandbox_devices_cli` and `schema_cli`: Windows
 `38282229036`, macOS `38282233982`, arm64 `38282237136` — 18 passed each, the witness named on each.
 
-**The break-glass witness's race (`0df4302`).** The full suite at `11b48cc` was 2,222 passed and **1 failed**:
+**The break-glass witness's race (`937dbe8`).** The full suite at `40b670d` was 2,222 passed and **1 failed**:
 `the_break_glass_rule_quarantines_the_run_under_a_ticket_and_no_other`. Read: the monitor had quarantined the run (DL1403 at its
 first console write) before the program printed `started`, which the witness's baseline asserted — the product right, the witness
-assuming a timing, and already on `master` (the push runs at `9000c57` and `3a91ab7` were green: their runners were quick enough).
+assuming a timing, and already on `master` (the push runs at `44d3cdb` and `296ae07` were green: their runners were quick enough).
 Reproduced with four CPUs busy: 1 of 5 red, the same message. The baseline is now the gate's `BREAK-GLASS` banner: 0 of 8 red under
-the same load. **The full suite alone at `0df4302`:** 2,223 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree
-unmoved. `3a91ab7`'s push run CI `38281286403` — success. The lesson (§11.5): a witness whose subject races the program is
+the same load. **The full suite alone at `937dbe8`:** 2,223 passed, 0 failed, 16 ignored (161 binaries), cargo exit 0, the tree
+unmoved. `296ae07`'s push run CI `38281286403` — success. The lesson (§11.5): a witness whose subject races the program is
 timing-shaped even when it measures no time.
 
-**`e2ea6a5`'s push runs** (RW 4.60, the race fix and their records): CI `38284697941` — success on every job, `ocsf` `38284697894`
+**`a27b92d`'s push runs** (RW 4.60, the race fix and their records): CI `38284697941` — success on every job, `ocsf` `38284697894`
 success. Every code change of routine run 19 is on `master` and read green there.
 
 ## 2026-10-12 — routine run 20: CI read green; P9-01 — `delulu authority FILE --within BOUNDARY` (D-V2-118); SECRET-HIDDEN-1 found and closed
 
-**The previous run, verified.** `21421ec`'s push run CI `38286315257` — success (run 19's last commit, unread at its entry). Run
+**The previous run, verified.** `ac1538d`'s push run CI `38286315257` — success (run 19's last commit, unread at its entry). Run
 19's witnesses re-run in the VM: `sandbox_devices_cli`'s `a_report_says_when_a_guests_devices_never_started` and `monitor_cli`'s
 `the_break_glass_rule_quarantines_the_run_under_a_ticket_and_no_other` — green. `survey check` ok (1,502 nodes, 13,979 edges),
 `doctor --check` all checks passed. Branches: every `origin/claude/*` read against `master` after `git fetch --unshallow`; the two
-with a commit `master` lacks (`7d6a22b`, `d3f0d52`) are superseded since run 10. `gh` present at `/usr/local/bin/gh`, not needed.
+with a commit `master` lacks (`0a438ad`, `6c75524`) are superseded since run 10. `gh` present at `/usr/local/bin/gh`, not needed.
 
-**SECRET-HIDDEN-1 — found while reading the walk for P9-01, witnessed, closed (`3611ac5`).** `root.secret(name)` with a computed
+**SECRET-HIDDEN-1 — found while reading the walk for P9-01, witnessed, closed (`d5dc331`).** `root.secret(name)` with a computed
 name: the checker records a secret's name only for a string-literal argument, and the walk marked the kind hidden — but nothing
 read the hidden secret. `delulu authority --grants` printed `--grant console` alone and the report said `secrets: []`; `delulu
 run --grant console` refused DL0703 at line 6. SCOPE-HIDDEN-1's class (D-V2-81), one kind it never reached. The walk now hides the
@@ -5233,7 +5233,7 @@ kind for a computed name only (a literal through a `Root` under another name is 
 TYPE — its control case), and `required_grants` carries `secret:NAME=VALUE`. Witnessed red first: two new cases in `cli.rs`'s
 `a_scope_the_source_does_not_show_leaves_its_placeholder_beside_the_literals` (`left: ["console"]`).
 
-**P9-01 built (`3611ac5`, D-V2-118).** `delulu authority FILE --within GRANT… | --within-file FILE` — within (exit 0), exceeds,
+**P9-01 built (`d5dc331`, D-V2-118).** `delulu authority FILE --within GRANT… | --within-file FILE` — within (exit 0), exceeds,
 unsupported, inconclusive (exit 1), each request named with the call that makes it. Step 1 (spans in the walk) and step 2 (the
 verdict as a pure function, `crates/delulu/src/within.rs`) as `V2_P9_DESIGN.md` ordered, with one departure: **each request is
 decided by the runtime's own mint (`prim::call_root_method` against the root `Grants::add` builds), not by the broker's
@@ -5255,8 +5255,8 @@ list's order and its reverse; **M272** (the special-use check dropped) survived 
 refuses a special-use host under plain `net=` (read on four hosts), so the mint alone decides — the code was removed (§11.5,
 M222). Clippy clean.
 
-**Read on the runners at `3611ac5`** over `within_cli`, `cli`, `schema_cli`, `bin:delulu`: Windows `38305782405` (237 passed), macOS `38305785803` (250), arm64 `38305788572` (269) — 0 failed, `within.rs`'s seven unit tests and `within_cli` named on each, no compiler warning. **The full suite alone at
-`3611ac5`:** 2,235 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, and no `TREE-MOVED` line — `suite.sh` cannot see an edit undone before its end, which is why the slip below is recorded by hand.
+**Read on the runners at `d5dc331`** over `within_cli`, `cli`, `schema_cli`, `bin:delulu`: Windows `38305782405` (237 passed), macOS `38305785803` (250), arm64 `38305788572` (269) — 0 failed, `within.rs`'s seven unit tests and `within_cli` named on each, no compiler warning. **The full suite alone at
+`d5dc331`:** 2,235 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, and no `TREE-MOVED` line — `suite.sh` cannot see an edit undone before its end, which is why the slip below is recorded by hand.
 
 **The tree moved once under that suite** — a slip recorded, not tidied away: the records' patch script was given a dry-run
 switch by a `replace` whose anchor did not match, so its "dry run" wrote these nine records into the tree at about 20:42; they were
@@ -5268,9 +5268,9 @@ list); P9-02 `grants diff`, which reads this verdict between two authorities, is
 
 ## 2026-10-12 — routine run 20 (continued): P9-02's first slice — `delulu grants diff OLD NEW` between two grant files (D-V2-119)
 
-**`52b2572`'s push runs** (P9-01 and its records): CI `38306908871` success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38306907585` success; `actors_pingpong` — arm64 MEASURED 2.94x (control 4.12x, bar 1.50x), Windows and Ubuntu NOT MEASURED (busy or SMT), macOS NOT MEASURED (3 hardware threads).
+**`01724d0`'s push runs** (P9-01 and its records): CI `38306908871` success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38306907585` success; `actors_pingpong` — arm64 MEASURED 2.94x (control 4.12x, bar 1.50x), Windows and Ubuntu NOT MEASURED (busy or SMT), macOS NOT MEASURED (3 hardware threads).
 
-**P9-02, first slice (`4f0fdd3`, D-V2-119).** `delulu grants diff OLD NEW [--json]` — two grant files; each NEW line decided against
+**P9-02, first slice (`ff1321c`, D-V2-119).** `delulu grants diff OLD NEW [--json]` — two grant files; each NEW line decided against
 OLD as P9-01 decides a request (the runtime's own mint), an actuator's envelope by the broker's device lattice and a compute
 device's by its bounds, adapter, formats, kernel names and waiver; four categories (`effect_expansion`, `scope_expansion`,
 `special_use_reach`, `device_reach_expansion`), no grade; exit 1 when the change adds anything. Offline; a lease node refused by name.
@@ -5281,16 +5281,16 @@ named it, and a pure-narrowing pair now carries the "adds nothing" case. **7a ag
 the new verb at once — every advertised `grants` verb must be driven with `--json` — and drives it now, as does the success table.
 Mutants M281–M289 red, the control green; clippy clean.
 
-**Read on the runners at `4f0fdd3`** over `within_cli` and `json_contract`: Windows `38308017895` (`json_contract` 13, `within_cli` 6), macOS `38308020954` (14, 6), arm64 `38308023699` (14, 6) — 0 failed, no compiler warning. **The full suite alone at `4f0fdd3`:** 2,236 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved.
+**Read on the runners at `ff1321c`** over `within_cli` and `json_contract`: Windows `38308017895` (`json_contract` 13, `within_cli` 6), macOS `38308020954` (14, 6), arm64 `38308023699` (14, 6) — 0 failed, no compiler warning. **The full suite alone at `ff1321c`:** 2,236 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved.
 
 **Next:** lease nodes under `grants diff` (the broker's `Authority`, `budget_expansion` with it), then P9-03 — proposals whose
 approval reads this diff.
 
 ## 2026-10-12 — routine run 20 (continued): P9-02 between two lease nodes (D-V2-120) — P9-02 built
 
-**`02147ac`'s push runs** (P9-02's first slice and its records): CI `38309152070` success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38309152114` success; `actors_pingpong` — arm64 MEASURED 2.73x (control 4.08x, bar 1.50x), macOS MEASURED 1.73x (control 3.61x, bar 1.35x — a runner that offered four threads this time), Windows and Ubuntu NOT MEASURED (busy or SMT).
+**`77a9ad2`'s push runs** (P9-02's first slice and its records): CI `38309152070` success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38309152114` success; `actors_pingpong` — arm64 MEASURED 2.73x (control 4.08x, bar 1.50x), macOS MEASURED 1.73x (control 3.61x, bar 1.35x — a runner that offered four threads this time), Windows and Ubuntu NOT MEASURED (busy or SMT).
 
-**Lease nodes (`3f96546`, D-V2-120).** `delulu grants diff g_OLD g_NEW` reads each node from its broker and compares them by the
+**Lease nodes (`fda4b4e`, D-V2-120).** `delulu grants diff g_OLD g_NEW` reads each node from its broker and compares them by the
 lattice — a node's authority IS the broker's `Authority`, so here `attenuation_check` is the enforcement's own answer, asked of
 each item of NEW as a one-item authority. Tried by hand on a scratch broker before the witness: seven findings one way, one the
 other, none against itself. **One trap, found by reasoning before the first run:** a one-item probe built with no budget holds the
@@ -5299,31 +5299,31 @@ without it). A first by-hand try put the broker's state directory in the scratch
 is bounded (108 bytes on Linux, 104 on macOS) — the witness uses a short name under the temporary directory, as `json_contract`
 does. Mutants M290–M295 red, the control green; clippy clean.
 
-**Read on the runners at `3f96546`** over `within_cli` and `json_contract`: Windows `38309762033` (`json_contract` 13, `within_cli` 7), macOS `38309764907` (14, 7), arm64 `38309768345` (14, 7) — 0 failed, no compiler warning. **The full suite alone at `3f96546`:** 2,237 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved.
+**Read on the runners at `fda4b4e`** over `within_cli` and `json_contract`: Windows `38309762033` (`json_contract` 13, `within_cli` 7), macOS `38309764907` (14, 7), arm64 `38309768345` (14, 7) — 0 failed, no compiler warning. **The full suite alone at `fda4b4e`:** 2,237 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved.
 
-**An orphan daemon, found by reading the green reads whole (`94a7b21`).** The macOS and arm64 reads at `3f96546` ended with the
-runner's cleanup line `Terminate orphan process: pid … (delulu)` — absent at `4f0fdd3`, before the node witness existed. The witness
+**An orphan daemon, found by reading the green reads whole (`d23ccf1`).** The macOS and arm64 reads at `fda4b4e` ended with the
+runner's cleanup line `Terminate orphan process: pid … (delulu)` — absent at `ff1321c`, before the node witness existed. The witness
 removed its state directory before its broker guard dropped, and `broker stop` finds the daemon through that directory, so the
 daemon outlived the test; three such daemons were running in the VM. The guard now drops first: none after, read again on the
-runners: `within_cli` at `94a7b21` — Windows `38310713607`, macOS `38310716813`, arm64 `38310720046`, 7 passed each and no orphan `delulu` in any cleanup.
+runners: `within_cli` at `d23ccf1` — Windows `38310713607`, macOS `38310716813`, arm64 `38310720046`, 7 passed each and no orphan `delulu` in any cleanup.
 
-**A duplicated heading in this run's own records.** `52b2572`'s patch inserted `HANDOFF.md`'s new §11.5 lessons before `### 11.6`
+**A duplicated heading in this run's own records.** `01724d0`'s patch inserted `HANDOFF.md`'s new §11.5 lessons before `### 11.6`
 with the heading repeated at the end of its text, so `master` carried `### 11.6` twice; the next patch's anchor check counted 2 and
 stopped before writing. Fixed in this commit; §11.5 has the lesson.
 
 **P9-02 is built** — two grant files (D-V2-119) and two lease nodes (D-V2-120); `secret_reach_expansion` waits for P9-04.
 **Next: P9-03**, proposals whose approval reads this diff — read it against the code first (`V2_P9_DESIGN.md`).
 
-## 2026-10-12 — routine run 20 (postscript): `1fc3aa0`'s push runs read; a gate for a heading written twice
+## 2026-10-12 — routine run 20 (postscript): `e7b6d1d`'s push runs read; a gate for a heading written twice
 
-**`1fc3aa0`'s push runs** (P9-02's lease nodes, the orphan fix and their records): CI `38311372015` success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38311371940` success; `actors_pingpong` — arm64 MEASURED 2.90x (control 4.11x, bar 1.50x), macOS NOT MEASURED (3 hardware threads), Windows and Ubuntu NOT MEASURED (busy or SMT).
+**`e7b6d1d`'s push runs** (P9-02's lease nodes, the orphan fix and their records): CI `38311372015` success on every job (`miri-slow` and `heavy-gates` skipped on a push), `openshell` `38311371940` success; `actors_pingpong` — arm64 MEASURED 2.90x (control 4.11x, bar 1.50x), macOS NOT MEASURED (3 hardware threads), Windows and Ubuntu NOT MEASURED (busy or SMT).
 
-**The repeated-heading gate (`b566969`)** — loop engineering from this run's own slip (`52b2572` put `HANDOFF.md`'s `### 11.6` in
+**The repeated-heading gate (`50d9351`)** — loop engineering from this run's own slip (`01724d0` put `HANDOFF.md`'s `### 11.6` in
 twice, every document gate green). `repository_structure` reads every markdown file the Survey lists and refuses a heading repeated
 on the next heading line; blank lines between do not hide one, and a section name reused under another date or a repeat inside
-fenced code is not one. Measured before it was written: no such repeat in the tree; `52b2572`'s `HANDOFF.md` has one. Witnessed red
+fenced code is not one. Measured before it was written: no such repeat in the tree; `01724d0`'s `HANDOFF.md` has one. Witnessed red
 with that duplicate put back (`HANDOFF.md:1293` named), green once restored; the rule's own synthetic cases beside it. Read on the
-runners at `b566969` over `repository_structure`: Windows `38311565631`, macOS `38311568364`, arm64 `38311571579` — 4 passed each, the two new tests named. **The full suite alone at `b566969`:** 2,239 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, and no broker daemon left running after it.
+runners at `50d9351` over `repository_structure`: Windows `38311565631`, macOS `38311568364`, arm64 `38311571579` — 4 passed each, the two new tests named. **The full suite alone at `50d9351`:** 2,239 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, and no broker daemon left running after it.
 
 ## 2026-10-12 — routine run 20 (last): P9-03 read against the code — the study's premise measured false for DL0703
 
@@ -5339,27 +5339,27 @@ there, each to be witnessed when built.
 
 ## 2026-10-12 — routine run 20 (closing): P9-03 step 1 — a refused run's report records the refusal at its call (D-V2-121)
 
-**`ec026a0`'s and `9357ddc`'s push runs:** CI `38313420752` (`ec026a0`) and CI `38313748666` (`9357ddc`) — success on every job (no `openshell` run: neither push touched its paths).
+**`23db3fa`'s and `7b45e5a`'s push runs:** CI `38313420752` (`23db3fa`) and CI `38313748666` (`7b45e5a`) — success on every job (no `openshell` run: neither push touched its paths).
 
-**P9-03 step 1 (`c2dd5f0`, D-V2-121)**, from the reading recorded above: the ordinary run's report carries the fault that ended
+**P9-03 step 1 (`70bd438`, D-V2-121)**, from the reading recorded above: the ordinary run's report carries the fault that ended
 the run as the envelope's diagnostic object, with the call's span — the span P9-01's requirements map to the narrowest grant.
 Witnessed red first (`diagnostics: []`); the witness holds the report's span to `authority --within`'s `at` (48:18,
-`fs.read=./config`). Mutants M296 and M297 red, the control green; clippy clean. **Read on the runners at `c2dd5f0`** over
-`within_cli`, `json_contract` and `schema_cli`: Windows `38314043269`, macOS `38314046573`, arm64 `38314049378` — each job green over its three targets (`within_cli` 8 passed on each), no orphan process. **The full suite alone at `c2dd5f0`:** 2,240 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+`fs.read=./config`). Mutants M296 and M297 red, the control green; clippy clean. **Read on the runners at `70bd438`** over
+`within_cli`, `json_contract` and `schema_cli`: Windows `38314043269`, macOS `38314046573`, arm64 `38314049378` — each job green over its three targets (`within_cli` 8 passed on each), no orphan process. **The full suite alone at `70bd438`:** 2,240 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
 **Next for P9-03:** a sandboxed run's report (written by its host), then `grants propose --from REPORT`.
 
 ## 2026-10-13 — routine run 21: CI read green; P9-03 step 1b — a sandboxed run's report records the host's refusal at its call (D-V2-122)
 
-**Start (00:08 UTC).** `master` = `fc95094`, the session's branch the same; every `origin/claude/*` branch read after unshallowing —
-none holds a commit `master` lacks but the two run 10 recorded as superseded (`d3f0d52`, `7d6a22b`). `survey check` ok (1,504 nodes),
-`doctor --check` all checks passed. **`fc95094`'s push run** `38315802078` (CI) — success on every job (`miri-slow` and `heavy-gates`
+**Start (00:08 UTC).** `master` = `1626b4f`, the session's branch the same; every `origin/claude/*` branch read after unshallowing —
+none holds a commit `master` lacks but the two run 10 recorded as superseded (`6c75524`, `0a438ad`). `survey check` ok (1,504 nodes),
+`doctor --check` all checks passed. **`1626b4f`'s push run** `38315802078` (CI) — success on every job (`miri-slow` and `heavy-gates`
 skipped on a push); `actors_pingpong` — arm64 MEASURED 2.97x (control 4.12x, bar 1.50x), macOS NOT MEASURED (3 hardware threads; 1.58x
 observed), Windows and Ubuntu NOT MEASURED (busy or SMT); sandbox properties as before (macOS's reads `not confined`). The nightly of
-2026-10-12 (`38234415113`) and the release dry run (`38248184651`) at `e95acf1`: success. `gh` is installed in this VM; CI was read
+2026-10-12 (`38234415113`) and the release dry run (`38248184651`) at `7386fc0`: success. `gh` is installed in this VM; CI was read
 with `curl` and the MCP tools.
 
-**P9-03 step 1b (`ebf393c`, D-V2-122)** — measured first: a sandboxed run of `05_capabilities` with `--grant console` wrote
+**P9-03 step 1b (`eeccd92`, D-V2-122)** — measured first: a sandboxed run of `05_capabilities` with `--grant console` wrote
 `diagnostics: []` (the refusal in `sandbox.denied` as prose and on the guest's standard error); the greeter package the same. The
 host now keeps its own refusal of a capability request with the span the request named, clears it on a later `Ok`, and at a
 failing goodbye its report records it as the ordinary run's report records a fault — same code, message, file, start and end. The
@@ -5367,10 +5367,10 @@ span is the guest's word: placed only on character boundaries of the program the
 renderer); another file's is omitted by the renderer (C83 — so the host's own file check was dropped as a wall no witness could
 fail). A guest's own fault stays out of the host's report. Witnessed red first (`within_cli`, a file and a package); a channel
 unit test and a guest unit test beside it; mutants M298–M306 red (M306's first form did not compile and was rewritten), the
-control green; clippy clean. **Read on the runners at `ebf393c`** over `within_cli`, `sandbox_run_cli`, `sandbox_modes_cli`,
+control green; clippy clean. **Read on the runners at `eeccd92`** over `within_cli`, `sandbox_run_cli`, `sandbox_modes_cli`,
 `sandbox_external_cli`, `schema_cli` and `delulu`'s unit tests: Windows `38327053568` (226 passed), macOS `38327056172` (241), arm64
 `38327058865` (262) — 0 failed, both new tests named, no compiler warning, no orphan `delulu` (Windows' one orphan is `vctip`, the
-MSVC toolchain's telemetry). **The full suite alone at `ebf393c`:** 2,243 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0,
+MSVC toolchain's telemetry). **The full suite alone at `eeccd92`:** 2,243 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0,
 the tree unmoved, no daemon left.
 
 **Found while building it, for the next step:** `schema_cli` validates only reports of runs that SUCCEED — a refused run's report
@@ -5382,7 +5382,7 @@ and a proposal is the refused call's own static requirement.
 
 ## 2026-10-13 — routine run 21 (continued): P9-03 step 2 — `delulu grants propose REPORT` (D-V2-123)
 
-**`grants propose REPORT` (`93a74b7`, D-V2-123)** — the narrowest grant for the call a refused run was refused at: the report's
+**`grants propose REPORT` (`94759d7`, D-V2-123)** — the narrowest grant for the call a refused run was refused at: the report's
 refusal (code and span, D-V2-121/D-V2-122) and the program's source as it is now; the proposal is the static requirement of the
 minting call at exactly that span, filtered from P9-01's requirement list by the call's kind and literals — never a line the runtime
 or the program worded. **Measured while step 1b was built, and the reason for `ScopeWalk.sites`:** the requirement list keeps each
@@ -5403,45 +5403,45 @@ report, red).
 generated `grants_propose_names_the_dropped_grants_call_for_every_kind` (eight requirements across seven kinds, each dropped once;
 each proposal exactly the dropped call's requirement, both hosts for the call that names two). Mutants M307–M316 red — among them
 M307 (only sites that are a requirement's first call), M309 (the whole requirement list) and M310 (any literal of the kind) — the
-control green; clippy clean. **Read on the runners at `93a74b7`** over `within_cli`, `json_contract`, `schema_cli` and `delulu`'s unit
+control green; clippy clean. **Read on the runners at `94759d7`** over `within_cli`, `json_contract`, `schema_cli` and `delulu`'s unit
 tests: Windows `38328775607` (207 passed), macOS `38328777737` (222), arm64 `38328781069` (241) — 0 failed, every new test named, no
-compiler warning, no orphan `delulu`. **The full suite alone at `93a74b7`:** 2,246 passed, 0 failed, 16 ignored (162 binaries), cargo
+compiler warning, no orphan `delulu`. **The full suite alone at `94759d7`:** 2,246 passed, 0 failed, 16 ignored (162 binaries), cargo
 exit 0, the tree unmoved, no daemon left.
 
-## 2026-10-13 — routine run 21 (continued): `master` red on `187494a` — two witnesses that measured more than their subject, fixed
+## 2026-10-13 — routine run 21 (continued): `master` red on `4635a43` — two witnesses that measured more than their subject, fixed
 
-**`187494a`'s push runs:** `ocsf` `38328124557` success; CI `38328124600` **failure** — `test (ubuntu-24.04)` and `test
+**`4635a43`'s push runs:** `ocsf` `38328124557` success; CI `38328124600` **failure** — `test (ubuntu-24.04)` and `test
 (macos-latest)` red, every other job green (Windows' test job included; `actors_pingpong` arm64 MEASURED 2.91x, control 4.10x, the
 others NOT MEASURED). Neither red is this run's diff, and neither is the product: each witness measured something its subject
 does not control. Fixed on the harness branch, each read red first, before `master` moved.
 
-**Ubuntu — `monitor_cli`'s `a_monitor_quarantines_the_run_that_keeps_probing_and_the_chain_says_why`** (`ea31897`): "three refusals
+**Ubuntu — `monitor_cli`'s `a_monitor_quarantines_the_run_that_keeps_probing_and_the_chain_says_why`** (`db075d8`): "three refusals
 came first" counted `REFUSED:` lines on the program's standard output and found two. The trace held all three refusals (seq 3, 7,
 11) and a fourth operation, the `println` of the third, refused DL1403 at 24:5 — the monitor quarantined the run between its third
 refusal and the line that reports it. Run 19's lesson again (a witness whose subject races the program is timing-shaped though it
 times nothing). Witnessed: with work put between a refusal and its line, the old assertion red 3 of 3 in the VM; the third refusal
 is now counted in the TRACE, where the program records it at the refusal — green 3 of 3 with the window open, and `monitor_cli`
 19 passed 3 of 3 with all four CPUs busy; a monitor firing on two refusals turns the new assertion red. Read on `ubuntu-24.04` at
-`ba60f60` (`38330138742`): 19 passed, the quarantine 34 ms after the third refusal. **Found beside it, RW 4.62:** the trace records an
+`b548212` (`38330138742`): 19 passed, the quarantine 34 ms after the third refusal. **Found beside it, RW 4.62:** the trace records an
 operation at its dispatch, before the custody gate decides, and a custody fault adds no record after it — so the trace listed the
 `println` that never printed.
 
-**macOS — `jail::macos_tests::the_host_reads_a_processes_peak_footprint_and_it_follows_what_is_touched`** (`fe621c6`): "64 MiB
+**macOS — `jail::macos_tests::the_host_reads_a_processes_peak_footprint_and_it_follows_what_is_touched`** (`9b6e0de`): "64 MiB
 touched moved the peak footprint only from 66504000 to 105874816". The reader is a PEAK (`ri_lifetime_max_phys_footprint`) of the
-TEST process, which every unit test's thread shares. Three witness forms on the runner, each its own commit: `ba60f60` — another
-thread's 128 MiB touched and freed at once — GREEN (`38330136441`): the guess did not reproduce; `4c2ba86` — the block held 1.5 s,
+TEST process, which every unit test's thread shares. Three witness forms on the runner, each its own commit: `b548212` — another
+thread's 128 MiB touched and freed at once — GREEN (`38330136441`): the guess did not reproduce; `93b0c74` — the block held 1.5 s,
 then freed, every reading printed — GREEN (`38330478020`) and the measurement: the peak was 136,987,904 while held and before, and
 204,146,048 after 64 MiB, so a freed block stays in the footprint and the first guess (a footprint falling under its peak) is
-refuted; `0e92a3e` — a SAME-size 64 MiB block freed first — **RED** (`38330675493`: 69,878,912 to 69,911,744): the allocator served
+refuted; `48ef8f9` — a SAME-size 64 MiB block freed first — **RED** (`38330675493`: 69,878,912 to 69,911,744): the allocator served
 the test's block from memory the footprint already counted. The witness now reads a child process of its own
-(`footprint_probe_child`), with that window kept open in the parent; read on macOS at `fe621c6` (`38331001159`): `delulu`'s unit tests
+(`footprint_probe_child`), with that window kept open in the parent; read on macOS at `9b6e0de` (`38331001159`): `delulu`'s unit tests
 193 passed, both footprint tests named. Mutant M317 — the reader answers a constant — read RED on the runner as its own commit
-(`e879816`, `38331248991`: "from 1 to 1"), reverted in `995581e` (the tree byte for byte `fe621c6`'s). (`fe621c6`'s message names the
-first form wrongly as "`0e92a3e`'s parents"; it is `ba60f60`.)
+(`ff8afe4`, `38331248991`: "from 1 to 1"), reverted in `a5294fc` (the tree byte for byte `9b6e0de`'s). (`9b6e0de`'s message names the
+first form wrongly as "`48ef8f9`'s parents"; it is `b548212`.)
 
 ## 2026-10-13 — routine run 21 (continued): `authority DIR --within` and `grants propose` for a package (D-V2-124)
 
-**Run 20's open item (4), half of it** (`9473789`, D-V2-124): both P9 verbs refused a package in words. `authority DIR --within`
+**Run 20's open item (4), half of it** (`061367b`, D-V2-124): both P9 verbs refused a package in words. `authority DIR --within`
 now decides the requirement list `authority DIR --grants` names over every module, the counterexample's call named in its
 module's own file (relative to the package, as `authority DIR` names a module); `grants propose` finds a package run's refused
 call in the flattened text the run executed and proposes that call's requirement. A `.dwx` stays refused (a manifest, not
@@ -5450,20 +5450,20 @@ tell it from the flattened text's (a proposal filters by the call's kind and lit
 
 **Witnessed:** `within_cli`'s `a_package_is_checked_against_a_boundary_and_its_refusal_is_proposed_for`, red first (exit 2); P9-01's
 generated corpus walks every package under `examples/` (three: one requirement, two with none); the refusal table's package row
-became a `.dwx` row. Mutants M318–M321 red, the control green; clippy clean. **Read on the runners at `9473789`** over `within_cli` and
-`json_contract`: Windows `38332620471` (`json_contract` 13, `within_cli` 12), macOS `38332623451` (14, 12), arm64 `38332625666` (14, 12) — 0 failed, the new test named, no compiler warning, no orphan `delulu`. **The full suite alone at `9473789`:** 2,247 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+became a `.dwx` row. Mutants M318–M321 red, the control green; clippy clean. **Read on the runners at `061367b`** over `within_cli` and
+`json_contract`: Windows `38332620471` (`json_contract` 13, `within_cli` 12), macOS `38332623451` (14, 12), arm64 `38332625666` (14, 12) — 0 failed, the new test named, no compiler warning, no orphan `delulu`. **The full suite alone at `061367b`:** 2,247 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
-**`f3d4076`'s push runs** (the records of the red episode): CI `38332234517` success on every job (`miri-slow` and `heavy-gates` skipped on a push) — **`master` green again**, the two fixed witnesses green on Ubuntu and macOS — and `openshell` `38332234499` success; `actors_pingpong` arm64 MEASURED 2.95x (control 4.11x, bar 1.50x), the others NOT MEASURED.
+**`f54a954`'s push runs** (the records of the red episode): CI `38332234517` success on every job (`miri-slow` and `heavy-gates` skipped on a push) — **`master` green again**, the two fixed witnesses green on Ubuntu and macOS — and `openshell` `38332234499` success; `actors_pingpong` arm64 MEASURED 2.95x (control 4.11x, bar 1.50x), the others NOT MEASURED.
 
 ## 2026-10-13 — routine run 22: CI read green; P9-03 step 3 — the proposal store, approval under the approver's node (D-V2-125)
 
-**Verified first:** run 21's last push runs, at `ae84188` — CI `38333635019` success on every job (`miri-slow` and `heavy-gates`
+**Verified first:** run 21's last push runs, at `a973f99` — CI `38333635019` success on every job (`miri-slow` and `heavy-gates`
 skipped on a push), `openshell` `38333634973` success; `actors_pingpong` arm64 MEASURED 2.88x (control 4.11x, bar 1.50x), Windows,
 Ubuntu and macOS NOT MEASURED (busy or 3 hardware threads); each test job's sandbox properties annotated as before. The Survey
 (`ok`, 1504 nodes, 14154 edges) and `doctor --check` (26 checks) passed at the start; no `origin/claude/*` branch holds a commit
 `master` lacks beyond the two run 15 recorded as superseded.
 
-**Run 21's open item (2), P9-03 step 3** (`45877b7`, D-V2-125): `grants propose REPORT --node g_ID` files the refused call's
+**Run 21's open item (2), P9-03 step 3** (`f7abbc2`, D-V2-125): `grants propose REPORT --node g_ID` files the refused call's
 requirement with the broker as the request of the node the refused run held; `grants proposals` lists each with the
 proposer's account (data) and what an approval would mint; `grants approve pp_ID --parent g_ID` delegates, under the APPROVER's
 node, the node's authority joined with the ask — the Guard's mint gate and `⊑` bound it, with no new check; `grants reject pp_ID
@@ -5478,12 +5478,12 @@ red first (`--node` a usage error, exit 2, after the lease run's expected refusa
 broker-verbs sweep drives the four forms (its advertised-verbs check refuses a verb it never drove). Mutants M322–M336 red, the
 control green. **M331 first survived:** the lost-record witness filed the same ask again once the chain was free and the dedup
 answered with the leftover's id; it now reads the list before anything else is filed (red). Clippy clean.
-**Read on the runners at `45877b7`** over `within_cli`, `json_contract` and `delulu`'s unit tests: Windows `38352400253` (205 passed), macOS `38352403113` (221), arm64 `38352405496` (239), and the broker's unit tests on Windows `38352408072` (`proposal`, 7) — 0 failed, every new test named, no compiler warning, no orphan `delulu`.
-**The full suite alone at `45877b7`:** 2,256 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+**Read on the runners at `f7abbc2`** over `within_cli`, `json_contract` and `delulu`'s unit tests: Windows `38352400253` (205 passed), macOS `38352403113` (221), arm64 `38352405496` (239), and the broker's unit tests on Windows `38352408072` (`proposal`, 7) — 0 failed, every new test named, no compiler warning, no orphan `delulu`.
+**The full suite alone at `f7abbc2`:** 2,256 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
 ## 2026-10-13 — routine run 22 (continued): P9-03 step 4 — `grants auto-approve`, the operator's standing node (D-V2-126); P9-03 complete
 
-**`11c9d94`'s push runs** (step 3's records): CI `38353462220` **failure** — `test (ubuntu-24.04)` only: `monitor_cli`'s two monitors revoked by their own dead-men (DEADMAN-BUSY-1, found and fixed below); every other job green, `actors_pingpong` arm64 MEASURED 2.99x (control 4.12x), the others NOT MEASURED; `ocsf` `38353462196` and `openshell` `38353462310` success.
+**`905104b`'s push runs** (step 3's records): CI `38353462220` **failure** — `test (ubuntu-24.04)` only: `monitor_cli`'s two monitors revoked by their own dead-men (DEADMAN-BUSY-1, found and fixed below); every other job green, `actors_pingpong` arm64 MEASURED 2.99x (control 4.12x), the others NOT MEASURED; `ocsf` `38353462196` and `openshell` `38353462310` success.
 
 **Step 3's new audit records checked against OCSF** (the routine's rule for a change to the records): a chain holding two
 `proposal`, one `proposal_approve` and one `proposal_reject` record, exported with `audit export --format ocsf`, re-verifies
@@ -5491,7 +5491,7 @@ answered with the leftover's id; it now reads the list before anything else is f
 problems over classes 0, 2004 and 3005 (a filing and an approval are Base events, a rejection a Finding); its self-test caught
 11 of 11 mutations.
 
-**Step 4** (`a7c409c`, D-V2-126): `grants auto-approve --parent g_B` offers every pending proposal to the broker for approval
+**Step 4** (`f1bf754`, D-V2-126): `grants auto-approve --parent g_B` offers every pending proposal to the broker for approval
 under B — the tree's own `⊑` decides what each would MINT — and leaves each refused one pending with its code and what
 `grants diff` finds its mint adds beyond B. The boundary is a node rather than a grant file: what an approval mints is a node,
 and a file translated into the node domain would approve a console wherever it grants `fs.write` (`console` is the `Write`
@@ -5503,11 +5503,11 @@ is approved by a person, one proposal at a time. **P9-03 complete** (`V2_P9_DESI
 first (no verb, exit 2); `json_contract`'s sweep drives the verb. Mutants M337–M341 red, the control green — M338 (the
 `--owner` refusal removed) only after the witness asserted the refusal's words: without them `--owner` is refused as an
 unknown flag anyway, exit 2, and the dedicated refusal was code no witness could fail. Clippy clean. **Read on the runners at
-`a7c409c`** over `within_cli` and `json_contract`: Windows `38353918721` (27 passed: `json_contract` 13, `within_cli` 14), macOS `38353921081` (28), arm64 `38353923894` (28) — 0 failed, the new test named, no compiler warning, no orphan `delulu`. **The full suite alone at `a7c409c`:** 2,257 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+`f1bf754`** over `within_cli` and `json_contract`: Windows `38353918721` (27 passed: `json_contract` 13, `within_cli` 14), macOS `38353921081` (28), arm64 `38353923894` (28) — 0 failed, the new test named, no compiler warning, no orphan `delulu`. **The full suite alone at `f1bf754`:** 2,257 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
-## 2026-10-13 — routine run 22 (continued): `master` red on `11c9d94` — DEADMAN-BUSY-1, a healthy monitor revoked while the daemon was held (D-V2-127)
+## 2026-10-13 — routine run 22 (continued): `master` red on `905104b` — DEADMAN-BUSY-1, a healthy monitor revoked while the daemon was held (D-V2-127)
 
-**The red** (`11c9d94`'s CI `38353462220`, `test (ubuntu-24.04)` job `115150876593`; every other job green): `monitor_cli`'s
+**The red** (`905104b`'s CI `38353462220`, `test (ubuntu-24.04)` job `115150876593`; every other job green): `monitor_cli`'s
 `a_monitor_quarantines_the_run_that_keeps_probing_and_the_chain_says_why` and `a_monitor_sees_nothing_outside_its_own_subtree` —
 each monitor exited 1, "the broker's dead-man revoked `g_…` and every run under it: this monitor sent no beat within 2000 ms".
 In the first, nothing reached the chain between the arming (seq 5) and the firing (seq 6) — not even the test program's lease
@@ -5527,20 +5527,20 @@ each three more times with all four CPUs busy — `a_busy_daemon_still_fires_an_
 `a_stopped_monitor_is_a_dead_one_and_says_so_when_it_resumes` among them. Mutants M342 (fire as of now), M343 and M344 (a beat
 judged when handled), M345 (the beater silent) red, the control green; **M346 (the beater beats whatever the watch does)
 SURVIVES** — no witness reaches a watch wedged outside the daemon: RW 4.63, opened. Clippy clean; Windows and macOS linted from
-Linux (`check-other-os.sh`). `e074330`.
-**Read on the runners at `e074330`** over `monitor_cli` and `delulu`'s unit tests: Ubuntu `38357155428` (233 passed), Windows `38357158233` (198), macOS `38357161227` (214), arm64 `38357164145` (233) — 0 failed, both new witnesses named on each, no compiler warning, no orphan `delulu`. **The full suite alone at
-`e074330`:** at `e074330`, 2,258 passed and 1 failed — the runtime's thread-stack gate, red for a thread no list named, the beater (`ae9dffe` lists it; `delulu-runtime`'s library then 262 passed); at `ae9dffe`, with these records in the tree, 2,259 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+Linux (`check-other-os.sh`). `a50bbc6`.
+**Read on the runners at `a50bbc6`** over `monitor_cli` and `delulu`'s unit tests: Ubuntu `38357155428` (233 passed), Windows `38357158233` (198), macOS `38357161227` (214), arm64 `38357164145` (233) — 0 failed, both new witnesses named on each, no compiler warning, no orphan `delulu`. **The full suite alone at
+`a50bbc6`:** at `a50bbc6`, 2,258 passed and 1 failed — the runtime's thread-stack gate, red for a thread no list named, the beater (`14a0662` lists it; `delulu-runtime`'s library then 262 passed); at `14a0662`, with these records in the tree, 2,259 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
-## 2026-10-13 — routine run 22 (continued): `76f83a2` red on Ubuntu — DEADMAN-BUSY-1's arming half; P9-04 read against the code
+## 2026-10-13 — routine run 22 (continued): `9b0b2f1` red on Ubuntu — DEADMAN-BUSY-1's arming half; P9-04 read against the code
 
-**`76f83a2`'s push runs:** CI `38359276890` **failure** — `test (ubuntu-24.04)` only: `brokerd`'s `an_idle_daemon_fires_an_unbeaten_dead_man_without_any_request` (DEADMAN-BUSY-1's arming half); every other job green, Windows' and macOS' test jobs among them; `openshell` `38359276774` success. The red test (`an_idle_daemon_fires_an_unbeaten_dead_man_without_any_request`, "never before
+**`9b0b2f1`'s push runs:** CI `38359276890` **failure** — `test (ubuntu-24.04)` only: `brokerd`'s `an_idle_daemon_fires_an_unbeaten_dead_man_without_any_request` (DEADMAN-BUSY-1's arming half); every other job green, Windows' and macOS' test jobs among them; `openshell` `38359276774` success. The red test (`an_idle_daemon_fires_an_unbeaten_dead_man_without_any_request`, "never before
 its period: 201.8 ms") took its clock from the arming's ANSWER, which comes only once the arming's record is written. Moved to
 the daemon's own records (the arming's and the firing's), with the arming written under a 200 ms hold of the chain, it read red
 2 of 2 — fired 99 ms after the arming RECORD: the product's, not the test's. The deadline was decided before the record could
-wait on the chain; the first period now starts when the arming is answered (D-V2-127 item 6, `eb7b8f8`): green 3 of 3 (301–302
+wait on the chain; the first period now starts when the arming is answered (D-V2-127 item 6, `8a0661d`): green 3 of 3 (301–302
 ms after the arming); mutants M347 and M348 red, the control green; the daemon's dead-man tests and `monitor_cli` green, twice
-more with every CPU busy; clippy clean; Windows and macOS linted from Linux. **Read on the runners at `eb7b8f8`** over `delulu`'s
-unit tests and `monitor_cli`: Ubuntu `38361582689` (233 passed), Windows `38361586297` (198), macOS `38361590312` (214), arm64 `38361593590` (233) — 0 failed, the idle test named on each, no compiler warning, no orphan `delulu`. **The full suite alone at `eb7b8f8`, with these records:** 2,259 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+more with every CPU busy; clippy clean; Windows and macOS linted from Linux. **Read on the runners at `8a0661d`** over `delulu`'s
+unit tests and `monitor_cli`: Ubuntu `38361582689` (233 passed), Windows `38361586297` (198), macOS `38361590312` (214), arm64 `38361593590` (233) — 0 failed, the idle test named on each, no compiler warning, no orphan `delulu`. **The full suite alone at `8a0661d`, with these records:** 2,259 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
 **P9-04 read against the code** (`V2_P9_DESIGN.md`): `Cap[Http]` has one method, `get(url)`, and the egress client's request no
 header — there is no request a secret can ride on; a `Secret` leaves a program only through `expose`, behind `Declassify`, after
@@ -5549,20 +5549,20 @@ the daemon the bytes are the broker's (invariant 23), so the host's egress clien
 destination. Build order proposed there: a request with headers first, then a secret in a header position, the audience in the
 grant, the broker's audience dimension, and `authority`'s per-secret destinations.
 
-## 2026-10-13 — routine run 22 (last): `44f5b7f`'s push run read green — `master` green again
+## 2026-10-13 — routine run 22 (last): `20b428d`'s push run read green — `master` green again
 
-CI `38362909613` at `44f5b7f` — success on every job (`miri-slow` and `heavy-gates` skipped on a push), Ubuntu's test job among
-them: the red of `11c9d94` and `76f83a2` (DEADMAN-BUSY-1's two halves, D-V2-127) is over. The run's records end here; its
+CI `38362909613` at `20b428d` — success on every job (`miri-slow` and `heavy-gates` skipped on a push), Ubuntu's test job among
+them: the red of `905104b` and `9b0b2f1` (DEADMAN-BUSY-1's two halves, D-V2-127) is over. The run's records end here; its
 postscript commit's own push run is the next run's to read.
 
 ## 2026-10-14 — routine run 23: CI read green; P9-04 step (a) — `http.get_with`, a request with headers (D-V2-128)
 
-**Start.** `date -u` 2026-10-14 13:59. The closing entry exists (run 19) and is kept current below. `master` at `b7a5c3b`
+**Start.** `date -u` 2026-10-14 13:59. The closing entry exists (run 19) and is kept current below. `master` at `3a5bc49`
 (run 22's last record); every `origin/claude/*` branch read after `git fetch --unshallow` — none holds a commit `master`
-lacks but the two run 10 recorded as superseded (`7d6a22b`, `d3f0d52`). `survey check` ok (1,505 nodes), `doctor --check`
+lacks but the two run 10 recorded as superseded (`0a438ad`, `6c75524`). `survey check` ok (1,505 nodes), `doctor --check`
 all checks passed. `gh` present at `/usr/local/bin/gh`, not needed (the REST API answers `curl`).
 
-**CI read since run 22's last record:** `b7a5c3b`'s push run `38365143257` — success on every job (`miri-slow`, `heavy-gates`
+**CI read since run 22's last record:** `3a5bc49`'s push run `38365143257` — success on every job (`miri-slow`, `heavy-gates`
 skipped on a push); the nightlies `38380513605` (2026-10-13) and `38534326546` (2026-10-14) — success on every job,
 `miri-slow` on all three crates and `heavy-gates` included. `actors_pingpong`: arm64 MEASURED 2.93x (control 4.11x) on the push
 run and 2.91x (4.12x) on the nightly; Ubuntu and Windows NOT MEASURED (the machine never gave 3x perfectly parallel work); macOS
@@ -5598,17 +5598,17 @@ M360 (the record keeps values), M361 (a map's capabilities not reminted), M362 a
 M363 (the primitive drops the map), M364 (`custody_op_for` without `get_with`), M365 (the trace's effect), M366 (the schema
 without `headers`). **M351 SURVIVED its first run** — the duplicate check compared the WRITTEN name, and the witness's colliding
 pair put the lower-case spelling second, which both forms catch; the witness now spells the pair both ways round, and M351 is red.
-Clippy clean; macOS, Windows, arm64 and musl linted from Linux (`check-other-os.sh`). `bee695f`.
+Clippy clean; macOS, Windows, arm64 and musl linted from Linux (`check-other-os.sh`). `6be09ec`.
 
-**Read on the runners at `bee695f`:** `delulu-runtime`'s library — Windows `38581940557 (268 passed)`, macOS `38581945945 (269)`, arm64 `38581950457 (269)`;
+**Read on the runners at `6be09ec`:** `delulu-runtime`'s library — Windows `38581940557 (268 passed)`, macOS `38581945945 (269)`, arm64 `38581950457 (269)`;
 `delulu`'s `egress_cli`, `monitor_cli` and `schema_cli` — Windows `38581958301 (31 passed)`, macOS `38581962693 (32)`, arm64 `38581967281 (33)`.
 0 failed on every read, every new test named on each, no compiler warning, no orphan `delulu` (Windows' only orphan is `vctip`, the MSVC toolchain's telemetry).
 
-**The full suite alone at `bee695f`:** 2,270 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+**The full suite alone at `6be09ec`:** 2,270 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
-## 2026-10-14 — routine run 23 (continued): `fa2d34e` red on supply-chain — rustls 0.23.46 (RUSTSEC-2026-0346 to -0349)
+## 2026-10-14 — routine run 23 (continued): `7db5236` red on supply-chain — rustls 0.23.46 (RUSTSEC-2026-0346 to -0349)
 
-**`fa2d34e`'s push runs:** CI `38584248231` **failure** — `supply-chain` only (`cargo deny check advisories`): four advisories
+**`7db5236`'s push runs:** CI `38584248231` **failure** — `supply-chain` only (`cargo deny check advisories`): four advisories
 RustSec published that day against `rustls 0.23.45` — 0346 (`Debug` of client session values exposing TLS secrets), 0347 (data
 buffered for the outer server after an ECH rejection), 0348 (the `brotli` certificate decompressor, a feature this tree does not
 enable) and 0349 (a pre-authentication ServerHello pinning later key shares to a classical group). Every other job green;
@@ -5617,7 +5617,7 @@ enable) and 0349 (a pre-authentication ServerHello pinning later key shares to a
 four; `cargo update -p rustls` (0.23.45 → 0.23.46) — and it is ok, with bans, licences and sources ok. The update also re-unified
 errno, quinn-udp, rustix, tempfile and winapi-util onto `windows-sys` 0.61.2 (from 0.52.0, within their own ranges): read in the
 lockfile's diff, then Windows and macOS linted from Linux, and the egress client's TLS tests (35) green. `deny.toml` records it.
-`5fa3261`; its push run ``38586917971``: **failure** — `test (ubuntu-24.04)` only (the DIR verify timing witness — the next entry); `supply-chain` green with rustls 0.23.46, every other job green.
+`6637d5d`; its push run ``38586917971``: **failure** — `test (ubuntu-24.04)` only (the DIR verify timing witness — the next entry); `supply-chain` green with rustls 0.23.46, every other job green.
 
 ## 2026-10-14 — routine run 23 (continued): RW 4.62 closed — a refused operation is followed by its refusal in the trace (D-V2-129)
 
@@ -5639,26 +5639,26 @@ WASM engine's two records) — every one RED, the control green. The trace-readi
 `fs_write:*` — the default policy never had it; the hand run had set it. **Residual, RW 4.64 (opened):** the WASM engine checks
 custody before it traces console, clock and rand and refuses a hostile path before tracing `read_text` (both predating this
 change), and writes no refusal after `rand.int`'s `hi <= lo` fault, which the interpreter now records (this change's own).
-Clippy clean; the five other targets linted from Linux. `7c653e0`.
-**Read on the runners at `7c653e0`** (`guard_e2e` and `cli`): Windows ``38587247926` (56 passed)`, macOS ``38587253051` (55)`, arm64 ``38587258506` (55)`. 0 failed on each, both new witnesses named, no compiler warning, no orphan `delulu`.
-**The full suite alone at `7c653e0`:** 2,272 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
+Clippy clean; the five other targets linted from Linux. `5bc0865`.
+**Read on the runners at `5bc0865`** (`guard_e2e` and `cli`): Windows ``38587247926` (56 passed)`, macOS ``38587253051` (55)`, arm64 ``38587258506` (55)`. 0 failed on each, both new witnesses named, no compiler warning, no orphan `delulu`.
+**The full suite alone at `5bc0865`:** 2,272 passed, 0 failed, 16 ignored (162 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
-## 2026-10-14 — routine run 23 (continued): `5fa3261` red on Ubuntu — the DIR verify timing witness measured the runner (D-V2-130)
+## 2026-10-14 — routine run 23 (continued): `6637d5d` red on Ubuntu — the DIR verify timing witness measured the runner (D-V2-130)
 
-**`5fa3261`'s push run** (CI `38586917971`): **failure** — `test (ubuntu-24.04)` only, `delulu-check`'s `dir::tests::verify_is_
+**`6637d5d`'s push run** (CI `38586917971`): **failure** — `test (ubuntu-24.04)` only, `delulu-check`'s `dir::tests::verify_is_
 comfortably_fast_for_per_load_use` ("verify per-load must be fast for per-load use: 5.745101ms" against 5 ms); 2,269 passed and 1
 failed in that job; `supply-chain` green again (rustls 0.23.46), every other job green. The commit changed only `Cargo.lock`, and
-`delulu-check` uses none of what moved; the test was green on `fa2d34e`. **Reproduced by starving the VM** (eight busy loops on four
+`delulu-check` uses none of what moved; the test was green on `7db5236`. **Reproduced by starving the VM** (eight busy loops on four
 CPUs): 2.2 ms quiet, 6.8–7.4 ms loaded — red 3 of 3. **Fixed (D-V2-130):** the bound is relative to a control timed in the same
 window — a check of the same source; best of seven interleaved rounds each; ratio under 5 (2.1 quiet, 2.0–2.6 loaded), a 250 ms
 absolute ceiling. Green 5 of 5 with every CPU busy; mutant M374 (verify re-checks ten times) red, the control green; clippy clean.
 The class enumerated: the only speed claim in absolute time (four other absolute time assertions are ceilings of 8–60 s on things
-that must end). `76f54a0`. **Read on the runners** (`delulu-check`'s library, the ratio printed): `delulu-check`'s library — Ubuntu `38590951265` (248 passed; ratio 1.90, 1.70 ms a verify), Windows `38590955781` (248; 2.02, 2.19 ms), macOS `38590961151` (248; 1.91, 1.16 ms), arm64 `38590966445` (248; 1.98, 1.77 ms).
+that must end). `4c1f5bb`. **Read on the runners** (`delulu-check`'s library, the ratio printed): `delulu-check`'s library — Ubuntu `38590951265` (248 passed; ratio 1.90, 1.70 ms a verify), Windows `38590955781` (248; 2.02, 2.19 ms), macOS `38590961151` (248; 1.91, 1.16 ms), arm64 `38590966445` (248; 1.98, 1.77 ms).
 
-## 2026-10-14 — routine run 23 (continued): `6971d9c`'s push run read green — `master` green again; RW 4.64 closed — both engines trace a refusal the same
+## 2026-10-14 — routine run 23 (continued): `a3182e3`'s push run read green — `master` green again; RW 4.64 closed — both engines trace a refusal the same
 
-**`6971d9c`'s push run** (CI `38591853430`): success on every job (`miri-slow` and `heavy-gates` skipped on a push) — the
-supply-chain red of `fa2d34e` and the Ubuntu red of `5fa3261` are over; RW 4.62 and D-V2-130 are on `master`.
+**`a3182e3`'s push run** (CI `38591853430`): success on every job (`miri-slow` and `heavy-gates` skipped on a push) — the
+supply-chain red of `7db5236` and the Ubuntu red of `6637d5d` are over; RW 4.62 and D-V2-130 are on `master`.
 
 **RW 4.64** (opened by RW 4.62 the same run). **Witnessed first:** a new two-engine test, `delulu-wasm`'s
 `refusal_trace_parity` — one program on both engines, under the crate's own kind of denying fake custody where the case is the
@@ -5672,29 +5672,29 @@ refusal record removed) red, the control green. The WASM crate's tests (91 and t
 `core_invariance` green; clippy clean; the five other targets linted. **The two-engine differential** (release, 50,000
 programs): — 50,000 programs, `two_engine_differential_gate` ok in 145 s. **The disk filled once** (`No space left on device` linking a test, 28 GB of `target/` after the lockfile
 moved every crate's hash — run 6's trap): the incremental caches and the test executables built before the lockfile moved were
-deleted, 13 GB free, and the targets re-run green. `b3e17fc`.
-**Read on the runners at `b3e17fc`** (`delulu-wasm`'s library and `refusal_trace_parity`): `delulu-wasm`'s library and `refusal_trace_parity` on Windows `38595321024` (86 + 2 passed), macOS `38595325757` (91 + 2), arm64 `38595333185` (91 + 2) — 0 failed, both witnesses named, no compiler warning, no orphan `delulu`
-**The full suite alone at `b3e17fc`:** 2,270 passed and 4 failed, 16 ignored (163 binaries) — the four were `doctor_cli` (three) and the Survey's `freshness`, a stale map: `scripts/suite.sh` was edited (this run's loop engineering) after the map was built and before the suite started, which `TREE-MOVED` cannot see; the map rebuilt, both targets green (11 and 5 passed). `suite.sh` now refuses to start on a stale map, witnessed refusing.
+deleted, 13 GB free, and the targets re-run green. `4c34fb4`.
+**Read on the runners at `4c34fb4`** (`delulu-wasm`'s library and `refusal_trace_parity`): `delulu-wasm`'s library and `refusal_trace_parity` on Windows `38595321024` (86 + 2 passed), macOS `38595325757` (91 + 2), arm64 `38595333185` (91 + 2) — 0 failed, both witnesses named, no compiler warning, no orphan `delulu`
+**The full suite alone at `4c34fb4`:** 2,270 passed and 4 failed, 16 ignored (163 binaries) — the four were `doctor_cli` (three) and the Survey's `freshness`, a stale map: `scripts/suite.sh` was edited (this run's loop engineering) after the map was built and before the suite started, which `TREE-MOVED` cannot see; the map rebuilt, both targets green (11 and 5 passed). `suite.sh` now refuses to start on a stale map, witnessed refusing.
 
-## 2026-10-14 — routine run 23 (last): `87c0e2f`'s push run read green
+## 2026-10-14 — routine run 23 (last): `423d682`'s push run read green
 
-CI `38598988825` at `87c0e2f` — success on every job (`miri-slow` and `heavy-gates` skipped on a push): `master` green at the run's end, with P9-04 step (a), RW 4.62, RW 4.64, D-V2-130 and rustls 0.23.46 on it. `actors_pingpong`: arm64 MEASURED 2.93x (control 4.12x); Ubuntu and Windows NOT MEASURED (never 3x perfectly parallel work); macOS NOT MEASURED (3 hardware threads). The run's records end here; its postscript commit's own push run is the next run's
+CI `38598988825` at `423d682` — success on every job (`miri-slow` and `heavy-gates` skipped on a push): `master` green at the run's end, with P9-04 step (a), RW 4.62, RW 4.64, D-V2-130 and rustls 0.23.46 on it. `actors_pingpong`: arm64 MEASURED 2.93x (control 4.12x); Ubuntu and Windows NOT MEASURED (never 3x perfectly parallel work); macOS NOT MEASURED (3 hardware threads). The run's records end here; its postscript commit's own push run is the next run's
 to read.
 ## 2026-10-14 — routine run 24: CI read green; P9-04 steps (b) and (c) — a secret in a request, only to its grant's audience (D-V2-131)
 
-**Start.** `date -u` 19:11 (budget to about 22:10). `master` at `48ef512`, the harness branch `claude/zealous-carson-tidpo3` the
+**Start.** `date -u` 19:11 (budget to about 22:10). `master` at `de69ef5`, the harness branch `claude/zealous-carson-tidpo3` the
 same commit. Survey `ok` (1,506 nodes, 14,340 edges) and `doctor --check` all checks passed. Every `origin/claude/*` branch read
-after `git fetch --unshallow`: two hold a commit `master` lacks (`7d6a22b`, `d3f0d52`), both superseded since run 10 — nothing
+after `git fetch --unshallow`: two hold a commit `master` lacks (`0a438ad`, `6c75524`), both superseded since run 10 — nothing
 stranded. `gh` is installed with its `GH_TOKEN` refused ("invalid"), as run 10 found; CI read through the REST API (`curl`).
 
-**CI read.** `48ef512`'s push run (CI `38601952201`, run 23's last records): success on every job (`miri-slow`, `heavy-gates`
+**CI read.** `de69ef5`'s push run (CI `38601952201`, run 23's last records): success on every job (`miri-slow`, `heavy-gates`
 skipped on a push). `actors_pingpong`: arm64 MEASURED 2.96x (control 4.12x); Ubuntu and Windows NOT MEASURED (never 3x perfectly
 parallel work); macOS NOT MEASURED (3 hardware threads). Sandbox properties: Linux x86-64 and arm64 — egress, filesystem (reads
 confined to the system paths), host loss and the privilege floor established; Windows — filesystem writes only its own
 container folder, reads none of the operator's files; macOS — filesystem confinement absent (reads not confined), as recorded
 since run 12. No nightly since run 23's reads (`38534326546`, success).
 
-**P9-04 steps (b) and (c), as one slice (D-V2-131).** Witnessed absent first on `48ef512`'s binary: `get_with_secret` refused
+**P9-04 steps (b) and (c), as one slice (D-V2-131).** Witnessed absent first on `de69ef5`'s binary: `get_with_secret` refused
 DL0405; `--grant secret:API_TOKEN@127.0.0.1:9=…` read as a secret NAMED `API_TOKEN@127.0.0.1:9` (the program's
 `root.secret("API_TOKEN")` faulted DL0703). Built: `Cap[Http].get_with_secret(url, headers, header, secret: Secret[Str])` (`Net`,
 no `Declassify`); the grant line `secret:NAME@HOST[:PORT][,…]=VALUE`, each member parsed by the egress client's own URL parser; the
@@ -5712,42 +5712,42 @@ sent from a guest; unchanged), and `--engine wasm` refuses `http` itself DL1201 
 `query doc:docs/design/STAGE1_SPECIFICATION.md` (not entrenched) — recorded as a lapse of the routine's order, not hidden.
 **Falsified:** mutants M380–M400 (`scripts/mutants.py`) red but one: the origin judged against the audience before resolution removed (M380), the empty audience let through (M381), the per-hop origin rule ignored for the secret (M382), both walls removed at once (M383b), the hop's `secret` name dropped (M384), `audience` answered as something other than `Refused` (M385), a path let into an audience (M386), the secret's header unchecked (M387), the grant line split at its last `@` (M388), the audience not stored (M389), `Secret.map` dropping it (M390), the mint dropping it (M391), a broker handle sent (M392), a custody op asked for one (M393), the actor boundary dropping a secret's (M394) or a root's (M395), `grants diff` ignoring it (M396) or calling it `scope_expansion` (M397), the checker taking a `Str` for the secret (M398), the schema's hop `secret` mistyped (M399), `PinnedRequest`'s `Debug` printing values (M400) — and **M383, the per-hop audience check alone, survives on the first wall by design** (D-V2-131 item 3); the control green
 **Clippy** clean (workspace, all targets, `-D warnings`); **the other OSes linted from Linux** — macOS (arm64 and x86-64), Windows, arm64 Linux and musl linted from Linux after the last code edit (`scripts/check-other-os.sh`, clippy `-D warnings`, exit 0).
-**Read on the runners at `91a1eb7`:** `egress_cli`, `broker_cli`, `within_cli` on Windows `38626954263` (25 passed), macOS `38626958695` (26), arm64 `38626962999` (26); `delulu-runtime`'s library on Windows `38626966826` (274 passed, 1 ignored), macOS `38626971957` (275, 1), arm64 `38626976826` (275, 1); `delulu-check`'s `a_secret_rides…` on Windows `38626992133`, macOS `38626999206`, arm64 `38627003325` (1 each) — 0 failed, every new test named, no compiler warning, no orphan `delulu`
-**The full suite alone at `91a1eb7`:** 2,283 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left
+**Read on the runners at `4946631`:** `egress_cli`, `broker_cli`, `within_cli` on Windows `38626954263` (25 passed), macOS `38626958695` (26), arm64 `38626962999` (26); `delulu-runtime`'s library on Windows `38626966826` (274 passed, 1 ignored), macOS `38626971957` (275, 1), arm64 `38626976826` (275, 1); `delulu-check`'s `a_secret_rides…` on Windows `38626992133`, macOS `38626999206`, arm64 `38627003325` (1 each) — 0 failed, every new test named, no compiler warning, no orphan `delulu`
+**The full suite alone at `4946631`:** 2,283 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left
 
-## 2026-10-14 — routine run 24 (continued): MAP-HANDLE-1 — `Secret.map` of a broker-held secret ran over an empty string (D-V2-132); `91a1eb7` and `d61dd70` read
+## 2026-10-14 — routine run 24 (continued): MAP-HANDLE-1 — `Secret.map` of a broker-held secret ran over an empty string (D-V2-132); `4946631` and `648e2aa` read
 
 **Found** while reading the broker's secret path for P9-04 (d) (read-only, the suite running): the interpreter's `Secret.map`
 hands its function `s.reveal()`, and a daemon or leased run's secret is a HANDLE whose `reveal()` is `""`. **Witnessed on
-`48ef512`'s binary** (before any edit): `s.map(fn(x: Str) -> Str { x + "!" }).expose(d)` printed `hunter2!` embedded and `!`
+`de69ef5`'s binary** (before any edit): `s.map(fn(x: Str) -> Str { x + "!" }).expose(d)` printed `hunter2!` embedded and `!`
 under `--broker daemon`, exit 0 — and the mapped value, a LOCAL secret, was exposed with no broker gate and no `expose` record.
 **The class enumerated** (every `reveal()`): `map` was the only call a handle could reach. **Fixed** (`interp.rs`): refused
 DL0904 before the function runs, naming the ways out; `--engine wasm` refuses secrets itself (DL1205, unchanged). **Witness**
 `broker_cli`'s `a_broker_held_secret_is_never_mapped_over_bytes_it_does_not_hold` (control embedded `hunter2!`; daemon refused,
 nothing printed; the way out — `expose` then transform under the daemon — `hunter2!`); M401 (the refusal disabled) red, the
-control green; clippy clean; Windows and macOS linted from Linux. `f4c428c`. **Read on the runners:** `broker_cli` on Windows `38629378991` (5 passed), macOS `38629384172` (6), arm64 `38629387987` (6) — 0 failed, both broker-held-secret witnesses named, no compiler warning, no orphan `delulu`
-**The full suite alone at `f4c428c`:** 2,284 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left
+control green; clippy clean; Windows and macOS linted from Linux. `79005cf`. **Read on the runners:** `broker_cli` on Windows `38629378991` (5 passed), macOS `38629384172` (6), arm64 `38629387987` (6) — 0 failed, both broker-held-secret witnesses named, no compiler warning, no orphan `delulu`
+**The full suite alone at `79005cf`:** 2,284 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left
 **Records corrected beside it:** `V2_P9_DESIGN.md` said `map` was "broker-side under the daemon" — the broker's `secret_map`
 exists and no program reaches it; RW 4.49's third item (`record_device_refusal` answering `Recorded` for a lost record) was
 closed by routine run 18 (D-V2-111) and the row never said so.
 
-**Push runs read.** `91a1eb7`'s CI `38628412194` and `d61dd70`'s CI `38628780402` — success on every job (`miri-slow` and `heavy-gates` skipped on a push); `openshell` `38628412189` success. `actors_pingpong` at `d61dd70`: arm64 MEASURED 3.00x (control 4.11x); macOS NOT MEASURED (3 hardware threads); Ubuntu and Windows NOT MEASURED (never 3x perfectly parallel work).
+**Push runs read.** `4946631`'s CI `38628412194` and `648e2aa`'s CI `38628780402` — success on every job (`miri-slow` and `heavy-gates` skipped on a push); `openshell` `38628412189` success. `actors_pingpong` at `648e2aa`: arm64 MEASURED 3.00x (control 4.11x); macOS NOT MEASURED (3 hardware threads); Ubuntu and Windows NOT MEASURED (never 3x perfectly parallel work).
 
-## 2026-10-14 — routine run 24 (last): `4f3084b` red on supply-chain — wasmtime 48.0.6; claims the slice overtook corrected; P9-04 (d) read against the code
+## 2026-10-14 — routine run 24 (last): `ac5a723` red on supply-chain — wasmtime 48.0.6; claims the slice overtook corrected; P9-04 (d) read against the code
 
-**Push runs.** `f4c428c`'s CI `38630746024` — success on every job (`miri-slow` and `heavy-gates` skipped on a push); `actors_pingpong` arm64 MEASURED 2.97x (control 4.12x), the others NOT MEASURED.
+**Push runs.** `79005cf`'s CI `38630746024` — success on every job (`miri-slow` and `heavy-gates` skipped on a push); `actors_pingpong` arm64 MEASURED 2.97x (control 4.12x), the others NOT MEASURED.
 
-**`4f3084b` red on supply-chain** (CI `38631973104`, a records-only commit; every other job green): eleven advisories RustSec
+**`ac5a723` red on supply-chain** (CI `38631973104`, a records-only commit; every other job green): eleven advisories RustSec
 published that evening against wasmtime 48.0.5 — RUSTSEC-2026-0353 to -0359 and -0361 to -0364. Eight are in the component
 model, which this tree does not enable; 0359 (dropping a long chain of recursive types) and 0364 (exception tags) sit behind the
 WebAssembly 3.0 proposals D-V2-68 refuses. **Witnessed** in the VM: `cargo deny --all-features check advisories` failed with the
-eleven on the old lockfile. **Fixed** (`bf51fe0`): `cargo update -p wasmtime --precise 48.0.6` — the lockfile's diff read: only
+eleven on the old lockfile. **Fixed** (`702860b`): `cargo update -p wasmtime --precise 48.0.6` — the lockfile's diff read: only
 the Wasmtime, Cranelift and Pulley release moved — 29 lockfile entries (versions and checksums, none added or removed; run 23's
 lesson); `cargo deny` then ok on advisories, bans, licences and sources; `delulu-wasm`'s tests green (91 and the rest); the
 two-engine differential (50,000 programs) ok in 116 s; the five other targets linted from Linux; `deny.toml` records why.
-**`bf51fe0`'s push run** (CI `38636976623`): success on every job, `supply-chain` included — **`master` green again**; `actors_pingpong` arm64 MEASURED 2.98x (control 4.13x), macOS NOT MEASURED (3 hardware threads), Ubuntu and Windows NOT MEASURED. **The full suite alone at `bf51fe0`:** 2,284 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left.
+**`702860b`'s push run** (CI `38636976623`): success on every job, `supply-chain` included — **`master` green again**; `actors_pingpong` arm64 MEASURED 2.98x (control 4.13x), macOS NOT MEASURED (3 hardware threads), Ubuntu and Windows NOT MEASURED. **The full suite alone at `702860b`:** 2,284 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left.
 
-**A sweep of what P9-04 (b)/(c) made false** (`52193ba`): `SecretVal::reveal`'s doc said it was "the only in-process reader —
+**A sweep of what P9-04 (b)/(c) made false** (`b4f146b`): `SecretVal::reveal`'s doc said it was "the only in-process reader —
 reached solely through `Secret.expose`" — it is reached from `expose`, `Secret.map` and `http.get_with_secret`, each refusing or
 rerouting a broker handle before it (the comment now says a fourth caller must do the same); `prim.rs`'s "the only reader:
 expose" — the only one that hands the bytes to the PROGRAM; the book's secrets section — a secret can also be SENT without the
@@ -5767,15 +5767,15 @@ multi-edit mutants. `HANDOFF.md` §11.5 the `pkill` trap.
 
 ## 2026-10-15 — routine run 25: CI read green; P9-04 step (d)'s first half — the broker's `secret_to` (D-V2-133)
 
-**CI read.** `41ce7c1`'s push run (CI `38640213195`): success on every job (`miri-slow` and `heavy-gates` skipped on a push);
+**CI read.** `c1a1449`'s push run (CI `38640213195`): success on every job (`miri-slow` and `heavy-gates` skipped on a push);
 `actors_pingpong` arm64 MEASURED 2.95x (control 4.10x), macOS NOT MEASURED (3 hardware threads, 2.45x observed), Ubuntu and
 Windows NOT MEASURED (never 3x perfectly parallel work); each test job's sandbox properties as before (macOS's filesystem
 confinement absent — its reads, PS-E's residual). The nightly `38702203302` (07:56 UTC) still running at the run's start.
 **Start of run:** `survey check` ok (1,506 nodes, 14,421 edges), `doctor --check` 26 checks passed; z3 5.3.0 and cargo-deny
 installed (advisories ok); every `origin/claude/*` branch 0 commits ahead of `master` but two already recorded as superseded.
 
-**P9-04 step (d), its first half (D-V2-133)** — `db88e98`. A secret's audience died at every node boundary: **witnessed** on
-`41ce7c1`'s binary — a `run --broker daemon --grant secret:API_TOKEN@127.0.0.1:PORT=…` node showed no audience (`secret_to`
+**P9-04 step (d), its first half (D-V2-133)** — `79fe6c8`. A secret's audience died at every node boundary: **witnessed** on
+`c1a1449`'s binary — a `run --broker daemon --grant secret:API_TOKEN@127.0.0.1:PORT=…` node showed no audience (`secret_to`
 `Null`), and `grants delegate --secret-to` was an unknown argument. Built: `Scopes.secret_to` (`NAME@host:port`, the egress
 client's canonical spelling; inclusion; the meet an intersection; a pair lives only beside its name — canonicalization drops an
 orphan; serialized only when non-empty, so no chain hash or certificate changes); the wire (`AuthoritySpec`, `NodeInfo`); the
@@ -5791,7 +5791,7 @@ obligation that notices the dimension missing — **34 obligations**, three more
 run:** it assumed `--secret-to K@API.example.com` would be lowercased — the egress parser refuses an upper-case host rather than
 normalizing it, so the audience does the same; the witness now asserts the refusal.
 **Verified:** clippy clean; Windows and macOS (arm64) linted from Linux (`check-other-os.sh`, exit 0); read on the runners at
-`db88e98` — `within_cli`, `broker_cli` and the binary's unit tests on Windows `38720731643` (15, 5 and 181 passed), macOS
+`79fe6c8` — `within_cli`, `broker_cli` and the binary's unit tests on Windows `38720731643` (15, 5 and 181 passed), macOS
 `38720736853` (15 for `within_cli`), arm64 `38720741646` (6 and 15), `delulu-broker`'s library on Windows `38720745681` (success)
 — 0 failed, every new test named, no orphan `delulu`; **the full suite alone** — 2,287 passed, 0 failed, 16 ignored (163
 binaries), cargo exit 0, the tree unmoved, no daemon left.
@@ -5800,11 +5800,11 @@ a `send` record), then (e).
 
 ## 2026-10-15 — routine run 25 (continued): P9-04 step (d)'s second half — the broker sends a secret, for one origin its node names (D-V2-134)
 
-**Push runs read.** `a97a953` (the first half's records): CI `38723018372` — see the next entry; `ocsf` `38723018286` and
-`openshell` `38723018349` success. **The nightly at `41ce7c1`** (CI `38702203302`): success on every job — `heavy-gates`,
+**Push runs read.** `accec73` (the first half's records): CI `38723018372` — see the next entry; `ocsf` `38723018286` and
+`openshell` `38723018349` success. **The nightly at `c1a1449`** (CI `38702203302`): success on every job — `heavy-gates`,
 `miri-slow` (syntax, check, broker), `miri`, `microvm`, `formal`, `fuzz` and the three test OSes.
 
-**The second half (D-V2-134)** — `6fe7076`. **Witnessed red first** on `a97a953`'s source: a `--broker daemon` run and a `--lease`
+**The second half (D-V2-134)** — `5e846b1`. **Witnessed red first** on `accec73`'s source: a `--broker daemon` run and a `--lease`
 run of `get_with_secret` both refused DL0904. Built: the broker's `send` (`Broker::send_secret_guarded`, the wire's
 `SendSecret` → `SecretBytes`): the node live, the source in `secrets`, `SOURCE@origin` in `secret_to`; the Guard on the PAIR (a
 delegated node's send DL1410 until `declassify:NAME@host:port` is approved — an expose permit does not buy it); a guard event,
@@ -5817,11 +5817,11 @@ criterion 6 restated as it holds (no byte before an `expose` or a recorded `send
 **The witnesses' own mistake, caught by their first run:** the daemon witness expected the `send` record's span to name the
 file — a record's span is the interpreter's `FILE:START:END` (numeric), as an `expose` record's is.
 **Falsified:** M422–M438 (D-V2-134 lists each): all red but M428 and M432, implied walls that survive by design (M428b red);
-the controls green. **Verified:** clippy clean; Windows and macOS linted from Linux; read on the runners at `6fe7076` — `broker_cli`, `egress_cli`, `secret_verify_cli` and the binary's unit tests on Windows `38724166783`, macOS `38724169549` and arm64 `38724172459` — success; `delulu-broker`'s library on Windows `38724182113` — success; `delulu-runtime`'s library on macOS `38724178976` — success, and on Windows `38724174798` **red** — `compute::tests::queue_depth_refuses_work_past_the_granted_depth`, a race in code this slice does not touch (below), fixed in `df0fe6a` and read green there: Windows `38725247096` (274 passed, 0 failed, 1 ignored), arm64 `38725250746`, macOS `38725253078` (the test alone);
-**the full suite alone** — 2,290 passed, 0 failed, 16 ignored (163 binaries) at `df0fe6a`, cargo exit 0, no daemon left; it reported `TREE-MOVED` — a false alarm: its fingerprint compared `git status` and `git diff`, which the commit made during the suite (the routine allows one) changed while no file moved, and `doctor_cli`'s freshness check passed inside it; `scripts/suite.sh` now fingerprints the files themselves.
+the controls green. **Verified:** clippy clean; Windows and macOS linted from Linux; read on the runners at `5e846b1` — `broker_cli`, `egress_cli`, `secret_verify_cli` and the binary's unit tests on Windows `38724166783`, macOS `38724169549` and arm64 `38724172459` — success; `delulu-broker`'s library on Windows `38724182113` — success; `delulu-runtime`'s library on macOS `38724178976` — success, and on Windows `38724174798` **red** — `compute::tests::queue_depth_refuses_work_past_the_granted_depth`, a race in code this slice does not touch (below), fixed in `66c1293` and read green there: Windows `38725247096` (274 passed, 0 failed, 1 ignored), arm64 `38725250746`, macOS `38725253078` (the test alone);
+**the full suite alone** — 2,290 passed, 0 failed, 16 ignored (163 binaries) at `66c1293`, cargo exit 0, no daemon left; it reported `TREE-MOVED` — a false alarm: its fingerprint compared `git status` and `git diff`, which the commit made during the suite (the routine allows one) changed while no file moved, and `doctor_cli`'s freshness check passed inside it; `scripts/suite.sh` now fingerprints the files themselves.
 **Next:** P9-04 (e) — `authority`'s per-secret destinations; the OCSF mapping of a `send` (HTTP Activity with the destination).
 
-**A race witness made certain** (`df0fe6a`): `compute::tests::queue_depth_refuses_work_past_the_granted_depth` was red once on
+**A race witness made certain** (`66c1293`): `compute::tests::queue_depth_refuses_work_past_the_granted_depth` was red once on
 the Windows runner (the witness run above) — four threads spawned one after another, each running a 4-element `burn` of a
 millisecond or two, had run one after another, so nothing was ever in flight beside anything and nothing was refused. Its window
 grown, never its patience (run 18's rule): a barrier releases all four at once, and a 64-element `burn` holds the one slot while
@@ -5832,46 +5832,46 @@ suite runs, and the backgrounded-variable trap.
 
 ## 2026-10-15 — routine run 25 (continued): the OCSF export names a broker's `send` as HTTP Activity (D-V2-134's follow-up)
 
-**Push runs read.** `9ed939f`: `ocsf` `38727198688` and `openshell` `38727198636` success; its CI `38727198569` read in the
-next entry. **`b8da460`:** an allowed `send` exported as a Base Event (class 0, witnessed on the seeded chain); now HTTP
+**Push runs read.** `2aa778f`: `ocsf` `38727198688` and `openshell` `38727198636` success; its CI `38727198569` read in the
+next entry. **`145aefd`:** an allowed `send` exported as a Base Event (class 0, witnessed on the seeded chain); now HTTP
 Activity (4002), Get, `dst_endpoint` `{hostname, port}` from `NAME@host:port`, the secret named only in the message; a refused
 send stays a Detection Finding. `audit_ocsf_cli`'s seeded chain gains a send to the audience and one outside it. The corpus
 validates against OCSF 1.8.0 (`scripts/ocsf-validate.py`: 15 events, 0 problems; its self-test 16 of 16 mutations caught);
 M440 and M441 red, the control green; clippy clean; `audit_ocsf_cli` and `monitor_cli` on Windows `38727666655` and macOS
-`38727669814` — success; `docs/DEPLOYMENT.md`'s mapping paragraph. **The full suite alone at `b8da460`:** 2,290 passed, 0
+`38727669814` — success; `docs/DEPLOYMENT.md`'s mapping paragraph. **The full suite alone at `145aefd`:** 2,290 passed, 0
 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved.
 
 ## 2026-10-15 — routine run 25 (continued): P9-04 step (e) — `authority --json` names where a program sends each secret (D-V2-135); P9-04 complete
 
-**Push runs read.** `9ed939f`'s CI `38727198569` — success on every job. `3f03ab0`: see the next entry.
-**Step (e)** — `b6128d1`: `secret_destinations` on `authority`'s report (D-V2-135) — per `get_with_secret` call, the secret's
+**Push runs read.** `2aa778f`'s CI `38727198569` — success on every job. `e9bda7a`: see the next entry.
+**Step (e)** — `ce34c31`: `secret_destinations` on `authority`'s report (D-V2-135) — per `get_with_secret` call, the secret's
 grant name and the URL literal's `host:port`, `null` where the source does not show them. Witnessed absent first on
-`3f03ab0`'s source; the witness covers five call shapes (a parameter's secret; a `let`-bound mint through `map`; a computed URL;
+`e9bda7a`'s source; the witness covers five call shapes (a parameter's secret; a `let`-bound mint through `map`; a computed URL;
 a `for` rebinding the name; a block's `let` that ends with it and an assignment that rebinds) and the closed schema; M442–M448
 red, M449 survived as an implied reset and was removed. clippy clean; `within_cli` 16 passed. **Verified on the runners:** `within_cli` and `json_contract` on Windows `38729783946` and macOS `38729787305` — success.
-**The full suite alone at `b6128d1`:** 2,291 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left.
+**The full suite alone at `ce34c31`:** 2,291 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left.
 **P9-04 is complete** — steps (a) to (e): a request with headers, a secret in a request only to its audience, the audience in
 the grant tree, the broker's send, and the static half. **Next: P9-05** (method-and-path network scopes).
 
 ## 2026-10-15 — routine run 25 (continued): P9-05 read against the code; NET-WILDCARD-1 found and closed (D-V2-136)
 
-**Push runs read.** `3f03ab0`'s CI `38729124643` and `ocsf` `38729124578` — success; `0f73f09`'s `openshell` `38731264794` —
+**Push runs read.** `e9bda7a`'s CI `38729124643` and `ocsf` `38729124578` — success; `b669e2d`'s `openshell` `38731264794` —
 success (its CI read in the run's last entry).
 **P9-05, read against the code** (`V2_P9_DESIGN.md`): every request is a GET (methods wait for the first non-GET primitive); a
 host is read in three places; the egress client already parses each hop's path; the broker sees hosts only; the grammar and the
 audience have no room for a path; the static half is P9-04 (e)'s walk generalized. Build order (a)–(d) proposed there.
 **NET-WILDCARD-1** (D-V2-136), found while reading: a pattern `net` grant was honored embedded and refused DL0904 under the
 daemon — the broker compared the host by exact string. Witnessed both ways in the VM, then by `broker_cli`'s new test (red on
-the old source); one matcher now (`delulu_broker::validate::host_matches`, `c69506f`); M450–M452 red. **A slip caught before
-`master`:** `c69506f` put the matcher after `validate.rs`'s test module, which clippy refuses (`items_after_test_module`) — the
+the old source); one matcher now (`delulu_broker::validate::host_matches`, `762bd52`); M450–M452 red. **A slip caught before
+`master`:** `762bd52` put the matcher after `validate.rs`'s test module, which clippy refuses (`items_after_test_module`) — the
 VM's clippy had been read through `| head`'s exit code (AGENTS.md's own trap), so the push to the harness branch carried it;
-moved in `016b522`, clippy re-read by cargo's own exit code (0). Read on the runners at `016b522`: `broker_cli` and
+moved in `3df8b69`, clippy re-read by cargo's own exit code (0). Read on the runners at `3df8b69`: `broker_cli` and
 `egress_cli` on Windows `38732093503` and macOS `38732097100`, `delulu-broker`'s library on Windows `38732100229` — success.
-**The full suite alone**, at `fa15654` (with F1's fix, below): 2,294 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left; an earlier one at `016b522`, run while the red-team pass loaded the VM, was red once on `satellite_demo`'s re-contact scenario and green 3 of 3 alone at once — load, per run 17's rule. F1's fix read on the runners: `broker_cli`, `guard_cli`, `guard_e2e`, `secret_verify_cli` on Windows `38734744376` and macOS `38734749233`, `delulu-broker`'s library on arm64 `38734752723` — success.
+**The full suite alone**, at `cc0447c` (with F1's fix, below): 2,294 passed, 0 failed, 16 ignored (163 binaries), cargo exit 0, the tree unmoved, no daemon left; an earlier one at `3df8b69`, run while the red-team pass loaded the VM, was red once on `satellite_demo`'s re-contact scenario and green 3 of 3 alone at once — load, per run 17's rule. F1's fix read on the runners: `broker_cli`, `guard_cli`, `guard_e2e`, `secret_verify_cli` on Windows `38734744376` and macOS `38734749233`, `delulu-broker`'s library on arm64 `38734752723` — success.
 
 ## 2026-10-15 — routine run 25 (continued): the red-team pass on the broker's send — the guarantee held; F1 fixed (D-V2-137)
 
-**The pass.** One Sonnet 5.5 sous-chef (`claude-sonnet-5-5`), against a frozen copy of `0f73f09`'s binary in the scratchpad,
+**The pass.** One Sonnet 5.5 sous-chef (`claude-sonnet-5-5`), against a frozen copy of `b669e2d`'s binary in the scratchpad,
 briefed to break "a secret's bytes reach only an origin its node's `secret_to` names, reach no program value and appear in no
 record", ~21 minutes, 96 tool calls; it built a local test CA and a TLS server to see the bytes actually delivered.
 **The guarantee held.** About 40 origin spellings (ports with leading zeros, trailing dots, `127.1`, decimal and hex addresses,
@@ -5896,23 +5896,23 @@ refused before the broker (0 `send` records, 0 connections). Each finding re-rea
 
 ## 2026-10-15 — routine run 25 (postscript): the last push runs read
 
-`0f73f09`'s CI `38731264861` — success on every job; `actors_pingpong` arm64 MEASURED 2.99x (control 4.11x). `22501f6`'s
+`b669e2d`'s CI `38731264861` — success on every job; `actors_pingpong` arm64 MEASURED 2.99x (control 4.11x). `304df6e`'s
 CI `38736592686` — success on every job (16; `miri-slow` and `heavy-gates` skipped on a push), arm64 `actors_pingpong` MEASURED 2.99x (control 4.12x), and `ocsf` `38736592620` success: **`master` green at the end of the run**.
 
-## 2026-10-17 — the owner is back: the laptop synced to `b82a145`; the routine's merged branches deleted
+## 2026-10-17 — the owner is back: the laptop synced to `360a403`; the routine's merged branches deleted
 
-The cloud period (2026-09-28 → 2026-10-16) is over. The laptop fast-forwarded from `cfbfbdc` (`Cloud handoff (10)`) to
-`b82a145` — 281 commits, the 25 routine runs — with no line-ending drift; the Survey matches the tree and `doctor --check`
-passes on Windows (29 checks) and in WSL (26 checks, KVM available). `master` is green on GitHub: `b82a145`'s push run
+The cloud period (2026-09-28 → 2026-10-16) is over. The laptop fast-forwarded from `2161b92` (`Cloud handoff (10)`) to
+`360a403` — 281 commits, the 25 routine runs — with no line-ending drift; the Survey matches the tree and `doctor --check`
+passes on Windows (29 checks) and in WSL (26 checks, KVM available). `master` is green on GitHub: `360a403`'s push run
 `38739567829`, and the nightly `38869800819`, whose `miri-slow` and `heavy-gates` passed. At the owner's word, the 23
 `claude/*` branches whose tips `master` already holds were deleted from GitHub; the two holding a superseded commit cited
-by hash (`7d6a22b`, `d3f0d52`) were kept. The routine is disabled; the owner had edited its prompt (quoted in
+by hash (`0a438ad`, `6c75524`) were kept. The routine is disabled; the owner had edited its prompt (quoted in
 `docs/CLOUD_SYNC_LOG.md`, whose 2026-10-17 entry has the details and the branch list). Not redone on the laptop, for the
 owner's word: the full suite on Windows and in WSL, the WSL microVM guest images, the editor's end-to-end test.
 
-## 2026-10-17 — `e1bc4df`'s push run red on macOS: a hex canary spelled by an audit hash; the canary made unspellable
+## 2026-10-17 — `bd0dcd0`'s push run red on macOS: a hex canary spelled by an audit hash; the canary made unspellable
 
-**What.** `e1bc4df` — a records-only commit, the disk-cleanup record — went red on one job: macOS's `broker_cli`
+**What.** `bd0dcd0` — a records-only commit, the disk-cleanup record — went red on one job: macOS's `broker_cli`
 `a_leased_send_is_guarded_on_its_destination_and_a_narrower_child_cannot_reach_its_parents_other_origin`, *"the chain holds
 the bytes"* (CI `39025580650`, job `117375792215`; every other job green). The commit changes no code, so the test was read.
 P9-04 (d)'s two secret tests store the secret `hunter2-8f2c` and search every audit file for `8f2c` — four hex digits, in a
@@ -5946,7 +5946,7 @@ directory behind (the programs and `state/`, a few KB): the final `let _ = std::
 word. The daemon runs with its working directory in the state directory (`brokerd.rs:1920`) and may still be exiting when
 the test removes it — not confirmed. CI's runners are discarded.
 
-**Also read:** `b4fb0a9`'s push run `39026595221` — success on every job (`miri-slow` and `heavy-gates` skipped on a push).
+**Also read:** `fb6b494`'s push run `39026595221` — success on every job (`miri-slow` and `heavy-gates` skipped on a push).
 
 ## 2026-10-17 — the owner's commission: take DeluluLang public; every outstanding decision delegated
 
@@ -5976,7 +5976,7 @@ appropriate verified GitHub noreply address for future public commits"*. Of the 
 the owner's personal address, 189 the no-reply one and 105 Anthropic's; that history is preserved, as the prompt
 requires of the development repository.
 
-**Also read:** `2f1992d`'s push run `39028791103` — success on every job, `test (macos-latest)` among them (`miri-slow`
+**Also read:** `dee68f0`'s push run `39028791103` — success on every job, `test (macos-latest)` among them (`miri-slow`
 and `heavy-gates` skipped on a push).
 
 **Next:** the prompt's §1 — the audit of the repository's state — then P9-05 step (a).
@@ -6035,7 +6035,7 @@ message.
 `special-use` rule as the reason the chain cannot carry a path in `target`; reading `monitor_cmd.rs` showed the rule reads
 the record's `reason` field. The real consumer is the OCSF export (`dst_endpoint.hostname`). Recorded so: D-V2-139 item 6.
 
-**Also read:** step (a)'s `94b6c36` push run `39034873839` — success on every job.
+**Also read:** step (a)'s `1367920` push run `39034873839` — success on every job.
 
 **Next:** P9-05 (c)'s static half, then the commission's decisions.
 
@@ -6092,8 +6092,8 @@ always escaped it; rustfmt joined one, and the gate — taught to read the next 
 `error:` prefix** (`unknown command` twice, the `refused` closing line of `check`), now prefixed. A formatter run is a
 cheap way to learn which gates read layout. Gates: in the commit message.
 
-**Also read.** `bfb5a84`'s push run `39036694401` and `6e0637e`'s `39037513753` — success on every job. The release dry
-run on `6e0637e` (`39037514962`, by hand) — success on all four targets through the new reusable `release-build.yml`;
+**Also read.** `c11e8d7`'s push run `39036694401` and `b729b55`'s `39037513753` — success on every job. The release dry
+run on `b729b55` (`39037514962`, by hand) — success on all four targets through the new reusable `release-build.yml`;
 each runner generated the notices and the SBOM (Windows 257 linked packages / 248 components, Linux x86-64 257 / 248,
 macOS arm64 253 / 244, Linux arm64 245 components) and passed the install gate. D-V2-143's machinery works on every
 release target.
@@ -6108,7 +6108,7 @@ every session by fetching `origin`. The official routines documentation was read
 now's `routine-fire-payload`, usage).
 
 **Checked.** The routine read back from the API: `enabled: false`, `notifications.channel` push and e-mail `true`, model
-`claude-opus-5-5`, the cron above. CI of `43d8a7c` (rustfmt) read: CI `39039217277`, ocsf and openshell — success.
+`claude-opus-5-5`, the cron above. CI of `59a5950` (rustfmt) read: CI `39039217277`, ocsf and openshell — success.
 
 ## 2026-10-17 — RW 4.19: a driver says READY before the program runs (D-V2-147)
 
@@ -6138,12 +6138,12 @@ carried from V1 now says where each stands.
 
 ## 2026-10-17 — the machine-level validation: WSL microVM images, the WSL suite, VS Code on Windows
 
-**What ran** (the commission's step 4), on the owner's laptop against `f731e5b` (the code of `f2a19db`; later commits are
+**What ran** (the commission's step 4), on the owner's laptop against `fad2bf8` (the code of `e436148`; later commits are
 records only):
 - **VS Code end-to-end on Windows 11**: `node editors/vscode/e2e.js target/debug/delulu.exe`, a freshly packaged
   `delulu-lang.vsix` — passed: the extension activated and the language server started with no errors reported (exit 0).
 - **The microVM image rebuilt from source in WSL2** (Ubuntu 20.04, kernel 6.6.87.2, KVM): a fresh ext4 clone of
-  `delululang-test` at `f731e5b`, `scripts/microvm/build-image.sh` with the pinned kernel tarball and Firecracker v1.17.0
+  `delululang-test` at `fad2bf8`, `scripts/microvm/build-image.sh` with the pinned kernel tarball and Firecracker v1.17.0
   from the cache (D-V2-39) — exit 0: `vmlinux` sha256 `f19758e4…6fad`, `initramfs.cpio` `3272f0c6…3121`, `manifest.json`
   `5d40ebd2…a335`. The image stays on the laptop: never committed, never distributed (D-NE-27, D-V2-144).
 - **The KVM-gated tests** against that image (`RUSTFLAGS="--cfg delulu_kvm"`): `microvm_cli` 10/10 as the user, and its
@@ -6152,8 +6152,8 @@ records only):
   `microvm_criterion8` 1/1.
 - **The whole suite on Linux (ext4, WSL)**: `cargo test --workspace --no-fail-fast -j 4` — **2,311 passed, 0 failed**,
   16 ignored.
-- **CI**: `f2a19db` (RW 4.19) run `39051817373` — success on every job (Linux, Windows, macOS, arm64, the microVM jobs,
-  Miri, fuzz, lints, formal, supply chain, editor); `d68ff67` `39050623478` and `0fc64e1` `39052018825` — success.
+- **CI**: `e436148` (RW 4.19) run `39051817373` — success on every job (Linux, Windows, macOS, arm64, the microVM jobs,
+  Miri, fuzz, lints, formal, supply chain, editor); `627a3cb` `39050623478` and `aead05d` `39052018825` — success.
 
 ## 2026-10-17 — the autosave: a session's unpushed work survives its usage limit
 
@@ -6168,8 +6168,8 @@ previous snapshot and HEAD, so the branch only fast-forwards; it is never merged
 everything will get pushed to github repo even if usage limit hits"*. Anything inside Claude — a sous-chef, the routine —
 spends the same usage and stops with it; a job outside Claude does not.
 
-**Evidence.** By hand: snapshot `5fb039a` pushed (base `9829662`, one path), working tree unchanged; the second run
-`unchanged since snapshot 5fb039a`; the scheduled task's first run: result 0, the same log line. The banned-word guard
+**Evidence.** By hand: snapshot `2ce03b4` pushed (base `cf63df7`, one path), working tree unchanged; the second run
+`unchanged since snapshot 2ce03b4`; the scheduled task's first run: result 0, the same log line. The banned-word guard
 falsified: with a probe token in place of the word and a probe file in the tree it refused (exit 1) and pushed nothing.
 
 ## 2026-10-17 — the 2.0 release gate written; the support matrix made true for 2.0 (D-V2-155) — on `launch/2.0.0`
@@ -6257,11 +6257,11 @@ in slang, `n` installing nothing. Three `catalog.rs` unit tests (placeholders de
 every string; fallback whole and terminal-safe — falsified: `render_cli` without `terminal_safe` → red).
 
 **Recovered and finished (2026-10-18, the on-demand routine's first run, `trig_01HFG6usfzmDAPQigiDu9DLq`).** The laptop
-session stopped before it committed. The autosave's newest snapshot, `b4a9e18` (2026-10-17 21:15 UTC; base `640a7d5`,
+session stopped before it committed. The autosave's newest snapshot, `e1707bc` (2026-10-17 21:15 UTC; base `b9a8837`,
 `master`'s last commit; 14 paths), held the slice with its records written; the four older snapshots are byte-identical
-to commits that followed them (`424c391`, `3f652cf`) or to `master`. Applied to `master` and verified as a stranger's
+to commits that followed them (`3ef18ca`, `7d1e0eb`) or to `master`. Applied to `master` and verified as a stranger's
 work: both end-to-end witnesses re-run red on the old product code (`cli.rs`, `catalog.rs`, `lib.rs` and the slang
-catalog put back to `640a7d5`, the new tests kept) — the slang header was en-US; the pirate catalog's key was DL1704 at
+catalog put back to `b9a8837`, the new tests kept) — the slang header was en-US; the pirate catalog's key was DL1704 at
 `locale add` — and the mutant re-run red (`render_cli` with no escape at all). **Two defects in the draft, found by
 reading it adversarially:** (1) `terminal_safe` keeps a line break — right for a diagnostic, which lays itself out on
 several lines and is indented after its first (RW 4.34), wrong for a string that fills ONE line of a report: a catalog
@@ -6273,8 +6273,8 @@ doc comment and its `#[test]`, so that comment described the wrong test — move
 insertion before an anchor must not carry the anchor). In the VM: `delulu-diag` 50/50; `locale_cli` 7/7,
 `locale_plugin_cli` 3/3; clippy 0; `cargo deny --all-features check advisories` ok; the full suite 2,318 passed, 0 failed, 16 ignored (cargo's exit 0, the tree unmoved).
 
-**CI read by this run, before its push:** `master`'s push runs on `640a7d5` — CI `39069505317` and `ocsf`
-`39069505339` — success; the nightly `39108708245` (2026-10-18 07:43 UTC, on `640a7d5`, all 18 jobs, `heavy-gates`,
+**CI read by this run, before its push:** `master`'s push runs on `b9a8837` — CI `39069505317` and `ocsf`
+`39069505339` — success; the nightly `39108708245` (2026-10-18 07:43 UTC, on `b9a8837`, all 18 jobs, `heavy-gates`,
 the three `miri-slow` and `microvm` included) — success. `actors_pingpong`: arm64 MEASURED 2.93x where the machine
 gave 4.11x, passed; Ubuntu and Windows NOT MEASURED (busy runners — speedups 2.00–2.05x and 1.41–1.73x against
 controls of 2.17–2.24x and 2.42–2.45x); macOS NOT MEASURED (3 hardware threads; 2.26x observed). Sandbox properties
@@ -6308,7 +6308,7 @@ old walk — it listed `.git` beside the tree's one document — green after; it
 Every other tree walk in the Survey goes through `scan::walk` (`grep read_dir`). clippy 0; the full suite 2,319 passed,
 0 failed, 16 ignored (cargo's exit 0, the tree unmoved).
 
-**CI read:** `a3d7678`'s push runs — CI `39163449226` success (14 jobs, `miri-slow` and `heavy-gates` skipped as on
+**CI read:** `fb18e5e`'s push runs — CI `39163449226` success (14 jobs, `miri-slow` and `heavy-gates` skipped as on
 every push; `actors_pingpong`: arm64 MEASURED 2.88x where the machine gave 4.10x, passed; Ubuntu and Windows NOT
 MEASURED, busy; macOS NOT MEASURED, 3 threads) and `openshell` `39163449144` success.
 
@@ -6324,8 +6324,8 @@ was RED — `"/srv/café" over "/srv/cafe\u{301}/new.txt"`: a rule on a name not
 spelling, which the filesystem creates as the same name. Linux and Windows read both green as two files (nothing
 claimed, nothing folded). Fixed (D-V2-156): on macOS `path_within` compares in NFC after its case fold.
 
-**Evidence.** Read on `macos-latest` (`witness.yml`): the measurement `39165640550` (`ccb97f5`) green — one file under
-both spellings, one resolved spelling; the Guard witness `39165785709` (`80a6243`) RED as quoted; at the fix (`7d04370`)
+**Evidence.** Read on `macos-latest` (`witness.yml`): the measurement `39165640550` (`7cb09f1`) green — one file under
+both spellings, one resolved spelling; the Guard witness `39165785709` (`51f08dc`) RED as quoted; at the fix (`7f10dad`)
 the broker's whole unit suite `39166154433` 204 passed, 0 failed, the measurement `39166156467` green and printing `an
 absent name keeps its spelling: NFC Some(true), NFD Some(true)`, and `guard_e2e`, `sandbox_guard_e2e`, `broker_cli`
 `39166158256` green. Windows: the measurement `39165642238` green. In the VM: `delulu-broker` 204/204;
@@ -6333,12 +6333,12 @@ absent name keeps its spelling: NFC Some(true), NFD Some(true)`, and `guard_e2e`
 exit 0, the tree unmoved). `Cargo.lock` gains one dependency line (`icu_normalizer` under `delulu-broker`), no version
 moved.
 
-**CI read:** `c4be914`'s push run `39165158474` — success. This commit's push run: read by this run if its budget allows
+**CI read:** `578e300`'s push run `39165158474` — success. This commit's push run: read by this run if its budget allows
 (the next entry), else first by the next run.
 
 ## 2026-10-18 — the e-stop witness observes its baseline; `launch/2.0.0` kept current, its CI read (on-demand routine run 1)
 
-**What.** `launch/2.0.0`'s `jobs=everything` run `39165405002` (on `9763787`, the first merge) went red in one job:
+**What.** `launch/2.0.0`'s `jobs=everything` run `39165405002` (on `19ac450`, the first merge) went red in one job:
 `test (windows-latest)` — `sandbox_devices_cli` `an_operator_revoke_stops_a_guests_arm_mid_motion`, "the arm was driving
 before the e-stop": the output was `SUPERVISOR UP`, then `REVOKED: … (operator-revoke); the safe-park fail-state is
 engaged` at every command. The product was right — revoked, parked, nothing commanded after; the witness's baseline
@@ -6349,16 +6349,16 @@ warm-up before the first command (`fib(27)`) made the old test red 3 of 3 with t
 come; the warm-up stays, so a sleep could never pass again.
 
 **Evidence.** Old test with the warm-up: red 3 of 3. New: green 3 of 3; the whole `sandbox_devices_cli` target (14
-tests) green 4 of 4 with six CPU hogs. Read on runners at `65a4ec7` (`witness.yml`, the whole target): `windows-latest`
+tests) green 4 of 4 with six CPU hogs. Read on runners at `7d1a354` (`witness.yml`, the whole target): `windows-latest`
 `39168481629` — 14 passed, 0 failed (the runner terminated only `vctip`, no `delulu`); `macos-latest` `39168483913` —
 success.
 
-**The launch branch.** Release procedure step 1 twice: `9763787` (RW 6.1 and the Survey's worktree fix) and `b8f9f16`
+**The launch branch.** Release procedure step 1 twice: `19ac450` (RW 6.1 and the Survey's worktree fix) and `d0cd49d`
 (GUARD-NORM-1's fix, D-V2-156 after D-V2-155 in the decision log), each with its CHANGELOG lines in the 2.0.0 section
-and the gates green on the launch tree. `39165405002` (`jobs=everything` on `9763787`): 15 jobs success, `test
+and the gates green on the launch tree. `39165405002` (`jobs=everything` on `19ac450`): 15 jobs success, `test
 (windows-latest)` red in this witness alone (2,253 passed, 1 failed), `miri-slow (delulu-check)` and `(delulu-broker)`
-still running when this was written; the release dry run `39165442908` on `9763787` — success. `39167478125`
-(`jobs=everything` on `b8f9f16`) running, unread; its release dry run `39167480432` — success. This test's fix reaches
+still running when this was written; the release dry run `39165442908` on `19ac450` — success. `39167478125`
+(`jobs=everything` on `d0cd49d`) running, unread; its release dry run `39167480432` — success. This test's fix reaches
 the launch branch with the next merge of `master`.
 
 ## 2026-10-19 — RW 4.57: a run's own node ends with the run, however it ends (D-V2-157; on-demand routine run 2)
@@ -6384,21 +6384,21 @@ live-run witness; **M458** (the knob may lengthen) red in the unit test; **M459*
 **M460** (the ordinary run forgets it) red each in its own; the control green (M455's first text did not compile — a typo,
 rewritten and re-run). The six RW 4.57 tests with the machine loaded by four concurrent copies of their binary: 12 of 12
 rounds green (the harness refused shell busy loops — the routine now says how to load the CPUs). clippy 0.
-Read on runners at `abd71c2` before `master` moved (`witness.yml`, `plugin_load_cli` filtered to `under_the_broker_daemon`): `windows-latest` `39181218534` — 8 passed, 0 failed (the runner terminated only `vctip`, no `delulu`);
+Read on runners at `32c1c26` before `master` moved (`witness.yml`, `plugin_load_cli` filtered to `under_the_broker_daemon`): `windows-latest` `39181218534` — 8 passed, 0 failed (the runner terminated only `vctip`, no `delulu`);
 `macos-latest` `39181220241` — 8 passed, 0 failed, no orphan.
-The full suite at `abd71c2`: 2,325 passed, 1 failed, 16 ignored, the tree unmoved — the one red `delulu-runtime`'s thread-classification gate (`every_thread_either_sizes_its_stack_or_is_listed_as_never_running_a_program`) naming the new beater, `broker_client.rs:296`; listed with its reason (`4b0adcb`), green. Again over the fix and these records (`4b0adcb` and this entry's tree): **2,326 passed, 0 failed, 16 ignored** (cargo's exit 0, the tree unmoved).
+The full suite at `32c1c26`: 2,325 passed, 1 failed, 16 ignored, the tree unmoved — the one red `delulu-runtime`'s thread-classification gate (`every_thread_either_sizes_its_stack_or_is_listed_as_never_running_a_program`) naming the new beater, `broker_client.rs:296`; listed with its reason (`e8fa092`), green. Again over the fix and these records (`e8fa092` and this entry's tree): **2,326 passed, 0 failed, 16 ignored** (cargo's exit 0, the tree unmoved).
 
-**CI read at the start of this run:** `3f2ac0d`'s push run `39170518002` and `0c84447`'s `39170730116` — success (14 jobs;
-`miri-slow` and `heavy-gates` skipped, as on every push). `actors_pingpong` on `0c84447`: arm64 MEASURED 2.87x where the
+**CI read at the start of this run:** `a61bb5b`'s push run `39170518002` and `dea7bea`'s `39170730116` — success (14 jobs;
+`miri-slow` and `heavy-gates` skipped, as on every push). `actors_pingpong` on `dea7bea`: arm64 MEASURED 2.87x where the
 machine gave 4.11x, passed; Ubuntu and Windows NOT MEASURED (busy); macOS NOT MEASURED (3 threads). Sandbox properties as
 recorded before (macOS `filesystem_confinement absent`, its reads not confined). On `launch/2.0.0`: `39169269103`
-(`jobs=everything` on `e098438`, the branch's newest commit) — **success on all 18 jobs**, `miri-slow (delulu-broker)` 1 h
-35 min; `39165405002` (`9763787`) — 17 success, `test (windows-latest)` red in the e-stop witness fixed since, its Miri jobs
-all green; `39167478125` (`b8f9f16`) — **success on all 18 jobs**, its `miri-slow (delulu-broker)` done at 00:12 UTC (2 h 51 min).
+(`jobs=everything` on `65b0af6`, the branch's newest commit) — **success on all 18 jobs**, `miri-slow (delulu-broker)` 1 h
+35 min; `39165405002` (`19ac450`) — 17 success, `test (windows-latest)` red in the e-stop witness fixed since, its Miri jobs
+all green; `39167478125` (`d0cd49d`) — **success on all 18 jobs**, its `miri-slow (delulu-broker)` done at 00:12 UTC (2 h 51 min).
 
 ## 2026-10-19 — RW 4.57's lease half; LEASE-DROP-1 (RW 4.68); RW 4.35's stale cell (on-demand routine run 2, continued)
 
-**RW 4.57's lease half (`6f98ae5`).** A `--lease` run's node is the delegator's, so it is never ended by a run; what the run
+**RW 4.57's lease half (`7211be1`).** A `--lease` run's node is the delegator's, so it is never ended by a run; what the run
 mints under it — its devices' nodes (a lease carries no plugin authority: measured, `--lease` with `--grant plugin=.` met
 DL0703) — is dead-manned as it is minted. `RunNode` now holds a `Reaper`: the set of `(node, key)` one beater keeps alive —
 the run's own root, or, under a lease, each node its custody client mints (`attenuate` arms it; one that cannot be armed is
@@ -6410,7 +6410,7 @@ root half re-falsified on the refactor: M465 (the beater beats nothing) red in t
 nothing) in both clean-end witnesses, M467 (armed for an hour) in all three kill witnesses; controls green. The reaper is
 not handed to actor-thread clients: under a lease nothing mints from another thread, so that code could not be witnessed
 (routine run 18's rule) — removed. 11 RW 4.57 tests, four concurrent copies, 12 of 12 rounds green.
-Read on runners at `6f98ae5` before `master` moved (`witness.yml`, `plugin_load_cli` filtered to `under_`): `macos-latest`
+Read on runners at `7211be1` before `master` moved (`witness.yml`, `plugin_load_cli` filtered to `under_`): `macos-latest`
 `39184608216` and `windows-latest` `39184606157` — 11 passed, 0 failed each (Windows terminated only `vctip`).
 
 **LEASE-DROP-1 (RW 4.68), found on the way.** `redeem_lease` refuses each local grant a lease cannot take by name — except
@@ -6421,7 +6421,7 @@ witness, `satellite_demo.rs` `run_lease_refuses_every_local_grant_but_a_foreign_
 exactly `exec.native`, `compute=…` (DL1911 answering first) and `plugin=./plugins` (DL1401 at the redeem). The compute
 attestation gate (DL1911) now steps aside beside `--lease`: a lease run never uses a local compute grant, and answering
 DL1911 first sent the operator to a waiver that led only to the lease's refusal. Mutants M468–M470 (each kind's refusal
-removed) and M471 (the gate answering first) red; `compute_cli` 18/18. Runner reads at `86ad969`: the sync-log entry.
+removed) and M471 (the gate answering first) red; `compute_cli` 18/18. Runner reads at `337804c`: the sync-log entry.
 
 **RW 4.35's status cell** said `Open — found, witnessed` beside its own text recording the close (routine run 10, D-V2-86) —
 the fix (`channel::Within` on the daemon's replies) and its witness are in the tree; corrected, as RW 4.64's was.
@@ -6430,27 +6430,27 @@ the fix (`channel::Within` on the daemon's replies) and its witness are in the t
 `egress_cli`; the tree and the scratchpad survived. The suite was run again over all of it (suite 4): **2,329 passed, 1 failed** — `monitor_cli`
 `with_on_monitor_death_continue_a_killed_monitors_runs_live_on` asserted the chain held no `deadman-arm` at all, its claim
 being that `--on-monitor-death continue` arms nothing; the run under that monitor is a lease run with a device, whose
-device node is now dead-manned (`6f98ae5`). The question was too wide, not the product wrong: it now asserts that every
+device node is now dead-manned (`7211be1`). The question was too wide, not the product wrong: it now asserts that every
 arming is of a node the run minted (a child of the run's node) and that there is one — never the monitor's. Mutant M472
 (the monitor arms under `continue`) red; `monitor_cli` 22/22. Suite 5 over the final tree: 2,330 passed, 0 failed, 16 ignored (cargo's exit 0, the tree unmoved).
 
-**CI read:** `d144882`'s push runs — CI `39183143824` and `ocsf` `39183143907` — success (14 jobs; `actors_pingpong`: arm64
+**CI read:** `430880e`'s push runs — CI `39183143824` and `ocsf` `39183143907` — success (14 jobs; `actors_pingpong`: arm64
 MEASURED 2.97x where the machine gave 4.10x, passed; Ubuntu and Windows NOT MEASURED, busy; macOS NOT MEASURED, 3 threads).
-`launch/2.0.0` at `b4748fa` (this run's merge of `d144882`): the release dry run `39183562777` — success; `jobs=everything`
+`launch/2.0.0` at `7e20f8b` (this run's merge of `430880e`): the release dry run `39183562777` — success; `jobs=everything`
 `39183559939` — at 02:05 UTC 16 of 18 jobs success, `miri-slow (delulu-check)` and `miri-slow (delulu-broker)` still
 running: the next run reads them.
 
 ## 2026-10-19 — MONITOR-CHAIN-1: a long chain killed a healthy monitor's fleet; the monitor reads only what was appended, verified (D-V2-158, RW 4.49; on-demand routine run 3)
 
-**Start of run** (05:05 UTC, no `routine-fire-payload`): `master` at `49f6c6f` (run 2's last commit), nothing newer;
-`origin/autosave/laptop`'s newest snapshot still `b4a9e18` (recovered by run 1); `claude/wonderful-hamilton-bo8k53` and
+**Start of run** (05:05 UTC, no `routine-fire-payload`): `master` at `7e31a9a` (run 2's last commit), nothing newer;
+`origin/autosave/laptop`'s newest snapshot still `e1707bc` (recovered by run 1); `claude/wonderful-hamilton-bo8k53` and
 `claude/friendly-thompson-vz6m23` one commit each, superseded as recorded 2026-10-17; every other `claude/*` branch in
 `master`. Survey `ok` (1522 nodes, 14894 edges); `doctor --check` all checks passed. Run 2's claims re-run: `monitor_cli`
-22/22, `plugin_load_cli` 24/24, `satellite_demo` 5/5, `compute_cli` 18/18 — all hold. **CI read:** `49f6c6f`'s push run
+22/22, `plugin_load_cli` 24/24, `satellite_demo` 5/5, `compute_cli` 18/18 — all hold. **CI read:** `7e31a9a`'s push run
 `39190850972` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every push; `actors_pingpong`: arm64
 MEASURED 2.93x where the machine gave 4.05x, passed; Ubuntu and Windows NOT MEASURED, busy; macOS NOT MEASURED, 3 threads,
-2.33x observed); `launch/2.0.0` at `3aafb77`: `jobs=everything` `39189498514` — **success on all 18 jobs** (`miri-slow`:
-syntax 20 min, check 77 min, broker 97 min) — and the release dry run `39189501390` — success; `39183559939` (`b4748fa`) —
+2.33x observed); `launch/2.0.0` at `cc7d31b`: `jobs=everything` `39189498514` — **success on all 18 jobs** (`miri-slow`:
+syntax 20 min, check 77 min, broker 97 min) — and the release dry run `39189501390` — success; `39183559939` (`7e20f8b`) —
 success on all 18. The sandbox properties per OS as on every run since PS-E-01 (macOS `filesystem_confinement` absent,
 reads not confined; every other OS established). The 2026-10-19 nightly had not fired (07:4x UTC).
 
@@ -6466,7 +6466,7 @@ monitor sent no beat within 2000 ms`, `records_read: 0`, the node `[revoked]` �
 default period dies past roughly 600,000 records — a control loop recording 100 commands a second writes that in under
 two hours — and sooner with a shorter period.
 
-**Fixed (`90d6ddb`): `delulu_broker::audit::Follower`.** It follows the chain from a point and reads only what was
+**Fixed (`0972644`): `delulu_broker::audit::Follower`.** It follows the chain from a point and reads only what was
 appended after it — the rest of the day file it stopped in, from the byte it stopped at (a seek), and every later day file
 (a record is never filed behind the newest file, AUDIT-DAY-1). Complete lines only: a writer puts down a record and then
 its line break, so a line without its break is left for the next read, and the end a follower starts from never counts
@@ -6496,7 +6496,7 @@ the file's start) red in three unit tests, M473b (the same) red in the monitor w
 hash check) red in the unverified test, M476 (a line without its break read) red in the partial test, M477 (a cut file not
 noticed) red in the cut test, M478 (no regular-file check) red in the FIFO test, M479 (the monitor re-starts at the end
 each poll — reads nothing) red in five `monitor_cli` tests. Clippy 0; `scripts/check-other-os.sh` clean for Windows and
-macOS. **Read on runners before `master` moved** (`witness.yml` at `90d6ddb` on `claude/monitor-chain-follower`):
+macOS. **Read on runners before `master` moved** (`witness.yml` at `0972644` on `claude/monitor-chain-follower`):
 `monitor_cli` on `macos-latest` ``39205018972` (22 passed — the witness read 101,251 records, one whole read 1.22 s)` and `windows-latest` ``39205021062` (21 passed — the witness 1.23 s; Windows terminated only `vctip`)`; `delulu-broker` `lib` filtered to
 `audit::tests` on `macos-latest` ``39205023031` (23 passed)` and `windows-latest` ``39205025243` (22 passed; the FIFO test is Unix-only)`.
 
@@ -6515,11 +6515,11 @@ count (`recover`). The daemon is one such writer and every sandboxed run's host 
 request after a host's record — an operator's e-stop revoke among them — paid for the chain's history (routine run 17's red
 team: `grants revoke` 4.9 s median at 60,000 records beside six sandbox loops). **Measured here** (a scratch script, the
 same 100,000-record chain for each, the daemon a debug build, another writer appending one record every 50 ms through
-`AuditLog`): ten recorded daemon requests (`grants delegate`) — at `90d6ddb`, alone median 15 ms (max 20), beside the
-writer median **3,817 ms** (max 4,479); at `7ae1524`, alone 14 ms (max 17), beside the writer **14 ms** (max 21).
+`AuditLog`): ten recorded daemon requests (`grants delegate`) — at `0972644`, alone median 15 ms (max 20), beside the
+writer median **3,817 ms** (max 4,479); at `8e4073d`, alone 14 ms (max 17), beside the writer **14 ms** (max 21).
 `audit verify` passed after each (100,072 and 100,098 records).
 
-**Fixed (`7ae1524`): `AuditLog::read_appended`.** A catch-up first reads only what was appended since this handle last
+**Fixed (`8e4073d`): `AuditLog::read_appended`.** A catch-up first reads only what was appended since this handle last
 wrote — the rest of its day file from the byte it stopped at, and every later day file — each record linked to the one before
 and its hash its own (`verified_link`, the check the follower now shares), and then the anchor must agree with the head and
 the count that reading gives. Anything else — no file this handle wrote, a file cut short, a line that is not a record or
@@ -6544,16 +6544,16 @@ command that records opens it (the red team's 3–4.5 s sandboxed run at 60,000 
 anchor as `catch_up` already does, which needs the anchor to name the newest file and its length; a format change, its own
 slice.
 
-**CI read:** `200df1c`'s push runs — CI `39206009719` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every push; `actors_pingpong`: arm64 MEASURED 2.95x where the machine gave 4.03x, passed; Ubuntu and Windows NOT MEASURED, busy; macOS NOT MEASURED, 3 threads) and `ocsf` `39206009590` — success.
+**CI read:** `f60b6e2`'s push runs — CI `39206009719` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every push; `actors_pingpong`: arm64 MEASURED 2.95x where the machine gave 4.03x, passed; Ubuntu and Windows NOT MEASURED, busy; macOS NOT MEASURED, 3 threads) and `ocsf` `39206009590` — success.
 
 ## 2026-10-19 — RW 4.53's last part: an opening reads one line when the files measure as the anchor says (D-V2-160; on-demand routine run 3, continued)
 
 **Measured.** `AuditLog::open` — every sandboxed run's host and every command that records opens the chain — read every
 day file twice (each file's last hash, then each file's count). On the same 100,000-record chain, release builds: at
-`7f1a4a1` three openings took 303, 266 and 180 ms; at `5dea22e` the first took 247 ms (it re-affirms the anchor, now
+`8f83444` three openings took 303, 266 and 180 ms; at `99e3a99` the first took 247 ms (it re-affirms the anchor, now
 with its note) and the next two 0.106 and 0.033 ms. `audit verify` passed after (100,000 records).
 
-**Fixed (`5dea22e`): the anchor notes where the chain stood** (`AnchorAt`): the newest day file, its length and record
+**Fixed (`99e3a99`): the anchor notes where the chain stood** (`AnchorAt`): the newest day file, its length and record
 count, every older day file's bytes together, and the top seq — fixed-size, written beside the head and count it always
 held (an older binary reads those two as before). An opening takes the anchor's count and seq when every file still
 measures so — the newest file named and of its length, the older files' bytes unchanged — and the newest file's last record,
@@ -6583,19 +6583,19 @@ Clippy 0; `check-other-os.sh` clean for Windows and macOS. Read on runners befor
 **RW 4.53 now:** the chain's history no longer costs a daemon request (D-V2-159) or an opening (D-V2-160). What is left is
 routine run 16's original measurement — the serial daemon's queue behind other writers' appends on a SHORT chain — not re-run.
 
-**CI read:** `7f1a4a1`'s push runs — CI `39208000005` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every push; `actors_pingpong`: arm64 MEASURED 2.98x where the machine gave 4.05x, passed; Ubuntu and Windows NOT MEASURED, busy; macOS NOT MEASURED, 3 threads) and `ocsf` `39207999996` — success. `launch/2.0.0` at `d2814e8` (this run's merge of `7f1a4a1`): the release dry run `39208470155` — success; `jobs=everything` `39208467616` — at 06:33 UTC 16 of 18 jobs success, `miri-slow (delulu-check)` and `miri-slow (delulu-broker)` running (they take hours): the next run reads them.
+**CI read:** `8f83444`'s push runs — CI `39208000005` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every push; `actors_pingpong`: arm64 MEASURED 2.98x where the machine gave 4.05x, passed; Ubuntu and Windows NOT MEASURED, busy; macOS NOT MEASURED, 3 threads) and `ocsf` `39207999996` — success. `launch/2.0.0` at `c6929b4` (this run's merge of `8f83444`): the release dry run `39208470155` — success; `jobs=everything` `39208467616` — at 06:33 UTC 16 of 18 jobs success, `miri-slow (delulu-check)` and `miri-slow (delulu-broker)` running (they take hours): the next run reads them.
 
-## 2026-10-19 — on-demand routine run 3 (postscript): `4c8e44a`'s push runs read; `launch/2.0.0` at `6c01264`; the monitor's listing measured
+## 2026-10-19 — on-demand routine run 3 (postscript): `3a43614`'s push runs read; `launch/2.0.0` at `a43683e`; the monitor's listing measured
 
-**CI read:** `4c8e44a`'s push runs — CI `39210944095` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every
+**CI read:** `3a43614`'s push runs — CI `39210944095` — success (14 jobs; `miri-slow` and `heavy-gates` skipped, as on every
 push; `actors_pingpong`: arm64 MEASURED 2.95x where the machine gave 4.12x, passed; Ubuntu and Windows NOT MEASURED, busy;
 macOS NOT MEASURED, 3 threads) and `ocsf` `39210944303` — success. `master` is green on every slice of this run.
 
-**`launch/2.0.0` at `6c01264`**, the merge of `4c8e44a` (release procedure step 1): the CHANGELOG change and the decision log
+**`launch/2.0.0` at `a43683e`**, the merge of `3a43614` (release procedure step 1): the CHANGELOG change and the decision log
 merged by themselves (D-V2-155, D-V2-158 to D-V2-160); the map rebuilt there (1524 nodes, 14955 edges, 0 errors); `doctor
 --check` ok; book, core_invariance, distribution, doctor_cli, evidence_claims, governance, repository_structure, release and
 `monitor_cli` (23) green, `audit::tests` 30 and `audit_truncation` 4 green on the launch tree. Dispatched: the release dry
-run `39212180218` — success; `jobs=everything` `39212177717` — running at this entry. `39208467616` (`d2814e8`): 17 of 18
+run `39212180218` — success; `jobs=everything` `39212177717` — running at this entry. `39208467616` (`c6929b4`): 17 of 18
 success, `miri-slow (delulu-broker)` still running — superseded by `39212177717`, kept as evidence.
 
 **Measured, not a defect at this size: the monitor's listing.** MONITOR-CHAIN-1's question put to the monitor's other per-poll
@@ -6665,8 +6665,8 @@ runs on GitHub (`CLOUD_SYNC_LOG.md`).
 ## 2026-10-19 — RW 4.70: the whole-tree reads come in pages; TREE-STATE-1; and the pull request's suite read red (D-V2-162)
 
 **The CI of RW 4.69 and 4.63, read** (pull request #1, branch `laptop/rw-4-69` — the owner's rule of 2026-10-19: the suite
-the laptop does not run runs on GitHub and is read before `master` moves): `39224116908` (`ea7d42b`) and `39224995083`
-(`3203d3f`) — **failure**: every job but the four suites success, and each suite red on ONE test,
+the laptop does not run runs on GitHub and is read before `master` moves): `39224116908` (`d433703`) and `39224995083`
+(`926b40a`) — **failure**: every job but the four suites success, and each suite red on ONE test,
 `message_spacing.rs` `no_message_carries_a_flattened_continuation` — Windows 2,279 passed, Ubuntu 2,344, macOS 2,318, arm64
 2,344, 1 failed on each. The cause was mine: D-V2-161's DL1401 text was written into `brokerd.rs` through a Python string,
 and a backslash-newline continuation lost its backslash, so the message printed thirty spaces mid-line — the class that test
@@ -6696,10 +6696,10 @@ audit, e-stop, CLI-contract and JSON-contract ones, `message_spacing`), the `del
 
 ## 2026-10-19 — RW 3.4: loops on the WASM engine; its memory grows; WASM-HYGIENE-1 (D-V2-163)
 
-**`master` moved.** Pull request #1's third run `39229088627` on `98edf2f` (RW 4.69, 4.63, 4.70) — **success on every job**:
+**`master` moved.** Pull request #1's third run `39229088627` on `f8ad487` (RW 4.69, 4.63, 4.70) — **success on every job**:
 Windows 2,283 passed, Ubuntu 2,348, macOS 2,322, arm64 2,348, 0 failed on each; `fuzz`,
 `formal`, `microvm`, `miri` (diag, atlas, ffi), `supply-chain`, `editor`, `lints` success. `master` fast-forwarded
-`0a9afbf` → `98edf2f` and pushed; GitHub marked the pull request merged.
+`d29f80c` → `f8ad487` and pushed; GitHub marked the pull request merged.
 
 **What (RW 3.4).** The WASM backend refused every loop, so a program that counted, accumulated or built a string ran only
 on the interpreter — five of the six Study-C kernels among them. Now: `while`, `break`, `continue` (a label depth kept by
@@ -6732,22 +6732,22 @@ test prints `str(ok)` and `str(t > 4)` on both engines. `delulu-wasm` green; `wa
 ## 2026-10-19 — on-demand routine run 4: the laptop's RW 3.4 verified and merged; WASM-HYGIENE-2 (RW 3.8)
 
 **The laptop's pull request #2 (`laptop/wasm-loops`, RW 3.4, D-V2-163) — verified, then merged.** Its CI `39233385903` on
-`4d11575` — **success on every job** (the suites on Ubuntu, Windows, macOS and arm64, `fuzz`, `microvm`, `miri` diag, atlas
+`22f111b` — **success on every job** (the suites on Ubuntu, Windows, macOS and arm64, `fuzz`, `microvm`, `miri` diag, atlas
 and ffi, `supply-chain`, `formal`, `editor`, `lints`; `heavy-gates` and `miri-slow` skipped, as on every pull request). Re-run
-in the VM on `4d11575`: `delulu-wasm`'s whole suite (91 lib, `loop_parity` 6, every parity target), `wasm_cli` 10,
+in the VM on `22f111b`: `delulu-wasm`'s whole suite (91 lib, `loop_parity` 6, every parity target), `wasm_cli` 10,
 `budget_cli` 10, and the 50,000-program differential by hand in release — **50,000 checked, 46,855 agreed, 3,145 both
-faulted, 0 mismatches**, the laptop's figures exactly. The autosave snapshot `bbb8ea3` (09:39 UTC) is the draft of `c3445be`;
+faulted, 0 mismatches**, the laptop's figures exactly. The autosave snapshot `f6111ea` (09:39 UTC) is the draft of `95860ab`;
 the two committed later are a superset of it (its `codegen.rs` lacked the `str(Bool)` commit, its `loop_parity.rs` the same
-test's two values). `master` fast-forwarded `98edf2f` → `4d11575`. Also read: `master`'s push runs on `98edf2f` — CI
+test's two values). `master` fast-forwarded `f8ad487` → `22f111b`. Also read: `master`'s push runs on `f8ad487` — CI
 `39232237537`, `openshell` `39232237530`, `ocsf` `39232237519` — success; the release schedule `39235210830` and the CI
-schedule `39222644536` (on `0a9afbf`) — success; `launch/2.0.0`'s `jobs=everything` runs `39208467616` (`d2814e8`) and
-`39212177717` (`6c01264`) — **success**, their `miri-slow` jobs included.
+schedule `39222644536` (on `d29f80c`) — success; `launch/2.0.0`'s `jobs=everything` runs `39208467616` (`c6929b4`) and
+`39212177717` (`a43683e`) — **success**, their `miri-slow` jobs included.
 
 **Found while reading the diff: WASM-HYGIENE-2.** The backend resolves locals through `Cx::scopes` and function values
 (the lambdas it inlines) through `Cx::callables`. `compile_block_inner` pushed a frame onto the first only, so `let f = fn…`
 inside an `if`, `else` or `while` body went into the FUNCTION's frame of function values and replaced the outer `f` for the
 rest of the function. Probes, both engines (`delulu run … --engine wasm`): an `if` whose body shadows `f` — the interpreter
-`2` then `1`, WASM `2` then `2`, **and the same on `98edf2f`'s backend** (the `if` form compiled before RW 3.4); a `while` whose
+`2` then `1`, WASM `2` then `2`, **and the same on `f8ad487`'s backend** (the `if` form compiled before RW 3.4); a `while` whose
 body shadows it — `300 1` against `300 0` (new with RW 3.4, which made `while` compile). Silent wrong output. Four other
 probes agreed on both engines (a capture shadowed or re-assigned after the definition reads the new value on both — the
 interpreter's frame is shared; an inner `var n` shadowing a captured `n`; a loop that calls a capturing lambda). The
@@ -6793,7 +6793,7 @@ again), M517 (a zero-C benchmark not named), M518 (microseconds published as mil
 (`delulu-measure`) 0.
 
 **The measurement** (`measurements/study-c/REPORT.md`, `results.json`; 2026-10-19 14:14 UTC; release `delulu 1.0.0` from
-`79f83d6`; Linux 6.18 x86_64, 4 vCPUs, Intel Xeon @ 2.10GHz; nothing else running): C 0.99–1.30 ms on every benchmark —
+`f8ebb5c`; Linux 6.18 x86_64, 4 vCPUs, Intel Xeon @ 2.10GHz; nothing else running): C 0.99–1.30 ms on every benchmark —
 process start-up; WASM 7.64–11.97 ms on the four it runs (`wordcount_macro` needs `split`, `list_map_macro` a `List`);
 interpreter 8.63–365.36 ms; CPython 13.74–80.39 ms. **wasm ÷ C 6.7×–11.7× (geo-mean of the four 9.3×); interp ÷ C
 7.5×–311.4×.** Every WASM answer matched the interpreter's. The interpreter is within a run's spread of 2026-07-20
@@ -6806,11 +6806,11 @@ was updated where it is quoted (`README.md`, `docs/QUESTIONS.md` twice, `docs/fo
 §3.2–3.3); the dated phase records and the 1.0 announcement keep theirs. **Not measured:** a compute-only ratio — every
 figure is a whole process, and the study has no start-up control per lane (an empty `main`); RW 3.4 names it.
 
-## 2026-10-19 — on-demand routine run 4 (continued): Study C measures start-up; `master` red on `lints` once, fixed (`45ca06d`)
+## 2026-10-19 — on-demand routine run 4 (continued): Study C measures start-up; `master` red on `lints` once, fixed (`d6dafe9`)
 
-**`master` red, and why.** `81da0ae`'s push run `39268713452` went red on `lints` alone — clippy's `manual_range_contains`
+**`master` red, and why.** `374e6d4`'s push run `39268713452` went red on `lints` alone — clippy's `manual_range_contains`
 on `time_it_reads_a_process_in_microseconds`, a test written after this run's last clippy, in a commit whose message said
-"clippy 0". Read from the job's log (one error, nothing else); fixed in `45ca06d` — made in a worktree at `81da0ae` so it held
+"clippy 0". Read from the job's log (one error, nothing else); fixed in `d6dafe9` — made in a worktree at `374e6d4` so it held
 nothing else, `cargo clippy -p delulu-measure --all-targets -D warnings` exit 0 and the crate's tests green there — and pushed
 within minutes. The run's other jobs were not waited for before the fix went up; its push run is read below.
 
@@ -6833,13 +6833,13 @@ count; and `take_control` removes the control and only it (`startup_program`'s k
 control copied, not taken out), M520 (no subtraction), M521 (the control's failures unshown) red; control green. clippy
 (`delulu-measure`, all targets) 0 after the last edit.
 
-## 2026-10-19 — on-demand routine run 4 (continued): `master` red on `formal` (Lean's host refused the runners), fixed (`205f0f4`); WASM-OOM-1 (RW 3.9)
+## 2026-10-19 — on-demand routine run 4 (continued): `master` red on `formal` (Lean's host refused the runners), fixed (`4ed5412`); WASM-OOM-1 (RW 3.9)
 
-**`master` red, not this run's code.** `0e4e9a2`'s push run `39270059515` and `6c26aed`'s `39271301242` went red on `formal`
+**`master` red, not this run's code.** `c249794`'s push run `39270059515` and `c22a6fe`'s `39271301242` went red on `formal`
 alone, each at the same step and before any proof ran: elan downloads Lean 4.32.2 from `releases.lean-lang.org`, which
-refused the runners' TLS (`[35] SSL connect error`) eight minutes apart; `45ca06d`'s `formal`, about five minutes earlier,
+refused the runners' TLS (`[35] SSL connect error`) eight minutes apart; `d6dafe9`'s `formal`, about five minutes earlier,
 had passed. Neither commit touched the model. The VM got no answer from that host either, and a 200 from the same
-tarball as a release asset of `leanprover/lean4` on GitHub. **Fixed in `205f0f4`:** the job fetches that asset with curl's
+tarball as a release asset of `leanprover/lean4` on GitHub. **Fixed in `4ed5412`:** the job fetches that asset with curl's
 retries, checks a pinned SHA-256 (`5f2069e6…72aa`, taken from the asset on 2026-10-19 — Lean publishes no checksum file to
 check it against), and runs that `lean` on `DeluluCore.lean`, a single core-Lean file. Verified in the VM before the push:
 the step's script, taken from the workflow by a YAML parser and run with `RUNNER_TEMP` set to a scratch directory — hash
@@ -6862,10 +6862,10 @@ Mutants M522 (the wrap branch back to `unreachable`), M523 (the growth branch), 
 `delulu-wasm` 129 passed; `wasm_cli` 10, `budget_cli` 10; the release differential 50,000 checked, 46,235 agreed, 3,765 both
 faulted, 0 mismatches; `scripts/clippy.sh` clean (stamped).
 
-## 2026-10-19 — the laptop: run 4 synced; the routine held at xhigh by an environment variable; `launch/2.0.0` at `c3b33f3`
+## 2026-10-19 — the laptop: run 4 synced; the routine held at xhigh by an environment variable; `launch/2.0.0` at `d651449`
 
-**Synced.** `master` fast-forwarded to `8fc42f8`. Run 4's open CI items were read green: `205f0f4` (`39274259721`),
-`8fc42f8` (`39275805346`), and `launch/2.0.0`'s `everything` and release dry run on `ece2454` (`39272359850`,
+**Synced.** `master` fast-forwarded to `da550dd`. Run 4's open CI items were read green: `4ed5412` (`39274259721`),
+`da550dd` (`39275805346`), and `launch/2.0.0`'s `everything` and release dry run on `ccdc1ff` (`39272359850`,
 `39272366257`). The routine's own log, read through the routine API, shows what the usage limit cut off at 15:12 UTC: two
 WASM fixes built but not committed (negating `Int::MIN`; `&&`/`||` short-circuit), and a red-team pass whose notes never
 left the VM. Among its findings the log shows an interpreter panic in `rand.int` when `hi - lo` overflows. All are to be
@@ -6878,7 +6878,7 @@ now sets `env.CLAUDE_CODE_EFFORT_LEVEL = xhigh`. The routine API refuses environ
 tried with the routine's full unchanged configuration). Nothing was changed there. Whether the next run starts at `xhigh`
 is read from that run, not assumed.
 
-**`launch/2.0.0`.** `c3b33f3` merges `master` up to `8fc42f8`. On its tree the map is 1532 nodes with 0 errors,
+**`launch/2.0.0`.** `d651449` merges `master` up to `da550dd`. On its tree the map is 1532 nodes with 0 errors,
 `doctor --check` is ok, clippy is clean and stamped, and the document gates are green. Its `everything` run `39296491537`
 and release dry run `39296497024` were dispatched. Their results are read in a later entry.
 
@@ -6887,7 +6887,7 @@ and release dry run `39296497024` were dispatched. Their results are read in a l
 **Where they came from.** On-demand routine run 4 built two WASM fixes and ran a Sonnet 5.5 red-team pass on the WASM
 fragment, and the usage limit stopped it before either was committed. Its run log, read through the routine API, names
 the defects and some of the red team's programs; the VM and the agent's notes are gone. Each was witnessed again on the
-laptop's binary at `6a26c1f` before any fix.
+laptop's binary at `47446a1` before any fix.
 
 **The five.**
 - **WASM-SHORT-1 (RW 3.10).** `&&`/`||` compiled both operands, then `i32.and`/`i32.or`. `let a = z != 0 && 10 / z > 1`
@@ -7040,7 +7040,7 @@ of them equal and over 200 unequal. Mutants M541 (the bytes read from the length
 in both tests; control green.
 
 **Study C, all six kernels on one machine.** It ran in the laptop's WSL, release, from a fresh clone of
-`laptop/wasm-list` at `e85fcb5`.
+`laptop/wasm-list` at `9c6bf65`.
 
 The first run (2026-10-19 18:43 UTC) found two things:
 - the CPython lane reported UNRUN, "no CPython", on a machine that had only `python3`: the harness ran `python`;
@@ -7074,7 +7074,7 @@ implementation, not two. Both sides read the argument slots from one table (`str
 `str_method_arity`). A module that calls none of these methods imports nothing new. With `len` and `split`, every `Str`
 method the checker knows compiles.
 
-The codegen half was committed unfinished at the end of the previous session (`3ae3b3f`, marked WIP); this entry
+The codegen half was committed unfinished at the end of the previous session (`f34b139`, marked WIP); this entry
 finishes it: the host function, the tests, the generator and the records.
 
 `str_parity.rs`:
@@ -7269,7 +7269,7 @@ Mutants, all red, control green:
 **EQ-RECORD-1.** While reading `Value::eq` for the WASM `Float` work: its doc says it is the structural equality for
 the value types `==` accepts. The checker accepts `==` on a record or a map whose contents are not opaque; it even refuses
 a map with an opaque side by name. Yet `eq` had no arm for either and fell to `_ => false`. A probe on the binary at
-`4d200b6` printed `false false true` for `p == p`, `p == q` (equal fields) and `p != p`; `m == m` was `false`;
+`65b2329` printed `false false true` for `p == p`, `p == q` (equal fields) and `p != p`; `m == m` was `false`;
 `[p].contains(p)` was `false`; `assert_eq(p, p)` would fail naming two identical records. Fixed: a record equals one
 of the same type whose fields are equal, a map one with the same keys holding equal values.
 
@@ -7307,7 +7307,7 @@ Mutants, all red, control green:
 
 **The owner, 2026-10-20:** *"push everything to test github repo frequently. enable that windows task scheduler for
 automatic github push"*. The `DeluluLang-autosave` task's 7-hour window of 2026-10-19 had run out. It was re-installed
-for 7 days (`-Hours 168`, from 2026-10-19 22:42 UTC), and a run by hand pushed snapshot `c94cbba` to `autosave/laptop`.
+for 7 days (`-Hours 168`, from 2026-10-19 22:42 UTC), and a run by hand pushed snapshot `55a3d0a` to `autosave/laptop`.
 Recorded in HANDOFF §11.1 and the laptop's memory. Every verified commit is pushed at once, as before.
 
 ## 2026-10-20 — the laptop: an `iso` move carries its graph whole; the debug race checker asks for the guarantee (RW 2.16, D-V2-165)
@@ -7602,17 +7602,17 @@ escape and the ungranted mint printed, wrote and refused alike on both engines, 
 ## 2026-10-20 — on-demand routine run 5: the laptop's #17–#19 landed; a host's egress window is its own thread's (RW 7.20)
 
 **Landed from the laptop.** The laptop's session stopped at about 04:30 UTC with three pull requests open, each green:
-#17 (`cba20d4`, `str` and `==` of compound values on WASM, RECORD-ORDER-1), #18 (`ce5f6ab`, `narrow` on WASM) and #19
-(`275af08`, writing files on WASM). Their CI — `39367623331`, `39368481885` and `39369712525` — read success on every job
-(`miri-slow` and `heavy-gates` skipped, as on every pull request), and so did `a7b6476`'s push run `39368506567`. `master`
-was fast-forwarded `a7b6476..275af08` and pushed. On `275af08` in the VM: `survey check` ok (1543 nodes, 15500 edges);
+#17 (`ef62b1d`, `str` and `==` of compound values on WASM, RECORD-ORDER-1), #18 (`9107f32`, `narrow` on WASM) and #19
+(`2402b09`, writing files on WASM). Their CI — `39367623331`, `39368481885` and `39369712525` — read success on every job
+(`miri-slow` and `heavy-gates` skipped, as on every pull request), and so did `dfcc69c`'s push run `39368506567`. `master`
+was fast-forwarded `dfcc69c..2402b09` and pushed. On `2402b09` in the VM: `survey check` ok (1543 nodes, 15500 edges);
 `doctor --check` ok (26 checks); the two-engine differential (`cargo test -p delulu-wasm --release --test differential --
 --ignored`, 50,000 programs — `heavy-gates`, which no pull request runs) passed in 151 s. **The autosave branch:** its eleven
-snapshots since `bbb8ea3` were each compared with the commit that followed their base: six landed exactly (`c94cbba`,
-`3174d05`, `fc0310c`, `301c018`, `ce67ca1`, `84eabf6`); five were mid-edit drafts that the next commit carries further
-(`902e45d` — the commit adds a §11.4 lesson; `0012e9f` and `e500da6` — `in_block`'s walk, replaced in `a7b6476` by
-`module_any`'s, WASM-SCAN-1; `3f5454e` — `compile_module` calls, replaced by `compile_checked`; `6d7557c` — `Ty`'s list
-re-laid out by `rustfmt` around `FsWrite`). Nothing to recover; no snapshot after `275af08`.
+snapshots since `f6111ea` were each compared with the commit that followed their base: six landed exactly (`55a3d0a`,
+`a4a916e`, `fef94dd`, `6b5a25d`, `e2fc154`, `41a9b36`); five were mid-edit drafts that the next commit carries further
+(`d774e52` — the commit adds a §11.4 lesson; `9602c09` and `c1aa90e` — `in_block`'s walk, replaced in `dfcc69c` by
+`module_any`'s, WASM-SCAN-1; `c11379b` — `compile_module` calls, replaced by `compile_checked`; `54e5efd` — `Ty`'s list
+re-laid out by `rustfmt` around `FsWrite`). Nothing to recover; no snapshot after `2402b09`.
 
 **RW 7.20 — the confinement tests' flake, reproduced and explained.** The row said the two tests' count was a field of the
 `HostChannel` each test makes "and nothing global feeds it that a read found". Something does: `HostChannel::answer` takes
@@ -7644,16 +7644,16 @@ Tests:
 Mutants: M638 (the window read from the process log again) — red, both tests; M639 (`log` not writing the thread's tally)
 — red, four tests (the two network tests' records gone from `denied[]`). Control green.
 
-**Evidence.** `delulu-runtime`'s `channel` and `egress` tests green (70); on the runners at `18b0adf` (`witness.yml`,
+**Evidence.** `delulu-runtime`'s `channel` and `egress` tests green (70); on the runners at `af58b2f` (`witness.yml`,
 `delulu-runtime`'s whole library): macOS `39388976507` 284 passed, 0 failed, the new test and the tightened one named;
-Windows ``39388979829`` 283 passed, 0 failed, both tests named. The full suite alone at `18b0adf`: 2,431 passed, 0 failed, 16 ignored (173 binaries), cargo exit 0, the tree unmoved (a red-team pass loaded the VM during part of it). `scripts/clippy.sh -j 4` clean and
+Windows ``39388979829`` 283 passed, 0 failed, both tests named. The full suite alone at `af58b2f`: 2,431 passed, 0 failed, 16 ignored (173 binaries), cargo exit 0, the tree unmoved (a red-team pass loaded the VM during part of it). `scripts/clippy.sh -j 4` clean and
 stamped; `cargo fmt --all` clean.
 
 ## 2026-10-20 — on-demand routine run 5 (continued): a red-team pass on the WASM engine's file capabilities; RW 4.72 — a file capability is anchored at its mint (D-V2-167)
 
 **The pass.** The laptop's `narrow` and `fs_write` on the WASM engine (#18, #19) are security surfaces that had no
 adversarial pass. One Sonnet 5.5 sous-chef was briefed to break the claim that on WASM they behave exactly as on the
-interpreter and reach nothing outside the grant, against a frozen copy of the binary built from `18b0adf`'s tree in a
+interpreter and reach nothing outside the grant, against a frozen copy of the binary built from `af58b2f`'s tree in a
 scratch directory outside the repository (it wrote nothing in the repository; `git status` held only this run's own
 edits). About 250 cases on both engines, each compared by stdout, stderr, exit code, trace file and a dump of the disk. A
 usage limit stopped it once (08:10 UTC); it was resumed by message, and its findings were already in its `FINDINGS.md`,
@@ -7667,20 +7667,20 @@ swaps a directory BELOW a handle's root for a link, 300 runs on each engine for 
 ending in FS-RACE-1's refusal. `--sandbox --engine wasm` is refused in words. Not tried: a user method named `narrow` or
 `read_text`, capabilities inside records or closures, `--broker daemon` and `--lease` on the WASM file path.
 
-**F1 — fixed (`92d9119`, RW 3.18).** A read through a link whose target does not exist was refused on both engines, but on
+**F1 — fixed (`368153e`, RW 3.18).** A read through a link whose target does not exist was refused on both engines, but on
 WASM without SYMLINK-DANGLE-1's explanation, in the refusal and in its trace record — `fs_read_text` checked the scope with
 a copy of `resolve_in_scope`'s rule. It also checked the scope BEFORE asking the custody, where the interpreter asks first.
-Now the read follows the interpreter's order, as the write does since `275af08`: the dispatch record, the custody's
+Now the read follows the interpreter's order, as the write does since `2402b09`: the dispatch record, the custody's
 question about the path it would open, then the interpreter's own `resolve_in_scope`, in its words. Tests: `wasm_cli.rs`
 `a_read_through_a_dangling_link_is_refused_in_the_interpreters_words_on_wasm` (unix; words and traces across engines) and
 `delulu-wasm` `a_read_asks_the_custody_before_its_scope_as_the_interpreter_does` (a recording custody on both engines,
 roots as the command line resolves them) — each red on the old host (the second's first form was red for the wrong
 reason, the program's row missing `Write`; corrected and re-read red: WASM asked nothing, the interpreter once). Mutants
-M640 (the old words), M641 (no refusal record), M642 (no custody question) red; control green. Runners at `92d9119`:
+M640 (the old words), M641 (no refusal record), M642 (no custody question) red; control green. Runners at `368153e`:
 macOS `39393020777` and Windows `39393024452` (`delulu-wasm`'s custody tests, 3 passed each), macOS `39393029397`
 (`wasm_cli`, 14 passed).
 
-**F2 and F3 — fixed (`3cb335e`, RW 4.72, D-V2-167).** A capability's directory was resolved again at every use. With
+**F2 and F3 — fixed (`0ad6417`, RW 4.72, D-V2-167).** A capability's directory was resolved again at every use. With
 `--grant fs.read=./scope`, a handle narrowed to `sub` — or a capability minted on `./scope/sub`, or on `./scope` itself —
 followed `sub` once another process replaced it with a link to outside the grant: the pass read 31,552 of 40,000 reads
 from outside on WASM and 33,114 on the interpreter, exit 0, and created a file outside on both. Re-run by the head chef:
@@ -7709,11 +7709,11 @@ Tests:
 Mutants: M643 (the pin re-resolving the root) and M644 (the scope's gate re-resolving it) each survive alone — two walls,
 by design: the other refuses; M645 (both) red, and M647 (both, read by the WASM witness) red; M646 (a narrowing anchored at
 its parent's anchor rather than its own) red, by the sibling case. Control green. `scripts/clippy.sh -j 4` clean and
-stamped; `scripts/check-other-os.sh x86_64-pc-windows-msvc` clean. Runners at `3cb335e`: macOS `39394517196` (`delulu-runtime`'s library, 285 passed) and `39394523755` (`delulu-wasm`'s library, 98 passed), Windows `39394520536` (284), `39394527710` (93) and `39394530798` (`wasm_cli`, `corpus_cli`, `examples_run`, 22) — 0 failed, both new tests named and run on each OS. The full suite alone
-at `3cb335e`: 2,435 passed, 0 failed, 16 ignored (173 binaries), cargo exit 0, the tree unmoved.
+stamped; `scripts/check-other-os.sh x86_64-pc-windows-msvc` clean. Runners at `0ad6417`: macOS `39394517196` (`delulu-runtime`'s library, 285 passed) and `39394523755` (`delulu-wasm`'s library, 98 passed), Windows `39394520536` (284), `39394527710` (93) and `39394530798` (`wasm_cli`, `corpus_cli`, `examples_run`, 22) — 0 failed, both new tests named and run on each OS. The full suite alone
+at `0ad6417`: 2,435 passed, 0 failed, 16 ignored (173 binaries), cargo exit 0, the tree unmoved.
 
 **F4 — open (RW 3.19).** `delulu run FILE.dwx` accepts `--trace-effects`, `--trace-out` and `--assert-trace` and applies
-none: since `275af08` the `.dwx` path is given the grant's write roots, so a write-capable artifact writes with no effect
+none: since `2402b09` the `.dwx` path is given the grant's write roots, so a write-capable artifact writes with no effect
 trace and no word about it. Its scope refusals hold (DL0904, DL0703; nothing written outside).
 
 **Oddities, not defects:** every runtime refusal is framed three ways (the interpreter with a source snippet, `--engine
@@ -7723,14 +7723,14 @@ is DL1201 on WASM (`println` compiles) — RW 3.4's subset.
 ## 2026-10-20 — on-demand routine run 5 (continued): a `.dwx` run refuses every flag it does not apply — DWX-FLAGS-1 (RW 3.19)
 
 **Found.** The red-team pass's F4: `delulu run FILE.dwx` accepted `--trace-effects`, `--trace-out` and `--assert-trace` and
-applied none — no trace file, no record, no word. The head chef's probe of the same path, against the binary at `3cb335e`,
+applied none — no trace file, no record, no word. The head chef's probe of the same path, against the binary at `0ad6417`,
 found it worse: `--broker daemon` with no broker running, and `--lease not-a-token`, each ran the artifact and wrote its file
 under the command line's grants, with no custody at all. `cmd_run_inner` dispatches a `.dwx` to `run_dwx_artifact` before the
 broker, the lease and the trace are set up, and that function read the grants, `--json`, the seed and the clock — nothing
-else; since `275af08` it is given the grant's write roots too. The sandboxed path had the same shape once and was closed by
+else; since `2402b09` it is given the grant's write roots too. The sandboxed path had the same shape once and was closed by
 an allowlist (`guest.rs`, `APPLIED_UNDER_SANDBOX`, PS-B-05); the `.dwx` path never got one.
 
-**Fixed (`a7e50d6`).** `run_dwx_artifact` refuses, before anything runs, every flag outside `APPLIED_TO_A_DWX` — the grants,
+**Fixed (`cd9429b`).** `run_dwx_artifact` refuses, before anything runs, every flag outside `APPLIED_TO_A_DWX` — the grants,
 `--json`, `--no-prompt`, `--seed`, `--clock`, and what `cmd_run` applies for every path (`--limits`, `--report-out`,
 `--break-glass`, `--isolation`, `--sandbox=off`) — and `--engine` unless it says `wasm`: exit 2, in the sandbox's words ("a
 flag that is silently ignored reads exactly like a flag that was applied"). An allowlist, so a flag added to `run` later is
@@ -7744,22 +7744,22 @@ allowed), M649 (the trace flags allowed), M650 (`--engine` unchecked) red; contr
 
 **Evidence.** `scripts/clippy.sh -j 4` clean and stamped; `artifact_review`, `json_contract`, `package_run`, `cli_contract`,
 `plugin_cli`, `signing_cli`, `pqc_cli`, `within_cli`, `unreadable_paths`, `completions_cli`, `wasm_cli` and `message_spacing`
-green. Runners at `a7e50d6`: Windows `39396317161` (`wasm_cli`, filter `dwx`: 5 passed, the new test among them) and macOS `39396321250` (the same filter, success). The full suite alone at `a7e50d6`: 2,436 passed, 0 failed, 16 ignored (173 binaries), cargo exit 0, the tree unmoved.
+green. Runners at `cd9429b`: Windows `39396317161` (`wasm_cli`, filter `dwx`: 5 passed, the new test among them) and macOS `39396321250` (the same filter, success). The full suite alone at `cd9429b`: 2,436 passed, 0 failed, 16 ignored (173 binaries), cargo exit 0, the tree unmoved.
 
-**RW 4.72, end to end.** The red-team pass's own race scripts, re-run against the binary built from `a7e50d6`: the narrowed
+**RW 4.72, end to end.** The red-team pass's own race scripts, re-run against the binary built from `cd9429b`: the narrowed
 read with the directory swapped at 0.25, 0.3 and 0.4 s, the write minted on a sub-directory at 0.25 and 0.5 s, and the
 granted directory itself swapped (three runs) — on both engines, every run refused with DL0904 (exit 1), nothing read from
 or written outside. Before the fix the same scripts read 25,707–33,114 of 40,000 reads from outside and wrote outside on
 both engines.
 
-## 2026-10-20 — on-demand routine run 5 (close): `launch/2.0.0` at `20666c5`; the run's CI
+## 2026-10-20 — on-demand routine run 5 (close): `launch/2.0.0` at `4d00886`; the run's CI
 
-**`launch/2.0.0`** merged `master` twice this run: `3ee1370` (`d259cf2..7355808` — the laptop's #16–#19 and RW 7.20) and
-`20666c5` (`7355808..ec4bc87` — F1, RW 4.72 with D-V2-167, RW 3.19). Each time `master`'s `## Unreleased` CHANGELOG sections moved
+**`launch/2.0.0`** merged `master` twice this run: `8ffbc64` (`11979e3..d5c53b3` — the laptop's #16–#19 and RW 7.20) and
+`4d00886` (`d5c53b3..5100c20` — F1, RW 4.72 with D-V2-167, RW 3.19). Each time `master`'s `## Unreleased` CHANGELOG sections moved
 under `## [2.0.0]` as `###` entries (five, then three), and the second time the `Breaking` paragraph gained `run FILE.dwx`'s
-refusal of the flags it does not apply (a command line that ran under 1.x is refused now). On `20666c5`'s tree: survey build 1545 nodes, 15597 edges, 0 errors, 14 warnings, check ok; `doctor --check` ok (26 checks); `scripts/clippy.sh -j 4` clean and stamped; doctor_cli, repository_structure, evidence_claims, governance, message_spacing, release, distribution and book green.
-`3ee1370`'s release dry run `39392801546` success; its `everything` run `39392798450` success on every job but the two
-`miri-slow` jobs, still running at this entry. `20666c5`'s `everything` and release dry run are dispatched.
+refusal of the flags it does not apply (a command line that ran under 1.x is refused now). On `4d00886`'s tree: survey build 1545 nodes, 15597 edges, 0 errors, 14 warnings, check ok; `doctor --check` ok (26 checks); `scripts/clippy.sh -j 4` clean and stamped; doctor_cli, repository_structure, evidence_claims, governance, message_spacing, release, distribution and book green.
+`8ffbc64`'s release dry run `39392801546` success; its `everything` run `39392798450` success on every job but the two
+`miri-slow` jobs, still running at this entry. `4d00886`'s `everything` and release dry run are dispatched.
 
 ## 2026-10-20 — on-demand routine run 5 (postscript): two of the pass's untried families, probed; the run's CI
 
@@ -7767,43 +7767,43 @@ refusal of the flags it does not apply (a command line that ran under 1.x is ref
 narrowed to `sub` reads its file on both engines (`--broker daemon`, `--engine wasm` or not). The swap race of RW 4.72 — `sub`
 replaced by a link to outside 0.2 s and 0.4 s into a 200,000-read loop — refused at the swap on both engines (DL0904; the
 interpreter in `resolve_in_scope`'s words, WASM at the open's walk, "a component became a symbolic link … after the scope
-check"), nothing read from outside. By hand, against the binary built from `318b210`; not a committed test.
+check"), nothing read from outside. By hand, against the binary built from `17a93b5`; not a committed test.
 
 **A capability held in a closure** carries its narrowed scope on both engines (the file inside read, `../f.txt` refused
 DL0904 on both). **A capability held in a record field** runs on the interpreter (inside read, `../../outside/f.txt`
 refused DL0904) and is DL1201 on WASM ("a record with a field of a type outside the WASM fragment") — RW 3.4's subset,
 refused rather than run. Still untried: a user method named `narrow` or `read_text`, and `--lease` on the WASM file path.
 
-**CI read.** push runs `39387600500` (`275af08`), `39390507228` (`7355808`), `39396073953` (`669664c` — F1 and RW 4.72 on all three operating systems) and `39397818042` (`ec4bc87` — RW 3.19) success on every job; the nightly `39391181701` (`7355808`) and `launch/2.0.0`'s `everything` `39392798450` (`3ee1370`) success on every job but their two `miri-slow` jobs, running at this entry; `20666c5`'s release dry run `39398473807` success and its `everything` `39398467836` running; `318b210`'s push run `39398823386` running.
+**CI read.** push runs `39387600500` (`2402b09`), `39390507228` (`d5c53b3`), `39396073953` (`d3d30cb` — F1 and RW 4.72 on all three operating systems) and `39397818042` (`5100c20` — RW 3.19) success on every job; the nightly `39391181701` (`d5c53b3`) and `launch/2.0.0`'s `everything` `39392798450` (`8ffbc64`) success on every job but their two `miri-slow` jobs, running at this entry; `4d00886`'s release dry run `39398473807` success and its `everything` `39398467836` running; `17a93b5`'s push run `39398823386` running.
 
 **`--lease` on the WASM file path** (the last of the pass's untried families but one; by hand, a live broker, a fresh
 single-use token per run from `grants delegate --effects Read --fs-read ./data/pub`): a read inside the lease ran on both
 engines; a read through a narrowed handle reaching `../priv/f.txt` was refused at the lease's own custody gate on both, in
 the same words ("lease `g_…` does not grant `…/data/priv/f.txt` in scope `fs.read`") — the WASM read asks the custody
-before its scope since `92d9119`, so before F1's fix WASM would have answered with the scope's DL0904 instead; a mint of
+before its scope since `368153e`, so before F1's fix WASM would have answered with the scope's DL0904 instead; a mint of
 `./data/priv` was DL0703 on both. **An oddity, both engines:** that DL0703 still says "pass `--grant fs.read=./data/priv`",
 which a `--lease` run refuses ("a `--lease` run derives its authority from the delegated node") — the hint points a lease
 holder outside its delegation, as PS-B-05 found under `--sandbox`. Untried still: a user method named `narrow`/`read_text`.
-**CI read, last:** `318b210`'s push run `39398823386` and `8ac7ee5`'s `39400706197` success on every job.
+**CI read, last:** `17a93b5`'s push run `39398823386` and `be17000`'s `39400706197` success on every job.
 
 ## 2026-10-20 — on-demand routine run 5: stopped on the owner's word
 
 The owner asked at 09:50 UTC for a safe stop. Nothing was half-done: every slice of the run (the laptop's #17–#19, RW 7.20,
 F1, RW 4.72 with D-V2-167, RW 3.19, two merges into `launch/2.0.0`) was already verified, recorded and on `master`. At the stop
-no job had failed; four runs were still going (`6a03165`'s push run, and `miri-slow` jobs on `launch/2.0.0` and the nightly) —
+no job had failed; four runs were still going (`1557bba`'s push run, and `miri-slow` jobs on `launch/2.0.0` and the nightly) —
 named in `docs/CLOUD_SYNC_LOG.md` for the next session to read.
 
 ## 2026-10-21 — the laptop: a lease run's DL0703 names its delegation, not a `--grant` it refuses (RW 6.15)
 
-**Synced first.** `git fetch origin`: `master` `a7b6476..9c1d30b` (on-demand routine run 5 — the laptop's #17–#19, RW 7.20,
+**Synced first.** `git fetch origin`: `master` `dfcc69c..129d564` (on-demand routine run 5 — the laptop's #17–#19, RW 7.20,
 F1, RW 4.72 with D-V2-167, RW 3.19, two merges into `launch/2.0.0`), fast-forwarded. The four runs run 5 left going, read
-to their end: `6a03165`'s push run `39403469304`, `launch/2.0.0`'s `everything` `39398467836` (`20666c5`) and `39392798450`
-(`3ee1370`), and the nightly `39391181701` (`7355808`) — success on every job, `miri-slow` included; so are `e32b3c7`'s
-`everything` `39364184892` and `9c1d30b`'s push run `39403663796`. The autosave branch's newest snapshot (`6d7557c`, 04:23
-UTC on 2026-10-20) is older than `275af08`, which carries it — nothing to recover. On `9c1d30b`: `survey check` ok (1544
+to their end: `1557bba`'s push run `39403469304`, `launch/2.0.0`'s `everything` `39398467836` (`4d00886`) and `39392798450`
+(`8ffbc64`), and the nightly `39391181701` (`d5c53b3`) — success on every job, `miri-slow` included; so are `35d9f53`'s
+`everything` `39364184892` and `129d564`'s push run `39403663796`. The autosave branch's newest snapshot (`54e5efd`, 04:23
+UTC on 2026-10-20) is older than `2402b09`, which carries it — nothing to recover. On `129d564`: `survey check` ok (1544
 nodes, 15586 edges), `doctor --check` ok (29 checks on this machine).
 
-**The defect** (run 5's oddity, reproduced on `9c1d30b`'s binary with a live broker and a `--multi` lease of
+**The defect** (run 5's oddity, reproduced on `129d564`'s binary with a live broker and a `--multi` lease of
 `--effects Read --fs-read ./data/pub`): a program minting `root.fs_read("./data/priv")` was refused DL0703 "filesystem read
 of `./data/priv` was not granted — pass `--grant fs.read=./data/priv`" on both engines, and `root.console()` "pass `--grant
 console`" — while the same run refuses every local `--grant` but a foreign library's path ("a `--lease` run derives its
@@ -7865,7 +7865,7 @@ runs on `--engine wasm`. `scripts/clippy.sh -j 4` clean and stamped; `delulu-was
 
 ## 2026-10-21 — the laptop: three new advisories, fixed by patch updates (Wasmtime 48.0.7, rustls-webpki 0.103.16); rustfmt
 
-**Found by** pull request #20's CI `39555991114`: `supply-chain` red on three advisories that did not exist at `9c1d30b`'s
+**Found by** pull request #20's CI `39555991114`: `supply-chain` red on three advisories that did not exist at `129d564`'s
 green push run the day before (cargo-deny's database moved, not the code), and `lints` red on `cargo fmt --check` for
 `prim.rs` and `grants_cli.rs` (the laptop ran clippy and not rustfmt on the slice's new code — `scripts/clippy.sh` does not
 format; run `cargo fmt --all` with it).
@@ -7893,7 +7893,7 @@ none added or removed. 49.x was not taken: a major version is its own slice.
 ## 2026-10-21 — the laptop: the network on the WASM engine — `root.http` and `Cap[Http].get` (RW 3.4); chapter five runs
 
 **Why this, now.** `http` was chapter five's last blocker on WASM: with its two network lines removed, the chapter compiled
-already (checked first, against `9c1d30b`'s binary — the uncalled `Secret` function does not stop it). And the network is
+already (checked first, against `129d564`'s binary — the uncalled `Secret` function does not stop it). And the network is
 the effect where a second implementation would cost most: the allowlist's path scopes (D-V2-139), the special-use rule
 (PS-B-02), redirects, the custody's chain (RW 4.46) — each written once, in the interpreter's code.
 
@@ -8093,9 +8093,9 @@ Landed today by fast-forward, each on its own CI read green to the end:
 - #23: DWX-ACTORS-1.
 
 `launch/2.0.0` took them in two merges:
-- `6863bf7`: release dry run `39562463148` success; `everything` `39562457688` success on every job but two `miri-slow`
+- `062896a`: release dry run `39562463148` success; `everything` `39562457688` success on every job but two `miri-slow`
   jobs still running.
-- `5d5ba5a`: its CHANGELOG's Breaking paragraph says what an artifact is now refused (DL1202 at an undeclared effect; an
+- `6995116`: its CHANGELOG's Breaking paragraph says what an artifact is now refused (DL1202 at an undeclared effect; an
   actor program at the build). The checklist's supply-chain criterion is re-cited, since the advisory database moved
   under a fixed tree this morning. `everything` `39566831246` and the release dry run `39566838279` dispatched.
 
@@ -8104,7 +8104,7 @@ and the open items, in order.
 
 ## 2026-10-21 (evening) — the laptop: EPOCH-WINDOW-1 — a broker test timed the daemon's shutdown inside a 250 ms window (RW 7.21)
 
-**The red.** `master`'s push run `39569868995` on `3af2b2a` (a records-only commit; its pull request's run `39567010105`
+**The red.** `master`'s push run `39569868995` on `92d07e2` (a records-only commit; its pull request's run `39567010105`
 green on every job) failed one test on `test (windows-latest)`: `brokerd::tests::epoch_class_over_the_wire_uses_the_cached_snapshot`
 — "fresh cache answers within the epoch window" (`brokerd.rs:2921`), 187 of 188 passing. Every other job of the run
 succeeded. Never seen before.
@@ -8141,7 +8141,7 @@ guess; here the shape was readable and the sleep is the starvation).
 
 ## 2026-10-21 (evening) — the laptop: an actor program's `.dwx` runs — the module carries its own actor table (RW 3.21 closed)
 
-**From the refusal to the run.** DWX-ACTORS-1 was refused in words this afternoon (`a2fb0cd`): the `.dwx` route had no actor
+**From the refusal to the run.** DWX-ACTORS-1 was refused in words this afternoon (`63b62f9`): the `.dwx` route had no actor
 table, and the module did not carry each actor's field count.
 
 **The module now carries its table, as code.** The codegen exports, beside each actor's members, an immutable `i32` global
@@ -8258,7 +8258,7 @@ Mutants, each red, the control green:
 
 ## 2026-10-21 (evening) — the laptop: a once-seen Windows red, made to say why next time (RW 7.22)
 
-`master`'s push run `39599000467` on `eef9583` failed one test on `test (windows-latest)`:
+`master`'s push run `39599000467` on `af50d28` failed one test on `test (windows-latest)`:
 `sandbox_confirm_cli::an_external_launcher_ends_when_its_host_is_killed_on_windows` — "the launcher never started", after
 its 60 s wait (7 of 8 passing; every other job green). The same commit's pull-request run `39596126140` was green, and the
 test has passed on every run since PS-E-02.
@@ -8275,7 +8275,7 @@ guess is not a root cause.
 
 Falsified: a launcher that does not exist fails in 0.06 s, quoting the host's "the external launcher `no-such-launcher-exe`
 could not be started: there is no such program". Locally (Windows 11) the test is green. Three `witness.yml` runs of the test
-on `windows-latest` at `fa4021c` were dispatched to reproduce it: `39602082207`, `39602087235`, `39602091804`.
+on `windows-latest` at `d6634b0` were dispatched to reproduce it: `39602082207`, `39602087235`, `39602091804`.
 
 ## 2026-10-21 (night) — the laptop: the path in the chain's record (P9-05, D-V2-169, RW 2.12)
 
@@ -8284,7 +8284,7 @@ Reading the code for it found what that cost. Under the daemon, the custody gate
 and the broker compared the host alone. So a request to a granted host, for a path outside every pattern the grant names
 for it, was recorded `use allow` and then refused at the call.
 
-**Witnessed** with the pre-change build (`launch/2.0.0` `678dee6`'s binary, Windows, a daemon, granted
+**Witnessed** with the pre-change build (`launch/2.0.0` `e112c98`'s binary, Windows, a daemon, granted
 `net.special=*.example.invalid/v1/**`). `GET /v2/items?q=1` was refused DL0904 at the call ("outside every path the grant
 names for its host"), and the chain's seq 9 reads `use allow … target=api.example.invalid`. No record anywhere named a path.
 
@@ -8398,7 +8398,7 @@ passed; clippy clean and stamped.
 
 ## 2026-10-22 (night) — the laptop: a `match` tested inside each constructor, and proved to cover every case (D-V2-172)
 
-Found while reading the WASM `match` to widen RW 3.4. Three defects, each witnessed on `master` `30885b1`:
+Found while reading the WASM `match` to widen RW 3.4. Three defects, each witnessed on `master` `3f08f77`:
 
 - **MATCH-NEST-1 (RW 3.22), the WASM engine, silent wrong answers.** `compile_match` sent each constructor to the first
   arm naming it, and `compile_arm` bound a field only when its pattern was a name, ignoring a constructor or a literal
@@ -8428,7 +8428,7 @@ cases, the pigeonhole bound); two conformance reject cases (`DL0407_nested_non_e
 `DL0407_literal_non_exhaustive`). Mutants M756–M767 (WASM) and M768–M776 (checker) red. M774 survived first: swapping
 which `Bool` literal a branch keeps is invisible when the arms are symmetric in `true` and `false`. A case that is not
 symmetric was added (`P(true, true), P(false, _)` leaves `P(true, false)`). Local: `delulu-check` and `delulu-wasm`
-whole, `conformance`, `message_spacing`, `wasm_cli` green; clippy clean and stamped. Commit `823673e`, PR #34.
+whole, `conformance`, `message_spacing`, `wasm_cli` green; clippy clean and stamped. Commit `caab5b9`, PR #34.
 
 ## 2026-10-22 (night) — the laptop: deep values print and compare on both engines (RW 4.74)
 
@@ -8550,7 +8550,7 @@ collector (no sweep).
 ## 2026-10-22 (evening) — the laptop: the exhaustiveness limit's test fits Miri (`miri-slow` timed out twice)
 
 Witnessed: `miri-slow (delulu-check)` ran out of its 240 minutes on `launch/2.0.0`'s `jobs=everything` run `39678647200`
-(`7b5aec3`) and on `master`'s nightly `39746314492` (`35d8208`); on `81f34d1` (run `39646720253`) it had taken 57
+(`22bc9e2`) and on `master`'s nightly `39746314492` (`c992f4a`); on `81aa1e1` (run `39646720253`) it had taken 57
 minutes. Every other job of both runs passed. The gaps between the job log's test lines name one test:
 `a_match_the_search_cannot_finish_is_refused_not_passed` (PR #34) took 11,873 s. It reads about 15 million search cells
 — 5,042,506 to prove six holes, then the whole 10,000,000-cell limit refusing seven — and a cell costs Miri about a
@@ -8569,7 +8569,7 @@ most 11 cells (307 searches; atlas reaches none). With both `cfg!(miri)` arms fo
 Read at the owner's question, *"is autosave working properly as intended, To which branch autosave windows task
 scheduler pushing everything"*. The task runs `%LOCALAPPDATA%\DeluluLang\autosave.ps1` (byte-identical to
 `scripts/autosave.ps1`) every 10 minutes. Its snapshot step works: at 15:33 UTC it pushed this session's uncommitted
-records as `b35b6b1` to `autosave/laptop`, and its newest earlier snapshot `838c739` is tree-identical to `8a88466`, the
+records as `776b668` to `autosave/laptop`, and its newest earlier snapshot `5b88947` is tree-identical to `06d0808`, the
 commit that landed it. Its log's 16-hour gap is the laptop switched off (Kernel-Power: shut down 04:59 IST, booted 20:49).
 
 Its push step asked each branch's configured upstream, and that was wrong three ways, witnessed:
@@ -8580,7 +8580,7 @@ Its push step asked each branch's configured upstream, and that was wrong three 
 - **A `master` ahead of `origin/master` was pushed onto it** — past the rule that `master` lands only by fast-forward
   on a green run (owner, 2026-10-19). Witnessed on a throwaway origin.
 - **A branch whose upstream has another name** (`launch-merge-1020`, tracking `launch/2.0.0`) was pushed under its own
-  name each run (the stray `origin/launch-merge-1020`, `8ff2b17`, contained in `launch/2.0.0`), and one tracking
+  name each run (the stray `origin/launch-merge-1020`, `1ad0160`, contained in `launch/2.0.0`), and one tracking
   `origin/master` was pushed again every run, unchanged (`laptop/wasm-contains-compound`, three runs on 2026-10-21).
 
 Now a branch is pushed, under its own name, when it holds a commit no branch of `origin` holds; the snapshot branches
@@ -8602,7 +8602,7 @@ the repository's own checkout to `autosave/laptop` as before, a linked one to `a
 gone is logged and skipped. On a throwaway setup with a linked worktree holding an edit and a new file, and a removed
 one: the snapshot carried both, named the worktree in its message, left the worktree's own index unstaged, was
 `unchanged` on the next run, and the removed worktree was logged; the repository's own checkout still snapshotted to
-`autosave/laptop`. A dry run on the real repository: `clean: launch-merge-1020 7b5aec3 in D:\nelan\dl-launch`.
+`autosave/laptop`. A dry run on the real repository: `clean: launch-merge-1020 22bc9e2 in D:\nelan\dl-launch`.
 
 ## 2026-10-22 (evening) — the laptop: the broker log names a late answer (RW 7.17's instrument)
 
@@ -8628,7 +8628,7 @@ dropped after a second (`the reader did not take its answer`) instead of holding
 failure, and print each late answer on a green run too, where `witness.yml`'s `--nocapture` shows it: the measurement is
 `witness.yml -f os=windows-latest -f target=estop_cli`. On this laptop: eight green, no answer late.
 
-**Read on `windows-latest`** (`witness.yml` at `86b8df5`): runs `39810107555` (`estop_cli`, 8 green) and `39810113455`
+**Read on `windows-latest`** (`witness.yml` at `39ba277`): runs `39810107555` (`estop_cli`, 8 green) and `39810113455`
 (`estop_cli` and `broker_cli`, 18 green, the new test among them) — in the four no-revoke control runs no answer was late
 (no `late answer:` line). The red stays a rare timing-class event; when it recurs, its failure carries `broker.log`.
 
@@ -8804,16 +8804,16 @@ breaking change for a profile that named effects only, under 2.0.0. Green: `depl
 
 Read since the last entry:
 - PR #50's run `39833210704`: **success**, every job (14, with `miri-slow` and `heavy-gates` skipped as on any pull
-  request). #50 landed by fast-forward, master `05909ef`; its push runs `39836740749` and `39836740781`: **success**.
-- `master`'s push run for `4af166e` (#48), `39831374181`: **success**.
+  request). #50 landed by fast-forward, master `a480cf0`; its push runs `39836740749` and `39836740781`: **success**.
+- `master`'s push run for `8db031c` (#48), `39831374181`: **success**.
 - `launch/2.0.0`'s everything run `39816919025`: attempt 2 of `test (windows-latest)` **success**, so the run is green on
-  `7e7b2ed`. Attempt 1 had failed three wall-clock tests (RW 7.23 (b)).
+  `924ff30`. Attempt 1 had failed three wall-clock tests (RW 7.23 (b)).
 - PR #49's run `39830724209` had reported success while the jobs API still listed its `editor` job as in progress, with no
   conclusion, when #49 landed. Read again at 03:55 IST: `completed`, `success`. GitHub's job record lagged the run's; the
   run's result stands.
-- `master`'s push run for `b8c4fde` (#49), `39833849066`: **failure**, one test on `test (windows-latest)`:
+- `master`'s push run for `36062f5` (#49), `39833849066`: **failure**, one test on `test (windows-latest)`:
   `monitor_cli`'s `a_monitor_sees_nothing_outside_its_own_subtree`. The run's arm was revoked (`operator-revoke`) after
-  four of five refusals. The same commit's pull-request run and both of `05909ef`'s push runs were green.
+  four of five refusals. The same commit's pull-request run and both of `a480cf0`'s push runs were green.
 
 `operator-revoke` is the program's word for every dead probe (RW 7.17): a revoked node, which here would be the sibling's
 monitor reaching outside its subtree, or a broker that did not answer within 1 s. The test printed only the program's
@@ -8823,7 +8823,7 @@ otherwise, unchanged in what it asserts. RW 7.23 records all four Windows failur
 
 ## 2026-10-23 (morning) — the laptop: a WASM slot holds a capability or a secret (RW 3.4, D-V2-177)
 
-The parked branch `laptop/wasm-handles-in-slots` (`5373158`) finished. `Scalar::Handle` stores and loads a capability's
+The parked branch `laptop/wasm-handles-in-slots` (`e9124ea`) finished. `Scalar::Handle` stores and loads a capability's
 or a secret's index as one word, so a list, an option, a record field and a map's value can hold one. What it had left
 open: a `Map()` or a `None` whose type only the checker names stayed DL1201, because `checked_ty` did not map a handle
 type. It does now, for the same types `wasm_ty` reads from an annotation.
@@ -8853,7 +8853,7 @@ record. `book`, `evidence_claims`: green.
 ## 2026-10-23 (morning) — the laptop: a Windows-only `channel` failure root-caused — a zero sleep (RW 7.23 (b))
 
 Read since the last entry: PR #52's run `39867706347` **success**, every job; #52 landed by fast-forward, master
-`36740a4`. `launch/2.0.0`'s release dry run `39865371700`: **success**. Its everything run `39865367900` on `e51b4f3`:
+`c6d2b5d`. `launch/2.0.0`'s release dry run `39865371700`: **success**. Its everything run `39865367900` on `cabfa33`:
 `test (windows-latest)` **failure**, one test, recorded as RW 7.23 (c): `plugin_load_cli`'s
 `under_a_lease_a_killed_runs_minted_node_is_revoked_by_its_dead_man_and_the_lease_lives`, whose run printed `refused`
 where it commands its device. The program prints no reason.
@@ -8874,10 +8874,10 @@ against the rudder's 25: the message read ``refused: envelope: `deflect_deg` = 3
 
 ## 2026-10-23 (morning) — the laptop: a record's width no longer costs per field (RW 2.10, D-V2-178)
 
-Read since the last entry: `launch/2.0.0` `0ef515f`'s everything run `39874332895` **success on all 18 jobs**, its two
+Read since the last entry: `launch/2.0.0` `1841541`'s everything run `39874332895` **success on all 18 jobs**, its two
 `miri-slow` jobs (delulu-check, delulu-broker) included; with its release dry run `39874335998` (success) the launch tree
-is green throughout. `e51b4f3`'s `39865367900`: `miri-slow` (delulu-broker) **success**; its one red stays RW 7.23 (c).
-Autosave: the task ran at 09:31 IST, result 0; its newest snapshot `c7eecb2` holds exactly `2349cff`'s tree, nothing to
+is green throughout. `cabfa33`'s `39865367900`: `miri-slow` (delulu-broker) **success**; its one red stays RW 7.23 (c).
+Autosave: the task ran at 09:31 IST, result 0; its newest snapshot `4d55c9e` holds exactly `5cb7000`'s tree, nothing to
 recover.
 
 RW 2.10 (finding C55) said a field read costs time in the record's width. Re-measured before changing anything, with a
@@ -8910,7 +8910,7 @@ correctness fix can bring a cost no test measures).
 
 ## 2026-10-23 (morning) — the laptop: a type shared through its variables is checked once, and one too large to write out is refused (RW 2.3, D-V2-179; OPAQUE-FIELD-2)
 
-Read since the last entry: PR #55's run `39900420977` **success**; #55 landed by fast-forward, master `118cf51`.
+Read since the last entry: PR #55's run `39900420977` **success**; #55 landed by fast-forward, master `fce7052`.
 
 RW 2.3 was deferred to an RFC: a bound on type size is language-visible. Re-measured on a release build:
 `let aN = Pair { l: aN-1, r: aN-1 }`, 22 lines, 5.8 s, doubling per line. The type is N small types through its
@@ -8980,18 +8980,18 @@ client's words, and the fixture requests `https://example.com`, its assertions u
 
 The walk behind `secret_destinations` (and D-V2-180's verdict) restored a block's bindings at its end, undoing assignments
 inside it. `var tok = root.secret("A"); if 1 > 0 { tok = root.secret("B") }` then a send: attributed to `A`, and `--within`
-said *within* with `B` granted no audience (witnessed on `85f6b5c`'s binary). Same in a loop that assigns after it sends,
+said *within* with `B` granted no audience (witnessed on `528663a`'s binary). Same in a loop that assigns after it sends,
 and in a closure (closures capture by reference: `var x = 1; let f = fn() -> Int { x }; x = 2; f()` prints 2 on both
 engines). Fixed by forgetting assigned names after blocks, arms and closures, before loop bodies, and inside closures for
 names their function assigns. `within_cli` test red on master; four mutants red. Green: 8 `delulu` targets, 306 passed.
-Also read: launch `cab60c7`'s release dry run `39911653388` **success**; conformance on the launch tree 355/355, reference
+Also read: launch `8d47010`'s release dry run `39911653388` **success**; conformance on the launch tree 355/355, reference
 in sync. The owner saved `CLAUDE_CODE_EFFORT_LEVEL=xhigh` and a setup script (with `|| true` and `exit 0`) in the Default
 cloud environment; not yet seen run.
 
 ## 2026-10-23 (evening) — the laptop: RUSTSEC-2026-0385, fixed by a patch update (ctutils 0.4.5)
 
 **Found by** pull request #59's CI `39929350206`: `supply-chain` red on RUSTSEC-2026-0385 against `ctutils` 0.4.2, an
-advisory published after `30e714b`'s green push run `39913548269`. The tree did not change; cargo-deny's database moved.
+advisory published after `c015942`'s green push run `39913548269`. The tree did not change; cargo-deny's database moved.
 The same lockfile is on `master` and `launch/2.0.0`, so both are red the same way until this update lands
 (`cargo deny check advisories` on the launch tree: `advisories FAILED`, exit 1).
 
@@ -9224,7 +9224,7 @@ say what the binary does.
 
 **Landed.** PRs #66 (GENERIC-RIGID-1), #67 (CONST-UNCHECKED-1) and #68 (`% 0` on WASM) were green on every job of
 their own runs (40015000010, 40016786869, 40017678424: 14 passed, `miri-slow` and `heavy-gates` skipped as on every
-pull request). `master` was fast-forwarded through them in order: `bf922f6` → `85f5f7a` → `0f79ac4` → `0549645`.
+pull request). `master` was fast-forwarded through them in order: `03817c1` → `7d117d1` → `230a2c0` → `0978cc3`.
 
 **The nightly run of 2026-10-24 (40075722165) was cancelled.** Every job passed except `miri-slow (delulu-broker)`,
 cancelled at its 240-minute cap. Its log shows why: `netscope::tests::the_order_and_the_meet_with_methods_are_exact_over_a_bounded_domain`
@@ -9250,13 +9250,13 @@ and `CLAUDE_EFFORT=xhigh` in its environment — the first run since the owner s
 before the session's first command, and the cargo registry already held 356 `.crate` archives, Windows' among them. No sous-chef.
 
 **Landed.** The laptop's session of 2026-10-25 stopped at about 05:35 UTC with two green pull requests open: #69
-(`2ddd15c`, the methods order test judges each entry once) and #70 (`daff3ec`, D-V2-185). Their runs `40165160695` and
+(`ee2d38c`, the methods order test judges each entry once) and #70 (`4838d64`, D-V2-185). Their runs `40165160695` and
 `40165944252` passed every job (`miri-slow` and `heavy-gates` skipped, as on every pull request), and #69's `miri-slow`
 dispatch `40165159856` passed inside its budget: delulu-broker 1 h 47 min, delulu-check 1 h 31 min, delulu-syntax 21 min.
 Re-run here before `master` moved: `within_cli` 23 passed, `deploy_cli` **11** passed (both records say 23; the target
 holds 11 tests), `netscope` 10 passed, and a mutant of D-V2-185 that answers every file use *within* turned
-`a_file_use_is_decided_by_its_path_against_its_capability` red. `master` was fast-forwarded `0549645` → `daff3ec`. The
-autosave snapshot `875c373` (05:31 UTC) is `daff3ec`'s code before its test was carried further, and the 2026-10-23
+`a_file_use_is_decided_by_its_path_against_its_capability` red. `master` was fast-forwarded `0978cc3` → `4838d64`. The
+autosave snapshot `fd518ee` (05:31 UTC) is `4838d64`'s code before its test was carried further, and the 2026-10-23
 snapshot of the launch worktree (`ccb3241`) equals `launch/2.0.0` outside the map: nothing to recover.
 
 **A18 — a sandboxed run let the program write the runtime's record of its run** (the agent test campaign's builder,
@@ -9269,7 +9269,7 @@ the run would do), and the final grants, a lease's included, once the lease is r
 guest exists. Witnesses: `sandbox_modes_cli` `the_report_is_refused_inside_a_write_scope_inside_the_sandbox_too` (two
 spellings, strict and audit, a control outside every scope) and `sandbox_guard_e2e`'s lease step, sandboxed and not; both
 red on the old code. M801 (the first check removed) red on the audit row, M802 (the second) on the lease step, M803 (both)
-on both; the control green. Runners at `601d9bb`: macOS `40182254723`, Windows `40182256417` (json_contract 13 there, one
+on both; the control green. Runners at `abeafb3`: macOS `40182254723`, Windows `40182256417` (json_contract 13 there, one
 test being Unix-only; sandbox_guard_e2e 1; sandbox_modes_cli 12). `master` took it before the next two slices.
 
 **A2 — DL1001's own repair wrote a manifest that does not parse** (the builder; reproduced). With `ratlib = { path =
@@ -9292,10 +9292,10 @@ now called by every route that runs, ships or plans a package (D-V2-186). Witnes
 `no_route_runs_or_ships_a_package_whose_dependency_breaks_its_pin` — seven routes, each refused with its reason, nothing of
 the dependency run, no `.dwx` written, for a broken pin and a missing one; the control, pinned to what the dependency does,
 goes through all seven. Red on the old code. M806 (`run`'s loader), M807 (the preview's), M808 (`test`'s), M809 (the
-planner's) and M810 (the gate emptied) red; the control green. Runners at `4ee928a`: macOS `40183138954` and Windows
+planner's) and M810 (the gate emptied) red; the control green. Runners at `280c77e`: macOS `40183138954` and Windows
 `40183140704`, provenance 17 passed (the witness among them) and fix_cli 13 on each.
 
-**The full suite at `4ee928a`** (alone, `-j 4`, the tree unmoved): 2,544 passed, **3 failed**, 16 ignored, 183 binaries.
+**The full suite at `280c77e`** (alone, `-j 4`, the tree unmoved): 2,544 passed, **3 failed**, 16 ignored, 183 binaries.
 The three are D-V2-186 at work, each read: two `deploy_cli` services were packages `build` refuses (a secret read and never
 declared, DL1009), and `sandbox_run_cli`'s package with no declared effects is refused DL1009 by the gate before `run`'s
 DL0701. The fixtures declare their secrets now, and the package case asserts DL1009 (the single file beside a manifest
@@ -9321,7 +9321,7 @@ holding the verdict's reason and `run`'s refusal to the same words; M815 (the ol
 not granted", the old words for this very case; it asserts the new ones. egress_cli 11, within_cli 24, wasm_cli 18, cli
 52, json_contract 14, core_invariance 1, fault_parity 7, delulu-runtime lib 297 passed.
 
-**`launch/2.0.0` at `0a55a44`:** `master` `ce25bc1..41f820f` merged in a worktree with its own target. The CHANGELOG's ten
+**`launch/2.0.0` at `7b1fb8c`:** `master` `1d87329..2930f35` merged in a worktree with its own target. The CHANGELOG's ten
 new sections moved under `## [2.0.0]`, the Breaking paragraph gains D-V2-184, RW 4.82, D-V2-185, D-V2-186 and A18, and
 the decision log kept D-V2-155 beside D-V2-182 to D-V2-187. Gates there: fmt, clippy.sh, the Survey (0 errors), `doctor
 --check` 26 and the eleven document gates passed. Its `everything` run and release dry run are dispatched; CHECKLIST-2.0's
@@ -9342,9 +9342,9 @@ without it), M821 (orphans kept), M822 (always written), M823 (the certificate i
 the controls green. The Z3 model: §2f (seven obligations) and the tenth set dimension with its teeth, 58 obligations
 discharged here (z3 5.3.1 in a scratch virtualenv); all fourteen mutants caught, three of them new; `ci.yml` runs the
 fourteen. MATHEMATICS, the models README, the capstone, QUESTIONS and the book say twelve dimensions. The full suite
-alone at `f4285f2`: **2,551 passed, 0 failed**, 16 ignored, 183 binaries, cargo exit 0, the tree unmoved. Runners at `f4285f2`:
+alone at `7910cf6`: **2,551 passed, 0 failed**, 16 ignored, 183 binaries, cargo exit 0, the tree unmoved. Runners at `7910cf6`:
 macOS `40186634384` and Windows `40186636510` (`broker_cli` 16 with both new witnesses, `federation_cli` 10). A20's at
-`674d2a2`: macOS `40185761727`, Windows `40185763673` (`egress_cli` 11, `within_cli` 24).
+`aea87ef`: macOS `40185761727`, Windows `40185763673` (`egress_cli` 11, `within_cli` 24).
 
 **A19 — `grants propose` filed nothing for a special-use egress refusal** (the builder, Sonnet 5.5; reproduced: a leased
 run under `--net 127.0.0.1`, exit 0, `egress` holding `"reason": "special-use"`, and `propose` answering "the report records
@@ -9367,7 +9367,7 @@ old code) and `wasm_cli` `a_function_ending_in_return_runs_alike_on_both_engines
 branches' — a first form whose types matched let M829 and M830 survive. M827, M828, M829, M830 and the double mutants M832,
 M833 red; M831, a change to `compile_stmt`'s reported type, survived every witness because no caller that passes an
 expected type reads it, so it was removed. delulu-check 296, delulu-wasm 204, wasm_cli 19 passed; the 50,000-program
-differential passed at `ab10f75` (103.8 s). The full suite alone at `ab10f75`: 2,556 passed, 0 failed, 16 ignored, 184 binaries, the tree unmoved; runners at `ab10f75`, macOS `40189206923` and Windows `40189209098` (`wasm_cli` and `broker_cli`, every new witness among them), and A19's at `0f0e75a`, macOS `40187811997` and Windows `40187823143`, success. `GETTING_STARTED.md` says what `return` is.
+differential passed at `4cbbeee` (103.8 s). The full suite alone at `4cbbeee`: 2,556 passed, 0 failed, 16 ignored, 184 binaries, the tree unmoved; runners at `4cbbeee`, macOS `40189206923` and Windows `40189209098` (`wasm_cli` and `broker_cli`, every new witness among them), and A19's at `8c0dd88`, macOS `40187811997` and Windows `40187823143`, success. `GETTING_STARTED.md` says what `return` is.
 
 **A12 and A22 — two refusals that named the wrong thing** (the builder, Sonnet 5.5; both reproduced). DL0405 on a receiver
 whose type has not settled printed the inference variable (`'t9`); it now says the type is not known at that call and where
@@ -9385,8 +9385,8 @@ next session. … Do not make the routine run continuously until the usage limit
 because some time has passed or a small build or minor task has been completed."* He also said that *"Continue cooking …
 till the limit hits"* is *"mainly for my regular Claude Code terminal and cloud sessions, not for routine/scheduled task
 runs"*. On-demand run 6 was the case. It was fired at 09:37 UTC on 2026-10-25 and closed eleven items. At 12:05 UTC the
-**weekly** limit stopped it after 619 turns and 8,819 s. By then it had merged `master` into `launch/2.0.0` at `f0cb42b`,
-which nothing recorded, and committed A10's fix only to its session branch (`claude/peaceful-carson-crfvfa` `16470ed`). Its
+**weekly** limit stopped it after 619 turns and 8,819 s. By then it had merged `master` into `launch/2.0.0` at `07f90c0`,
+which nothing recorded, and committed A10's fix only to its session branch (`claude/peaceful-carson-crfvfa` `ee3c39a`). Its
 suite was still running and its A10 probe was unread.
 - **The routine's prompt** was read with the API before any edit, then replaced (`trig_01HFG6usfzmDAPQigiDu9DLq`, updated
   21:02 UTC, still paused; the model, environment, tools, connector and schedule are unchanged; the API's read-back holds the
@@ -9406,7 +9406,7 @@ suite was still running and its A10 probe was unread.
 **The branches (the owner, 2026-10-26: *"Audit them and safely clean up stale, redundant, and unnecessary branches while
 preserving valuable work and avoiding the loss of unmerged changes"*).** `origin` held 91. Of these, 80 were already in
 `master`'s history and one (`launch-merge-1020`) in `launch/2.0.0`'s. Three held a commit `master` lacks, each recorded as
-superseded long ago (`7d6a22b`, `d3f0d52`, `5373158`). They are parents of a commit with no files, `7d92a8a`, on
+superseded long ago (`0a438ad`, `6c75524`, `e9124ea`). They are parents of a commit with no files, `545bd3c`, on
 `archive/superseded-2026-10-26`. Each of the 84 was checked again with `git merge-base --is-ancestor` just before one
 `git push origin --delete`, and each was deleted. Eight remain: `master`, `launch/2.0.0`, `rc/1.0.0-drill`, the archive,
 the three `autosave/*` and `claude/peaceful-carson-crfvfa` (A10, not landed). On the laptop, 70 merged local branches
@@ -9414,11 +9414,11 @@ went with `git branch -d`, and the archived WIP with `-D`. The `dl-launch` workt
 `launch/2.0.0`, and local branches went from 75 to 3. Every name and tip is in
 `docs/maintenance/BRANCH-CLEANUP-2026-10-26.md`.
 
-**CI read for the record.** The nightly of 2026-10-25 (`40175136208`, on `0549645`, before #69) had 17 jobs succeed; its
+**CI read for the record.** The nightly of 2026-10-25 (`40175136208`, on `0978cc3`, before #69) had 17 jobs succeed; its
 `miri-slow (delulu-broker)` was cancelled at the 240-minute cap, as expected for the test #69 fixed. `launch/2.0.0`'s
-`everything` runs were 18 of 18 green: `40185296917` at `0a55a44`, and `40191260368` at `f0cb42b` (broker Miri 3 h 12 min,
-checker 1 h 28 min, syntax 12 min). The release dry run `40191262135` at `f0cb42b` was a success. Run 6's last push run,
-`40190825887` at `8c9ccc9`, was a success. The A10 witnesses on `16470ed`, `wasm_cli` on macOS `40191526037` and Windows
+`everything` runs were 18 of 18 green: `40185296917` at `7b1fb8c`, and `40191260368` at `07f90c0` (broker Miri 3 h 12 min,
+checker 1 h 28 min, syntax 12 min). The release dry run `40191262135` at `07f90c0` was a success. Run 6's last push run,
+`40190825887` at `69c054d`, was a success. The A10 witnesses on `ee3c39a`, `wasm_cli` on macOS `40191526037` and Windows
 `40191528017`, were both successes.
 
 ## 2026-10-26 — the laptop: A10 closed — an empty list filled later with a sum or a record runs on WASM, and a WASM refusal names its line
@@ -9426,7 +9426,7 @@ checker 1 h 28 min, syntax 12 min). The release dry run `40191262135` at `f0cb42
 **The finding** (the agent test campaign of 2026-10-24, the builder, Sonnet 5.5, A10, medium). *"WASM engine refuses the
 idiomatic `let out = []` + `out.push(<sum-type value>)`; the message has no span and the checker already knows the type."*
 
-**The first half: run 6's fix, landed.** On-demand routine run 6 fixed the list in `16470ed`, on its session branch
+**The first half: run 6's fix, landed.** On-demand routine run 6 fixed the list in `ee3c39a`, on its session branch
 `claude/peaceful-carson-crfvfa`. The weekly limit ended the run before the fix was recorded or landed. Read again here as
 a stranger's diff:
 - The checker's result carries each type definition's name, indexed by `TypeDefId`: `CheckResult::type_names`, from
@@ -9438,7 +9438,7 @@ a stranger's diff:
 Nothing in the codegen reads `CompileError`'s variants to choose a path, so the change cannot reroute a program. Its
 witness `wasm_cli` `an_empty_list_filled_later_with_sums_or_records_runs_alike_on_both_engines` passes here. Run 6 read it
 on macOS (`40191526037`) and Windows (`40191528017`), and recorded its mutants M836–M839 red and the control green; they
-were not re-run here. The fix is landed as `500de3b`: cherry-picked onto #71, message kept, the Survey map regenerated.
+were not re-run here. The fix is landed as `389b2d6`: cherry-picked onto #71, message kept, the Survey map regenerated.
 
 **The second half: a WASM refusal names its line.** DL1201 and DL1205 carried no span (`"spans": []`), so the author of a
 long program had to guess which expression the backend refused. Every checker refusal points at its own.
@@ -9511,16 +9511,16 @@ trace names the URL alone, never a header's value (D-V2-128).
 
 **A21 is closed.**
 
-## 2026-10-26 — the laptop: #71 to #74 landed; `launch/2.0.0` at `dcfd43c`, its criteria re-cited
+## 2026-10-26 — the laptop: #71 to #74 landed; `launch/2.0.0` at `8451190`, its criteria re-cited
 
 Each pull request was read green on every job of its own run (14 passed; `miri-slow` and `heavy-gates` skipped, as on every
 pull request). `master` was then fast-forwarded to it, and its branch deleted from `origin` under the new *Branches* rule:
-- #71 (the routine stops at one milestone; the branch cleanup): `40234008662` at `5aa72d9`.
-- #72 (A10 and A16): `40235828014` at `6932b06`.
-- #73 (A21): `40237687819` at `2108a5a`.
-- #74 (D-V2-189): `40237846599` at `5a1b75c`.
+- #71 (the routine stops at one milestone; the branch cleanup): `40234008662` at `f7b19ad`.
+- #72 (A10 and A16): `40235828014` at `8bd9a38`.
+- #73 (A21): `40237687819` at `e21719a`.
+- #74 (D-V2-189): `40237846599` at `fd50025`.
 
-`master` = `5a1b75c`. `origin` holds seven branches: `master`, `launch/2.0.0`, `rc/1.0.0-drill`,
+`master` = `fd50025`. `origin` holds seven branches: `master`, `launch/2.0.0`, `rc/1.0.0-drill`,
 `archive/superseded-2026-10-26` and the three `autosave/*`.
 
 **`launch/2.0.0`** was merged with `master` in `D:\nelan\dl-launch`, now on `launch/2.0.0` itself:
@@ -9530,12 +9530,12 @@ pull request). `master` was then fast-forwarded to it, and its branch deleted fr
 - CHECKLIST-2.0 criteria 1, 3 and 4 now cite the newest `everything` runs read green on the branch, `40185296917` and
   `40191260368` (18 of 18 each). Criterion 8 now cites the newest release dry run, `40191262135`.
 - On the merged tree: `clippy.sh` clean; the Survey 1564 nodes, 0 errors; `doctor` 29 checks; 13 gate targets, 121 passed.
-- `dcfd43c` was pushed. Its `everything` run, `40240072174`, and its release dry run, `40240074649`, were dispatched and
+- `8451190` was pushed. Its `everything` run, `40240072174`, and its release dry run, `40240074649`, were dispatched and
   are unread at this entry.
 
 ## 2026-10-27 — the laptop: `zstd` leaves the build, because wasmtime is built without its compilation cache
 
-**Found by** the nightly `40474545633` at `b18ddf3`: `supply-chain` red on four advisories. 17 other jobs passed; the
+**Found by** the nightly `40474545633` at `fbf22a5`: `supply-chain` red on four advisories. 17 other jobs passed; the
 broker's Miri took 3 h 01 min. The tree had not changed since the green nightly `40292304609`, so what moved was
 cargo-deny's database. The four:
 - RUSTSEC-2026-0391 against `zstd` 0.13.3: a stream abandoned on a reused context leaks into the next one.
@@ -9578,7 +9578,7 @@ The pull request's CI is the rest.
 ## 2026-10-27 — the laptop: an empty `rand.int` range is DL0908 (A15, D-V2-190)
 
 **Why.** The agent test campaign's A15: `r.int(5, 5)` faulted DL0904, which `delulu explain` calls a capability scope
-violation, a path or host outside a grant. Nothing said the range is half-open. Checked at `d2752cf`, both engines
+violation, a path or host outside a grant. Nothing said the range is half-open. Checked at `cecc39a`, both engines
 faulted alike, with the same `int.refused` trace record. The one test of an empty range, `refusal_trace_parity`, pinned
 DL0904 as the code both traces must share. The decision, and why the fault is not DL0904, an existing code, or a drawn
 value, is D-V2-190.
@@ -9611,7 +9611,7 @@ value, is D-V2-190.
 ## 2026-10-27 — the laptop: every `--seed` draws its own sequence (D-V2-191)
 
 **Why.** A21's entry recorded it, *seen on the way, not changed*: the generator started at `seed | 1`. Witnessed again at
-`ac2920e` with `delulu run --seed N` on a program drawing two floats and two ints:
+`fd97a53` with `delulu run --seed N` on a program drawing two floats and two ints:
 - seeds 2 and 3 printed the same line, and so did 4 and 5;
 - seeds 0, `2654435768` and `2654435769` printed one line between them;
 - seed 1's first float was `5.866996130457838e-11`.
@@ -9663,7 +9663,7 @@ unordered, is D-V2-192.
 refusal is right. C64 (ruling D62) lifts a fresh, unannotated literal to `val` at a `val` argument, and the binding
 gives up its write access so the callee may keep the value. But the DL1604 stood at the write alone, and nothing pointed
 at the call. `GETTING_STARTED.md` §10 still said the call is DL1603, which is true only of a binding whose `ref` the
-author wrote, and `delulu explain DL1604` spoke only of `box` and `tag`. Reproduced at `3c8bf56`: one span, at
+author wrote, and `delulu explain DL1604` spoke only of `box` and `tag`. Reproduced at `37ee59f`: one span, at
 `xs.push(4)`.
 
 **What changed.**
@@ -9693,7 +9693,7 @@ author wrote, and `delulu explain DL1604` spoke only of `box` and `tag`. Reprodu
 
 ## 2026-10-27 — the laptop: a microVM test raced its neighbours' sweeps
 
-**Found by** `master`'s push run `40544536339` at `ac2920e` (#77 landed), whose `microvm` job failed on
+**Found by** `master`'s push run `40544536339` at `fd97a53` (#77 landed), whose `microvm` job failed on
 `a_killed_host_takes_its_vm_with_it_and_the_next_launch_sweeps_what_is_left`: *"the killed host's directory"*, left 0,
 right 1. The same job passed on #77's own run, and #77 does not touch the microVM path.
 
@@ -9741,10 +9741,10 @@ A Float from `r.float()` was none of these. A21's own test passed only because i
 - On the command line, the program prints the same line on both engines.
 - The suites are in the commit message.
 
-## 2026-10-27 — the laptop: #76 to #82 landed; `launch/2.0.0` at `0cea85d`
+## 2026-10-27 — the laptop: #76 to #82 landed; `launch/2.0.0` at `28e6ea7`
 
 **Read first.**
-- `launch/2.0.0` `dcfd43c`'s `everything` `40240072174`: 18 of 18 jobs success; the broker's Miri took 3 h 00 min.
+- `launch/2.0.0` `8451190`'s `everything` `40240072174`: 18 of 18 jobs success; the broker's Miri took 3 h 00 min.
 - Its release dry run `40240074649`: success.
 - The nightlies:
   - `40292304609` (2026-10-26), the first with #69: 18 of 18 success. The broker's Miri took 3 h 07 min, under its
@@ -9756,23 +9756,23 @@ as on every pull request), then fast-forwarded onto `master`, its branch deleted
 
 | PR | What | Run | At |
 |---|---|---|---|
-| #76 | `zstd` leaves the build | `40537718492` | `d2752cf` |
-| #77 | DL0908, D-V2-190 | `40540676118` | `ac2920e` |
-| #78 | the seed is mixed, D-V2-191 | `40542718351` | `fb0538f` |
-| #79 | `--seed` and `--clock fixed:` reach actors, D-V2-192 | `40544496773` | `3c8bf56` |
-| #80 | A1 | `40546150616` | `d6ca588` |
-| #81 | the microVM sweep race | `40546656893` | `9b4f75a` |
-| #82 | `str()` of a `Float` on WASM | `40548018906` | `9be923a` |
+| #76 | `zstd` leaves the build | `40537718492` | `cecc39a` |
+| #77 | DL0908, D-V2-190 | `40540676118` | `fd97a53` |
+| #78 | the seed is mixed, D-V2-191 | `40542718351` | `8cddd71` |
+| #79 | `--seed` and `--clock fixed:` reach actors, D-V2-192 | `40544496773` | `37ee59f` |
+| #80 | A1 | `40546150616` | `aa7632b` |
+| #81 | the microVM sweep race | `40546656893` | `d43c4d3` |
+| #82 | `str()` of a `Float` on WASM | `40548018906` | `575a0f5` |
 
-- `master`'s push runs: `40540722474` at `d2752cf` success. `40544536339` at `ac2920e` was red on `microvm` alone, the race
+- `master`'s push runs: `40540722474` at `cecc39a` success. `40544536339` at `fd97a53` was red on `microvm` alone, the race
   #81 removes, with the 13 other jobs success.
 - #82's local CLI tests were stopped for low memory on the laptop. Its pull-request run passed them on all three
   systems.
 
-**`launch/2.0.0`** was merged with `master` at `0cea85d`:
+**`launch/2.0.0`** was merged with `master` at `28e6ea7`:
 - the CHANGELOG's six new sections were moved into `## [2.0.0]`, and its *Breaking* paragraph names DL0908, the new
   seeded sequences, and actors following `--seed`;
-- CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `dcfd43c`'s runs, criterion 4 records the `zstd` advisories, and criterion
+- CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `8451190`'s runs, criterion 4 records the `zstd` advisories, and criterion
   2 was re-measured: 358/358, the reference in sync, the samples formatted.
 - On the merged tree: `clippy.sh` clean; `cargo metadata --locked` consistent with no `zstd`; `wasmtime_features`
   passed; the Survey 1565 nodes with 0 errors; `doctor` 29 checks.
@@ -9781,10 +9781,10 @@ as on every pull request), then fast-forwarded onto `master`, its branch deleted
 ## 2026-10-29 — the laptop: A14, the interpreter's loops and calls (RW 3.24)
 
 **Read first.**
-- `launch/2.0.0` `0cea85d`'s `everything` `40551800164`: 18 of 18 jobs success. The broker's Miri took 3 h 01 min.
+- `launch/2.0.0` `28e6ea7`'s `everything` `40551800164`: 18 of 18 jobs success. The broker's Miri took 3 h 01 min.
 - Its release dry run `40551806058`: success, with the four `package` jobs success.
-- Both are cited in CHECKLIST-2.0 at `e998373`, which also merges `master`'s #83 records.
-- `master` `470ac4f`'s push run `40555891390`: success. The nightly `40662703997` (2026-10-28): 18 of 18 success,
+- Both are cited in CHECKLIST-2.0 at `ec78d8a`, which also merges `master`'s #83 records.
+- `master` `72f9562`'s push run `40555891390`: success. The nightly `40662703997` (2026-10-28): 18 of 18 success,
   the broker's Miri 2 h 17 min.
 
 **What A14 was.** The builder's merge sort of 100,000 `Int`s took 28 s on the interpreter and 56 ms on WASM. On this
@@ -9870,7 +9870,7 @@ each step of the merge.
 ## 2026-10-29 — the laptop: five refusals name the mistake (A6, C7, C8, C10, C16; RW 6.30)
 
 **Landed first.** #84 (A14) read green on its own run, `40781581403`: 14 jobs success, `heavy-gates` and `miri-slow`
-skipped, as on every pull request. It was fast-forwarded onto `master` at `982c4e0` and its branch deleted.
+skipped, as on every pull request. It was fast-forwarded onto `master` at `0124a8b` and its branch deleted.
 
 **What each refusal said, and says now** (all reproduced on the current binary from the campaign's own programs first):
 
@@ -10037,7 +10037,7 @@ and RW 6.35 says so.
 ## 2026-10-29 — the laptop: a `Map` lookup on the WASM engine copies nothing (A5, RW 6.36)
 
 **Read first.** #89 read green on its run `40791344842` (14 jobs success) and was fast-forwarded onto `master` at
-`31d26bc`. #86 to #88 had landed together at `3523b2c` on #88's run `40789442622` (14 jobs success).
+`c7c4870`. #86 to #88 had landed together at `306a286` on #88's run `40789442622` (14 jobs success).
 
 **Reproduced.** The builder's data was not kept, so the laptop generated a comparable input: 2 MB, 372,300 words, 38
 distinct (`gen.py` in the scratchpad), counted into a `Map[Str, Int]`. The counting loop took 1,283–1,317 ms on
@@ -10070,11 +10070,11 @@ documentation and this change are stacked on #90.
 ## 2026-10-29 — the laptop: a write refused through a written type names the type (C6, RW 6.37)
 
 **Read first.** #91 read green on its run `40793604231` (14 jobs success, 2 skipped) and was fast-forwarded onto
-`master` at `15c977d`. #90's push run `40793498011` on `c5feb63` was green. **One red:** `master`'s push run
-`40793268946` on `31d26bc` failed `test (macos-latest)` (job `123183433447`) in `monitor_cli`
+`master` at `7e2aa10`. #90's push run `40793498011` on `8f733f6` was green. **One red:** `master`'s push run
+`40793268946` on `c7c4870` failed `test (macos-latest)` (job `123183433447`) in `monitor_cli`
 `a_long_chain_does_not_kill_a_healthy_monitor`: six periods into the watch, the monitor over a 101,251-record chain (one
 whole read 1.45 s) had been revoked by its own 500 ms dead-man, with the run and the node minted after the watch began.
-The same test passed on that commit's pull-request run and on `c5feb63`'s push run. It is RW 7.23's class, a wall-clock
+The same test passed on that commit's pull-request run and on `8f733f6`'s push run. It is RW 7.23's class, a wall-clock
 test once red on a runner; it is examined next, on its own.
 
 **What the agent found** (C6, the zero-authority agent, Haiku 5.5, 2026-10-24), and what the laptop met again while
@@ -10112,12 +10112,12 @@ and the six reference capabilities read the same in a `let` as in a parameter.
 
 **Read first.** Opus 5.5 at xhigh: `CLAUDE_EFFORT=xhigh`, and every reply in the transcript `"effort":"xhigh"`. One branch was
 ahead of `master`: `laptop/val-by-type` (#92, C6), green on its run `40921845188` (14 jobs success, 2 skipped). Its two
-autosave snapshots were checked against it: `1667859` landed whole in `579f60d`, and `59df027` is an earlier draft of the
-same paths. #92 was fast-forwarded onto `master` at `579f60d`, and its push run `40954259791` read green (14 jobs, 2
+autosave snapshots were checked against it: `83dd4d1` landed whole in `84d432c`, and `9f991fb` is an earlier draft of the
+same paths. #92 was fast-forwarded onto `master` at `84d432c`, and its push run `40954259791` read green (14 jobs, 2
 skipped). The Survey and `doctor` were healthy at the start. The session's harness refused to delete `laptop/val-by-type`
 from `origin`, so the branch is left for the laptop.
 
-**The red.** `master`'s push run `40793268946` on `31d26bc` failed `test (macos-latest)` (job `123183433447`) in
+**The red.** `master`'s push run `40793268946` on `c7c4870` failed `test (macos-latest)` (job `123183433447`) in
 `monitor_cli` `a_long_chain_does_not_kill_a_healthy_monitor`. Six periods into the watch, the monitor (over 101,251
 records, one whole read 1.45 s) and the run under it were revoked at seq 101258, the record right after the delegation
 the test made at four periods. The message named the nodes' states and nothing else, so it could not tell three causes
@@ -10175,49 +10175,49 @@ counted, a late answer, and now the daemon's own deaf interval.
     next turn is one no process-level witness can hold, and is killed by the handler test written for it;
   - M915, a hearing thread that never looks: the witness, whose killed monitor then never fires.
 - `scripts/clippy.sh -j 4` clean; `scripts/check-other-os.sh x86_64-pc-windows-msvc aarch64-apple-darwin` clean.
-- `witness.yml` with every `delulu` test target at `1f5206c` on the branch:
+- `witness.yml` with every `delulu` test target at `3fed0b3` on the branch:
   - macOS `40958776212`: success, 1,088 passed, 0 failed (101 binaries; the witness and the clock's tests named);
   - Windows `40958779882`: success, 1,055 passed, 0 failed (the clock's tests and the long-chain witness named; the stop
     witness is unix-only).
 - The full suite in the VM: 2,600 passed, 0 failed, 16 ignored, 189 binaries (`scripts/suite.sh`, `EXIT=0`, the tree
   unmoved).
-- `master`'s push run on `1f5206c`: `40960549621`, green, 14 jobs success and 2 skipped. `actors_pingpong` NOT MEASURED
+- `master`'s push run on `3fed0b3`: `40960549621`, green, 14 jobs success and 2 skipped. `actors_pingpong` NOT MEASURED
   on all three (Ubuntu and Windows busy or SMT; macOS 3 hardware threads, 1.58x observed).
 
-## 2026-10-30 — on-demand routine run 8: `launch/2.0.0` brought current with `master` at `dcfbb18` (release procedure step 1)
+## 2026-10-30 — on-demand routine run 8: `launch/2.0.0` brought current with `master` at `3751c8e` (release procedure step 1)
 
 **Read first.**
-- `master` `dcfbb18`'s push run `40963487003` (on-demand routine run 7's records): 14 jobs success, 2 skipped (`heavy-gates`,
+- `master` `3751c8e`'s push run `40963487003` (on-demand routine run 7's records): 14 jobs success, 2 skipped (`heavy-gates`,
   `miri-slow`). `actors_pingpong` NOT MEASURED on all three (Ubuntu and Windows busy or SMT; macOS 3 hardware threads,
   2.43x observed). The sandbox properties as recorded before (macOS `filesystem_confinement absent`, its reads not confined).
-- The nightly `40848219274` (2026-10-29, on `c5feb63`): 18 of 18 success. The broker's Miri took **3 h 27 min**, the longest
+- The nightly `40848219274` (2026-10-29, on `8f733f6`): 18 of 18 success. The broker's Miri took **3 h 27 min**, the longest
   yet against its 240-minute cap (3 h 00, 3 h 01, 3 h 07 and 2 h 17 min before it).
 - On-demand routine run 7's claims, re-run in the VM: `cargo test -p delulu --bin delulu hearing` 5 passed;
   `monitor_cli` 26 passed, `a_stopped_daemon_is_not_its_monitors_silence` among them.
 - The Survey and `doctor` at the start: `ok: the Survey matches the tree (1567 nodes, 17476 edges)`; `ok: 26 check(s)
   passed`.
-- `origin/autosave/laptop`'s newest snapshot, `1667859` (on `15c977d`, 17:25 UTC), landed whole in `579f60d` (`git diff`
+- `origin/autosave/laptop`'s newest snapshot, `83dd4d1` (on `7e2aa10`, 17:25 UTC), landed whole in `84d432c` (`git diff`
   over its three paths empty); `laptop/val-by-type` and `claude/peaceful-carson-zmpprn` are in `master`'s history, and the
   harness refused their deletion again.
 
 **The milestone.** `master` held 13 commits `launch/2.0.0` lacked (#84 to #92, A14 through C6, and run 7's DEADMAN-DEAF-1).
-Release procedure step 1 was done in a worktree, `git merge --no-ff origin/master`, as `2667105`:
+Release procedure step 1 was done in a worktree, `git merge --no-ff origin/master`, as `1d8fbe0`:
 - `CHANGELOG.md` was the one conflict outside the map. `master` writes each change as a `## Unreleased` section, and
   `launch/2.0.0` keeps them under `## [2.0.0]` as `###`, so every merge conflicts there and each was resolved by a script
   written again for it. `scripts/launch-changelog.py` is that script, committed: it keeps the launch side, folds each of
   `master`'s sections not yet folded, and refuses an order it cannot fold. On this merge it folded ten, and its output
-  equals the hand fold (checked in a scratch worktree at `e998373`; run twice it writes the same file; with the launch
+  equals the hand fold (checked in a scratch worktree at `ec78d8a`; run twice it writes the same file; with the launch
   branch as its source it folds nothing).
 - The *Breaking* paragraph was judged by hand against the ten. One is added, D-V2-193: a program that reads
   `IoErr::Other`'s text receives the kind of failure (`invalid filename`), not the operating system's message. D-V2-193
   says the text was never promised, but a program that branched on it behaves differently. The other nine change a
   refusal's wording, the interpreter's or the WASM engine's speed, a document, or a monitor's false revocation; none can
   stop a 1.x program.
-- The merged tree's Rust sources equal `master`'s at `dcfbb18`. Only the 2.0.0 version in `Cargo.toml` and `Cargo.lock`
+- The merged tree's Rust sources equal `master`'s at `3751c8e`. Only the 2.0.0 version in `Cargo.toml` and `Cargo.lock`
   differs, so `master`'s push runs on three systems already cover its code.
 - CHECKLIST-2.0 criterion 2 re-measured on the merged tree: `delulu-conform --coverage` 358/358 (diag 155, prim 86,
   grammar 27, audit 7, cli 29, rule 54); `--check-reference` in sync (24 chapters); `delulu fmt --check examples
-  docs/book/samples` 0 would change, 26 clean. Criteria 1, 3, 4 and 8 keep citing `0cea85d`'s runs until this tree's
+  docs/book/samples` 0 would change, 26 clean. Criteria 1, 3, 4 and 8 keep citing `28e6ea7`'s runs until this tree's
   own are read.
 
 **Gates on the merged tree** (the VM): `scripts/clippy.sh -j 4` clean and stamped; the Survey 1568 nodes, 17513 edges,
@@ -10225,7 +10225,7 @@ check ok, findings 0 errors and 15 warnings; `doctor --check` 26 checks passed; 
 `core_invariance` 1, `distribution` 10, `doctor_cli` 11, `editor_contract` 7, `evidence_claims` 3, `governance` 11,
 `release` 6, `repository_structure` 6 passed, 0 failed; `delulu-survey`'s own suite 94 passed.
 
-**Read at `2667105`:**
+**Read at `1d8fbe0`:**
 - `everything` `41011808360`: **18 of 18 jobs success** (1 h 51 min in all), the Linux, Windows, macOS and arm64 test
   jobs, `heavy-gates`, `fuzz`, `formal`, `supply-chain`, `microvm`, `microvm-reproducible` and every Miri job among them.
   The broker's Miri took 1 h 51 min and the checker's 1 h 37 min (the 2026-10-29 nightly's broker Miri took 3 h 27 min,
@@ -10234,7 +10234,7 @@ check ok, findings 0 errors and 15 warnings; `doctor --check` 26 checks passed; 
   2.39x observed).
 - The release dry run `41011811502`: success in 4 min 8 s, its four `package` jobs success (x86-64 and arm64 Linux, macOS
   arm64, Windows), its `release` job skipped (no tag).
-- `master` `7a36c46`'s push run `41012192633` (this entry's first records): 14 jobs success, 2 skipped.
+- `master` `626e90d`'s push run `41012192633` (this entry's first records): 14 jobs success, 2 skipped.
 - CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite both, in the merge of this entry's closing commit into `launch/2.0.0`.
 
 **Loop engineering.** `docs/CLOUD_ROUTINE.md` step 4.3 names the script, the document gates by name, criterion 2's
@@ -10244,15 +10244,15 @@ hook looks for the Survey's binary there, so a `CARGO_TARGET_DIR` exported elsew
 ## 2026-10-31 — the laptop: a fault on the WASM engine reads as the interpreter's, at its place (B5, RW 6.38)
 
 **Read first.** On-demand routine runs 7 and 8 had pushed while this session was away. Run 7 closed the macOS red of
-2026-10-29 as DEADMAN-DEAF-1 (D-V2-194, `1f5206c`, `dcfbb18`) and landed #92. Run 8 brought `launch/2.0.0` current at
-`2667105`: its `everything` run `41011808360` was 18 of 18 success and its release dry run `41011811502` success. The
-records merge that followed is `5009a89`. `master` `54ab0c1`'s push run `41023213852`: 14 jobs success, 2 skipped. The
+2026-10-29 as DEADMAN-DEAF-1 (D-V2-194, `3fed0b3`, `3751c8e`) and landed #92. Run 8 brought `launch/2.0.0` current at
+`1d8fbe0`: its `everything` run `41011808360` was 18 of 18 success and its release dry run `41011811502` success. The
+records merge that followed is `0756416`. `master` `015c720`'s push run `41023213852`: 14 jobs success, 2 skipped. The
 nightly `41033994313` on it: 18 of 18 success, the broker's Miri 3 h 11 min (09:31:00 to 12:41:50 UTC), under its 4 h
 cap. The laptop's redo from both runs is done: `laptop/val-by-type` and `claude/peaceful-carson-zmpprn` are deleted from
 `origin` (each in `master`'s history; `claude/peaceful-carson-8vcj5y` was already gone).
 
 **What the agent found** (B5, the least-authority agent, Sonnet 5.5, 2026-10-24), reproduced with the agent's own
-program on the binary at `54ab0c1`: a refused read on `--engine wasm` printed *"error[DL0904]: WASM engine: WASM trap:
+program on the binary at `015c720`: a refused read on `--engine wasm` printed *"error[DL0904]: WASM engine: WASM trap:
 DL0904: path `../forbidden/secret.txt` escapes the granted scope"*, with no `-->` line. The interpreter printed the
 same refusal once, at `fsr.delulu:14:10`, under the call. Every runtime fault on the WASM engine was unplaced: the
 engine's error carried a detail string and nothing else.
@@ -10517,27 +10517,27 @@ sent), each killed. `broker_cli`, `terminal_text_cli`, `sandbox_run_cli`, `sandb
 
 With this row every finding of the agent test campaign of 2026-10-24 is closed or decided.
 
-## 2026-10-31 — on-demand routine run 9: `launch/2.0.0` brought current with `master` at `9a82bf9` (release procedure step 1)
+## 2026-10-31 — on-demand routine run 9: `launch/2.0.0` brought current with `master` at `3b06d8c` (release procedure step 1)
 
 **Read first.**
 - The laptop's session of 2026-10-30 evening (`session_01Deh6W8qqxwXgHPRfKCrupn`) landed #93–#102 on `master`, B5
-  through B8: `6516ae5`'s push run `41127219112` 14 jobs success, 2 skipped. Of the stack's pull-request runs, #93's
+  through B8: `082d6c4`'s push run `41127219112` 14 jobs success, 2 skipped. Of the stack's pull-request runs, #93's
   `41112572896`, #94's `41113095075` and #95's `41114885037` were red on `supply-chain` alone (RUSTSEC-2026-0422 to -0424,
-  fixed by `d879eda` in #96), and #101's `41121497877` (`ff0b4f6`) on its Ubuntu test job alone — the runner's disk
-  (RUNNER-DISK-1, below). The nightly `41033994313` (2026-10-30, `54ab0c1`): 18 of 18 (the broker's Miri 3 h 11 min).
-- One branch was ahead of `master`: `laptop/sandbox-fault-place` (#103, RW 6.39, `9a82bf9`, on `6516ae5`), its
+  fixed by `66c230c` in #96), and #101's `41121497877` (`75622cc`) on its Ubuntu test job alone — the runner's disk
+  (RUNNER-DISK-1, below). The nightly `41033994313` (2026-10-30, `015c720`): 18 of 18 (the broker's Miri 3 h 11 min).
+- One branch was ahead of `master`: `laptop/sandbox-fault-place` (#103, RW 6.39, `3b06d8c`, on `082d6c4`), its
   pull-request run `41124338693` 14 jobs success, 2 skipped. Read as a stranger's diff and re-run in the VM:
   `sandbox_run_cli` 20, `broker_cli` 18 and `terminal_text_cli` 11 passed; its witness
   `a_sandboxed_guests_fault_names_its_place_and_never_the_hosts_directories` red with the name not sent (a mutant of
   `converse`, *"at its place"*), green restored. `master` fast-forwarded to it; GitHub closed #103 as merged (03:07:48 UTC).
   The git proxy refused the branch's deletion (*"the remote end hung up unexpectedly"*), as it refused runs 7's and 8's.
-- `origin/autosave/laptop`'s newest snapshot, `942c069` (on `78e9648`, 20:05 UTC, `laptop/wasm-list-dir`), landed whole
-  in `ff0b4f6` (`git diff` over its two paths empty).
+- `origin/autosave/laptop`'s newest snapshot, `16511fa` (on `b2c9ab0`, 20:05 UTC, `laptop/wasm-list-dir`), landed whole
+  in `75622cc` (`git diff` over its two paths empty).
 - The Survey and `doctor` at the start: `ok: the Survey matches the tree (1569 nodes, 17699 edges)`; `ok: 26 check(s)
   passed`. `gh` is installed (`/usr/local/bin/gh`), not used: CI read with the REST API and the GitHub MCP tools.
 
 **The milestone.** `master` held 11 commits `launch/2.0.0` lacked (#93–#103). Release procedure step 1, in a worktree,
-`git merge --no-ff origin/master`, as `1a7a1c3`:
+`git merge --no-ff origin/master`, as `944e5fe`:
 - `scripts/launch-changelog.py` folded `master`'s ten new `## Unreleased` sections into `## [2.0.0]` (B8 changed
   documents only and wrote none). `CHANGELOG.md` and the map were the only conflicts; `Cargo.lock` merged clean
   (wasmtime 48.0.8, the workspace at 2.0.0).
@@ -10549,11 +10549,11 @@ With this row every finding of the agent test campaign of 2026-10-24 is closed o
   other eight change a refusal's or a fault's words or place (B5, RW 6.39, RW 6.40, RW 6.41, A13), add `list_dir` on the
   WASM engine (A7) or an additive JSON field (A8's `requested_computed`; STABILITY's JSON row: consumers ignore unknown
   fields), or update wasmtime by a patch release: none can stop a 1.x program, driver or deployment.
-- CHECKLIST-2.0 criterion 4 names RUSTSEC-2026-0422, -0423 and -0424, why none was reachable, and `d879eda`'s update
+- CHECKLIST-2.0 criterion 4 names RUSTSEC-2026-0422, -0423 and -0424, why none was reachable, and `66c230c`'s update
   (its push run `41119921640`'s `supply-chain` success). Criterion 2 re-measured on the merged tree: `delulu-conform
   --coverage` 358/358 (diag 155, prim 86, grammar 27, audit 7, cli 29, rule 54); `--check-reference` in sync (24
   chapters); `delulu fmt --check examples docs/book/samples` 0 would change, 26 clean.
-- The merged tree's Rust sources equal `master`'s at `9a82bf9`; only the 2.0.0 version (`Cargo.toml`, `Cargo.lock`) and
+- The merged tree's Rust sources equal `master`'s at `3b06d8c`; only the 2.0.0 version (`Cargo.toml`, `Cargo.lock`) and
   the editor's launch files differ, so `master`'s push runs on three systems already cover its code.
 
 **Gates on the merged tree** (the VM): `scripts/clippy.sh -j 4` clean and stamped; the Survey 1570 nodes, 17755 edges,
@@ -10562,20 +10562,20 @@ check ok, findings 0 errors and 15 warnings; `doctor --check` 26 checks passed; 
 `release` 6, `repository_structure` 6 passed, 0 failed; `delulu-survey`'s own suite passed; `cargo deny --all-features
 check advisories` ok and `bans licenses sources` ok (cargo-deny 0.20.2, the advisory database of 2026-10-31).
 
-**Read at `1a7a1c3`:**
+**Read at `944e5fe`:**
 - `everything` `41163618866`: **18 of 18 jobs success** (1 h 49 min in all) — the Linux, Windows, macOS and arm64 test
   jobs, `heavy-gates`, `fuzz`, `formal`, `lints`, `supply-chain`, `editor`, `microvm`, `microvm-reproducible`, `miri`
   (diag, atlas), `miri-ffi` and `miri-slow` (syntax 22 min, the checker 1 h 31 min, the broker 1 h 49 min). 16 of 18 were
-  read at this entry's first commit (`dbfdac6`), the two `miri-slow` at 05:05 UTC.
+  read at this entry's first commit (`0b20eaa`), the two `miri-slow` at 05:05 UTC.
   `actors_pingpong` MEASURED on arm64 (2.82x where the machine gave 3.94x, against a bar of 1.48x: passed); NOT MEASURED
   on Ubuntu and Windows (busy or SMT) and on macOS (3 hardware threads, 1.94x observed). The sandbox properties as
   recorded before (macOS `filesystem_confinement absent`, its reads not confined).
 - The release dry run `41163621006`: **success** in 8 min 39 s, its four `package` jobs success (x86-64 and arm64 Linux,
   macOS arm64, Windows), its `release` job skipped (no tag).
-- `master`'s push runs: `9a82bf9` (#103) `41163006021` 14 jobs success, 2 skipped (`actors_pingpong` MEASURED on arm64,
+- `master`'s push runs: `3b06d8c` (#103) `41163006021` 14 jobs success, 2 skipped (`actors_pingpong` MEASURED on arm64,
   2.90x against 1.48x; NOT MEASURED on the other three). Its Linux and Windows test jobs could not restore their cache
-  (*"Failed to restore: Egress is over the account limit"*, an Actions annotation) and passed on a cold build. `f5a1d58`
-  `41164074066` 14 jobs success, 2 skipped, with the first disk readings (below). `dbfdac6` (this entry's first records)
+  (*"Failed to restore: Egress is over the account limit"*, an Actions annotation) and passed on a cold build. `f19b164`
+  `41164074066` 14 jobs success, 2 skipped, with the first disk readings (below). `0b20eaa` (this entry's first records)
   `41165974895` 14 jobs success, 2 skipped, the disk readings the same (Windows on a 220 GB disk: 217 → 202 GB free).
 - CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `41163618866` and `41163621006`, in the merge of this entry's closing commit
   into `launch/2.0.0`.
@@ -10585,8 +10585,8 @@ own *"System.IO.IOException: No space left on device"* writing its diagnostic lo
 its log answers 404. Every failed job of the 223 CI runs since 2026-10-20 was read by its annotations: this is the one
 disk death; the others are advisories (`supply-chain`), reds already recorded (RW 7.21–7.25, and the two wording tests
 #86's run read red, 2026-10-29) and one formatting red. The same
-code passed on `6516ae5`'s pull-request and push runs. About a minute into the suite means the disk was nearly full when
-the build began, after the cache restore, and nothing said how full. `f5a1d58` makes every test job and the arm64 job read
+code passed on `082d6c4`'s pull-request and push runs. About a minute into the suite means the disk was nearly full when
+the build began, after the cache restore, and nothing said how full. `f19b164` makes every test job and the arm64 job read
 the margin: the workspace disk's free space and `target/`'s size before the suite (the restored cache) and after it (the
 suite's build), each a notice, never failing the job (each reading guarded for a missing `target/` and a `du` error under
 `bash -eo pipefail`, both tried in the VM).
@@ -10607,13 +10607,13 @@ judged before its custody is asked, by the interpreter, the WASM engine and a sa
 what happened (one `use deny` naming `refused_by: capability` where a use of that class is recorded, never `use allow`):
 witnessed red per op, fixed, mutants, the full suite, the other runners, CI.
 
-**Housekeeping.** `master` at `658daf1` (run 9's close), its push run `41171405565` green (14 jobs success, 2 skipped;
+**Housekeeping.** `master` at `3e6169e` (run 9's close), its push run `41171405565` green (14 jobs success, 2 skipped;
 `actors_pingpong` MEASURED on macOS, 2.52x against a bar of 1.40x, NOT MEASURED on Ubuntu and Windows; the disk readings
 Ubuntu 82 → 67 GB free, Windows 144 → 129, macOS 93 → 89 GiB). No branch ahead of `master` but the archived ones; the
-newest autosave snapshot (`942c069`) landed whole in `ff0b4f6`, as run 9 recorded (`git diff 942c069 ff0b4f6` on its two
+newest autosave snapshot (`16511fa`) landed whole in `75622cc`, as run 9 recorded (`git diff 16511fa 75622cc` on its two
 paths, empty). The Survey matched the tree (1569 nodes, 17736 edges) and `doctor --check` passed 26 checks.
 
-**What it was** — read red on `658daf1` with the new witness before any fix, under `--broker daemon`. Each program mints a
+**What it was** — read red on `3e6169e` with the new witness before any fix, under `--broker daemon`. Each program mints a
 capability narrower than its node and makes one call the capability refuses and the node allows. The chain, per target:
 
 | call (capability vs node) | interp | WASM | guest's host |
@@ -10660,7 +10660,7 @@ round-trip, as a read is.
   (DL1410).
 
 **Evidence.**
-- The witnesses, each read red on `658daf1` first (the table above; `guard_e2e`'s at its first assertion, DL1410) and
+- The witnesses, each read red on `3e6169e` first (the table above; `guard_e2e`'s at its first assertion, DL1410) and
   green on the fix: `broker_cli` `a_use_its_capability_refuses_is_recorded_refused_and_never_allowed` — the eight calls on
   every route that can run them (no `allow`; one `deny` per run, `refused_by: capability`, `code: DL0904`, its reason, a
   request's `url_path` and a POST's `method`), an ungated read its capability refuses recorded by no one, nothing written,
@@ -10678,11 +10678,11 @@ round-trip, as a read is.
 - **The full suite in the VM: 2620 passed, 0 failed, 16 ignored, 190 binaries**, the tree unmoved (`scripts/suite.sh`, on
   a clean build: the first attempt died at link, `No space left on device` — 12 GB free beside the setup snapshot's
   16 GB `target/`; `target/` deleted, 28 GB free, run again).
-- The new tests on the other runners, before `master` moved (`witness.yml` at `4cdad8a` on this run's branch, every test of
+- The new tests on the other runners, before `master` moved (`witness.yml` at `296c8ed` on this run's branch, every test of
   `broker_cli`, `guard_e2e` and `grants_cli`): macOS `41176123350` success (19, 5 and 5 passed), Windows `41176125665`
   success (18, 5 and 5 passed; the only orphan the runner terminated was MSVC's `vctip`).
 - The Survey 1569 nodes, 17766 edges after the code, check ok, findings 0 errors and 15 warnings.
-- `master` fast-forwarded to `92ffb1a` (the fix `4cdad8a` and these records): its push run `41177377312` **14 jobs success,
+- `master` fast-forwarded to `a8f5f24` (the fix `296c8ed` and these records): its push run `41177377312` **14 jobs success,
   2 skipped** — `actors_pingpong` MEASURED on arm64 (2.85x against 1.48x, passed), NOT MEASURED on the other three;
   `ocsf` `41177377173` success. The records' Survey 1570 nodes, 17811 edges, findings 0 errors; `doctor --check` 26
   checks; the document gates and the Survey's own suite (73) passed.
@@ -10692,29 +10692,29 @@ passes `--workspace --no-fail-fast -j 4` itself (a second `--no-fail-fast` stops
 attempt). `docs/CLOUD_ROUTINE.md`: a fresh VM's disk with the snapshot's `target/`, and a mutant's witnesses in several
 targets by one command.
 
-## 2026-10-31 — on-demand routine run 11: `launch/2.0.0` brought current with `master` at `1927bca` (RW 4.79; release procedure step 1)
+## 2026-10-31 — on-demand routine run 11: `launch/2.0.0` brought current with `master` at `a71f7a9` (RW 4.79; release procedure step 1)
 
 **Read first.**
-- Run 10's three commits (`4cdad8a`, `92ffb1a`, `1927bca`) were `master`'s newest; `1927bca`'s push run `41178859307`:
+- Run 10's three commits (`296c8ed`, `a8f5f24`, `a71f7a9`) were `master`'s newest; `a71f7a9`'s push run `41178859307`:
   14 jobs success, 2 skipped (`heavy-gates`, `miri-slow`). `actors_pingpong` MEASURED on arm64 (2.83x where the machine
   gave 3.95x, against a bar of 1.48x: passed), NOT MEASURED on Ubuntu and Windows (busy or SMT) and on macOS (3 hardware
   threads, 2.10x observed). The disk: Ubuntu 82 → 67 GB free (`target/` 2.9 → 18 GB), Windows 144 → 129, macOS 92 → 88 GiB,
   arm64 104 → 91. The newest nightly, `41033994313` (2026-10-30), was read by run 9 (18 of 18); the 2026-10-31 nightly had
   not started when this entry was written.
-- Run 10's witnesses re-run in the VM on `1927bca`, each passed: `broker_cli`
+- Run 10's witnesses re-run in the VM on `a71f7a9`, each passed: `broker_cli`
   `a_use_its_capability_refuses_is_recorded_refused_and_never_allowed`, `guard_e2e`
   `a_guarded_read_its_capability_refuses_is_refused_by_the_capability_never_the_guard`, `grants_cli`'s sealed artifact,
   `delulu-broker` `a_capability_refusal_is_recorded_as_a_denied_use_for_a_held_node_only`, `delulu-wasm`
   `a_read_its_scope_refuses_is_said_to_the_custody_never_asked_as_the_interpreter_does`, and `delulu`'s unit test
   `a_capability_refusal_whose_record_was_lost_is_not_answered_as_recorded`.
 - No branch held a commit `master` lacks but the archived ones; `origin/autosave/laptop`'s newest snapshot is still
-  `942c069` (landed in `ff0b4f6`, runs 9 and 10). The git proxy refused the deletion of `claude/peaceful-carson-dfkzl9`
+  `16511fa` (landed in `75622cc`, runs 9 and 10). The git proxy refused the deletion of `claude/peaceful-carson-dfkzl9`
   and `laptop/sandbox-fault-place` (both in `master`'s history), as it refused runs 7–10's.
 - The Survey and `doctor` at the start: `ok: the Survey matches the tree (1570 nodes, 17817 edges)`; `ok: 26 check(s)
   passed`. `gh` is installed (`/usr/local/bin/gh`), not used: CI read with the REST API and the GitHub MCP tools.
 
 **The milestone.** `master` held three commits `launch/2.0.0` lacked. Release procedure step 1 in a worktree, `git merge
---no-ff origin/master`, as `6193479`:
+--no-ff origin/master`, as `6b67c1e`:
 - `scripts/launch-changelog.py` folded the one new `## Unreleased` section (RW 4.79) into `## [2.0.0]`. `CHANGELOG.md`
   and the map were the only conflicts; the decision log merged clean (D-V2-155 kept, D-V2-195 in).
 - **The *Breaking* paragraph gains RW 4.79, judged against 1.x itself.** Its *Changed* line says a call its capability
@@ -10728,7 +10728,7 @@ targets by one command.
 - CHECKLIST-2.0 criterion 2 re-measured on the merged tree: `delulu-conform --coverage` 358/358 (diag 155, prim 86,
   grammar 27, audit 7, cli 29, rule 54); `--check-reference` in sync (24 chapters); `delulu fmt --check examples
   docs/book/samples` 0 would change, 26 clean.
-- The merged tree's Rust under `crates/` and `fuzz/` is `master`'s at `1927bca`; only the 2.0.0 version differs, so
+- The merged tree's Rust under `crates/` and `fuzz/` is `master`'s at `a71f7a9`; only the 2.0.0 version differs, so
   `master`'s push runs on three systems already cover its code.
 
 **Gates on the merged tree, by `scripts/launch-gates.sh`** (new, below): `LAUNCH-GATES=ok` — the Survey 1571 nodes, 17861
@@ -10738,7 +10738,7 @@ checks passed; `book` 9, `core_invariance` 1, `distribution` 10, `doctor_cli` 11
 2's three as above; `cargo deny --all-features check advisories` ok and `bans licenses sources` ok (cargo-deny 0.20.2,
 installed in the VM this run).
 
-**Read at `6193479`** (dispatched 08:16 UTC):
+**Read at `6b67c1e`** (dispatched 08:16 UTC):
 - The release dry run `41183916484`: **success** in 4 min 3 s, its four `package` jobs success (x86-64 and arm64 Linux,
   macOS arm64, Windows; each archive checked for its target, its binary naming target and commit, and installed the way
   `INSTALL.md` says), its `release` job skipped (no tag).
@@ -10752,9 +10752,9 @@ installed in the VM this run).
   144 → 129, macOS 92 → 89 GiB, arm64 104 → 91.
 - CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `41183914783` and `41183916484`, in the merge of this entry's closing commit
   into `launch/2.0.0`.
-- `master`'s push run on `1289d8b` (this entry's first records) `41184451019`: 14 jobs success, 2 skipped (22 min);
+- `master`'s push run on `6b7bfce` (this entry's first records) `41184451019`: 14 jobs success, 2 skipped (22 min);
   `actors_pingpong` MEASURED on arm64 (2.89x against 1.48x, passed), NOT MEASURED on the other three; the disk as above.
-  The nightly `41187794369` (2026-10-31, on `1289d8b`) was running at this entry's closing commit.
+  The nightly `41187794369` (2026-10-31, on `6b7bfce`) was running at this entry's closing commit.
 
 **Loop engineering: `scripts/launch-gates.sh`.** Runs 8, 9 and this one each typed the same dozen gate commands of step
 4.3 by hand, and read `survey findings`' error count by eye — that command exits 0 whatever it finds, so the step's "0
@@ -10773,15 +10773,15 @@ v1.0.0's own code.
 process after the send: witnessed red by a scan of the run's memory over real TLS under the daemon custody, fixed,
 mutants, the full suite, the other runners — with RW 4.66 decided alongside, with its evidence.
 
-**Housekeeping.** `master` at `9553ab7` (run 11's close), its push run `41190824409` green (14 jobs success, 2 skipped;
+**Housekeeping.** `master` at `e4d6233` (run 11's close), its push run `41190824409` green (14 jobs success, 2 skipped;
 `actors_pingpong` MEASURED on arm64, 2.90x where the machine gave 3.95x against a bar of 1.48x, NOT MEASURED on Ubuntu;
-disk Ubuntu 82 → 67 GB free, arm64 104 → 91). The nightly `41187794369` (on `1289d8b`): **18 of 18 success** (`miri-slow` the broker 3 h 14 min, the checker 1 h 31 min, the
+disk Ubuntu 82 → 67 GB free, arm64 104 → 91). The nightly `41187794369` (on `6b7bfce`): **18 of 18 success** (`miri-slow` the broker 3 h 14 min, the checker 1 h 31 min, the
 syntax 17 min). No branch held a
 commit `master` lacks but the archived ones (`claude/peaceful-carson-dfkzl9` and `laptop/sandbox-fault-place` are in its
-history); `origin/autosave/laptop`'s newest snapshot is still `942c069` (landed in `ff0b4f6`). The Survey matched the tree
+history); `origin/autosave/laptop`'s newest snapshot is still `16511fa` (landed in `75622cc`). The Survey matched the tree
 (1572 nodes, 17840 edges) and `doctor --check` passed 26 checks. Effort `xhigh` (`CLAUDE_EFFORT` and the transcript).
 
-**What it was — read red on `9553ab7` before any fix.** A run under `--broker daemon` sent a broker-held secret with
+**What it was — read red on `e4d6233` before any fix.** A run under `--broker daemon` sent a broker-held secret with
 `get_with_secret` to a TLS server on loopback (a certificate only `SSL_CERT_FILE` vouched for), then waited on a held
 second request while its memory was read through `/proc/PID/mem`: one copy, `…on: hunter2-…` — the serialized request's
 `authorization` header — in an anonymous mapping (the arena of reqwest's runtime thread), three runs of three; the same on
@@ -10804,7 +10804,7 @@ buffer, and said so.
 TLS under `--broker daemon`, on the interpreter (scanned while the program waits on standard input — `console.readline`
 allocates nothing) and on the WASM engine (no `readline` there: scanned in a held second request), counting the whole
 secret and its last 24 bytes in every resident page of the run's writable mappings (`/proc/PID/pagemap`). Controls: the
-server saw the secret arrive, and the scan finds the program's own path. Red on `9553ab7`: `[([], Ok(10), Ok(1)),
+server saw the secret arrive, and the scan finds the program's own path. Red on `e4d6233`: `[([], Ok(10), Ok(1)),
 (["--engine", "wasm"], Ok(13), Ok(1))]` (the first form, before the fragment count); green with the fix; four concurrent
 copies of the test binary green. A sandboxed guest is never handed a secret (DL1401), so a guest is no case.
 
@@ -10826,36 +10826,36 @@ without it. Decided: unchanged, a residual named in `docs/DEPLOYMENT.md` §5; th
 not taken, for the reasons recorded there.
 
 **Verification.** `scripts/clippy.sh -j 4` clean and stamped; `scripts/check-other-os.sh` clean for all five targets;
-`delulu-runtime`'s `scrub` unit tests (2) passed. The full suite alone at `ab46618`: 2,623 passed, 0 failed, 16 ignored (190 binaries), cargo exit 0, the tree unmoved, no daemon left — three more than run 10's 2,620 (the witness and the two `scrub` unit tests). Read on the runners at
-`ab46618` (every test of `broker_cli`): Ubuntu `41198603696` and arm64 `41198609344` — 20 passed each, the witness among them (its control proves a non-root runner reads its child's memory); macOS `41198605560` and Windows `41198607230` — success (the witness is Linux-only; the other secret sends run there through the changed allocator).
+`delulu-runtime`'s `scrub` unit tests (2) passed. The full suite alone at `def1d78`: 2,623 passed, 0 failed, 16 ignored (190 binaries), cargo exit 0, the tree unmoved, no daemon left — three more than run 10's 2,620 (the witness and the two `scrub` unit tests). Read on the runners at
+`def1d78` (every test of `broker_cli`): Ubuntu `41198603696` and arm64 `41198609344` — 20 passed each, the witness among them (its control proves a non-root runner reads its child's memory); macOS `41198605560` and Windows `41198607230` — success (the witness is Linux-only; the other secret sends run there through the changed allocator).
 
 **Loop engineering.** `scripts/mutants.py` keeps each mutant's built `delulu` under `MUTANTS_KEEP=DIR` (this run built
 three by hand to probe its survivors, and an improvised undo, `git stash push` then `git stash drop`, took the fix with a
 mutant — re-applied from the record); `docs/CLOUD_ROUTINE.md` step 5 says where a memory scan must wait; `HANDOFF.md`
 §11.5 records both traps, with the four by-hand reds that were the old binary.
 
-**Read after the push.** `ab46618`'s push run `41199511756`: 14 jobs success, 2 skipped (`actors_pingpong` MEASURED on
+**Read after the push.** `def1d78`'s push run `41199511756`: 14 jobs success, 2 skipped (`actors_pingpong` MEASURED on
 arm64, 2.84x against 1.48x, passed; NOT MEASURED on macOS — 3 hardware threads — Ubuntu and Windows; disk Ubuntu 82 → 67 GB
-free, Windows 144 → 129, macOS 93 → 89 GiB, arm64 104 → 91). `d3e5599`'s (the records) `41199808938`: 14 success, 2 skipped
+free, Windows 144 → 129, macOS 93 → 89 GiB, arm64 104 → 91). `fc448bb`'s (the records) `41199808938`: 14 success, 2 skipped
 (arm64 MEASURED 2.96x). **`master` green at the end of the run.** The final form of the witness under load, four concurrent
 copies of its test binary: 4 of 4 green.
 
-## 2026-10-31 — on-demand routine run 13: `launch/2.0.0` brought current with `master` at `d84b9e1` (RW 4.67; release procedure step 1)
+## 2026-10-31 — on-demand routine run 13: `launch/2.0.0` brought current with `master` at `dc47576` (RW 4.67; release procedure step 1)
 
 **Read first.**
-- Run 12's three commits (`ab46618`, `d3e5599`, `d84b9e1`) were `master`'s newest; `d84b9e1`'s push run `41201440036`:
+- Run 12's three commits (`def1d78`, `fc448bb`, `dc47576`) were `master`'s newest; `dc47576`'s push run `41201440036`:
   14 jobs success, 2 skipped (`heavy-gates`, `miri-slow`). `actors_pingpong` MEASURED on arm64 (2.90x where the machine
   gave 3.94x, against a bar of 1.48x: passed), NOT MEASURED on Ubuntu and Windows (busy or SMT) and on macOS (3 hardware
   threads, 1.57x observed). The disk: Ubuntu 82 → 67 GB free (`target/` 2.9 → 18 GB), Windows 217 → 202, macOS 93 → 89
   GiB, arm64 104 → 91.
-- Run 12's witnesses re-run in the VM on `d84b9e1`, each passed: `broker_cli`
+- Run 12's witnesses re-run in the VM on `dc47576`, each passed: `broker_cli`
   `a_sent_secret_leaves_no_copy_of_its_bytes_in_the_run_once_its_request_is_done`, and `delulu-runtime`'s
   `scrub::tests::a_window_is_open_until_its_last_holder_drops_it` and `a_wipe_zeroes_every_byte_whatever_the_alignment`.
   Its records checked against the tree: RW 4.66 and 4.67 struck in `REMAINING_WORK.md`, D-V2-196 and D-V2-197 in the
   decision log, `DEPLOYMENT.md` §5 naming RW 4.66, `scripts/mutants.py`'s `MUTANTS_KEEP`, the memory file.
 - No branch held a commit `master` lacks but the archived ones; `origin/autosave/laptop`'s newest snapshot is still
-  `942c069` (`git diff 942c069 ff0b4f6` over its two Rust paths empty: landed). The VM's local `master` was the setup
-  snapshot's `6516ae5`, 12 commits behind `origin/master`; fast-forwarded before any edit. The git proxy refused the
+  `16511fa` (`git diff 16511fa 75622cc` over its two Rust paths empty: landed). The VM's local `master` was the setup
+  snapshot's `082d6c4`, 12 commits behind `origin/master`; fast-forwarded before any edit. The git proxy refused the
   deletion of `claude/peaceful-carson-dfkzl9`, `claude/peaceful-carson-rx0bf9` and `laptop/sandbox-fault-place` (all in
   `master`'s history; *"the remote end hung up unexpectedly"*), as it refused runs 7–12's.
 - The Survey and `doctor` at the start: `ok: the Survey matches the tree (1574 nodes, 17875 edges)`; `ok: 26 check(s)
@@ -10863,7 +10863,7 @@ copies of its test binary: 4 of 4 green.
   `cargo-deny` 0.20.2 installed in the VM.
 
 **The milestone.** `master` held three commits `launch/2.0.0` lacked. Release procedure step 1 in a worktree, `git merge
---no-ff origin/master`, as `df32509`:
+--no-ff origin/master`, as `74903b0`:
 - `scripts/launch-changelog.py` folded the one new `## Unreleased` section (RW 4.67, with RW 4.66's *Documented* line) into
   `## [2.0.0]`. `CHANGELOG.md` and the map were the only conflicts; the decision log merged clean (D-V2-155 kept, D-V2-196
   and D-V2-197 in) and so did `Cargo.lock` (`cargo metadata --locked --offline` ok).
@@ -10875,7 +10875,7 @@ copies of its test binary: 4 of 4 green.
 - CHECKLIST-2.0 criterion 2 re-measured on the merged tree: `delulu-conform --coverage` 358/358 (diag 155, prim 86,
   grammar 27, audit 7, cli 29, rule 54); `--check-reference` in sync (24 chapters); `delulu fmt --check examples
   docs/book/samples` 0 would change, 26 clean.
-- The merged tree's Rust under `crates/` and `fuzz/` is `master`'s at `d84b9e1`, so `master`'s push runs on three systems
+- The merged tree's Rust under `crates/` and `fuzz/` is `master`'s at `dc47576`, so `master`'s push runs on three systems
   already cover its code.
 
 **Gates on the merged tree, by `scripts/launch-gates.sh`:** `LAUNCH-GATES=ok` — the Survey 1575 nodes, 17919 edges, check
@@ -10884,7 +10884,7 @@ ok, findings 0 errors and 15 warnings; `scripts/clippy.sh -j 4` clean and stampe
 11, `release` 6, `repository_structure` 6 passed, 0 failed; `delulu-survey`'s own suite passed; criterion 2's three as
 above; `cargo deny --all-features check advisories` ok and `bans licenses sources` ok.
 
-**Read at `df32509`** (dispatched 13:11 UTC):
+**Read at `74903b0`** (dispatched 13:11 UTC):
 - The release dry run `41204428474`: **success** in 9 min 2 s, its four `package` jobs success (x86-64 and arm64 Linux,
   macOS arm64, Windows; each step read: the archive is for the target the job claims, the binary names its target and
   commit, installed the way `INSTALL.md` says), its `release` job skipped (no tag).
@@ -10896,7 +10896,7 @@ above; `cargo deny --all-features check advisories` ok and `bans licenses source
   1.77x observed). Disk: Ubuntu 82 → 67 GB free, Windows 144 → 129, macOS 93 → 89 GiB, arm64 104 → 91.
 - CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `41204426153` and `41204428474`, in the merge of this entry's closing commit
   into `launch/2.0.0`.
-- `master`'s push run on `1ada477` (this entry's first records) `41204848160`: 14 jobs success, 2 skipped (19 min);
+- `master`'s push run on `06237be` (this entry's first records) `41204848160`: 14 jobs success, 2 skipped (19 min);
   `actors_pingpong` MEASURED on arm64 (2.93x against 1.48x, passed), NOT MEASURED on the other three (macOS 1.75x
   observed); disk Ubuntu 82 → 67 GB free, Windows 217 → 202, macOS 92 → 89 GiB, arm64 104 → 91.
 
@@ -10906,11 +10906,11 @@ count, passed. `scripts/launch-gates.sh` gains `criterion-2-cited`: the row's ne
 `delulu-conform --coverage` measures now (`` `HASH`: **N/N (100%)** ``) must be the merged base, or a commit whose
 criterion-2 inputs (`crates`, `tests`, `examples`, `docs/reference`, `docs/book/samples`, `Cargo.toml`, `Cargo.lock`) are
 the base's. **Its first form was wrong and was caught before use:** it asked for the base's own hash, which passed on the
-code merge (`1ada477`) and would have refused the citations merge that follows every launch run, whose base is a
+code merge (`06237be`) and would have refused the citations merge that follows every launch run, whose base is a
 records-only closing commit the row never cites. Falsified on the committed launch tree with
-`LAUNCH_GATES_ONLY=criterion-2-cited`: base `d84b9e1` (cited) exit 0; base `1ada477` (records only after it) exit 0;
-base `9553ab7` (before `ab46618`'s Rust) exit 1, naming the changed inputs; the row's count planted as 357/358 exit 1 (the
-newest 358/358 citation then `1927bca`, before `ab46618`); the row's newest line removed exit 1; the row restored, the
+`LAUNCH_GATES_ONLY=criterion-2-cited`: base `dc47576` (cited) exit 0; base `06237be` (records only after it) exit 0;
+base `e4d6233` (before `def1d78`'s Rust) exit 1, naming the changed inputs; the row's count planted as 357/358 exit 1 (the
+newest 358/358 citation then `a71f7a9`, before `def1d78`); the row's newest line removed exit 1; the row restored, the
 tree clean. `docs/CLOUD_ROUTINE.md` step 4.3 names it; `HANDOFF.md` §11.5 and
 `docs/assistant-memory/a-gate-runs-on-every-caller.md` keep the lesson — a gate is run against every call the procedure
 makes of it.
@@ -10920,14 +10920,14 @@ makes of it.
 **The milestone, named before building:** RW 4.53 closed end to end — routine run 16's measurement and the red team's F4
 re-run on the current binary; what still failed witnessed red, fixed, mutants, the full suite, the runners, the records.
 
-**Housekeeping.** `master` at `0ebbc15` (run 13's close); its push run `41215074286` green (14 jobs success, 2 skipped;
+**Housekeeping.** `master` at `ce4c982` (run 13's close); its push run `41215074286` green (14 jobs success, 2 skipped;
 `actors_pingpong` MEASURED on macOS, 2.36x where the machine gave 3.59x against a bar of 1.34x, and on arm64, 2.97x against
 1.48x, both passed; NOT MEASURED on Ubuntu and Windows; disk Ubuntu 82 → 67 GB free, Windows 217 → 202, macOS 93 → 89 GiB,
-arm64 104 → 91). `launch/2.0.0`'s citations merge is `4127776`. No branch held a commit `master` lacks but the archived
-ones; `origin/autosave/laptop`'s newest snapshot is still `942c069` (landed in `ff0b4f6`). The Survey matched the tree
+arm64 104 → 91). `launch/2.0.0`'s citations merge is `5427f7d`. No branch held a commit `master` lacks but the archived
+ones; `origin/autosave/laptop`'s newest snapshot is still `16511fa` (landed in `75622cc`). The Survey matched the tree
 (1575 nodes, 17887 edges) and `doctor --check` passed 26 checks. Effort `xhigh` (`CLAUDE_EFFORT` and the transcript).
 
-**What was measured.** Routine run 16's measurement, on `0ebbc15` (a frozen debug binary, a fresh daemon, 15 samples):
+**What was measured.** Routine run 16's measurement, on `ce4c982` (a frozen debug binary, a fresh daemon, 15 samples):
 beside 12 loops of sandboxed runs (633 runs, a 1,391-record chain) a revoke took 22 ms median, 40 ms p90, 49 ms max, and a
 daemon run 53 / 68 / 71 ms; beside 12 loops of plain runs (no chain writes) 29 / 35 / 50 ms and 50 / 61 / 76 ms; on an
 idle daemon 11 ms and 17 ms. The chain's contention is gone (run 16: 167 ms median, 1,077 ms max). **F4's shape still
@@ -10950,7 +10950,7 @@ it with `delulu broker start`", at 15.18 s, exit 1, and the node revoked (by seq
 
 **Witnesses** (`brokerd` unit tests). `an_e_stop_and_a_quarantine_are_handled_before_the_requests_queued_ahead_of_them`:
 the test holds the chain while four mints queue, then a revoke and a quarantine arrive, and reads the order from the
-chain's seqs — red on `0ebbc15` (mints at 4–7, the revoke at 8, the quarantine at 9), green after.
+chain's seqs — red on `ce4c982` (mints at 4–7, the revoke at 8, the quarantine at 9), green after.
 `a_revocation_taken_ahead_of_a_waiting_beat_does_not_fire_that_beats_dead_man`: a beat 0.3 s into a 2 s period waits
 behind a held mint; an e-stop that arrives after the deadline goes first; the dead-man must not fire.
 `a_silent_broker_is_said_to_be_running_and_a_missing_one_to_be_started`. Twelve runs of the three as four concurrent
@@ -10963,38 +10963,38 @@ quarantine left out of the lane) **survived the witness's first form**, which pl
 the witness now asserts both, and M970 is red. Control green.
 
 **Verification.** `cargo fmt`; `scripts/clippy.sh -j 4` clean and stamped; `scripts/check-other-os.sh` clean for all five
-targets; `delulu`'s unit tests 228 → 231, all passed. The full suite alone at `294ddfa`: 2,626 passed, 0 failed, 16 ignored (190 binaries), cargo exit 0, the tree unmoved, no daemon left — three more than run 12's 2,623 (the three witnesses). Runners at `294ddfa` (`witness.yml`, `bin:delulu`,
+targets; `delulu`'s unit tests 228 → 231, all passed. The full suite alone at `e45320b`: 2,626 passed, 0 failed, 16 ignored (190 binaries), cargo exit 0, the tree unmoved, no daemon left — three more than run 12's 2,623 (the three witnesses). Runners at `e45320b` (`witness.yml`, `bin:delulu`,
 `brokerd::tests`): macOS `41220699505` 57 passed, Windows `41220701916` 53 (the words witness is Unix-only), Ubuntu `41220704527` and arm64 `41220706907` 58 each — 0 failed anywhere, the new witnesses named in each log.
 
 **Loop engineering.** `docs/CLOUD_ROUTINE.md` step 5: a measurement that comes back clean is re-asked in the shape that
-failed (run 16's numbers were clean on `0ebbc15`; F4's held chain was not), and a witness of an order places every member
+failed (run 16's numbers were clean on `ce4c982`; F4's held chain was not), and a witness of an order places every member
 it is about (M970). `scripts/estop-measure.py` keeps both of RW 4.53's measurements — the e-stop beside N loops of chain
 writers, and behind a queue on a held chain — which this run rebuilt by hand from run 16's record. `HANDOFF.md` §11.4 and
 §11.5, `docs/assistant-memory/re-ask-the-shape-that-failed.md`.
 
-**Read after the push.** `294ddfa`'s push runs: CI `41221655879` — 14 jobs success, 2 skipped (`actors_pingpong` MEASURED
+**Read after the push.** `e45320b`'s push runs: CI `41221655879` — 14 jobs success, 2 skipped (`actors_pingpong` MEASURED
 on arm64, 2.91x where the machine gave 3.94x against a bar of 1.48x, passed; NOT MEASURED on Ubuntu and Windows — busy or
 SMT — and macOS, 3 hardware threads; disk Ubuntu 82 → 67 GB free, Windows 144 → 129, macOS 93 → 89 GiB, arm64 104 → 91);
-OpenShell `41221655891` — success. `22e5c8c`'s (the records) `41221939225`: 14 success, 2 skipped (arm64 MEASURED 2.94x).
+OpenShell `41221655891` — success. `6735766`'s (the records) `41221939225`: 14 success, 2 skipped (arm64 MEASURED 2.94x).
 **`master` green at the end of the run.** The merged branches stay on `origin`: the permission classifier refused `git
 push --delete` (recorded for the laptop).
 
-## 2026-10-31 — on-demand routine run 15: `launch/2.0.0` brought current with `master` at `19629a7` (ESTOP-QUEUE-1; release procedure step 1)
+## 2026-10-31 — on-demand routine run 15: `launch/2.0.0` brought current with `master` at `5735637` (ESTOP-QUEUE-1; release procedure step 1)
 
 **Read first.**
-- Run 14's three commits (`294ddfa`, `22e5c8c`, `19629a7`) were `master`'s newest; `19629a7`'s push run `41223529177`:
+- Run 14's three commits (`e45320b`, `6735766`, `5735637`) were `master`'s newest; `5735637`'s push run `41223529177`:
   14 jobs success, 2 skipped (`heavy-gates`, `miri-slow`; 15 min). `actors_pingpong` MEASURED on arm64 (2.91x where the
   machine gave 3.94x, against a bar of 1.48x: passed), NOT MEASURED on Ubuntu and Windows (busy or SMT) and on macOS (3
   hardware threads, 2.32x observed). The disk: Ubuntu 82 → 67 GB free, Windows 217 → 202, macOS 93 → 89 GiB, arm64 104 →
   91.
-- Run 14's three witnesses re-run in the VM on `19629a7`, each passed among `brokerd::tests`' 58 (`cargo test -p delulu
+- Run 14's three witnesses re-run in the VM on `5735637`, each passed among `brokerd::tests`' 58 (`cargo test -p delulu
   --bin delulu brokerd::tests::`): `an_e_stop_and_a_quarantine_are_handled_before_the_requests_queued_ahead_of_them`,
   `a_revocation_taken_ahead_of_a_waiting_beat_does_not_fire_that_beats_dead_man` and
   `a_silent_broker_is_said_to_be_running_and_a_missing_one_to_be_started`. Its records checked against the tree: RW 4.53
   struck, D-V2-198 in the decision log, `scripts/estop-measure.py` and its row, the memory file.
 - No branch held a commit `master` lacks but the archived ones (`autosave/*`); `origin/autosave/laptop`'s newest snapshot
-  is still `942c069` (landed in `ff0b4f6`, as runs 13 and 14 recorded). The VM's local `master` was the setup snapshot's
-  `6516ae5`; fast-forwarded before any edit. `claude/peaceful-carson-dfkzl9`, `-rx0bf9`, `-0fcquc`, this session's
+  is still `16511fa` (landed in `75622cc`, as runs 13 and 14 recorded). The VM's local `master` was the setup snapshot's
+  `082d6c4`; fast-forwarded before any edit. `claude/peaceful-carson-dfkzl9`, `-rx0bf9`, `-0fcquc`, this session's
   `-xmq3m4` and `laptop/sandbox-fault-place` are each in `master`'s history; the session's permission classifier refused
   `git push --delete` (*"Git Destructive"*), so they stay for the laptop.
 - The Survey and `doctor` at the start: `ok: the Survey matches the tree (1577 nodes, 17931 edges)`; `ok: 26 check(s)
@@ -11002,7 +11002,7 @@ push --delete` (recorded for the laptop).
   `cargo-deny` 0.20.2 installed in the VM.
 
 **The milestone.** `master` held three commits `launch/2.0.0` lacked. Release procedure step 1 in a worktree, `git merge
---no-ff origin/master`, as `fc7faff`:
+--no-ff origin/master`, as `a32fd4e`:
 - `scripts/launch-changelog.py` folded the one new `## Unreleased` section (ESTOP-QUEUE-1's *Fixed* and *Changed*) into
   `## [2.0.0]`. `CHANGELOG.md` and the map were the only conflicts; the decision log merged clean (D-V2-155 kept, D-V2-198
   in).
@@ -11017,17 +11017,17 @@ push --delete` (recorded for the laptop).
 - CHECKLIST-2.0 criterion 2 re-measured on the merged tree before the gates: `delulu-conform --coverage` 358/358 (diag
   155, prim 86, grammar 27, audit 7, cli 29, rule 54); `--check-reference` in sync (24 chapters); `delulu fmt --check
   examples docs/book/samples` 0 would change, 26 clean.
-- The merged tree's Rust under `crates/` and `fuzz/` is `master`'s at `19629a7`, so `master`'s push runs on three systems
+- The merged tree's Rust under `crates/` and `fuzz/` is `master`'s at `5735637`, so `master`'s push runs on three systems
   already cover its code.
 
 **Gates on the merged tree, by `scripts/launch-gates.sh`:** `LAUNCH-GATES=ok` — the Survey 1578 nodes, 17975 edges, check
 ok, findings 0 errors and 15 warnings; `scripts/clippy.sh -j 4` clean and stamped; `doctor --check` 26 checks passed;
 `book` 9, `core_invariance` 1, `distribution` 10, `doctor_cli` 11, `editor_contract` 7, `evidence_claims` 3, `governance`
 11, `release` 6, `repository_structure` 6 passed, 0 failed; `delulu-survey`'s own suite passed; criterion 2's three as
-above; `criterion-2-cited` ok (`19629a7` at 358/358); `cargo deny --all-features check advisories` ok and `bans licenses
+above; `criterion-2-cited` ok (`5735637` at 358/358); `cargo deny --all-features check advisories` ok and `bans licenses
 sources` ok.
 
-**Read at `fc7faff`** (dispatched 17:33 UTC):
+**Read at `a32fd4e`** (dispatched 17:33 UTC):
 - The release dry run `41225115918`: **success** in 2 min 54 s, its four `package` jobs success (x86-64 and arm64 Linux,
   macOS arm64, Windows; each step read: the archive is for the target the job claims, the binary names its target and
   commit, installed the way `INSTALL.md` says), its attestation and keep steps and its `release` job skipped (no tag).
@@ -11041,7 +11041,7 @@ sources` ok.
   GB free, Windows 217 → 202, macOS 92 → 89 GiB, arm64 104 → 91.
 - CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `41225113353` and `41225115918`, in the merge of this entry's closing commit
   into `launch/2.0.0`.
-- `master`'s push run on `e2354df` (this entry's first records) `41225469666`: 14 jobs success, 2 skipped (22 min);
+- `master`'s push run on `178e727` (this entry's first records) `41225469666`: 14 jobs success, 2 skipped (22 min);
   `actors_pingpong` MEASURED on arm64 (2.87x where the machine gave 3.94x, against 1.48x, passed), NOT MEASURED on the other three (macOS 1.56x
   observed); disk Ubuntu 82 → 67 GB free, Windows 144 → 129, macOS 91 → 89 GiB, arm64 104 → 91.
 
@@ -11054,7 +11054,7 @@ that shape; it says *already cited* and writes nothing when the row names BASE a
 parsers on canned reports (one accepted, five coverage reports, one reference check and two `fmt` checks refused), and
 five mutants of its walls were each killed by it (one survived at first: a kind short of its total was caught only by the
 sum check, which then summed the kinds' own totals). On the launch tree its `--dry-run` printed, byte for byte, the line
-this run had written by hand; a write citing `22e5c8c` appended exactly one sentence to the row, and a second call wrote
+this run had written by hand; a write citing `6735766` appended exactly one sentence to the row, and a second call wrote
 nothing; with `examples/demo.delulu` put out of format it exited 1 and wrote nothing (each probe restored, the tree
 clean). `scripts/launch-gates.sh` names it when `criterion-2-cited` fails, and step 4.3 of `docs/CLOUD_ROUTINE.md` names
 it.
@@ -11075,7 +11075,7 @@ adversarial pass covered the two newest features:
   describe the revocation line, and none calls a closed row open.
 
 **What was found** while reading the interpreter's scopes for RW 3.24, the next milestone: a `let` rebinds a name in the
-block's own scope, and a closure holds that scope by reference. Witnessed on the release binary of `a999e71`:
+block's own scope, and a closure holds that scope by reference. Witnessed on the release binary of `ec75e68`:
 - A function typed pure whose closure calls `g`, after a later `let g = fn() -> Int ! {Write} {…}`: `check` clean,
   `authority` *"(none — provably pure)"*, and `run --grant console` printed, **on both engines**. The WASM engine inlines
   a function value and reads the frames it was defined over by index, and the `let` inserted into the same frame.
@@ -11100,14 +11100,14 @@ interpreter; `5` read through a closure on both engines).
 - `SOUNDNESS_AUDIT.md` §D records the second negation, with the lesson: a gate that compares two implementations finds
   where they differ; only one held to the checker's meaning finds what they share.
 
-## 2026-11-01 — the laptop: #104 landed; the weekly `everything` run and `launch/2.0.0` `3bf4f2f` dispatched
+## 2026-11-01 — the laptop: #104 landed; the weekly `everything` run and `launch/2.0.0` `8f40010` dispatched
 
 #104 (LATE-LET-1, D-V2-199) landed by fast-forward on its read run `41245211274` (14 success, 2 skipped), and `master`
-is `cccb001`. The weekly verification sweep's `everything` run is `41246969522` at `cccb001`, dispatched on Saturday
+is `8ff9df9`. The weekly verification sweep's `everything` run is `41246969522` at `8ff9df9`, dispatched on Saturday
 2026-10-31 at 22:10 UTC. The sweep itself began at 21:12 UTC; its adversarial pass and documents scan are in the entry
 above.
 
-`launch/2.0.0` was merged with `cccb001` at `3bf4f2f`, and the *Breaking* paragraph was judged unchanged:
+`launch/2.0.0` was merged with `8ff9df9` at `8f40010`, and the *Breaking* paragraph was judged unchanged:
 - Every program checks as before, with the same codes. The runtime now gives the meaning the typing and effect rules
   already gave, and those are the surface STABILITY.md §1 holds.
 - v1.0.0 had the same defect: its interpreter's `let` called `env.define` into the scope a closure held as
@@ -11126,7 +11126,7 @@ condition was met when P9-03 completed on 2026-10-13 (D-V2-126). That condition 
 diff` (P9-02), and `grants propose`, `proposals`, `approve`, `reject` and `auto-approve` (P9-03), the OpenShell study's
 §4.8–§4.10. P9-04 and P9-05 came after, from §4.11–§4.12, and are not this row's.
 
-Checked against the binary of `cccb001`: every one of those commands is in `delulu help grants` or `authority --help`,
+Checked against the binary of `8ff9df9`: every one of those commands is in `delulu help grants` or `authority --help`,
 and `within_cli` (24 tests) and `broker_cli` hold them. The row is closed as of today, and says when its condition was met.
 
 The lesson is HANDOFF §11.8's, applied in full this time: a scan for this week's closures cannot find a row that went
@@ -11138,7 +11138,7 @@ stale weeks ago. The sweep reads the status of every open row, not only the rows
 named like a builtin, like a module function, or like a constructor is resolved local-first by both, so each of those
 probes was refused as DL0501. A record's field holding a function is called `(b.len)(…)`, never as a method (DL0405).
 An actor's behaviour's effect reaches its sender's row (DL0501). One lookup disagreed: `eval_call` asked only whether a
-local held a closure, and a plugin's export is a `Value::PluginFn`. Witnessed on the release binary of `cccb001` with a
+local held a closure, and a plugin's export is a `Value::PluginFn`. Witnessed on the release binary of `8ff9df9` with a
 plugin built by `delulu plugin build`:
 - a local `shout` holding the export, in a module with its own `fn shout`, printed the module's `hello?`;
 - with an export typed pure in the local's annotation and a module function `relay` that prints, `delulu why Write`
@@ -11157,7 +11157,7 @@ the call reaches passed. `SOUNDNESS_AUDIT.md` §D's box of the same day names it
 **What was found.** Reading the interpreter's name lookups against the checker's order, after LOCAL-CALLEE-1: a function
 may share its name with a constructor of the module's own sum type. The checker resolves the name to the constructor,
 and the interpreter called the function, or for a value took any capitalized name for a constructor before asking the
-functions. Witnessed on the release binary of `cccb001`:
+functions. Witnessed on the release binary of `8ff9df9`:
 - a pure function calling `Wrap(c)` ran an effectful `fn Wrap`, printing from a program `authority` called provably pure,
   with no special grant;
 - `Circle(3)` was an `Int` where the checker typed a `Shape`;
@@ -11208,14 +11208,14 @@ unknown value before anything runs: exit 2, `unknown --engine `wsam` (interp | w
 `cli_contract`'s `a_flag_value_nobody_understood_is_refused` was red before (`--engine wsam` ran). It also holds
 `--isolation` and `--broker`, which refused already, and that `interp` and `wasm` still run.
 
-## 2026-11-01 — the laptop: #106–#108 landed; `launch/2.0.0` `05eb884` (one *Breaking* clause) dispatched
+## 2026-11-01 — the laptop: #106–#108 landed; `launch/2.0.0` `b514240` (one *Breaking* clause) dispatched
 
-- **Landed by fast-forward.** #106 on its run `41249223011`. #107 and #108 together at `4dfe67e`, on #108's run
+- **Landed by fast-forward.** #106 on its run `41249223011`. #107 and #108 together at `2c02a1b`, on #108's run
   `41251294523`, which holds #107's commits.
 - **#107's own run `41251053019` was cancelled.** Its `microvm-reproducible` job spent its whole 60-minute timeout in
   `sudo apt-get update && apt-get install`, the first step, before any of our code ran. On #106's run that job took 15
   minutes. A runner's package mirror can stall like that; the job was re-run, and its result was not needed.
-- **`launch/2.0.0` merged with `4dfe67e` at `05eb884`.** One *Breaking* clause was added for RW 6.48: `run --engine`
+- **`launch/2.0.0` merged with `2c02a1b` at `b514240`.** One *Breaking* clause was added for RW 6.48: `run --engine`
   with a value other than `interp` or `wasm` is refused, exit 2, where v1.0.0 ran the interpreter. LOCAL-CALLEE-1,
   CTOR-SHADOW-1 and WASM-BUILTIN-SHADOW-1 were judged not breaking. `LAUNCH-GATES=ok`. Its `everything` run
   `41255633510` and release dry run `41255635829` were dispatched.
@@ -11244,28 +11244,28 @@ The fix:
 
 ## 2026-11-01 — on-demand routine run 16: the interpreter's measured costs cut, profile first (RW 3.24, D-V2-202)
 
-**Housekeeping.** The laptop's #110 (RW 6.49, `laptop/flag-values`) landed by fast-forward, `a4da001`, on its green run
+**Housekeeping.** The laptop's #110 (RW 6.49, `laptop/flag-values`) landed by fast-forward, `e2230e6`, on its green run
 `41257609952` (14 success, 2 skipped), after its witnesses were re-run in the VM (`cli_contract` 20 passed,
 `sandbox_modes_cli` 12) and its refusals probed on the binary: `run --seed abc` and `--clock bogus` exit 2 with nothing
 run, `--seed=abc` and `--clock=bogus` exit 2 as unknown options, `--seed 7` and `--clock fixed:5` run. Its first run
 `41256288090` was red on `sandbox_modes_cli` alone (its `--clock 5`), which the branch's second commit fixed. Both newest
-autosave snapshots are in later commits: `60dccc5` (`laptop/flag-values`, 00:15 UTC) in `e67e9bf`, `d020bec`
-(`launch/2.0.0`, 2026-10-31 22:15 UTC) in `3bf4f2f`, each `git diff` over the paths it changed empty.
+autosave snapshots are in later commits: `5d3845c` (`laptop/flag-values`, 00:15 UTC) in `59ccf60`, `d020bec`
+(`launch/2.0.0`, 2026-10-31 22:15 UTC) in `8f40010`, each `git diff` over the paths it changed empty.
 
 **CI read, each to its end** (every job; `scripts/ci-annotations.py` for the verdicts):
-- the weekly sweep's `everything` `41246969522` at `cccb001`: 18 of 18 success, the broker's Miri 2 h 46 min;
-- `launch/2.0.0` `3bf4f2f`: `everything` `41247420596` 18 of 18 success (the broker's Miri 3 h 07 min), release dry run
+- the weekly sweep's `everything` `41246969522` at `8ff9df9`: 18 of 18 success, the broker's Miri 2 h 46 min;
+- `launch/2.0.0` `8f40010`: `everything` `41247420596` 18 of 18 success (the broker's Miri 3 h 07 min), release dry run
   `41247423239` success (four packages, `release` skipped);
-- `launch/2.0.0` `05eb884`: `everything` `41255633510` 18 of 18 success (the broker's Miri 3 h 05 min), release dry run
+- `launch/2.0.0` `b514240`: `everything` `41255633510` 18 of 18 success (the broker's Miri 3 h 05 min), release dry run
   `41255635829` success (four packages, `release` skipped);
-- push runs `41256993252` (`d31c09a`) and `41271950047` (`a4da001`): 14 success, 2 skipped; #110's `41257609952` the same.
+- push runs `41256993252` (`89d84a7`) and `41271950047` (`e2230e6`): 14 success, 2 skipped; #110's `41257609952` the same.
 In each, `actors_pingpong` MEASURED on arm64 (2.85x–2.96x where the machine gave 3.93x–3.95x, against 1.47x–1.48x,
 passed) and NOT MEASURED on Ubuntu and Windows (busy or SMT) and macOS (3 hardware threads; 1.50x–2.36x observed); the
 disk Ubuntu 82 → 67 GB free, Windows 144 → 129 or 217 → 202, macOS 91–93 → 88–89 GiB, arm64 104 → 91.
 
-**The launch branch.** `launch/2.0.0` merged `master`'s records `d31c09a` (documents only) and cites `3bf4f2f`'s and
-`05eb884`'s runs in CHECKLIST-2.0 criteria 1, 3, 4 and 8: `1548766`, `LAUNCH-GATES=ok` (Survey 1580 nodes, 18094 edges,
-0 errors, 15 warnings; doctor 26 checks; the nine document gates; conformance 100%; cargo deny). Its Rust is `05eb884`'s,
+**The launch branch.** `launch/2.0.0` merged `master`'s records `89d84a7` (documents only) and cites `8f40010`'s and
+`b514240`'s runs in CHECKLIST-2.0 criteria 1, 3, 4 and 8: `af097a6`, `LAUNCH-GATES=ok` (Survey 1580 nodes, 18094 edges,
+0 errors, 15 warnings; doctor 26 checks; the nine document gates; conformance 100%; cargo deny). Its Rust is `b514240`'s,
 which those runs ran. RW 6.49 and this entry's code are not folded yet (*Open / next*).
 
 **The milestone: RW 3.24, profile first.** The laptop handed RW 3.24 back on 2026-11-01 asking that the next attempt start
@@ -11301,10 +11301,10 @@ million instructions, against the base's 2,069) and a byte-by-byte comparison in
 147.5 ms (−6%), `fib_recursive_24` 42.2 → 38.5 (−9%), `nested_calls_macro` 144.4 → 117.1 (−19%), the micro set 324.3 →
 275.4 (−15%), the merge sort and quicksort of 100,000 3,913 → 3,526 ms (−10%). Instructions: 2,069 → 1,814 million
 (−12.3%), 404 → 351 (−13.1%), 1,495 → 1,257 (−15.9%), 3,789 → 3,282 (−13.4%), and on the sort of 20,000 7,451 →
-6,529 million (−12.4%). The outputs are byte for byte the old build's. (`0a658f6`'s message says −8.6% for the sort of 20,000: that compared with a build between the two; against `a4da001` it is the figure here.)
+6,529 million (−12.4%). The outputs are byte for byte the old build's. (`52c7a23`'s message says −8.6% for the sort of 20,000: that compared with a build between the two; against `e2230e6` it is the figure here.)
 
 **Witnesses.** `step_allocations` `a_call_of_five_parameters_makes_its_room_once` and
-`a_block_of_five_lets_makes_its_room_once`, red on `a4da001`'s sources (3.00 allocations a step, where 2 are needed);
+`a_block_of_five_lets_makes_its_room_once`, red on `e2230e6`'s sources (3.00 allocations a step, where 2 are needed);
 `value::scope_tests` `a_shared_filter_bit_hides_nothing`, `the_nearest_scope_answers_first_at_every_size` and
 `a_cleared_scope_finds_nothing_and_binds_afresh`. Mutants M994–M1003, each red, the control green: M994 (a binding pushed
 without asking whether the scope holds it), M995 (the filter never set), M996 (the filter read backwards), M997 (a read
@@ -11320,7 +11320,7 @@ lib` on macOS `41274938848` (lib 311 passed, `step_allocations` 6), arm64 `41274
 the row already names: variables resolved to slots before the run, or a compiled form. `scripts/interp-profile.sh` keeps
 this run's harness and benchmarks for it (loop engineering, in the sync log).
 
-**The push run** `41276447349` on `f1c693d` (it holds `0a658f6`): 14 success, 2 skipped; `actors_pingpong` MEASURED on arm64
+**The push run** `41276447349` on `9f7e650` (it holds `52c7a23`): 14 success, 2 skipped; `actors_pingpong` MEASURED on arm64
 (2.95x where the machine gave 3.95x, against 1.48x, passed), NOT MEASURED on Ubuntu, Windows and macOS (1.56x observed);
 the disk Ubuntu 82 → 67 GB free, Windows 144 → 129, macOS 93 → 89 GiB, arm64 104 → 91.
 
@@ -11477,7 +11477,7 @@ matching a lowercase constructor by its call form, and more than 200 testing a f
 Found while writing DL0414, a warning for a binding never read (`laptop/unread-lets`, parked, not landed). Its first
 draft named `i` in `xs[i] = 9` unread. The binding was read; the checker had never looked inside the index.
 
-`xs[e] = v` evaluates `e` when it runs, and every walk of `Stmt::Assign` read only `v`. Witnessed on `master` `9b3be30`,
+`xs[e] = v` evaluates `e` when it runs, and every walk of `Stmt::Assign` read only `v`. Witnessed on `master` `c87f3ed`,
 each against the same line written one statement up as its control:
 - `fn quiet(c: Cap[Console]) -> Int { var xs = [1, 2, 3]; xs[noisy(c)] = 9; xs[0] }` checked clean, `authority` listed
   `quiet` under *pure fns*, and the run printed. That is §D of `SOUNDNESS_AUDIT.md` negated a fourth time, by the checker.
@@ -11495,7 +11495,7 @@ walks of an assignment each walk them after the value. The checker checks an ind
 row the statement's, a base that is no list DL0405. Two conformance reject programs witness the language's side.
 
 **Evidence.**
-- `index_target_cli`: 7 tests, all red on `9b3be30`'s code and green after. `within_cli` (a secret bound again inside an
+- `index_target_cli`: 7 tests, all red on `c87f3ed`'s code and green after. `within_cli` (a secret bound again inside an
   index in a loop) and `lsp_cli` (a hover inside an index): red before as well.
 - Mutants M1018–M1030, each red on its own assertion. M1022 (the loop pre-scan skipping the index) died on the loop
   case alone.
@@ -11504,14 +11504,14 @@ row the statement's, a base that is no list DL0405. Two conformance reject progr
   targets.
 - `delulu-conform --coverage` passed at 100%, and `--check-reference` is in sync.
 
-Also recorded here: `launch/2.0.0` `9a33f6c` merged `master` `9b3be30` (#115–#118). Its `CHECKLIST-2.0` criteria 1, 3,
-4 and 8 now cite `005372f`'s `everything` `41281508881` (attempt 2) and dry run `41281511250`, and `415eb2e`'s
+Also recorded here: `launch/2.0.0` `6ec87f7` merged `master` `c87f3ed` (#115–#118). Its `CHECKLIST-2.0` criteria 1, 3,
+4 and 8 now cite `db118a0`'s `everything` `41281508881` (attempt 2) and dry run `41281511250`, and `5403be4`'s
 `41299813712` (18 of 18; the broker's Miri 3 h 07 min) and `41299815972`, all read green. `LAUNCH-GATES=ok`. No run was
-dispatched for `9a33f6c`, a records merge.
+dispatched for `6ec87f7`, a records merge.
 
 ## 2026-11-02 — the laptop: DL0414, a binding never read
 
-`laptop/unread-lets` was a draft stopped at the owner's 97% on 2026-11-01 (`8be0bdc`, marked not to land). It is finished
+`laptop/unread-lets` was a draft stopped at the owner's 97% on 2026-11-01 (`1f72f5a`, marked not to land). It is finished
 here, after INDEX-TARGET-1, which it found, was merged into it.
 
 **Added** (D-V2-206, RW 2.30): DL0414, a warning naming a `let` or `var` binding with no read when its block closes.
@@ -11566,18 +11566,18 @@ each is red. The `lsp_cli` suite passes, 40 tests.
 ## 2026-11-02 — the laptop: #119–#121 landed and folded into `launch/2.0.0`; the actor probe in full
 
 **Landed on `master`** by fast-forward, each on its green run:
-- #119, INDEX-TARGET-1: `11df603`, run `41341255443`.
-- #120, DL0414: `f6f1306`, run `41343108643`.
-- #121, RENAME-TYPES-1: `bbcaade`, run `41345208398`.
+- #119, INDEX-TARGET-1: `530450a`, run `41341255443`.
+- #120, DL0414: `07f1ad0`, run `41343108643`.
+- #121, RENAME-TYPES-1: `766f706`, run `41345208398`.
 
 **`launch/2.0.0`, merged twice**:
-- `add7f18` (master `f6f1306`) folded INDEX-TARGET-1 and DL0414. INDEX-TARGET-1 joins the *Breaking* paragraph,
+- `794beb6` (master `07f1ad0`) folded INDEX-TARGET-1 and DL0414. INDEX-TARGET-1 joins the *Breaking* paragraph,
   judged against v1.0.0's own code: its `check_lvalue` ignored the index, so a program 1.x checked is refused under
   2.0.0. Each such program broke a rule 1.x's reference already stated, but a refused program is a surface
   `STABILITY.md` §1 holds stable. DL0414 is additive.
-- `e361f0b` (master `bbcaade`) folded RENAME-TYPES-1, which is not *Breaking*.
+- `b69fead` (master `766f706`) folded RENAME-TYPES-1, which is not *Breaking*.
 - Criterion 2 was re-measured on each: 360/360, diag 157. `scripts/launch-gates.sh`: `LAUNCH-GATES=ok` on each.
-- `e361f0b`'s `everything` run `41347076820` and its release dry run `41347080030` were dispatched, and are unread at
+- `b69fead`'s `everything` run `41347076820` and its release dry run `41347080030` were dispatched, and are unread at
   this entry.
 
 **The actor probe, in full.** RENAME-TYPES-1's entry said a capability cannot reach an actor, probed with `val` on the
@@ -11589,16 +11589,16 @@ So the foreign-report and plugin-list walks, which visit functions and constants
 
 ## 2026-11-02 — on-demand routine run 17: DL0414's repair finished (D-V2-207); RENAME-CAPTURE-1 found in the draft
 
-**Housekeeping.** `master` was at `bbcaade` and every run since the last record was green: #122's `41347267939`,
-`bbcaade`'s push run `41346896446`, and `launch/2.0.0` `e361f0b`'s `everything` `41347076820` (18 of 18 success; the
+**Housekeeping.** `master` was at `766f706` and every run since the last record was green: #122's `41347267939`,
+`766f706`'s push run `41346896446`, and `launch/2.0.0` `b69fead`'s `everything` `41347076820` (18 of 18 success; the
 broker's Miri 1 h 44 min, against 3 h 07 min on the run before) and release dry run `41347080030` (the four packages
-success, the release job skipped: no tag). #122 (records) landed by fast-forward (`d75b65b`). The Survey matched the tree
+success, the release job skipped: no tag). #122 (records) landed by fast-forward (`a663fde`). The Survey matched the tree
 (1613 nodes) and `doctor --check` passed (26 checks).
 
-**The milestone.** The laptop's last session stopped `laptop/unread-repair` (`3543faa`) when the machine ran short of
+**The milestone.** The laptop's last session stopped `laptop/unread-repair` (`31a7c26`) when the machine ran short of
 memory, before any suite ran: DL0414 (D-V2-206) gained a repair, `prefix-underscore`, which inserts `_` at the binding
-and at each assignment to it, marked `requires_human`. The newest autosave snapshot (`521f2ac`) holds the same code. This
-run merged `master` into it (`5037cc7`), read it as a stranger's, and finished it (`0c3fad1`):
+and at each assignment to it, marked `requires_human`. The newest autosave snapshot (`98deebb`) holds the same code. This
+run merged `master` into it (`6e26844`), read it as a stranger's, and finished it (`45399e5`):
 - **RENAME-CAPTURE-1, witnessed on the draft's binary.** The draft said the rename changes nothing the program does.
   With `let _x = 5`, `let x = 1`, then `_x` printed, the repaired program printed `value: 1` (the original `value: 5`)
   and checked clean; with `var x = 0`, `var _x = 7`, `x = 2`, it printed 2 for 7. Fixed: `FnCtx` keeps a `NameClock`,
@@ -11621,22 +11621,22 @@ is refused DL0401), each confirmed on the binary by hand; both mutants were then
 `DL1605_recover_captures_ref`) each gain the repair, its one edit at the binding's first byte, in the JSON and the human
 surface; 3 lines removed (`"repairs": []`), 60 added, nothing else. Judged and blessed.
 
-**Evidence.** The full suite in the VM (`scripts/suite.sh`: `EXIT=0`, 2,663 passed, 0 failed, 16 ignored, 192 binaries, the tree unmoved); `scripts/clippy.sh` clean. The new tests on the other runners, `witness.yml` at `0c3fad1` on the session's branch with `fix_cli lsp_cli`: macOS `41381373785` (14 and 41 passed, both new tests named) and Windows `41381376441` (success; `lsp_cli` 41 passed with the new test named, `fix_cli` above the tail read and covered by the job's success). The push run of `master`, `41382701663` on `0d17bca`, is read green (14 success, 2 skipped).
+**Evidence.** The full suite in the VM (`scripts/suite.sh`: `EXIT=0`, 2,663 passed, 0 failed, 16 ignored, 192 binaries, the tree unmoved); `scripts/clippy.sh` clean. The new tests on the other runners, `witness.yml` at `45399e5` on the session's branch with `fix_cli lsp_cli`: macOS `41381373785` (14 and 41 passed, both new tests named) and Windows `41381376441` (success; `lsp_cli` 41 passed with the new test named, `fix_cli` above the tail read and covered by the job's success). The push run of `master`, `41382701663` on `ef43ab7`, is read green (14 success, 2 skipped).
 
-**`launch/2.0.0` brought current.** `1487163` merges `master` `0d17bca`. The one CHANGELOG section was folded by
+**`launch/2.0.0` brought current.** `233b4c9` merges `master` `ef43ab7`. The one CHANGELOG section was folded by
 `scripts/launch-changelog.py` and judged against `STABILITY.md` §1 and v1.0.0: additive, because a repair id is add-only,
 DL0414 is not in 1.x, and no 1.x repair was both `requires_human` and carried edits (v1.0.0's sources searched), so no
-code action a 1.x program receives changes. CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `e361f0b`'s runs; criterion 2 is
+code action a 1.x program receives changes. CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `b69fead`'s runs; criterion 2 is
 360/360; `LAUNCH-GATES=ok`, the merged tree's Rust `master`'s. Release dry run `41383382785`: the four packages success.
 `everything` `41383380395`: dispatched, running at the run's close.
 
 ## 2026-11-02 — on-demand routine run 18: `put`, `patch` and `delete` (D-V2-208) — RW 2.12 closed, P9-05 complete
 
-**Housekeeping.** `master` was at `1ee12c7` (on-demand routine run 17's close) and every run since the last record was
-green: `1ee12c7`'s push run `41384594047`; `launch/2.0.0` `1487163`'s release dry run `41383382785` (read by run 17). The
-newest autosave snapshot (`521f2ac`, 20:35 UTC on 2026-11-01) differs from `3543faa`, which landed, only in the
-generated map; `autosave/laptop-dl-launch`'s newest (`242ce03`, 2026-11-01 10:55 UTC, base `005372f`) is in `launch/2.0.0`
-whole: its 75 paths are identical in `415eb2e`, the next merge. No branch held a commit `master` lacks but `launch/2.0.0`, `autosave/*`, `archive/*` and `rc/*`, as before.
+**Housekeeping.** `master` was at `21f070b` (on-demand routine run 17's close) and every run since the last record was
+green: `21f070b`'s push run `41384594047`; `launch/2.0.0` `233b4c9`'s release dry run `41383382785` (read by run 17). The
+newest autosave snapshot (`98deebb`, 20:35 UTC on 2026-11-01) differs from `31a7c26`, which landed, only in the
+generated map; `autosave/laptop-dl-launch`'s newest (`242ce03`, 2026-11-01 10:55 UTC, base `db118a0`) is in `launch/2.0.0`
+whole: its 75 paths are identical in `5403be4`, the next merge. No branch held a commit `master` lacks but `launch/2.0.0`, `autosave/*`, `archive/*` and `rc/*`, as before.
 The Survey matched the tree (1613 nodes, 18564 edges) and `doctor --check` passed (26 checks). The permission classifier
 refused `git push --delete` again (*"Git Destructive"*), so the four merged branches stay for the laptop.
 
@@ -11647,7 +11647,7 @@ which is a redesign of the interpreter over several runs, to be designed before 
 designed (D-V2-55, D-V2-182, D-V2-183), a gap for the agents the language serves (no program could update or delete over
 a REST API), and a Linux VM could build and verify it whole. RW 3.24 stays the first *Open / next* item, with this read.
 
-**The milestone.** Witnessed first on `1ee12c7`: `check` refused `h.put(…)`, `h.patch(…)` and `h.delete(…)` with DL0405
+**The milestone.** Witnessed first on `21f070b`: `check` refused `h.put(…)`, `h.patch(…)` and `h.delete(…)` with DL0405
 *"type `Cap[Http]` has no method"*, though the grant grammar parsed `HOST:PUT,PATCH,DELETE`. Built (D-V2-208):
 - the six primitives in the table and the checker (`PRIM_TABLE_VERSION` 9), and one list of requests in `prim` that the
   first check, the custody gate, the trace, the broker-held secret's send, `--within`, `authority --json` and its schema
@@ -11683,27 +11683,27 @@ a REST API), and a Linux VM could build and verify it whole. RW 3.24 stays the f
 red was `delulu-check`'s `prim_table::tests::count_is_pinned`, the table's length written by hand (86, now 92) — a
 tripwire doing its job, which the slice's own tests had not run. Updated, its target re-run green (266 passed);
 `scripts/clippy.sh` clean after it. CLOUD_ROUTINE step 7a now lists a new primitive's four places.
-**Runner reads, before `master` moved** (`witness.yml` at `cd55b59` on `claude/peaceful-carson-yl72j8`): macOS
+**Runner reads, before `master` moved** (`witness.yml` at `ccc8b99` on `claude/peaceful-carson-yl72j8`): macOS
 `41392735108` and Windows `41392737821` (`egress_cli`, `within_cli`, `broker_cli`, filter `_put`: the five new tests
 named, each `ok`), macOS `41392740882` and Windows `41392744038` (`delulu-runtime` `lib`: the three new egress tests named,
 each `ok`, the TLS test among them).
-**The push run** `41394552057` on `4e63eb7` (the records commit, holding `cd55b59`): 14 success, 2 skipped (`miri-slow`,
+**The push run** `41394552057` on `2630280` (the records commit, holding `ccc8b99`): 14 success, 2 skipped (`miri-slow`,
 `heavy-gates`); `openshell` `41394552103` and `ocsf` `41394552121` success; `actors_pingpong` measured on arm64 (2.92x
 against 1.28x, passed), not measured on the other three.
 
 ## 2026-11-02 — on-demand routine run 19: the broker's Miri back under its cap; `launch/2.0.0` brought current with D-V2-208
 
-**Housekeeping.** `master` was at `eeb9c01` (on-demand routine run 18's close), and every run since the last record was
-read green: `eeb9c01`'s push run `41396824431` (14 success, 2 skipped — `miri-slow` and `heavy-gates`, a push run's usual;
+**Housekeeping.** `master` was at `93b9da6` (on-demand routine run 18's close), and every run since the last record was
+read green: `93b9da6`'s push run `41396824431` (14 success, 2 skipped — `miri-slow` and `heavy-gates`, a push run's usual;
 `actors_pingpong` measured on arm64, 2.83x where the machine gave 3.94x, against 1.48x, passed; not measured on the
-other three), and `launch/2.0.0` `1487163`'s `everything` `41383380395` — **18 of 18 success**, read to its end this run
+other three), and `launch/2.0.0` `233b4c9`'s `everything` `41383380395` — **18 of 18 success**, read to its end this run
 (the broker's Miri 3 h 10 min 54 s, `delulu-check`'s 1 h 39 min, `delulu-syntax`'s 22 min; arm64 2.89x against 1.48x,
 passed). Its release dry run `41383382785` was read green by run 17. The autosave snapshots are those runs 17 and 18 read
-(`521f2ac`, `242ce03`), each landed. No branch held a commit `master` lacks but `launch/2.0.0`, `autosave/*`, `archive/*`
+(`98deebb`, `242ce03`), each landed. No branch held a commit `master` lacks but `launch/2.0.0`, `autosave/*`, `archive/*`
 and `rc/*`. The Survey matched the tree (1613 nodes, 18600 edges) and `doctor --check` passed (26 checks).
 
 **The finding: the broker's Miri at 80% of its cap.** `41383380395`'s `miri-slow (delulu-broker)` ran 3 h 10 min 54 s of its
-240 minutes; the run before it (`41347076820`, on `e361f0b`) ran the same job in 1 h 43 min 40 s, and `path.rs` has not
+240 minutes; the run before it (`41347076820`, on `b69fead`) ran the same job in 1 h 43 min 40 s, and `path.rs` has not
 changed since 2026-10-17 — the runner moved, not the code, and the next slow runner could cancel the job and turn a
 launch criterion red. Timed from the job's own log (each test's line against the one before; Miri runs the tests one at a
 time): `path::tests::canonicalization_laws_hold_on_generated_paths` alone 8,119 s of the crate's 11,386 s, natively 0.4 s;
@@ -11713,7 +11713,7 @@ time): `path::tests::canonicalization_laws_hold_on_generated_paths` alone 8,119 
 20,000 generated paths, its containment law canonicalized both sides of each of 8,100 pairs, and each path was resolved
 four times; the two corpus tests canonicalized (or resolved) both sides of every one of 5,929 pairs afresh.
 
-**The fix** (`04db8fb`): each value computed once, over the same inputs and the same laws. Law 4 (completeness) looks
+**The fix** (`83c8733`): each value computed once, over the same inputs and the same laws. Law 4 (completeness) looks
 its class up in a `BTreeMap` keyed by the resolved segments — `Seg` derives an order for it, which no decision reads —
 where it scanned a list; law 5 (containment) pairs each of its 90 samples with its canonical form, made once; laws 1 and
 3 read the path's segments resolved once. `equivalent_spellings_get_one_representative` and
@@ -11733,34 +11733,34 @@ all hold for it, so law 4's map is what sees it); **M1073** the same against `eq
 `canonicalizing_never_changes_a_containment_decision`, *"flipped under canonicalization"*; **M1075** the same with laws 1
 and 2 removed from the laws test — law 5 alone, *"flipped"*. **The suite** (`scripts/suite.sh`, alone, `-j 4`): 192
 binaries, 2,671 passed, 0 failed, 16 ignored, the tree unmoved — run 18's tests among them. `scripts/clippy.sh` clean.
-**The push run** `41414258769` on `04db8fb`: 14 success, 2 skipped (`miri-slow`, `heavy-gates`); `actors_pingpong`
+**The push run** `41414258769` on `83c8733`: 14 success, 2 skipped (`miri-slow`, `heavy-gates`); `actors_pingpong`
 measured on arm64 (2.88x where the machine gave 3.94x, against 1.48x, passed), not measured on the other three.
 
-**`launch/2.0.0` brought current** (`728a582`, the merge of `master` `04db8fb`): `master`'s one new CHANGELOG section
+**`launch/2.0.0` brought current** (`2673054`, the merge of `master` `83c8733`): `master`'s one new CHANGELOG section
 (D-V2-208) folded by `scripts/launch-changelog.py`, judged additive against `STABILITY.md` §1 and v1.0.0 — v1.0.0 had no
 `put`, `patch` or `delete`; a grant entry naming no methods still allows GET alone; a GET's and a POST's redirects are
 unchanged; and the primitive table's version moves 8 → 9 inside 2.0.0's own development, from v1.0.0's 1, so a 1.x
 `.dpx` is refused by 2.0.0 already and nothing a 1.x artefact meets changes (as D-V2-183's 7 → 8 was judged). The
-*Breaking* paragraph is unchanged. CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `1487163`'s runs (`41383380395`, 18 of 18;
+*Breaking* paragraph is unchanged. CHECKLIST-2.0 criteria 1, 3, 4 and 8 cite `233b4c9`'s runs (`41383380395`, 18 of 18;
 `41383382785`, the four packages), and criterion 3 names the broker's 3 h 11 min with what was done about it. Criterion 2
 re-measured by `scripts/launch-criterion-2.py`: 366/366. `scripts/launch-gates.sh`: `LAUNCH-GATES=ok` (survey 1614 nodes,
 18651 edges; findings 0 errors, 6 warnings; doctor 26 checks; cargo deny), the merged tree's Rust `master`'s. Dispatched
 at it: `everything` `41416143488` and the release dry run `41416147296`.
 
-**The close.** `everything` `41416143488` READ: **18 of 18 success** — `miri-slow (delulu-broker)` **2 h 01 min 16 s** (3 h 10 min 54 s on `41383380395`), its tests 7,190 s (11,386 s), the laws test **4,191 s** (8,119 s) and the corpus containment test 283 s (513 s), on a runner as slow as the last (`delulu-check`'s Miri 1 h 43 min against 1 h 39 min; the untouched `netscope::tests::equivalent_net_sets_canonicalize_identically` 769 s against 748 s); `delulu-syntax` 22 min; arm64 `actors_pingpong` 2.96x against 1.48x, passed; disk Windows 144 → 129 GB. Release dry run `41416147296` READ: the four packages success, the release job skipped (no tag). The records commit's push run `41417695534` on `329d8b1`: 14 success, 2 skipped; arm64 2.95x against 1.47x, passed. So the cut is real on a runner: about 4,200 s off the job, which now has nearly two hours to spare. `scripts/ci-log-summary.py` gained `--slowest N` (each test timed from the log's stamps), which printed the hand count of `41383380395`'s broker log exactly and timed this one.
+**The close.** `everything` `41416143488` READ: **18 of 18 success** — `miri-slow (delulu-broker)` **2 h 01 min 16 s** (3 h 10 min 54 s on `41383380395`), its tests 7,190 s (11,386 s), the laws test **4,191 s** (8,119 s) and the corpus containment test 283 s (513 s), on a runner as slow as the last (`delulu-check`'s Miri 1 h 43 min against 1 h 39 min; the untouched `netscope::tests::equivalent_net_sets_canonicalize_identically` 769 s against 748 s); `delulu-syntax` 22 min; arm64 `actors_pingpong` 2.96x against 1.48x, passed; disk Windows 144 → 129 GB. Release dry run `41416147296` READ: the four packages success, the release job skipped (no tag). The records commit's push run `41417695534` on `5f96ac7`: 14 success, 2 skipped; arm64 2.95x against 1.47x, passed. So the cut is real on a runner: about 4,200 s off the job, which now has nearly two hours to spare. `scripts/ci-log-summary.py` gained `--slowest N` (each test timed from the log's stamps), which printed the hand count of `41383380395`'s broker log exactly and timed this one.
 
 ## 2026-11-02 — the laptop: synced with on-demand runs 17–19; an everyday-program probe; a tour of every surface
 
 **Synced.** The owner fired on-demand runs 17, 18 and 19 by hand (the trigger stays disabled; every run was idle by
 11:20 UTC). They landed #122's records, D-V2-207, D-V2-208 and the broker's Miri fix. The laptop fast-forwarded:
-- `master` to `9c51b4e`;
-- `launch/2.0.0`, in `D:/nelan/dl-launch`, to `728a582`.
+- `master` to `cab3bc8`;
+- `launch/2.0.0`, in `D:/nelan/dl-launch`, to `2673054`.
 
 Five branches whose tips are in `master`'s history were deleted from `origin`, each checked with
 `git merge-base --is-ancestor` immediately before (run 19's *Redo on the laptop*):
-- `claude/peaceful-carson-em21b1` `1ee12c7`, `claude/peaceful-carson-yl72j8` `eeb9c01` and
-  `claude/peaceful-carson-emptlo` `9c51b4e`;
-- `laptop/records-0102` `d75b65b` and `laptop/unread-repair` `3543faa`.
+- `claude/peaceful-carson-em21b1` `21f070b`, `claude/peaceful-carson-yl72j8` `93b9da6` and
+  `claude/peaceful-carson-emptlo` `cab3bc8`;
+- `laptop/records-0102` `a663fde` and `laptop/unread-repair` `31a7c26`.
 
 Kept, under BRANCH-CLEANUP-2026-10-26's rule: `master`, `launch/2.0.0`, `rc/1.0.0-drill`,
 `archive/superseded-2026-10-26` and `autosave/*`. The autosave task was renewed to 2026-11-09 18:17 IST. The Survey
@@ -11773,7 +11773,7 @@ CHECKLIST-2.0 and `REMAINING_WORK.md` measure quality, security and proof; neith
 be written.
 
 The probe ran 39 small programs, each one construct a Java or Python programmer reaches for, with
-`delulu run --grant console` on a debug build of `9c51b4e`. 14 ran and 25 were refused; one of the 14 printed
+`delulu run --grant console` on a debug build of `cab3bc8`. 14 ran and 25 were refused; one of the 14 printed
 `hello {name}` with its braces.
 - Deliberate and kept: no exceptions, no module-level `var`, no implicit conversion in `+`, `let` for a constant, and
   faults that stop a program.
@@ -11813,7 +11813,7 @@ Then he asked for everything to be verified a second time, and finally for the o
 report. The report is `docs/review/DeluluLang_Claude_Independent_Strategic_Verification.md`, on branch
 `claude/dazzling-goodall-iaapyw`.
 
-**What was run.** Everything ran on a release build of `master` `0670e0b` on Linux x86-64 (Ubuntu 24.04, 4 vCPU, no
+**What was run.** Everything ran on a release build of `master` `e56f180` on Linux x86-64 (Ubuntu 24.04, 4 vCPU, no
 KVM), with state kept in scratch:
 - **Codex's evidence.** Its 35 Appendix A sources were rebuilt and matched their recorded SHA-256. All 102 Appendix B
   commands were re-run with their fixture states: 101 of 101 comparable exit codes are equal, and the differences
@@ -11868,7 +11868,7 @@ three things:
 During the session he added: *"I allow u to suggest any changes that is against current constitution.md, license or
 any other .md file rules and regulations."*
 
-**What was run.** All of it ran on a provenance build of `master` `0670e0b` (`DELULU_BUILD_COMMIT` injected, SHA-256
+**What was run.** All of it ran on a provenance build of `master` `e56f180` (`DELULU_BUILD_COMMIT` injected, SHA-256
 `751c6458…`), on Linux x86-64:
 - **A scratch stage harness** linking the crates by path. It timed, in-process: lex, parse, resolve, check, DIR
   serialize/decode/verify, WASM codegen, Cranelift, Winch and Pulley compiles, precompile and deserialize, and the
@@ -11891,7 +11891,7 @@ any other .md file rules and regulations."*
 - the Verified shipped-WASM cache is dead in production (3.27);
 - RW 6.58's cause is a panic on a broken pipe.
 
-Every earlier finding re-tested was still open. No code has changed since `0670e0b`.
+Every earlier finding re-tested was still open. No code has changed since `e56f180`.
 
 **Measured** (the report's §10):
 - **Parsing:** 17% of the front end at 16,002 lines.
@@ -11928,10 +11928,10 @@ The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
 **Why.** The owner asked: *"Double Verify And Research About Everything Once Again … Test Everything. No need to run
 agents this time … Check CI run in master and current branch and make fixes."* So this pass used no sub-agents.
 
-**CI.** The PR run `41983232404` on `3d6c881` and `master`'s push run `41983782231` on `6397a98` were both read to the
+**CI.** The PR run `41983232404` on `6ea2e33` and `master`'s push run `41983782231` on `5634464` were both read to the
 end: success, 14 jobs each, 2 skipped by design. There was nothing to fix. Both are recorded on PR #125.
 
-**Re-run** on the provenance build of `0670e0b`, whose code `master` carries unchanged:
+**Re-run** on the provenance build of `e56f180`, whose code `master` carries unchanged:
 - the audit's 71 probes: 71 identical;
 - RW 4.93, 4.94, 6.58, 6.67, 6.68, 6.69 and 6.70: each still holds. RW 4.93 was driven through `plugin verify`, the
   loader's step 5;
@@ -11966,12 +11966,12 @@ The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
 task, and for every hypothesis to be tested, falsified where it was wrong, and double-verified. He also asked: *"Check
 CI run in master and current branch and make fixes"*.
 
-**CI.** `master`'s push run `41990062363` and the branch's PR run `41988110890` (both on `35f1a2d`) were read: success.
+**CI.** `master`'s push run `41990062363` and the branch's PR run `41988110890` (both on `58d4ded`) were read: success.
 There was nothing to fix.
 
 **How.**
 - No sub-agents.
-- Every probe ran on the release build of `0670e0b` with its commit injected (SHA-256 `751c6458…`). `master` carries
+- Every probe ran on the release build of `e56f180` with its commit injected (SHA-256 `751c6458…`). `master` carries
   that code unchanged. A no-Python build of the same tree was the comparison.
 - Seven experiments, each with medians, p10/p90 and peak memory, all in scratch:
   - fresh process against the warm LSP and MCP;
@@ -12030,12 +12030,12 @@ the repository's code to be checked, and the web researched, with Sonnet 5.5 sub
 **Sub-agents.** Three Sonnet 5.5 (`claude-sonnet-5-5`, each naming itself): a verifier, a code reviewer and a
 researcher. The head chef re-ran every finding before it was written.
 
-**CI.** `master`'s push run `42015437785` on `5fb865c` was red in `test (windows-latest)`: RW 7.25's
+**CI.** `master`'s push run `42015437785` on `8f960b0` was red in `test (windows-latest)`: RW 7.25's
 `a_long_chain_does_not_kill_a_healthy_monitor`. The same commit's PR run was green, and the commit is documents only.
 - The failure's evidence was read. The monitor was alive and the daemon was hearing, but a `ListPage` waited 1,879 ms
   behind the requests ahead of it when the 500 ms dead-man fired. RW 7.25 records it.
 - The failed job was re-run once: queued at 11:27 UTC, attempt 2; its result is recorded on this pass's pull request and in the next sync-log entry.
-- The scheduled run `42009076387` on `35f1a2d`: 16 of 18 jobs green, `heavy-gates` among them; the two `miri-slow`
+- The scheduled run `42009076387` on `58d4ded`: 16 of 18 jobs green, `heavy-gates` among them; the two `miri-slow`
   jobs were still running when read.
 
 **Corrected (the audit's §11.4):**
@@ -12075,12 +12075,12 @@ The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
 stands and what comes next.
 
 **CI read:**
-- **#128** (`be40a92`), run `42020534572`: 14 of 14 jobs green. `heavy-gates` and `miri-slow` were skipped, as on every
-  pull request. It was fast-forwarded to `master` (`5fb865c` → `be40a92`) after checking that `master` had not moved.
-- **`master`'s push run `42015437785`** (`5fb865c`): the failed `test (windows-latest)` job was re-run once. Attempt 2
+- **#128** (`3e87148`), run `42020534572`: 14 of 14 jobs green. `heavy-gates` and `miri-slow` were skipped, as on every
+  pull request. It was fast-forwarded to `master` (`8f960b0` → `3e87148`) after checking that `master` had not moved.
+- **`master`'s push run `42015437785`** (`8f960b0`): the failed `test (windows-latest)` job was re-run once. Attempt 2
   (job `127217198088`) passed. RW 7.25 now says it was red twice and green on the next run each time; its cause is
   still not known.
-- **The scheduled run `42009076387`** (`35f1a2d`): 18 of 18 green, `heavy-gates` and the three `miri-slow` jobs included
+- **The scheduled run `42009076387`** (`58d4ded`): 18 of 18 green, `heavy-gates` and the three `miri-slow` jobs included
   (`delulu-check` 1 h 34 min, `delulu-broker` 1 h 14 min, `delulu-syntax` 16 min).
 
 **Checked:** `origin/autosave/laptop`'s newest snapshot (10:07 UTC) adds only the two prompts in `docs/prompt/`, each
@@ -12095,7 +12095,7 @@ The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
 **Why.** The owner pasted an independent, read-only analysis of RW 7.25 (another AI's reading of the source and CI) and
 asked the head chef to go through it. He then asked for the records to be corrected first and a deterministic witness
 built next. Each claim was checked against `brokerd.rs`, `monitor_cmd.rs`, `monitor_cli.rs` and the failed Windows
-job's log (`127204705719`, push run `42015437785` on `5fb865c`).
+job's log (`127204705719`, push run `42015437785` on `8f960b0`).
 
 **What the earlier reading claimed, and why it does not hold:**
 - *"The monitor was still running"*: its exit status `None` was read after the monitor had printed *"ended"*. The
@@ -12131,7 +12131,7 @@ The counters are unchanged: D-V2-208, M1075, 157 codes, 366 anchors.
 ## 2026-11-05 — the laptop: RW 4.98 witnessed (a beat stamped in time and handed over late), and both sides of a dead-man timed
 
 **Why.** The owner, after the records correction: *"Correct the records first, then build the deterministic witness. Do
-not implement the proposed reader-count fix as written."* The order he set: the records (done, `7dc9162`); the
+not implement the proposed reader-count fix as written."* The order he set: the records (done, `0d351ac`); the
 witness and timing (this); then coordinating complete, authenticated beats with the judgment, with counter-tests.
 
 **The witness.** `brokerd.rs` `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man`, against the
@@ -12236,7 +12236,7 @@ The counters: D-V2-209, M1085, 157 codes, 366 anchors.
 **Why.** The owner pasted an independent review of #131 (RW 4.98's witness and timing) and #132 (D-V2-209). It found
 four issues by reading the source and modelling them in memory; it ran nothing and changed nothing. Each was confirmed
 in the source here before it was fixed. The review also re-read the six CI results (14 jobs and 2 skipped each), and
-noted that the broker's slow Miri check has not yet run on `ab10583`.
+noted that the broker's slow Miri check has not yet run on `ddd88ca`.
 
 **The findings, and what was done:**
 1. **[P1] The loop's beat timing had no global bound.** It kept the last beats of every node a beat named, so beats
@@ -12296,7 +12296,7 @@ The counters: D-V2-209, M1090, 157 codes, 366 anchors.
   beater as a request waiting out its 15 s deadline would, and requires the progress while it still blocks. M1092, the
   join first, is red: *"the progress waited behind a beater that was still blocked"*.
 
-**Dispatched on CI, on `master` `31b1692`:**
+**Dispatched on CI, on `master` `e2108d9`:**
 - `ci.yml` `jobs=miri-slow`, run `42093191962`: the broker's Miri over the dead-man code, which the nightly has not yet
   run;
 - `witness.yml` with `monitor_cli` `a_long_chain_does_not_kill_a_healthy_monitor` (RW 7.25's test), three runs on
@@ -12319,13 +12319,13 @@ The counters: D-V2-209, M1092, 157 codes, 366 anchors.
 2026-11-05 (the previous entry) were watched by monitors and read to their end.
 
 **What they say:**
-- **The broker's Miri**, `ci.yml` `jobs=miri-slow`, run `42093191962` on `master` `31b1692`: success.
+- **The broker's Miri**, `ci.yml` `jobs=miri-slow`, run `42093191962` on `master` `e2108d9`: success.
   - `miri-slow (delulu-broker)` took 1 h 25 min: 222 passed, 0 failed, 2 ignored. Every `deadman::tests` test passed,
     among them `deadman_heard`'s (`a_beat_heard_in_time_counts_at_the_judgment_and_only_as_far_as_it_bought`).
   - `delulu-check` took 1 h 36 min, and `delulu-syntax` 16 min.
   - The daemon's side of D-V2-209 (`brokerd.rs`, in `delulu`) is not under Miri.
 - **RW 7.25's test**, `monitor_cli` `a_long_chain_does_not_kill_a_healthy_monitor` through `witness.yml` on `master`
-  `31b1692`: six of six green.
+  `e2108d9`: six of six green.
   - Windows: `42093261520`, `42093278446`, `42093295263`.
   - macOS: `42093310306`, `42093323509`, `42093337696`.
   - Each log shows the test run (`... ok`, 1 passed) and its measurement: 67,501 to 101,251 records, one whole read 1.10
@@ -12379,14 +12379,14 @@ side, each starting daemons and monitors. A test run alone was a different exper
     (its follower's read, its rules, its sleep), or the whole process not run.
   - It began about 2.1 s into the watch, when the test's delegation is appended. The macOS red of 2026-10-29 was
     revoked right after that delegation too.
-- **`d3da12b`: the two lines on one clock, and the monitor's turns step by step.**
+- **`2b1ead5`: the two lines on one clock, and the monitor's turns step by step.**
   - The daemon's line names when it began serving, and the monitor's when its dead-man was armed, each in ms since the
     Unix epoch. On the laptop the monitor's last kept beat was sent at unix …360436 ms, and the daemon stamped it at
     …360436 ms.
   - The monitor names its longest whole turn step by step, the turn that ended the watch apart from it, and its longest
     sleep between turns.
   - Mutants M1093–M1098 are each red.
-- **Round 3, on `d3da12b`:** macOS `42153802328` and `42153809227` beside two busy loops, `42153816861` beside four;
+- **Round 3, on `2b1ead5`:** macOS `42153802328` and `42153809227` beside two busy loops, `42153816861` beside four;
   Windows `42153823661` beside three, `42153830411` beside six. A red there names the step.
 - **A lead from the web, to be measured, not claimed:**
   - launchd throttles the CPU and disk of a job with no `ProcessType`, or a `Background` one; its children inherit
@@ -12397,7 +12397,7 @@ side, each starting daemons and monitors. A test run alone was a different exper
     witness now prints that policy on macOS.
 
 **Where RW 7.25 stands.** Reproduced under load. The daemon heard every beat at once, and the monitor itself went silent.
-Which step held it is not yet named. A green run says nothing here; a red with `d3da12b`'s lines names the step. The
+Which step held it is not yet named. A green run says nothing here; a red with `2b1ead5`'s lines names the step. The
 owner set the priority: development and the reviews' improvements come first (`HANDOFF.md` §11.1).
 
 **Changed:**
@@ -12412,7 +12412,7 @@ owner set the priority: development and the reviews' improvements come first (`H
 DeluluLang also according to the review files also, That's more important"*): the reviews' first item, RW 4.95 (HIGH),
 with 4.96 and 4.97. Housekeeping first: PR #136 (`laptop/rw-7-25-repeat`, its PR run `42154648068` 14 + 2 skipped green)
 verified in the VM (`brokerd`/`monitor_cmd` unit tests 73 passed, `monitor_cli` 26) and landed by fast-forward; `master`'s
-push run `42158064500` on `d53bf4e` read green (14 + 2 skipped).
+push run `42158064500` on `9e1bff2` read green (14 + 2 skipped).
 
 **RW 4.95 — what was wrong.** `plugin_get` checked only that the export's name existed; the type the program annotated
 never reached the run. Witnessed by hand on the binary before the fix, then by five tests (each red by stash on the old
@@ -12449,7 +12449,7 @@ survived, by design** (the second wall, behind `load`'s; M1105 shows the witness
 red; M1108 no option guard, M1109 `--x=v` read whole, M1110 three commands not six — each red. Control green.
 
 **Verified.** `scripts/clippy.sh -j 4` clean (after the last `.rs` edit). The full suite, `scripts/suite.sh`: 192 targets,
-2,691 passed, 0 failed, 16 ignored, `EXIT=0`. `witness.yml` on `cb33630`: Windows `42160558260` and macOS `42160561227`,
+2,691 passed, 0 failed, 16 ignored, `EXIT=0`. `witness.yml` on `8a1369c`: Windows `42160558260` and macOS `42160561227`,
 `plugin_load_cli` 31 of 31 and `signing_cli` 7 of 7 each, every new test named.
 
 **RW 7.25's runs, read on the way (the inbox's item 2).** Round 2's six: four green; Windows `42148239197` red at run 60 of
@@ -12460,7 +12460,7 @@ in another test. Round 3, on the step timing: macOS `42153802328`, `42153809227`
 left to watch"*, exit 0, which by the code means its chain read failed or lacked the fire record (and a failed read is
 taken for *someone else revoked it*, fail-open whatever the cause), and a monitor that never ended within 27 s.
 
-**CI.** `master`'s push run `42162246455` on `d49e2d0` (this run's fix and records): success, 14 jobs and 2 skipped, every
+**CI.** `master`'s push run `42162246455` on `5ab0b30` (this run's fix and records): success, 14 jobs and 2 skipped, every
 test job's `actors_pingpong` verdict as before (arm64 MEASURED 2.83x against a bar of 1.48x; the other three NOT MEASURED);
 the OpenShell run `42162246404` success.
 
@@ -12476,7 +12476,7 @@ starved, hung or crashed, until each side's timing is read.
 
 **RW 7.25's Windows red, read against the code.** The watch beat at +372 ms and next at +4110 ms (refused). The beater beats
 only while the watch waits on the daemon (DEADMAN-BUSY-1), and none beat, so for 3.7 s the watch was held outside a daemon
-request: in its step *reading what was appended*, or not scheduled. That run predates the step timing (`d3da12b`), so
+request: in its step *reading what was appended*, or not scheduled. That run predates the step timing (`2b1ead5`), so
 which is not known; the cause is still not named.
 
 **RW 7.29's Windows red, read against the code.** The monitor ended *"was revoked — nothing left to watch"*, exit 0, the
@@ -12484,17 +12484,17 @@ end kept for an operator's revocation. That ending was reached only when no reco
 it could not read, or one without the record (RW 4.58: a revocation stays in force when its record cannot be written).
 Whatever the cause, that is a guess reported as a clean end.
 
-**The fix (`b1d7d44`, D-V2-213).** `ending_of_a_node_gone`, one function for both places a watch sees its node gone: with a
+**The fix (`579ca48`, D-V2-213).** `ending_of_a_node_gone`, one function for both places a watch sees its node gone: with a
 dead-man armed, a clean end only on someone else's revocation recorded since the arming, or a TTL's end; otherwise a
 failure that says it cannot tell by whom. Witness `monitor_cmd::tests::a_gone_node_ends_the_watch_clean_only_on_a_revocation_the_chain_names`
 red on the old ending (extracted unchanged first); `a_watch_whose_node_expires_ends_clean_with_its_dead_man_armed` keeps a
 TTL's end clean; RW 7.29's test prints the node's state and `broker.log` at each failure. Mutants M1111–M1115 red; M1116
 survives (no test can place a TTL's end between a turn's state check and its beat). The full suite: 192 targets, 2,693
-passed, 0 failed. `witness.yml` on `b1d7d44`: Windows `42168550190` and macOS `42168552718` green, every new test named.
+passed, 0 failed. `witness.yml` on `579ca48`: Windows `42168550190` and macOS `42168552718` green, every new test named.
 Repeats of the whole target beside two busy loops — Windows ×90 `42168555302`, macOS ×120 `42168558046` — both green
 (210 runs, no red, 40–45 minutes each).
 
-**`master`'s push run `42169915249` on `fbd6fc6`.** Attempt 1 red on macOS only: three of the `delulu` binary's
+**`master`'s push run `42169915249` on `d7ee8e8`.** Attempt 1 red on macOS only: three of the `delulu` binary's
 `brokerd::tests` in one stall of the runner (two in-process daemons did not come up within 10 s; a held-request beat test's
 dead-man fired; the daemon logged five times that it did not run for 100 ms). The commit's change was not in their path,
 and the binary's unit tests were the job's first target. Re-run once: attempt 2 green, every job. RW 7.30 records it,
@@ -12504,7 +12504,7 @@ with a VM probe (four copies at once: 1 red in 12, a fourth test, whose process-
 
 **Why.** The owner: *"Head Chef Claude, Continue cooking and improving DeluluLang The lang of Future. I did run claude
 routine once, Check that."* The routine's run 20 (session `session_01Deh6WADFripHmdEgmnBcCo`) was read first: it
-succeeded and stopped cleanly — RW 4.95–4.97 and RW 7.29 closed, `master` `a2afa97` green (push run `42176177682`, 14 +
+succeeded and stopped cleanly — RW 4.95–4.97 and RW 7.29 closed, `master` `cd382dc` green (push run `42176177682`, 14 +
 2 skipped; scheduled run `42201603964` green), the routine read back `enabled: false`. The nine merged branches its git
 proxy could not delete were deleted from the laptop, each first confirmed an ancestor of `master`. Then the reviews'
 order: the package-blind fast paths, RW 6.72 with 6.69 — one cause, two readers.
@@ -12539,11 +12539,11 @@ removed, the other module's diagnostics never come); control green. `scripts/cli
 
 ## 2026-11-06 — the laptop: PR #137 landed; RW 3.28 closed — every `main` the checker accepts runs on WASM and as a `.dwx` (D-V2-215)
 
-**PR #137 (RW 6.72, 6.69).** Its first run, `42215257901` on `73be776`, was red in one test on all four test jobs
+**PR #137 (RW 6.72, 6.69).** Its first run, `42215257901` on `992efa5`, was red in one test on all four test jobs
 (Linux, macOS, Windows, arm64): `message_spacing`'s `no_message_carries_a_flattened_continuation` — a refusal string in
 `edit.rs` printed a run of spaces mid-line, because the patch script that wrote it went through a shell heredoc, which
-halved the backslash of a backslash-newline. Every other test target passed on every system. Fixed in `39bd4e9`; its run
-`42217993993` green (14 + 2 skipped); landed by fast-forward; `master`'s push run `42221003168` on `39bd4e9` green, 14 + 2
+halved the backslash of a backslash-newline. Every other test target passed on every system. Fixed in `624b962`; its run
+`42217993993` green (14 + 2 skipped); landed by fast-forward; `master`'s push run `42221003168` on `624b962` green, 14 + 2
 skipped, Windows and macOS included. The laptop's memory note on the heredoc trap now says: a backslash or a backtick in
 the text means the Write tool, never a heredoc.
 
@@ -12561,7 +12561,7 @@ memory could not hold it earlier today.
 
 ## 2026-11-06 — the laptop: PR #138 landed; RW 3.29 closed — a deep recursion is DL0905 under a capped address space and under `hostile-agent` (D-V2-216)
 
-**PR #138 (RW 3.28), read to its end.** Run `42223778436` on `5c69eed` was green: 14 jobs success, `miri-slow` and
+**PR #138 (RW 3.28), read to its end.** Run `42223778436` on `b8f396e` was green: 14 jobs success, `miri-slow` and
 `heavy-gates` skipped as on every pull request. It landed on `master` by fast-forward.
 
 **What.** RW 3.29 (the hidden-complexity audit §5.6 and its second pass): a recursion 100,000 deep is DL0905 with a
@@ -12641,8 +12641,8 @@ at his word, and whether 2.0 waits for them is still his choice.
 ## 2026-11-06 — the laptop: #139 and #140 landed; RW 6.75 closed — a sandboxed run's fault is in its envelope and its report (D-V2-219); the owner: the language basics first
 
 **#139 (RW 3.29) and #140 (RW 6.73), read and landed.**
-- `42239453176` on `e9a8974` and `42239809792` on `e6d4785`: each 14 jobs success and 2 skipped.
-- Both landed by one fast-forward of `master` to `e6d4785`. Their push run is the next to read.
+- `42239453176` on `87ef72a` and `42239809792` on `5481d87`: each 14 jobs success and 2 skipped.
+- Both landed by one fast-forward of `master` to `5481d87`. Their push run is the next to read.
 - `laptop/stack-ladder-witness` was deleted, never merged.
 
 **What.** RW 6.75 (the hidden-complexity audit's second pass, §11.2). Under `--sandbox` a fault in the guest reached
@@ -12673,14 +12673,14 @@ varying size are written, run and fixed (D-V2-220).
 **Housekeeping.**
 - #141 (RW 6.74) and #142 (RW 6.75 and D-V2-220): their PR runs `42242082216` and `42245539476` were 14 + 2 skipped
   green. Their new targets passed in the VM (`mcp_cli` 5, `sandbox_run_cli` 23, `schema_cli` 5). Both landed by one
-  fast-forward of `master` to `18ea4e4`.
+  fast-forward of `master` to `8a9b836`.
 - That push run, `42466462209`, was red in two download steps: `formal`'s *Fetch TLA+ tools* and `microvm`'s *The pinned
   Firecracker*. Each got HTTP 504 five times from GitHub's release downloads at 09:16 UTC; every test job was green. The
   failed jobs were re-run (the sync-log entry has the result).
-- `origin/autosave/laptop`'s newest snapshot (`edd469f`, 15:47 UTC on 2026-11-06) is the work in progress's own early
-  draft: its lexer and token files are identical to `2015f28`'s, and its parser and AST are a subset.
+- `origin/autosave/laptop`'s newest snapshot (`88792eb`, 15:47 UTC on 2026-11-06) is the work in progress's own early
+  draft: its lexer and token files are identical to `593dec3`'s, and its parser and AST are a subset.
 
-**What.** RW 2.34, the first language basic (D-V2-220), finished from the laptop's work in progress `2015f28`.
+**What.** RW 2.34, the first language basic (D-V2-220), finished from the laptop's work in progress `593dec3`.
 - **A defect in the work in progress, found by probing it.** The rewrite `t op= e` → `t = t op e` reads the target, runs
   the right side, then finds the place again. A right side that moved a name the target reads split the read from the
   write: `ys[xs[0]] += bump(xs)` read `ys[0]` and wrote `ys[5]`; a closure assigning `i` in `ys[i] += f()`, and `swap`
@@ -12694,7 +12694,7 @@ varying size are written, run and fixed (D-V2-220).
   - RW 3.32: WASM refuses an assignment to a list's index.
 
 **Evidence.**
-- The witness: `x += 2` DL0202 and DL0207 on `18ea4e4`, `3` now. The three probes, red on the work in progress's binary.
+- The witness: `x += 2` DL0202 and DL0207 on `8a9b836`, `3` now. The three probes, red on the work in progress's binary.
 - New tests: `compound_assign_cli` (5), the syntax crate's lexer, parser and fmt tests (6; the formatter's fuzz gate now
   generates compound forms), conformance (an accept file, two DL0207 rejects), `match_parity` (RW 3.31), `programs_cli`
   (3).
@@ -12722,13 +12722,13 @@ meant one thing.
 
 ## 2026-11-09 — on-demand routine run 22: RW 2.38 closed — math and the checked forms (D-V2-223); FMT-MATCH-ARM-1 and FMT-FLOAT-EXP-1 fixed
 
-**Start.** `master` was `10ba5d7`: PR #144 (RW 2.46 and 2.47) landed by the laptop, its push run `42502667684` green on
-every job. The nightly `42468762269` on `18ea4e4` was red only in `formal`'s *Fetch TLA+ tools* (GitHub's 504s), which
-RW 7.31 has since pinned and cached. The laptop's work in progress `ee207ce` on `laptop/basics-math` (RW 2.38) was the
-slice in progress. `origin/autosave/laptop`'s newest snapshot (`4271780`, 16:57 UTC) is older than it and a subset of it.
+**Start.** `master` was `883cec2`: PR #144 (RW 2.46 and 2.47) landed by the laptop, its push run `42502667684` green on
+every job. The nightly `42468762269` on `8a9b836` was red only in `formal`'s *Fetch TLA+ tools* (GitHub's 504s), which
+RW 7.31 has since pinned and cached. The laptop's work in progress `8f09717` on `laptop/basics-math` (RW 2.38) was the
+slice in progress. `origin/autosave/laptop`'s newest snapshot (`3d2c5bd`, 16:57 UTC) is older than it and a subset of it.
 The Survey: `ok` (1661 nodes, 20052 edges); `doctor --check`: 26 passed.
 
-**What.** RW 2.38, the third language basic (D-V2-220), finished from `ee207ce`.
+**What.** RW 2.38, the third language basic (D-V2-220), finished from `8f09717`.
 - **Probed before building on.** Every answer and fault of the laptop's methods agreed on both engines, through
   closures, generics, record fields, chains and effectful arguments. Two gaps were found:
   - `int(x)` saturates silently (a NaN is `0`), so `Float.to_int()` was added, the checked conversion;
@@ -12752,28 +12752,28 @@ The Survey: `ok` (1661 nodes, 20052 edges); `doctor --check`: 26 passed.
   five rejects, 33 witness rows), `programs_cli` over four new programs. `delulu-conform --coverage` 399 of 399.
 - Mutants M1201–M1219 and M1206b: 20, all red; each control green.
 - `scripts/clippy.sh -j 4` clean; `scripts/check-other-os.sh` clean on all five targets.
-- The touched crates' suites: 57 targets, 1,151 passed, 0 failed. **The full suite** (`scripts/suite.sh`, on `79431e4`):
+- The touched crates' suites: 57 targets, 1,151 passed, 0 failed. **The full suite** (`scripts/suite.sh`, on `213d54e`):
   195 targets, 2,749 passed, 0 failed, 16 ignored, `EXIT=0`, the tree unmoved.
 - The two-engine differential (50,000 programs, `--release`, by hand since `codegen.rs` changed): green, 126 s.
 - `core_invariance` blessed: 15 NEW cases, 333 lines added, one line changed (the reformatted guide example's `main`,
   line 47 to 50).
-- Witness runs on `79431e4`, each read in its log:
+- Witness runs on `213d54e`, each read in its log:
   - macOS `42573357598` and Windows `42573361021`: `conformance` 4, `core_invariance` 1, `programs_cli` 3;
   - macOS `42573364076` and Windows `42573366942`: `math_parity` 5;
   - Windows `42573369648` and macOS `42573372582`: `delulu-runtime` `math_tests` 7, `libm`'s digits among them.
-- `master`'s push run `42575366656` on the records commit `0213077`: success, 14 jobs green, 2 skipped (`heavy-gates`,
+- `master`'s push run `42575366656` on the records commit `c6cf651`: success, 14 jobs green, 2 skipped (`heavy-gates`,
   `miri-slow`); arm64's ping-pong MEASURED 2.88x against 1.48x.
 
 ## 2026-11-10 — on-demand routine run 23: RW 2.36 closed — ranges, and every free builtin reads its arguments (D-V2-224)
 
-**Start.** `master` at `0ff6f5c`, unmoved since run 22; every branch ahead of it already recorded (`autosave/laptop`'s
-newest snapshot `4271780` older than and a subset of `ee207ce`, landed). CI since run 22, read: the push run `42578548200`
-on `0ff6f5c` success (14 jobs; arm64's ping-pong MEASURED 2.95x against 1.48x), the nightly `42604091047` success (18
+**Start.** `master` at `0d9d845`, unmoved since run 22; every branch ahead of it already recorded (`autosave/laptop`'s
+newest snapshot `3d2c5bd` older than and a subset of `8f09717`, landed). CI since run 22, read: the push run `42578548200`
+on `0d9d845` success (14 jobs; arm64's ping-pong MEASURED 2.95x against 1.48x), the nightly `42604091047` success (18
 jobs; arm64 2.85x, macOS 1.96x against 1.32x), the release dry run `42623379628` success. The Survey: `ok` (1677 nodes,
 20203 edges); `doctor --check`: 26 passed. `CLAUDE_EFFORT=xhigh`.
 
 **What.** RW 2.36, the fourth language basic (D-V2-220), and the defect class its probes opened.
-- **Probed before building** (`0ff6f5c`): `0..3` was DL0201; `range` was DL1201 on WASM; `range(1.5, "x")`, `range(1)`
+- **Probed before building** (`0d9d845`): `0..3` was DL0201; `range` was DL1201 on WASM; `range(1.5, "x")`, `range(1)`
   and `range(0, 3, 9)` checked clean and ran wrong; `range(0, 10^12)` aborted the interpreter (SIGABRT) and
   `range(MIN + 1, MAX)` panicked (*capacity overflow*). Then every free builtin, sixteen calls: all sixteen ran, among
   them `str(1, 2)` printing `1`, `Some()` as `Some(())`, and `len(m)` of a `Map` as 0.
@@ -12809,23 +12809,23 @@ jobs; arm64 2.85x, macOS 1.96x against 1.32x), the release dry run `42623379628`
 - **The full suite**, first run: 197 targets, 2,769 passed, 1 failed, 16 ignored (`EXIT=101`, the tree unmoved). The red
   was `conformance_parity`'s list of fragment-external programs, which held `len(range(0, 5))` refused on WASM; that
   case is now RW 3.25's `if`-without-`else` arm, still refused, and the old program is held compiling and printing `5`.
-  On the final tree (`3329c00`): 197 targets, 2,770 passed, 0 failed, 16 ignored, `EXIT=0`, the tree unmoved.
+  On the final tree (`a86b94b`): 197 targets, 2,770 passed, 0 failed, 16 ignored, `EXIT=0`, the tree unmoved.
 - The two-engine differential (50,000 programs, `--release`, since `codegen.rs` changed): green, 159 s.
 - `core_invariance` blessed: 17 NEW cases (`32_ranges.delulu` and the six new rejects), 382 lines added, none removed or changed — no answer the core gave before moved.
-- Witness runs on `7a6f5f2`, each read in its log: macOS `42770837951` and Windows `42770841584` (`conformance` 4,
+- Witness runs on `9e5ce12`, each read in its log: macOS `42770837951` and Windows `42770841584` (`conformance` 4,
   `programs_cli` 3, `ranges_cli` 5); macOS `42770845536` and Windows `42770849696` (`range_parity` 5,
   `refusal_trace_parity` 3).
-- `master`'s push run `42776213089` on the records commit `d572c9c`: success, 14 jobs green, 2 skipped (`heavy-gates`,
+- `master`'s push run `42776213089` on the records commit `e496a61`: success, 14 jobs green, 2 skipped (`heavy-gates`,
   `miri-slow`); arm64's ping-pong MEASURED 2.79x against 1.48x.
 
 ## 2026-11-10 — on-demand routine run 24: RW 2.37 closed — strings: f-strings, `s[i]`, the everyday `Str` table, `to_fixed` and a `Float`'s text (D-V2-225), with RW 2.48
 
-**Start.** `master` at `58f9d6b5` (the laptop's records of the microVM rebuild), its push run `42839085241` read: success.
-Branches: none new ahead of `master`; `autosave/laptop`'s newest snapshot is still `4271780` (2026-11-08), landed by run
+**Start.** `master` at `f847c738` (the laptop's records of the microVM rebuild), its push run `42839085241` read: success.
+Branches: none new ahead of `master`; `autosave/laptop`'s newest snapshot is still `3d2c5bd` (2026-11-08), landed by run
 22. The Survey: `ok` (1693 nodes, 20394 edges); `doctor --check`: 26 passed. `CLAUDE_EFFORT=xhigh`.
 
 **What.** RW 2.37, the fifth language basic (D-V2-220), with RW 2.48 beside it.
-- **Probed before building** (`58f9d6b5`, both engines): `f"hello {name}"` DL0201; `s[1]` DL0405; `find`, `ends_with`,
+- **Probed before building** (`f847c738`, both engines): `f"hello {name}"` DL0201; `s[1]` DL0405; `find`, `ends_with`,
   `repeat`, `pad_left`, `trim_start` and `Float.to_fixed` DL0405; `str(100.0.exp())` 44 digits and `str(1.0e-7)`
   `0.0000001`; `1e300` DL0201 *expected `)`, found identifier `e300`*.
 - **Built:** the f-string in the lexer (its text, escapes, `{{`/`}}`, and holes lexed in place with their braces counted),
@@ -12862,9 +12862,9 @@ Branches: none new ahead of `master`; `autosave/laptop`'s newest snapshot is sti
 - `scripts/clippy.sh -j 4` clean after the last `.rs` edit; `scripts/check-other-os.sh` clean on all five targets.
 - `core_invariance` blessed: 9 NEW cases, 517 lines added, none removed or changed. `math_table.out` re-blessed: five
   lines, each a `Float` past 1e16 or below 1e-4, the same digits in exponent form (D-V2-225's measure).
-- **The full suite** (`scripts/suite.sh`, on `53e1b85f`): 199 targets, 2,797 passed, 0 failed, 16 ignored, `EXIT=0`, the
+- **The full suite** (`scripts/suite.sh`, on `f3a16a7d`): 199 targets, 2,797 passed, 0 failed, 16 ignored, `EXIT=0`, the
   tree unmoved.
-- Witness runs on `53e1b85f`, each read: macOS `42875662948` (`conformance` 4, `core_invariance` 1, `programs_cli` 3,
+- Witness runs on `f3a16a7d`, each read: macOS `42875662948` (`conformance` 4, `core_invariance` 1, `programs_cli` 3,
   `strings_cli` 6) and Windows `42875669189` (the same four targets; `core_invariance`, `programs_cli` and `strings_cli`
   read in the log, the job green); macOS `42875675405` (`strings_parity` 7) and Windows `42875681473` (`strings_parity`,
   the job and its step green); Windows `42875686840` and macOS `42875693790` (`delulu-syntax` `lib`, each job and its
@@ -12876,11 +12876,11 @@ Branches: none new ahead of `master`; `autosave/laptop`'s newest snapshot is sti
 
 **What.** The sixth basic of D-V2-220's order, started and not finished. The owner opened a cloud session with the
 routine's prompt (Claude Fable 5.2 at xhigh, read from the run) and, 95 minutes in, said to wrap up. The code is one
-work-in-progress commit, `e13eb21a`, on the session's branch. `master` is not moved.
+work-in-progress commit, `b3cb5f78`, on the session's branch. `master` is not moved.
 
-**Housekeeping, read and recorded.** `master`'s push run `42883429963` on `6c156b2c`: success, 14 jobs green, 2
+**Housekeeping, read and recorded.** `master`'s push run `42883429963` on `077d628e`: success, 14 jobs green, 2
 skipped; arm64's ping-pong MEASURED 2.93x against 1.48x, the other three NOT MEASURED. The nightly `43001793269` on
-`6c156b2c`: success, 18 of 18; arm64 2.86x. No branch held unlanded work. Survey `ok` (1710 nodes, 20572 edges) and
+`077d628e`: success, 18 of 18; arm64 2.86x. No branch held unlanded work. Survey `ok` (1710 nodes, 20572 edges) and
 doctor `ok` (26 checks) at the start.
 
 **Why it is built the way it is** (D-V2-226, to be written when it lands):
@@ -12897,14 +12897,14 @@ doctor `ok` (26 checks) at the start.
   The AST and DIR keep the value alone, so the spelling reaches the printer beside the tree, by the literal's span.
 
 **Evidence.**
-- Red on `6c156b2c`, both engines: the six operators, `x &= 3`, `x <<= 4`, `0b101`, `0o17` each refused (DL0101,
+- Red on `077d628e`, both engines: the six operators, `x &= 3`, `x <<= 4`, `0b101`, `0o17` each refused (DL0101,
   DL0201 or DL0202); `delulu fmt` rewrote `0xFF + 1_000` as `255 + 1000`.
-- On `e13eb21a`: `cargo test -p delulu-syntax --lib` 170 passed, 1 ignored; 21 answers by hand on both engines equal
+- On `b3cb5f78`: `cargo test -p delulu-syntax --lib` 170 passed, 1 ignored; 21 answers by hand on both engines equal
   to Python 3's; three shift faults (DL0908) word for word alike on both engines with the earlier output kept; seven
   refusals in their words; `scripts/clippy.sh -j 4` clean; the reference in sync and coverage 411 of 411. (The
   commit's message says 25 and eight: a miscount, corrected here and in the sync-log entry.)
 - **Not evidence yet:** no other test target ran on this tree, and nothing else was written (the sync-log entry's
-  *Open / next* item 1). `ci.yml` run `43156380681` at `e13eb21a`, read at 05:04 UTC: 15 of 18 jobs complete, every one
+  *Open / next* item 1). `ci.yml` run `43156380681` at `b3cb5f78`, read at 05:04 UTC: 15 of 18 jobs complete, every one
   success, the test jobs on Ubuntu, macOS, Windows and arm64 among them (arm64's ping-pong MEASURED 2.89x against
   1.49x), so the existing suite holds on the work in progress; its three `miri-slow` jobs were still running, unread.
 
@@ -12914,8 +12914,8 @@ half of RW 2.49 that needs no grammar change.
 ## 2026-11-12 — the laptop: RW 2.35 closed — bitwise operators (D-V2-226), finished from the Fable 5.2 session's branch
 
 **The owner:** *"Head chef, finish bitwise (RW 2.35) on the Fable 5.2 session's branch. Then stop."* The laptop (Opus 5.5)
-took `claude/eloquent-brown-7i7fhs` at `d4f1b42` (`e13eb21a`'s work in progress and its records), merged `master`
-(`8481bcf`) into it, and finished the list its sync-log entry left (*Open / next* item 1).
+took `claude/eloquent-brown-7i7fhs` at `5f54578` (`b3cb5f78`'s work in progress and its records), merged `master`
+(`f652d4b`) into it, and finished the list its sync-log entry left (*Open / next* item 1).
 
 **What the branch had, verified before anything was added:** the six operators, the five compound forms and the `0b`/`0o`
 literals on both engines; a debug build answered a probe of all of them as Python does on both engines; its CI run
@@ -12968,7 +12968,7 @@ literals on both engines; a debug build answered a probe of all of them as Pytho
 
 **Evidence.**
 - WASM bytes: 29 of the repository's programs, accept files and examples compile to the same `.dwx` bytes under
-  `8481bcf`'s compiler and this one; 31 compile under neither.
+  `f652d4b`'s compiler and this one; 31 compile under neither.
 - Mutants M1274–M1295: 22, all red, each against the target named for it — the shift's bound (63 against 64, a
   negative count), its sign, `^`, `~` and the operator's direction in the interpreter; the count's unsigned test, the
   arithmetic right shift, the fault's operator flag, `~`, `^` and the import's decision on WASM; two precedence levels
@@ -12987,14 +12987,14 @@ literals on both engines; a debug build answered a probe of all of them as Pytho
 
 **What.** RW 2.50: fourteen total, pure methods — `Option`: `is_some`, `is_none`, `unwrap_or`, `map`, `and_then`,
 `ok_or`; `Result`: `is_ok`, `is_err`, `unwrap_or`, `ok`, `err`, `map`, `map_err`, `and_then` — in the checker, the
-interpreter and the WASM engine (`d5e647d`). No `unwrap`: nothing faults on `None` or `Err`. **Not finished and not on
+interpreter and the WASM engine (`e633f02`). No `unwrap`: nothing faults on `None` or `Err`. **Not finished and not on
 `master`:** the owner stopped the run mid-slice (*"Wrap up and push everything"*).
 
 **Why.** RW 2.50 is the first of the two rows before methods on a program's own types (D-V2-220's order): every use of
 an `Option` was a `match`, even for a default.
 
-**Evidence.** Red first on `ac2a162`: DL0405 *type `Option[Int]` has no method `unwrap_or`* and eight more, both
-engines. On `d5e647d`: `scripts/clippy.sh -j 4` clean; `option_result_parity` 5 passed (both engines against answers
+**Evidence.** Red first on `70b569a`: DL0405 *type `Option[Int]` has no method `unwrap_or`* and eight more, both
+engines. On `e633f02`: `scripts/clippy.sh -j 4` clean; `option_result_parity` 5 passed (both engines against answers
 worked by hand, the function's one call, the handed-on cell, both compile entries); `prim_table`'s 11 passed (count
 151, `PRIM_TABLE_VERSION` 13); `delulu-fuzz`'s 5 passed and a 20,000-program campaign with the five new call sites
 SOUND (12,102 executed, 0 unexpected rejections); 2,000 generated console programs agree on both engines. The row law
@@ -13003,10 +13003,10 @@ by hand and are not yet tests.
 
 **Open.** `delulu-conform --coverage` has 14 gaps and the reference is not regenerated, so the branch is red there;
 the full suite, the mutants, the programs, the documentation and D-V2-227's own entry are not done. CI run
-`43389262361` (`everything`, at `d5e647d`) is queued and unread. The finishing list is `docs/CLOUD_SYNC_LOG.md`'s
+`43389262361` (`everything`, at `e633f02`) is queued and unread. The finishing list is `docs/CLOUD_SYNC_LOG.md`'s
 entry of this date, *Open / next* item 1.
 
-**CI read this run.** `master`'s push run `43302145758` on `ac2a162`: success.
+**CI read this run.** `master`'s push run `43302145758` on `70b569a`: success.
 
 ## 2026-11-14 — the laptop (Fable 5.2): the report sinks (RW 6.77, RW 6.83; D-V2-227) — the first code slice of the continuation commission
 
@@ -13021,7 +13021,7 @@ a caller that trusts exit 2 runs a program twice. The Survey's `impact` for `mod
 also the coarsest the map can give (a module reaches its crate, the crate reaches every test in it), which is the
 first thing the architecture work on this branch has to improve.
 
-**Red before the change** (Windows, the debug build of `919114e`, 2026-11-14):
+**Red before the change** (Windows, the debug build of `e608824`, 2026-11-14):
 - `json_contract::a_report_that_cannot_be_written_is_refused_before_the_program_runs` — *"error: cannot write the run
   report to `rep`: Access is denied. (os error 5)"*, exit 2, `out/made.txt` already written.
 - `json_contract::a_run_the_checker_refuses_reports_its_diagnostics` — the report held `"diagnostics":[]`.
@@ -13066,8 +13066,8 @@ have no test of their own. RW 6.68 and RW 6.84 are unchanged. The exit codes a c
 **The owner, 2026-11-14:** *"Main users of DeluluLang are AI, LLMs, Multiple AI Agents at same time, Autonomous
 vehicles, satellites, drones, Multiple Robots at same time … Multiple of these users will be using DeluluLang at same
 time."* No test in the tree ran more than a handful of clients against one daemon from outside the process, so this
-was asked of the binary. Windows laptop, the night of 14 to 15 November; the debug build of `4f2af3f` and, for the
-last table, the release build of `ac2a162`. Fable 5.2 at the effort the owner set; no sub-agent.
+was asked of the binary. Windows laptop, the night of 14 to 15 November; the debug build of `67e8400` and, for the
+last table, the release build of `70b569a`. Fable 5.2 at the effort the owner set; no sub-agent.
 
 **M1 — N runs at the same moment, one daemon, each run its own write scope** (five brokered file writes and one
 line, `--broker daemon`; the daemon's standard error in a file):
@@ -13162,7 +13162,7 @@ the reading's limit, said rather than hidden).
 1,274 nodes, 1 named exclusion. One new warning, left as written: Codex's recovery plan counts the Rust files as they
 were, and the tree now has three more.
 
-**CI of the report slice, read whole.** Run `43625167177` at `4f2af3f`: **18 of 18 jobs succeeded.** In the Ubuntu
+**CI of the report slice, read whole.** Run `43625167177` at `67e8400`: **18 of 18 jobs succeeded.** In the Ubuntu
 job's log (56,612 lines; 201 test binaries `ok`, none failed), by name and each `ok`:
 `a_report_lost_after_the_program_ran_is_a_failure_never_a_usage_error` and
 `a_sandboxed_run_whose_report_is_lost_fails_and_says_it_ran` — the two Linux-only `/dev/full` tests the laptop could
@@ -13192,14 +13192,14 @@ macOS are CI's.
 
 **CI read whole, each new test by name.**
 
-- Run `43654591666` at `b1eaeae` (checkpoint 4): **18 of 18 jobs succeeded.**
+- Run `43654591666` at `c24632d` (checkpoint 4): **18 of 18 jobs succeeded.**
   `a_daemon_whose_standard_error_nobody_reads_keeps_serving ... ok` in the macOS, the Ubuntu and the Windows log.
   FABLE-038's repair (D-V2-228) is witnessed on three systems.
-- Run `43656019101` at `3e834cc` (checkpoint 5): **18 of 18 jobs succeeded.** The four tests of `verbs.rs` and the two
+- Run `43656019101` at `5361293` (checkpoint 5): **18 of 18 jobs succeeded.** The four tests of `verbs.rs` and the two
   of `accounting.rs` are `ok` by name in the macOS, the Ubuntu and the Windows log.
 
 **A red run that is not this branch's, read for the first time.** Run `43582084749`, the scheduled run on `master` at
-`ac2a162`, 2026-11-14 09:45 UTC: **17 of 18; `test (windows-latest)` failed.** The scheduled run of the day before,
+`70b569a`, 2026-11-14 09:45 UTC: **17 of 18; `test (windows-latest)` failed.** The scheduled run of the day before,
 `43409171490`, was green at the same SHA, and `master` has not moved. Two unit tests of the daemon —
 `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man` (RW 4.98's witness, D-V2-209) and its twin
 `a_beat_late_in_its_period_handed_over_at_once_keeps_its_dead_man_past_the_first_deadline` — failed in their own
@@ -13214,7 +13214,7 @@ witness: 2.2995038 s). Both ran in one process at the same moment. The daemon's 
   read or handed over"*: the client's request, sent at 1.5 s, had not been read whole half a second later.
 
 A runner that left two threads without the processor for more than half a second. Both tests are `ok` on Windows in
-the two runs of this branch whose logs were read (`b1eaeae`, `3e834cc`), and on macOS and Ubuntu. This is RW 7.30's
+the two runs of this branch whose logs were read (`c24632d`, `5361293`), and on macOS and Ubuntu. This is RW 7.30's
 class (the daemon's in-process tests reading a runner's stall as the product's), in two tests that row does not name.
 Two things are wrong, in the tests and not in the daemon: the stamp is timed where the test hears of it, not where it
 is made; and one inconclusive attempt fails the whole run, where RW 7.30's remedy is a control that reports the
@@ -13300,7 +13300,7 @@ not been processed by a server"*.
 **Model and effort.** Claude Fable 5.2 as the harness names it; the code and its tests at `max`, the records at
 `xhigh`, each as the owner set it. No sub-agent wrote code or ran a test.
 
-**CI read first.** Run `43713270218` at `8bb85e0` (checkpoint 7, `jobs=everything`): **18 of 18 success**. By name on
+**CI read first.** Run `43713270218` at `a37769c` (checkpoint 7, `jobs=everything`): **18 of 18 success**. By name on
 Windows, Ubuntu and macOS: `a_beat_late_in_its_period_handed_over_at_once_keeps_its_dead_man_past_the_first_deadline`,
 `a_beat_sent_in_time_keeps_its_dead_man_though_a_held_request_delays_its_answer` and
 `an_attempt_counts_only_when_its_own_measurements_show_the_shape`, each `ok`.
@@ -13367,7 +13367,7 @@ which 222 kB is the tools' output schemas: the same 17 kB of definitions in each
 continues (`docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`). This entry is the first of that work; the integration and
 the guide are the entries that follow it.
 
-**1. Checkpoint 8's CI run, read whole: red.** Run `43788300598` at `11c0cce`, `jobs=everything`: 15 of 18. Red:
+**1. Checkpoint 8's CI run, read whole: red.** Run `43788300598` at `e22144c`, `jobs=everything`: 15 of 18. Red:
 `test (ubuntu-24.04)`, `arm64`, `test (macos-latest)`. Windows — all the laptop had run — was green. Both defects
 were in the change itself; D-V2-231's amendment has the account. In short:
 
@@ -13414,7 +13414,7 @@ the last `.rs` edit (it refused the first time: `TestUnit::Ready` was a large va
 this change re-run after that, 63 of 63). On Linux (WSL): the suites named in the commit message.
 
 **Found while checking the Guard, Authority, plugins, the Survey, `doctor` and the Atlas end to end** (the owner's
-request of 2026-11-16; every command driven against the debug build of `11c0cce`, scratch state, no secret
+request of 2026-11-16; every command driven against the debug build of `e22144c`, scratch state, no secret
 printed): each surface did what its documents say — a missing grant is DL0703; a guarded class is DL1414 without the
 owner code, DL1410 naming the narrowest request, DL1411 while pending, a write after approval, DL1412 with the
 comment after denial, DL1413 for a sealed rule, DL1403 after a revoke; `audit verify` ok; a plugin loads only with
@@ -13424,9 +13424,9 @@ RW 2.54 (DL0405 for a method under another language's name says nothing of the n
 
 ## 2026-11-17 — the laptop (Fable 5.2, effort high): checkpoint 9's CI read green, 18 of 18; the branch is held as an integration candidate for independent review (D-V2-233, pull request #145); the recovery plan rewritten as the one continuation guide
 
-**1. Checkpoint 9's CI run, read whole: green.** Run `43938925325` at `df9feb5`, `jobs=everything`: **18 of 18**.
+**1. Checkpoint 9's CI run, read whole: green.** Run `43938925325` at `0342210`, `jobs=everything`: **18 of 18**.
 Read by name on `test (ubuntu-24.04)`, `test (windows-latest)`, `test (macos-latest)` and `arm64`: the six tests that
-were red at `11c0cce` (`broker_cli` 2, `estop_cli` 1, `monitor_cli` 3), the new
+were red at `e22144c` (`broker_cli` 2, `estop_cli` 1, `monitor_cli` 3), the new
 `a_command_turned_away_at_the_brokers_bound_asks_again_and_is_never_told_to_start_a_broker`, and D-V2-232's four —
 eleven tests, `ok` on each of the four jobs (44 of 44). Each of those jobs has 203 passing test-result lines and no
 failing one. `Invalid argument`, the text of the macOS failure, appears in none of the four logs. So D-V2-231's
@@ -13437,7 +13437,7 @@ merging verified work into `master` when CI, independent review, governance and 
 says what to do when a reviewer is missing: keep the candidate on a review branch and write the blocker down. CI is
 satisfied; there is no branch protection; **`CONTRIBUTING.md` §4's independent review of a risk-class change is not
 satisfied and this session cannot satisfy it** — its author is the only party that has read the work. So `master`
-stays at `ac2a162`, and pull request #145 (`laptop/fable-deep-verification` into `master`) is open with the blocker
+stays at `70b569a`, and pull request #145 (`laptop/fable-deep-verification` into `master`) is open with the blocker
 stated, the changes that need reading named, and the way to land it without rewriting a cited hash.
 
 The entry above this one, and checkpoint 9's sync-log entry, say *"integrate what is verified into `master`"* as the
@@ -13457,10 +13457,10 @@ of which statuses changed. `AI_ONBOARDING.md` §10 and the structure index point
 
 ## 2026-11-17 — the laptop (Fable 5.2): Verified-artifact ingress repaired (D-V2-234; RW 4.93 and 6.67 closed, 4.94 and 5.7 in part); RW 4.100's unit test was racy and is repaired (D-V2-231, second amendment); the owner instructs the merge into `master` (D-V2-235)
 
-**1. CI read.** Run `43966124449` at `9aa8e42` (documents only): **red** on `test (ubuntu-24.04)` and `arm64`, one test
+**1. CI read.** Run `43966124449` at `9d15d38` (documents only): **red** on `test (ubuntu-24.04)` and `arm64`, one test
 each — `brokerd::tests::a_connection_past_the_bound_is_told_so_and_its_request_is_not_read`, `BrokenPipe`. The pull
-request's own run `43965132089` at `df9feb5` failed the same test on macOS; its second run `43966135129` at `9aa8e42`
-passed. So the test this branch added at `11c0cce` was a flake, on a commit recorded as 18 of 18. Reproduced on Linux
+request's own run `43965132089` at `0342210` failed the same test on macOS; its second run `43966135129` at `9d15d38`
+passed. So the test this branch added at `e22144c` was a flake, on a commit recorded as 18 of 18. Reproduced on Linux
 beside six busy loops (2 of 60), two causes, both in the test's helpers; repaired there; 120 of 120 after. D-V2-231's
 second amendment has the account. No product code changed for it.
 
@@ -13478,25 +13478,25 @@ full run is read green; the independent reading of the risk-class changes is sti
 
 ## 2026-11-17 — the laptop (Fable 5.2): the merge's gating run was red on macOS on one older test; repaired in the test (D-V2-231, third amendment)
 
-Run `44012764481` at `b7d3e8a`: `test (macos-latest)` **red** in
+Run `44012764481` at `f5dd772`: `test (macos-latest)` **red** in
 `brokerd::tests::revoke_mid_run_then_daemon_death_fail_closed`; the other fourteen finished jobs green, D-V2-234's tests
 `ok` on all four test jobs; the three `miri-slow` jobs had not finished when this was written. The cause and the repair are in D-V2-231's third amendment. `master` was not
 moved on that run; the next commit's run decides.
 
 ## 2026-11-17 — the laptop (Fable 5.2): the Fable 5.2 branch is on `master` (D-V2-235); the owner's checkout synced; the last Fable 5.2 session's handoff
 
-**CI read.** Run `44016663858` at `959528b`, `jobs=everything`: **18 of 18**, read job by job; on the three `test`
+**CI read.** Run `44016663858` at `72c8b8a`, `jobs=everything`: **18 of 18**, read job by job; on the three `test`
 jobs and `arm64` the eight tests the last two code commits added or repaired are `ok` by name. Run `44012764481`
-at `b7d3e8a`, read to its end: 17 of 18, red on macOS only (the test `959528b` repaired), its `miri-slow` jobs green.
+at `f5dd772`, read to its end: 17 of 18, red on macOS only (the test `72c8b8a` repaired), its `miri-slow` jobs green.
 
-**The merge.** `git push origin 959528b:master` — a fast-forward from `ac2a162`, twelve commits, no hash rewritten.
+**The merge.** `git push origin 72c8b8a:master` — a fast-forward from `70b569a`, twelve commits, no hash rewritten.
 On the owner's instruction in the session (D-V2-235). `laptop/fable-research-runner` and
 `claude/relaxed-brown-2l78i1` were not merged. Nothing tagged, released or published.
 
-**The owner's checkout.** `D:\nelan\DeluluLang` was on `codex/research-recovery` at `ac2a162` with six untracked
+**The owner's checkout.** `D:\nelan\DeluluLang` was on `codex/research-recovery` at `70b569a` with six untracked
 files and one edited file — Codex's plan, five prompts and two index rows. Each was compared with `master` first:
 the five prompts are byte-identical to the committed ones, the plan is byte-identical to the version committed at
-`919114e` (it is Part II of today's guide), and the two rows are superseded by the committed rows. They were moved
+`e608824` (it is Part II of today's guide), and the two rows are superseded by the committed rows. They were moved
 aside to `D:\nelan\fable-audit-evidence\primary-checkout-aside-2026-11-17`, not deleted, and the checkout was
 switched to `master` and fast-forwarded.
 
@@ -13507,7 +13507,7 @@ switched to `master` and fast-forwarded.
 ## 2026-11-17 — the laptop (Fable 5.2): print-and-reparse at decode (D-V2-236); FMT-ESCAPE-RAW-1 found and fixed; the owner's questions answered
 
 **Start of session.** `git fetch`: nothing new. The three push runs of `master` read: `44026715137`,
-`44026715144`, `44026715183` at `959528b` and `44026946608` at `eb6838d`, all green. Survey check ok; doctor ok.
+`44026715144`, `44026715183` at `72c8b8a` and `44026946608` at `bc6a388`, all green. Survey check ok; doctor ok.
 
 **What was built.** D-V2-236, in full in the decision log: a decoded tree is printed, parsed and compared, at decode.
 Red first; two mutants; the formatter's suite holds the identity law without the source. Along the way the probe of
@@ -13544,45 +13544,45 @@ evidence and what is not established.
 
 **Also.** D-V2-236's missing mutant run (M1301, red). Records written for both.
 
-**CI.** Run `44041739843` at `e73b050` (D-V2-236): 15 of 18 green and none red when this was written — the four test jobs (macOS, Ubuntu, Windows, ARM64) among them; the three miri-slow jobs still running. This commit's own run is named in the
+**CI.** Run `44041739843` at `d199f61` (D-V2-236): 15 of 18 green and none red when this was written — the four test jobs (macOS, Ubuntu, Windows, ARM64) among them; the three miri-slow jobs still running. This commit's own run is named in the
 sync-log entry below. `master` is not moved for either until its run is read green.
 
 ## 2026-11-17 — the laptop (Opus 5.5): D-V2-236 and D-V2-237 on `master`
 
-**CI read, job by job.** Run `44041739843` at `e73b050`: **18 of 18**; the seven tests D-V2-236 added or leans on `ok` by
-name on macOS, Ubuntu, Windows and ARM64. Run `44045532008` at `9766b7f`: **18 of 18**; the six holder-pin tests `ok` by
+**CI read, job by job.** Run `44041739843` at `d199f61`: **18 of 18**; the seven tests D-V2-236 added or leans on `ok` by
+name on macOS, Ubuntu, Windows and ARM64. Run `44045532008` at `cdd75c6`: **18 of 18**; the six holder-pin tests `ok` by
 name on the same four. (Three background watchers had stopped on a dropped connection to GitHub, not on CI; the runs
 were read directly.)
 
-**The merges.** `git push origin e73b050:master` (from `eb6838d`), then `git push origin 9766b7f:master` — fast-forwards,
+**The merges.** `git push origin d199f61:master` (from `bc6a388`), then `git push origin cdd75c6:master` — fast-forwards,
 no hash rewritten. `D:\nelan\DeluluLang` fast-forwarded with them. Nothing tagged, released or published.
 
 **Still owed:** an independent reading of D-V2-227, 228, 231, 232, 234, 236 and 237.
 
 ## 2026-11-17 — the laptop (Opus 5.5): `master`'s push run red on macOS — `verify`'s timing witness; the comparison streamed (D-V2-236, second amendment)
 
-**What failed.** Push run `44063570521` at `20a7591` (records only): `test (macos-latest)`, one test,
-`verify_is_comfortably_fast_for_per_load_use` — ratio 5.19 against 5. Push run `44063447964` at `9766b7f`: green.
+**What failed.** Push run `44063570521` at `5716825` (records only): `test (macos-latest)`, one test,
+`verify_is_comfortably_fast_for_per_load_use` — ratio 5.19 against 5. Push run `44063447964` at `cdd75c6`: green.
 Not a flake of the kind the broker tests had (D-V2-231's amendments): a real cost, added by D-V2-236's first form, that
 the test exists to catch and that the earlier runs had passed by a hair.
 
 **What changed.** `fmt::same_tree` replaces two JSON fingerprints at decode; ratio 4.4 → 2.7 here; release decode
 7.7 ms → 2.3 ms. The bound was not touched. Details, tests and mutants: the decision log, D-V2-236's second amendment.
 
-**`master`** stays at `20a7591` until this commit's own full run is read green.
+**`master`** stays at `5716825` until this commit's own full run is read green.
 
-## 2026-11-17 — the laptop (Opus 5.5): `b7f5706` on `master` — the decode cost repaired and read on macOS
+## 2026-11-17 — the laptop (Opus 5.5): `b78b55f` on `master` — the decode cost repaired and read on macOS
 
-**CI read, job by job.** Run `44068658511` at `b7f5706`: **18 of 18**, the timing witness and the new comparison's
+**CI read, job by job.** Run `44068658511` at `b78b55f`: **18 of 18**, the timing witness and the new comparison's
 test `ok` by name on all four test jobs. **The margin, read rather than inferred:** `witness.yml` on
 `macos-latest`, `verify_is_comfortably_fast_for_per_load_use` — ratio 2.58, 2.93 and 2.37 against the bound of 5 in three single runs with the figure shown (`44084540629`, `44084546749`, `44084552668`; 5.19 before the fix), and ten passes of ten in a row (`44084142499`).
 
-**The merge.** `git push origin b7f5706:master` — a fast-forward from `20a7591`; `D:\nelan\DeluluLang` with it.
+**The merge.** `git push origin b78b55f:master` — a fast-forward from `5716825`; `D:\nelan\DeluluLang` with it.
 
 ## 2026-11-17 — the laptop (Opus 5.5): the owner's questions verified by running them
 
 The owner asked what works, how close a release is, how heavy the language is and how it compares, and then to
-*"check and verify everything"*. Everything below was run on 2026-11-17 on the laptop (Windows 11), at `0b5e827`,
+*"check and verify everything"*. Everything below was run on 2026-11-17 on the laptop (Windows 11), at `f206d8a`,
 with the portable release build (`--no-default-features --features net`, 36,464,640 bytes; the default build with
 embedded Python is 35,999,232 — Windows links Python as a DLL). Raw outputs: the owner's evidence folder, `S5-*`.
 
@@ -13622,7 +13622,7 @@ language … M6 the preview), with machine checks and sizes from the November pa
 21 — an addition error in the answer to the owner, the guide's §1, the entry above and the sync log. Corrected in the
 guide; the result stands: 32 of 34 day-one constructs run, none of the 18.
 
-**Checked while answering the owner's questions** (portable release build at `fe6fc47`):
+**Checked while answering the owner's questions** (portable release build at `35f52ea`):
 - the interpreter is a tree-walking interpreter over the checked program, the reference engine and the default; the
   WASM engine compiles the program to WebAssembly, which Wasmtime compiles to machine code with Cranelift at its speed
   setting; capabilities are handles and every effect a host import (`codegen.rs`, `host.rs`);
@@ -13636,7 +13636,7 @@ guide; the result stands: 32 of 34 day-one constructs run, none of the 18.
 ## 2026-11-18 — the laptop (Opus 5.5): an AI's update without a grant update; what a checked file read costs
 
 The owner: *"What if a program get updated but forgot to update grant, everything will crash or come to stop right …
-AI writes code fast and also changes it very fast"*. Run with the portable release build at `bcd29ef` (the scenario is
+AI writes code fast and also changes it very fast"*. Run with the portable release build at `1535dda` (the scenario is
 in the owner's evidence folder, `S5-harness/update/`):
 - **v1** reads `./data` and prints — runs with `console` and `fs.read=./data`.
 - **v2**, the update, also writes `./out`. With the old grants a plain run prints its first step and stops at the
@@ -13652,7 +13652,7 @@ D-V2-238's first amendment puts `run`'s default preflight and RW 2.42 into M3, a
 ## 2026-11-18 — the laptop (Opus 5.5): a reviewer's points on the update scenario, run
 
 The owner passed on a second reviewer's reading of the update scenario and asked for an opinion: *"Think, Check, Test
-and Say"*. Run with the portable release build at `b6814b7`:
+and Say"*. Run with the portable release build at `05e0d9e`:
 - `authority --within` the old grants: v1 *within* (exit 0), v2 *exceeds* at line 9 (exit 1); the same from a grants
   file (`--within-file`).
 - v2's fault is at `root.fs_write("./out")` (column 11), which returns a capability (`prim.rs`, `check.rs`): a
@@ -13668,7 +13668,7 @@ first in M3; RW 2.42 and 3.34 are extended.
 
 ## 2026-11-18 — the laptop (Opus 5.5): the reviewer's second round, run
 
-Run with the portable release build at `43b9812` (programs in the owner's evidence folder, `S5-harness/update/`):
+Run with the portable release build at `8f2d41f` (programs in the owner's evidence folder, `S5-harness/update/`):
 - `delulu test t.delulu --test-authority 'effects = ["Read"]' --test-authority 'fs.read = ["./data"]'`: the test inside
   `./data` passes, the one reading `./other` fails with DL0703; `--test-authority 'fs.write = ["./out"]'` exits 2,
   *"not a [test-authority] key (effects, fs.read)"*.
@@ -13691,7 +13691,7 @@ Checked first:
   toolchain introspection 2 of 2 (1 and 2 attempts); with MCP or LSP 2 of 2 at the first try. "50%" alone undersold it.
 
 **The mechanical half of a small M5** (the owner's evidence folder, `S5-harness/m5/`; the approved grants `console`,
-`fs.read=./orders`, `net=api.example.com/v1/**`; `authority --within-file`, the portable release build at `0269a87`):
+`fs.read=./orders`, `net=api.example.com/v1/**`; `authority --within-file`, the portable release build at `d45e222`):
 
 | Update | Before it runs |
 |---|---|
@@ -13805,7 +13805,7 @@ Survey `check`: ok (1785 nodes, 21751 edges). `doctor --check`: 29 checks passed
 
 **What turned it red.** The nightly `supply-chain` job has failed since 2026-11-19 (`44511199861`, `44722732304`,
 `44895067178`; `44290574132` of 2026-11-18 was green). The pre-patch baseline is `master`'s push run `45018442116` at
-`3e0f45a3`: 13 jobs success, `miri-slow` and `heavy-gates` skipped as on every push, and `supply-chain` failed on
+`c62d6d1d`: 13 jobs success, `miri-slow` and `heavy-gates` skipped as on every push, and `supply-chain` failed on
 `cargo deny check advisories` alone — eight advisories against `wasmtime` 48.0.8 (RUSTSEC-2026-0566 to -0573, published
 2026-11-16, fixed in 48.0.9) and one against `url` 2.5.8 (RUSTSEC-2026-0592, published 2026-11-20, fixed in 2.5.9).
 `cargo deny` on the laptop reproduced exactly those nine on the old lockfile (exit 1).
@@ -13859,19 +13859,19 @@ itself with `DELULU_FUZZ_N=5000 -- --ignored`: passed. `cargo test -p delulu --t
 the 12 `real_transport` tests, which send requests through `reqwest` — so through `url` — over TLS to a local server,
 redirects off the allowlist included. `cargo test -p delulu-runtime --test egress_features`: 2 passed.
 
-**`launch/2.0.0` stays on hold** (the owner's word). It is at `728a582` and still locks wasmtime 48.0.8 and url 2.5.8.
+**`launch/2.0.0` stays on hold** (the owner's word). It is at `2673054` and still locks wasmtime 48.0.8 and url 2.5.8.
 At its next authorized sync: verify the merged tree's resolved `Cargo.lock`, and rerun `supply-chain` against the
 advisories current that day — more may have been published by then (`docs/AI_ONBOARDING.md`, the launch branch).
 
 **Landed (checkpoint 31).** The patch's `everything` run
-[`45020598730`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45020598730) at `c40e7db2`: 18
+[`45020598730`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45020598730) at `a7f9b660`: 18
 of 18 jobs success. Its `supply-chain` log: `cargo deny check advisories` ok; `check bans licenses sources` ok.
-`master` was fast-forwarded `3e0f45a3..c40e7db2` and pushed; the laptop's checkout moved with it. On the landed tree,
+`master` was fast-forwarded `c62d6d1d..a7f9b660` and pushed; the laptop's checkout moved with it. On the landed tree,
 `survey check`: ok (1785 nodes, 21769 edges); `doctor --check`: 29 checks passed. `master`'s push run
-[`45029751436`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45029751436) at `c40e7db2`:
+[`45029751436`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/45029751436) at `a7f9b660`:
 success, 14 jobs success and 2 skipped (`heavy-gates` and `miri-slow`, which a push does not run; the baseline
 `45018442116` skipped the same two); its `supply-chain`: `advisories` ok, `bans`, `licenses` and `sources` ok. The
-nightly, red on these advisories since 2026-11-19, has not yet run on `c40e7db2`.
+nightly, red on these advisories since 2026-11-19, has not yet run on `a7f9b660`.
 
 ## 2026-11-22 — the laptop (Opus 5.5): D-V2-238's fifth amendment — speed and the first trial earlier, one GPU experiment; the order report's baseline
 
@@ -13891,13 +13891,13 @@ everything."*
   (`repetition 1: report differs from the expected bytes (2121 vs 2112 bytes)`), and one that exited 1 was reported
   FAILED; the harness exited 1 both times. The first harness, which Codex criticised, kept only each lane's last report
   and left a failed lane out of its comparison — both confirmed in its source before it was replaced.
-- **The baseline** (release binary built from `8eb845cb`, 7 repetitions each, every one exiting 0 with the expected
+- **The baseline** (release binary built from `3ded8dc7`, 7 repetitions each, every one exiting 0 with the expected
   bytes): at 1,000 lines plain `delulu run` 18.2 ms, WASM 22.1, Python 49.6; at 10,000 lines 60.8, 53.1 and 58.5; at
   100,000 lines 519.1, 361.4 and 148.6. The 100,000-line report was read by hand.
 - **Where the time goes** (the micro suite): on WASM the counting loop (39.7 ms against Python's 818.8), `fib(30)` (23.8
   against 95.4), the library sort (22.6 against 88.9) and f-strings (27.0 against 65.8) win; `split` (108.7 against
   51.3), `parse_int` (55.4 against 40.3) and Map `get`/`insert` (86.4 against 46.4) lose — RW 3.35.
-- **Compute today** (the debug binary built from `c40e7db2`): no grant is DL0703; `cpu-reference` unwaived and an
+- **Compute today** (the debug binary built from `a7f9b660`): no grant is DL0703; `cpu-reference` unwaived and an
   unknown `vendor-x-cuda` are DL1911; `--sandbox` refuses; `--engine wasm` is DL1201 — RW 3.36. `dispatch` takes a
   buffer of `f64` and returns one (`compute.rs`), and `dot_self` is one of its five reference kernels, as Codex said.
 - **The GPU and CI:** the laptop has an NVIDIA GeForce RTX 4050 Laptop GPU with 6,141 MiB. The test repository's owner
@@ -13981,7 +13981,7 @@ nothing else; the last green one was `46257149740` (2026-11-29). On 2026-11-30 i
 2026-12-09 (`48341850929`) it also named the `serde_json` and `wasmtime` advisories, and from 2026-12-16 (`49813094869`)
 the job's log lists eighteen advisory IDs (RUSTSEC-2026-0620, -0633 … -0643, -0646 … -0650, -0659) and a yanked
 crate — every one of them among those fixed here. `master`'s push run
-[`50774796425`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/50774796425) at `e9ae3f5a` — the
+[`50774796425`](https://github.com/jessesuniljs1-collab/delululang-test/actions/runs/50774796425) at `c101a54c` — the
 pre-patch baseline — passed 13 jobs, skipped `heavy-gates` and `miri-slow` as every push does, and failed
 `supply-chain` alone. `cargo deny check advisories` on the laptop, with that day's database, named 22 advisories (exit 1):
 - RUSTSEC-2026-0620 against `curve25519-dalek` 4.1.3 — on the AVX-512 backend, a scalar multiplication with an
@@ -14040,11 +14040,11 @@ The whole workspace and the other operating systems are CI's: the branch's `ever
 **`launch/2.0.0` stays on hold** (the owner's word) and still locks the old versions; at its next authorized sync,
 verify its resolved `Cargo.lock` and rerun `supply-chain` against that day's advisories.
 
-**Landed, 2026-12-21.** The branch `laptop/rustsec-2026-12-21` at `e3ff5a80`: `ci.yml -f jobs=everything` run
+**Landed, 2026-12-21.** The branch `laptop/rustsec-2026-12-21` at `7ca6cfbd`: `ci.yml -f jobs=everything` run
 `50780289136` — **success, 19 of 19 jobs** (`lints`, `test` on ubuntu-24.04, windows-latest and macos-latest, `arm64`,
 `supply-chain`, `formal`, `editor`, `fuzz`, `microvm`, `microvm-reproducible`, `miri-ffi`, `miri` on delulu-atlas and
 delulu-diag, `miri-slow` on delulu-check, delulu-broker and delulu-syntax, `heavy-gates`). `master` fast-forwarded
-`e9ae3f5a..e3ff5a80`; its push run `50796087087` — **success**, 15 jobs green, `heavy-gates` and `miri-slow` skipped as
+`c101a54c..7ca6cfbd`; its push run `50796087087` — **success**, 15 jobs green, `heavy-gates` and `miri-slow` skipped as
 on every push. The daily scheduled run is no longer expected red on `supply-chain` from these advisories.
 
 ## 2026-12-22 — the laptop (Claude Opus 5.6): the owner's word to launch 2.0.0; Fable's branches merged — `Option` and `Result` methods finished (D-V2-240), `main`'s `Err` is a failed run (D-V2-241)
@@ -14114,7 +14114,7 @@ their result, the suite and CI on the final tree are in `CLOUD_SYNC_LOG.md`, che
 
 ## 2026-12-22: 2.0.0 is released
 
-`master` was fast-forwarded to `43d253fb`; one parentless commit of the same tree, `f84683ab`, went to `DeluluLang` `main`, then the tag
+`master` was fast-forwarded to `796d2a9f`; one parentless commit of the same tree, `f84683ab`, went to `DeluluLang` `main`, then the tag
 `v2.0.0`. Four archives were built, attested, installed and verified, and the draft published at 05:13 UTC. Before that, comparing the archives
 and running them found two things: the macOS one has its package examples poured together, and the Linux ones need glibc 2.39. The notes say both
 (D-V2-259). The lesson: **an install gate proves the steps it runs.** Compare the archives with each other, and run what `INSTALL.txt` names.

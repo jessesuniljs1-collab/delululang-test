@@ -8,7 +8,7 @@ metadata:
   modified: 2026-08-08T16:31:11.889Z
 ---
 
-**2026-08-08 (Opus 4.8 holding authority, 2× Haiku 4.5 attacking). Commit `0d06a4e` (fix) + `487c342`
+**2026-08-08 (Opus 4.8 holding authority, 2× Haiku 4.5 attacking). Commit `03515f6` (fix) + `05ba6db`
 (evidence). Full record: `docs/security/red-team-surfaces-2026-08-08/`.** Jesse's "use multiple haiku
 agents, u hold delulu authority" — I re-verified every agent claim against the tree ([[discovery-over-checklist]]).
 
@@ -45,7 +45,7 @@ fail-closed independent of broker responsiveness — the safety-critical guarant
 
 **2026-09-30 — the dribble half was never closed (FRAME-DRIP-1, D-V2-73, routine run 6).** The 5 s bound was on
 each READ: a same-uid client sending one byte every 2 s was never dropped, so the "indefinite hang is closed" line
-above did not hold for a dribbler — a `Status` behind one waited its whole 23.7 s life (witnessed on `dcf4fcb`).
+above did not hold for a dribbler — a `Status` behind one waited its whole 23.7 s life (witnessed on `ccc5d77`).
 The serve loop now owes a client's whole request within 5 s of acceptance (`delulu_runtime::channel::Within`),
 and the same bound per message went onto the foreign worker's call and the sandbox host. Lesson: the witness was
 a client that STALLED; the dribbling client the comment named was never tried.

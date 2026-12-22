@@ -14,7 +14,7 @@
 //! of an `Opened`: the host cannot send a program to a guest that has not confirmed, however the code
 //! around it is arranged. Until `delulu-sandbox-channel/3` the host's first frame WAS the program, so a
 //! guest that never confined itself had already been handed it (witnessed by
-//! `tests/sandbox_confirm_cli.rs`, red on `ff701ae`).
+//! `tests/sandbox_confirm_cli.rs`, red on `78d9ca3`).
 //!
 //! What a confirmation establishes is the guest's own report, in the checked words of
 //! `channel::SELF_APPLIED`, for this run; with the host's launch words it answers [`PROPERTIES`] — the
@@ -46,7 +46,7 @@ pub(crate) struct Confirmed<C> {
 /// Open the conversation: this run's generation, and nothing to run.
 pub(crate) fn open<C: Read + Write>(mut conn: C, generation: &str) -> io::Result<Opened<C>> {
     // A guest already gone — a launcher that exits at once — fails this first write; said in words, as the
-    // reads below are, never as "Broken pipe (os error 32)" (macOS CI, `3ec690b`'s push run).
+    // reads below are, never as "Broken pipe (os error 32)" (macOS CI, `e44f8fb`'s push run).
     write_frame(&mut conn, &Open { version: CHANNEL_VERSION.to_string(), generation: generation.to_string() })
         .map_err(|e| unconfirmed(gone_before(&e, "the host opened it")))?;
     Ok(Opened { conn })
@@ -436,7 +436,7 @@ mod tests {
 
     /// A guest gone before the host opens the channel — a launcher that exits at once — fails the host's
     /// FIRST write, and the operator is told so in words, never "Broken pipe (os error 32)". Red on
-    /// `dd2a542`; on macOS CI (`3ec690b`'s push run `36527491801`) the watcher's start let such a launcher
+    /// `182ed0b`; on macOS CI (`e44f8fb`'s push run `36527491801`) the watcher's start let such a launcher
     /// die before the host wrote, and the raw error reached the operator.
     #[test]
     fn a_guest_gone_before_the_host_opens_the_channel_is_told_in_words() {

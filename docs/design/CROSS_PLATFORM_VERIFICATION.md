@@ -763,7 +763,7 @@ to the earlier readiness audit:
 
 ## 9. The first CI run — 2026-09-14 (run `34830053479`)
 
-The repository's first push (commit `5471d05`, to a private testing remote) ran
+The repository's first push (commit `7733b53`, to a private testing remote) ran
 `.github/workflows/ci.yml` for the first time in its life: **15 checks — 3 passed, 1 skipped, 11
 failed**, in about eleven minutes. It was read with the GitHub CLI (`gh run view --log-failed`), job
 by job, not from the summary page. Every failure is accounted for below, and **none of them is a
@@ -820,10 +820,10 @@ which are about the development machine rather than the architecture.
 their first failing test binary. They now run with `--no-fail-fast`, so the next run reports
 everything at once.
 
-**Fixed before the next push:** `a52dc39` (Miri via `+nightly`; wasmtime 47.0.4; the nightly schedule
+**Fixed before the next push:** `b4c5d7c` (Miri via `+nightly`; wasmtime 47.0.4; the nightly schedule
 made opt-in), and the commit after it (the snapshot, the Survey, macOS's libffi, and this record).
 
-### Run 2 — the same day (run `34836508713`, on `6abdfae`)
+### Run 2 — the same day (run `34836508713`, on `8cf6a32`)
 
 The first run's fixes, pushed together after a fresh-clone check reproduced green. **15 checks — 8
 passed, 1 skipped, 3 failed, 3 cancelled at their time cap.** Read job by job with `gh`; the three
@@ -866,7 +866,7 @@ nightly where `NIGHTLY` is on, and by hand, with a 240-minute budget no run has 
 `delulu-atlas`, `delulu-diag` and the FFI decoder — the one place Miri has real `unsafe` to watch —
 stay on every push.
 
-### Run 3 — the same day (run `34841317790`, on `28e10e6`)
+### Run 3 — the same day (run `34841317790`, on `2e78eb2`)
 
 **macOS, Linux x86-64 and Linux arm64 went green end to end.** On each, every step of the test job
 passed (2026-09-14): 125 test binaries with 1,657 tests passed and 0 failed; `fmt --check` clean on
@@ -885,7 +885,7 @@ first exchange — and the test spawns five drivers in a row. It is the cause `h
 run 2, with the same fix: the adapter's unit-test drivers are Python now. Until a run passes with it,
 this document does not call Windows green on CI.
 
-### Run 4 — the same day (run `34844151767`, on `ef9cb49`)
+### Run 4 — the same day (run `34844151767`, on `697d003`)
 
 **Windows went green end to end — its first complete pass on CI** (2026-09-14). Every step of the
 Windows test job passed: 125 test binaries with 1,647 tests passed, 0 failed and 4 ignored; `fmt
@@ -929,7 +929,7 @@ tests with tighter timing — `safe_park_returns_the_simulated_device_to_its_par
 to its first command) — passed all 20 starved runs between them, so neither is recorded as exposed.
 The fix passed in run 5, below.
 
-### Run 5 — the same day (run `34849980129`, on `010c36c`)
+### Run 5 — the same day (run `34849980129`, on `4a3a7e8`)
 
 **The first run with no failures: every job green, all three operating systems in one run**
 (2026-09-14). Eleven jobs passed; `heavy-gates` and `miri-slow` were skipped, by design, because they
@@ -985,9 +985,9 @@ numbers predict a risk rather than a result: **the next run may fail this test o
 Whether a failure there would be the runner or the runtime is the question that run poses; it is
 written down here before the run, so the answer cannot be fitted to it afterwards.
 
-### Run 6 — the same day (run `35147900141`, started by hand on `51aab51`)
+### Run 6 — the same day (run `35147900141`, started by hand on `15b3ea0`)
 
-The push of `51aab51` started no run: its commit message quoted GitHub's skip token while explaining
+The push of `15b3ea0` started no run: its commit message quoted GitHub's skip token while explaining
 that docs commits would stop using it, and GitHub honours the token anywhere in a message. The run was
 started by hand instead, with the manual button's `everything` — the first run on the public runners,
 and the first ever to include `heavy-gates` and `miri-slow`.
@@ -1027,8 +1027,8 @@ end *cancelled*. Whether `miri-slow` stays in the nightly meanwhile is the owner
 
 ### Runs on the planning commits of 2026-09-17
 
-The documentation-only commits of that day's two planning passes (`1ac8ecb`, `0fca1ef`, `9584011`,
-`bd074ea`, `3fd69f2` and the commit recording them) each started a push run. Every one of those runs
+The documentation-only commits of that day's two planning passes (`511fec3`, `bd991a5`, `8a73fb5`,
+`3280832`, `fae8677` and the commit recording them) each started a push run. Every one of those runs
 was read, and each result — including the two that were red on the Survey freshness gate alone,
 both predicted in writing before they ran — is recorded run by run in
 `docs/archive/v1/NEXT_EVOLUTION_2026/EXECUTION_LOG.md` ("CI results read this pass", Entries 2 and 3). They

@@ -41,17 +41,18 @@ authority; the host performs every effect under grants, a lease and the Guard.
 ## Hard rules — never break these
 
 - **Push only to `origin`** (`github.com/jessesuniljs1-collab/delululang-test`, a public TESTING
-  repository). Never force-push, never rewrite pushed history (documents cite commit hashes). **The
+  repository). Never force-push, never rewrite pushed history (documents cite commit hashes; done once, on 2026-12-22, at the owner's word: D-V2-261). **The
   project's final public repository** is created and pushed only under the owner's commission of 2026-10-17, once
   `HANDOFF.md` §1.1's four items are resolved by recorded `D-V2-nn` decisions — and never by pushing this development
   history there. **The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*** — so push to and use `delululang-test` only; never push to
   `DeluluLang` or any other repository, push a tag, switch `origin`, move the routine or change any repository's
-  visibility until he says so in words. **He said so for one act, the 2.0.0 launch (2026-12-22: *"Let's Launch 2.0.0"*,
-  D-V2-243).**
-- **`github.com/jessesuniljs1-collab/DeluluLang` holds releases, not development (D-V2-243).** Its `main` is one snapshot
-  commit per release, with no development history; `v2.0.0` was published from it. Development stays on
-  `delululang-test`, `master`. The next push there, the next tag and any change of `origin` or of a repository's
-  visibility each wait for the owner's word again.
+  visibility until he says so in words. **On 2026-12-22 a session read *"Let's Launch 2.0.0"* as that word, and it was
+  not: he had the repository emptied (D-V2-262). Nothing is committed or pushed to any repository but `delululang-test` without his permission, asked for and given for that push.**
+- **`github.com/jessesuniljs1-collab/DeluluLang` is empty, and stays so until the owner permits a push by name
+  (D-V2-262).** It is meant for releases, one snapshot commit each, with no development history, and the owner is its only contributor:
+  no `Co-Authored-By` and no session link in a commit there. Development stays on
+  `delululang-test`, `master`. A push there, a tag, a release and any change of `origin` or of a repository's
+  visibility are each asked for first; words about launching are not an answer to that question.
 - **Never put CI's skip token in a commit message** — it silently skips the push run.
 - **A word the owner banned** (named in `HANDOFF.md` §1's rule table) appears nowhere — no file, commit
   or product surface (*graph* and *ify* as one word). Check a diff with `grep -ci 'graph''ify'` before committing.

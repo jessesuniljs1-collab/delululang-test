@@ -270,7 +270,7 @@ fn a_secret_is_named_never_shown_and_every_string_stays_quoted() {
 }
 
 /// The export's flags are documented for `sandbox`, so the dispatcher lets them by — and `sandbox status
-/// --grant x` then ran and ignored the flag (routine run 8, found by the suite on `8c7894e`). They belong
+/// --grant x` then ran and ignored the flag (routine run 8, found by the suite on `65910b5`). They belong
 /// to `policy` alone; on any other verb they are refused, never ignored.
 #[test]
 fn the_exports_flags_belong_to_policy_alone() {

@@ -109,7 +109,7 @@ Linux run created its own target dir against the `/mnt/d` checkout.
 
 Every candidate was classified before deletion (`CACHEDIR.TAG` ⇒ pure cargo cache; `Cargo.toml` +
 `crates/` ⇒ a source-bearing working copy), and every source-bearing dir was content-hashed against
-`D:` HEAD (`b203983`), mirroring the 08-04 method. A self-guarding script refused any "cache" that
+`D:` HEAD (`98bacfb`), mirroring the 08-04 method. A self-guarding script refused any "cache" that
 turned out to hold source. Deleted:
 
 | Path | Size | Basis |

@@ -80,7 +80,7 @@ than a count:
 
 ### What this record did not contain when it was written, and does now
 
-When the dependency landed (`d0ae0f9`) **no line of code used `reqwest`** — on purpose, so the number
+When the dependency landed (`d1dd08e`) **no line of code used `reqwest`** — on purpose, so the number
 above could be taken against a tree where nothing else had changed. That made it the dependency's
 cost, not evidence that the client is correct. The client arrived with PS-B-02 (2026-09-25):
 

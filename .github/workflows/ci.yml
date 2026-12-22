@@ -725,7 +725,7 @@ jobs:
       # checked "clean"), so each file's output is searched for one; the `#print axioms` blocks list what the theorems rest on.
       # The toolchain is Lean's own release tarball from GitHub, pinned by SHA-256 (taken 2026-10-19 from that asset; Lean
       # publishes no checksum file to check it against) — not elan, whose downloads come from releases.lean-lang.org, which
-      # refused the runners' TLS on 2026-10-19 and turned `formal` red on two pushes (`0e4e9a2`, `6c26aed`) before any proof
+      # refused the runners' TLS on 2026-10-19 and turned `formal` red on two pushes (`c249794`, `c22a6fe`) before any proof
       # ran. Each model is one core-Lean file (no Lake, no Mathlib), so the binary is all it needs.
       - name: Machine-check Delulu Core (Lean)
         run: |

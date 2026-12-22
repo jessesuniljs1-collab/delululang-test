@@ -1022,7 +1022,7 @@ mod tests {
 
         // D-V2-130 (routine run 23): the bound is RELATIVE to a control measured on the same machine in the same
         // window — checking the same source once, the work a verify repeats (resolve and check) plus a parse. The
-        // first form asserted an absolute 5 ms, and that measured the RUNNER: `5fa3261`'s push run read 5.7 ms on
+        // first form asserted an absolute 5 ms, and that measured the RUNNER: `6637d5d`'s push run read 5.7 ms on
         // Ubuntu for a commit that changed only the lockfile, and in the VM it was 2.2 ms quiet and 6.8–7.4 ms with
         // every CPU busy (red 3 of 3) — the D-V2-47 lesson again. A pathological blowup in `verify` moves the ratio
         // on any machine; a busy machine slows both sides alike. Each side is the BEST of several interleaved rounds,

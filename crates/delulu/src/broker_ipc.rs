@@ -731,7 +731,7 @@ mod tests {
 
     /// RW 4.39 (the red-team pass on FRAME-DRIP-1): one frame, one value, on the broker's wire as on the
     /// sandbox channel (F12). Bytes after a frame's value, inside its length, were ignored — a `Status` with
-    /// 70 more bytes was answered — so one request had many spellings: red on `cc157bc`.
+    /// 70 more bytes was answered — so one request had many spellings: red on `7def3ab`.
     #[test]
     fn a_frame_with_bytes_after_its_value_is_refused() {
         let mut frame = Vec::new();
