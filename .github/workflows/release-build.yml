@@ -91,7 +91,7 @@ jobs:
       # attestation log is public and permanent (D-NE-7).
       - name: Attest the archive's provenance
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
         with:
           subject-path: dist/delulu-*.tar.gz
       # P5-05's gate: verify → unpack → PATH → new → test → authority → run → run --sandbox, exactly as
