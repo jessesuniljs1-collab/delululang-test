@@ -176,7 +176,7 @@ be live that is not — see `STAGE9_BUILD_ORDER.md` D2.
 | AI-overseer monitoring | Advisory only, never merge authority — Constitution §9: the guarantees hold even if every overseer colludes |
 | Private vulnerability reporting | **LIVE** on the public repository (created again on 2026-12-22) and the development repository since 2026-09-17 (GitHub) — the channel in §1 |
 | Secret scanning and push protection | **LIVE** on both repositories (GitHub): a push carrying a credential GitHub recognizes is refused |
-| Dependency alerts | **`cargo deny` in CI**, on every push and every night, for the Rust dependencies. Dependabot alerts are **off** on both repositories (D-V2-263). |
+| Dependency alerts | **LIVE** on the development repository (Dependabot alerts), beside `cargo deny` in CI on every push and every night. Off on the public one, which is empty (D-V2-263). |
 
 ## 7. Our own limits
 
