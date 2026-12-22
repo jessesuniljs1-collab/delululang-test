@@ -10676,3 +10676,15 @@ Survey and doctor: in the commit below.
 - **GitHub's own lists:** code scanning 0 open (seven dismissed, read first), Dependabot alerts on and 0, no open pull request (D-V2-263).
 - **Open / next:** the release itself: its run, the archives' checks and the page are on the Releases page and in the next checkpoint. Then RW 7.12's cadence, and
   the everyday-language rows the notes name first (2.33, 2.39 to 2.41).
+
+### 2026-12-22 — the laptop: checkpoint 45 — 2.0.1 is released on `delululang-test`; the disk cleaned
+- Session: `https://claude.ai/code/session_01Deh6W8M7pqxcTeq41WVWyV`. Model: Claude Opus 5.6.
+- **The release:** `v2.0.1` at `6358f6e0`, published 09:52 UTC. CI `51020067092` (14 of 14) and `codeql` success; the release run `51024658475` success.
+  Before publishing, each archive's checksum, attestation and listing verified, a tampered copy and a wrong workflow refused, the Windows archive run on the
+  laptop and the Linux one on glibc 2.31; after it, downloaded again without a login, checksums right.
+- **The laptop** has 2.0.1, the command and the VS Code extension, at the owner's word (RW 6.53). Not tried inside a VS Code window.
+- **Two branches restored** at his word: `laptop/fable-deep-verification` and `laptop/fable-research-runner`, both in `master` already. So `origin` has
+  `master`, those two and `autosave/laptop`.
+- **Disk:** `docs/maintenance/DISK-CLEANUP-2026-12-22.md`, 33 GiB freed. `survey check` and `doctor --check` passed before it and after the last edit.
+- Files: added that record; modified `AI_ONBOARDING.md`, `REPOSITORY_STRUCTURE.md`, `REMAINING_WORK.md`, `HANDOFF.md`, `BRANCH-CLEANUP-2026-12-22.md`, this log, `docs/survey/*`.
+- **Open / next:** RW 7.12's cadence, and the everyday-language rows (2.33, 2.39 to 2.41). `DeluluLang` stays empty until the owner permits a push by name.

@@ -711,6 +711,8 @@ with its tip, and what moved into `local/`, the laptop's private folder, which g
 the Fable audit worktree's 35 GB), 2,272 empty test-scratch folders in Windows' temp folder, WSL's three caches and one
 spent clone (`ext4.vhdx` 50.2 → 35.1 GiB), the PreToolUse gate restored from Temp first; what was kept, including
 what is not DeluluLang's.
+`docs/maintenance/DISK-CLEANUP-2026-12-22.md` — the day of the 2.0.1 release: the 30 GB `target`, 79 stale copies of the
+sandbox runtime (5.5 GB), 8,218 test-scratch folders in Windows' temp folder, and WSL's spent scratch (`ext4.vhdx` 37.9 → 34.7 GiB).
 
 ### 5.9 `measurements/` and `rfcs/`
 

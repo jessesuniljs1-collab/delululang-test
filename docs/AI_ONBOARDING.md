@@ -36,8 +36,8 @@ digest. The full texts are in the files each line names, and the head chef's who
    - `git fetch origin --prune`, `git status -sb`, and `git log --oneline HEAD..origin/master`.
    - Fast-forward `master`. Never merge with a merge commit.
    - List the branches (`git branch -r`) and `git stash list`. Read each branch ahead of `master` and its CI run.
-   - `origin/autosave/laptop` and `origin/autosave/dogfood` are snapshots a Windows task pushes. Read them as drafts;
-     never merge them.
+   - `origin/autosave/laptop` is a snapshot a Windows task pushes. Read it as a draft;
+     never merge it.
 2. **Read the inbox.** The newest entries of [`CLOUD_SYNC_LOG.md`](CLOUD_SYNC_LOG.md) end with **Open / next, in order**:
    that is your work queue. Then read [`REMAINING_WORK.md`](REMAINING_WORK.md) (every open row, each checked against the
    binary), [`DELULULANG_V2/V2_PHASE_STATUS.md`](DELULULANG_V2/V2_PHASE_STATUS.md), and the newest entry of

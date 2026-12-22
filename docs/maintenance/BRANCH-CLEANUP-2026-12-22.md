@@ -51,6 +51,9 @@ they added is in `master`, and each of the 1,384 lines of code they added is in 
 **The history was rewritten later that day** (D-V2-261). The tips above are the commits as they are now, in `master`; the bundle holds them under
 their former names.
 
+**Two came back**, at the owner's word the same day (*"Can u restore 2 fable branches"*): `laptop/fable-deep-verification` at `c62d6d1d` and
+`laptop/fable-research-runner` at `b04610d3`, their commits as rewritten, both already in `master`. Keep them; there is nothing to merge.
+
 ## What moved into `local/`
 
 8,458 files, 855,154,887 bytes, from folders beside the checkout: Fable's audit evidence, Codex's recovery research, the agent
