@@ -355,6 +355,13 @@ fn alias_defect(alias: &str) -> Option<&'static str> {
     if alias.chars().any(|c| c.is_control()) {
         return Some("it contains a control character");
     }
+    // D26 again, without a control character: `fаlse` with a Cyrillic letter reads as a word of the language.
+    if alias.chars().any(|c| matches!(c, '\u{ad}' | '\u{200b}' | '\u{2060}' | '\u{feff}')) {
+        return Some("it contains a character that shows as nothing");
+    }
+    if !alias.is_ascii() && alias.chars().all(|c| c.is_ascii() || looks_latin(c)) {
+        return Some("it reads as a Latin word and is spelled with another alphabet's letters");
+    }
     // Anything that could start a comment, a string, or a statement break would let the alias end
     // the token it is standing in for and begin something else.
     for bad in ["//", "/*", "*/"] {
@@ -373,6 +380,12 @@ fn alias_defect(alias: &str) -> Option<&'static str> {
         return Some("it starts with a digit, which lexes as a number");
     }
     None
+}
+
+/// The Greek, Cyrillic and full-width letters that most fonts draw as a Latin one. An alias in one of those alphabets has
+/// some other letter in it, as a word does; one made of these alone is a Latin word in disguise.
+fn looks_latin(c: char) -> bool {
+    "аеорсухѕіјԁԛԝһӏАВЕЅІЈКМНОРСТУХοιαρυνΑΒΕΖΗΙΚΜΝΟΡΤΥΧıɑɡſ".contains(c) || matches!(c, '\u{ff01}'..='\u{ff5e}')
 }
 
 /// The bidi controls the lexer refuses (DL0107), duplicated as a predicate so this module does not
@@ -417,6 +430,18 @@ mod tests {
 
     fn codes(e: &[MorphError]) -> Vec<&str> {
         e.iter().map(|x| x.code).collect()
+    }
+
+    /// RW 6.70: an alias that shows as one word and is another. A word of its own alphabet is not refused.
+    #[test]
+    fn an_alias_in_disguise_is_refused_and_a_word_of_another_alphabet_is_not() {
+        for bad in ["f\u{430}lse", "\u{435}\u{430}\u{441}\u{435}", "\u{ff46}\u{ff4e}", "f\u{200b}n", "\u{feff}f", "l\u{ad}t"] {
+            let e = morph(&[("fn", bad)]).expect_err(bad);
+            assert_eq!(codes(&e), ["DL1712"], "{bad:?}");
+        }
+        for good in ["\u{51fd}\u{6570}", "\u{435}\u{441}\u{43b}\u{438}", "\u{3b1}\u{3bd}\u{3c4}\u{3af}", "se\u{f1}al", "f"] {
+            assert!(morph(&[("fn", good)]).is_ok(), "{good}");
+        }
     }
 
     #[test]

@@ -8137,3 +8137,20 @@ files. None was found reachable in what the archives carry:
   the same search finds `TcpStream` in 33. `cargo deny` does not fail on this kind in a dependency of a dependency.
 
 On `master` the four crates are updated, and what `npm audit fix` can fix without a major version; ten remain in the packaging tools (RW 7.35).
+
+## D-V2-260 — 2.0.1: every alert answered, and what CI runs is pinned — TAKEN (head chef, 2026-12-22, at the owner's word)
+
+**The owner, 2026-12-22:** *"Yeah u can do all the fixes"*, *"2.0.1 is also fine for me"*, *"Fix all security issues"*. Read as: the fixes, the alerts of the
+public repository, the open security rows a patch can carry, and one more push there with the tag `v2.0.1`.
+
+- **Archives:** built on glibc 2.28; the macOS examples (D-V2-259). A release build reads no cache.
+- **Dependencies:** `pyo3` 0.29.3 instead of two ignored advisories. It had been put off because a hasty change of how the interpreter is entered can be
+  undefined behaviour. The change is five lines: `with_gil` is now called `attach`, `prepare_freethreaded_python` is `Python::initialize`, and an
+  extraction's error is converted. The embedded-Python tests pass. `vsce` 4, with `minimatch` overridden to 11.
+- **CI:** actions by commit, images by digest, pip by hash, read-only rights at the top of every workflow. `governance.rs` holds all of it.
+  Dependabot says monthly what is stale; nothing merges by itself. CodeQL runs on each push.
+- **Rows closed:** 4.92, 4.103, 6.87, 7.13, 7.34, 7.35. **Narrowed:** 4.105, 4.106, 6.70. Each has a test, and each test failed with its fix taken out.
+- **Not fixed, and why.** `CodeReview`, `Maintained` and the best-practices badge measure a second reviewer, ninety days of history and a
+  registration: true findings, and no commit answers them. `contents: write` in `release.yml` is what creates the draft. The flagged binary is
+  1.0.0's signed artifact, kept as evidence. The other open security rows change what a program may say or the broker's wire (2.56, 4.90, 4.107), or
+  are bounds of the design (4.4, 4.8, 4.9); a patch does not change either.

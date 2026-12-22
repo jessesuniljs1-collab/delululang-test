@@ -10594,7 +10594,8 @@ Survey and doctor: in the commit below.
   `starve_channel_frozen*.exe` in Temp (now traced: `delulu-runtime` test binaries of 2026-10-23, their paths embedded)
   and three `guest-runtime` copies whose executables `cargo clean` had removed (239 MB) — 1.93 GB, `C:` free
   93.66 → 95.58 GB. Kept: the current build's guest copy, the autosave files, `.delulu`, the installed `delulu`, the
-  transcripts and memory, Claude Code's temp folder, the toolchains and the owner's own files. Push runs read: `64ca9a97` → `50800879723` success; `582854db` → `50832674438` success
+  transcripts and memory, Claude Code's temp folder, the toolchains
+  and the owner's own files. Push runs read: `64ca9a97` → `50800879723` success; `582854db` → `50832674438` success
   (15 jobs, heavy-gates and miri-slow skipped as on every push).
 
 ### 2026-12-21 — the laptop: checkpoint 39 — correction: the nightly CI was red since 2026-11-30, not 2026-12-18

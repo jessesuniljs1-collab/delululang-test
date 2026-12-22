@@ -1133,9 +1133,8 @@ fn run_sandboxed(file: Option<&str>, opts: &crate::cli::Opts, _rest: &[String], 
     // finished clean under the simulator — here, a guest that was sent its program and exited 0.
     if let Some(path) = &opts.signoff {
         if matches!(served, Ok(0)) {
-            if let Err(e) = crate::cli::write_signoff(file, path, &device_profile) {
-                eprintln!("error: {e}");
-                return 2;
+            if let Err(lost) = crate::cli::write_signoff(file, path, &device_profile) {
+                return lost;
             }
         } else {
             eprintln!("sign-off withheld: the run did not complete cleanly, so `{path}` was not written");

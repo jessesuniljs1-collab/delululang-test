@@ -1006,7 +1006,9 @@ impl Broker {
         // A poisoned store extends no trust (criterion 10) — skip permits, refuse.
         if !self.guard.poisoned {
             self.guard_gc();
-            let covered = self.guard.permits.iter().any(|p| p.node == *parent && mint_within_subset(&p.subset, child_authority));
+            let policy = &self.guard.policy;
+            let covered =
+                self.guard.permits.iter().any(|p| p.node == *parent && mint_within_subset(&p.subset, child_authority, policy));
             if covered {
                 return Ok(());
             }
@@ -1267,7 +1269,7 @@ impl Broker {
 }
 
 /// Does a permit subset cover EVERY guarded item in a mint's child authority (addendum §2.4.3)?
-fn mint_within_subset(subset: &GuardSubset, auth: &Authority) -> bool {
+fn mint_within_subset(subset: &GuardSubset, auth: &Authority, policy: &GuardPolicy) -> bool {
     // Every dimension item that the mint requests must be covered by some subset entry of the same
     // class (or an `effect`-class entry for effects). Only guarded-eligible items need coverage, but
     // requiring coverage of ALL requested items is the conservative (never-widening) choice.
@@ -1289,6 +1291,13 @@ fn mint_within_subset(subset: &GuardSubset, auth: &Authority) -> bool {
                 return false;
             }
         }
+    }
+    // An effect a rule guards is authority like the rest, and a permit for a file covered it (MINT-EFFECT-1).
+    let guarded = |e: &str| {
+        policy.rules.iter().any(|r| r.class == GuardClass::Effect && pattern_matches(GuardClass::Effect, &r.pattern, Some(e)))
+    };
+    if !auth.effects.iter().all(|e| !guarded(e.name()) || covered_in(GuardClass::Effect, e.name())) {
+        return false;
     }
     // A device is in the child's authority as a host is, and was not asked for: any permit at all covered it (D-V2-256).
     auth.scopes.device.keys().all(|name| covered_in(GuardClass::Device, name))
@@ -1316,6 +1325,23 @@ mod tests {
     fn broker() -> Broker {
         Broker::with_sources(Box::new(SeqIdSource::new()), Box::new(Rc::new(ManualClock::new(1000))))
             .with_owner_code("gow1_testowner")
+    }
+
+    /// MINT-EFFECT-1: a permit for a file does not cover an effect a rule guards.
+    #[test]
+    fn a_permit_covers_the_guarded_effects_of_a_mint_too() {
+        let mut p = GuardPolicy::default_policy();
+        let auth =
+            Authority { effects: eff(&["Read", "Write"]), scopes: Scopes { fs_read: names(&["./data"]), ..Default::default() } };
+        let file = (GuardClass::FsRead, "./data".to_string());
+        let covers = |p: &GuardPolicy, more: &[(GuardClass, String)]| {
+            mint_within_subset(&GuardSubset([std::slice::from_ref(&file), more].concat()), &auth, p)
+        };
+        assert!(covers(&p, &[]), "no rule names an effect");
+        p.set(GuardClass::Effect, "Write".into(), GuardTier::Guarded);
+        assert!(!covers(&p, &[]), "`Write` is guarded and was not permitted");
+        assert!(!covers(&p, &[(GuardClass::Effect, "Read".into())]), "another effect's permit");
+        assert!(covers(&p, &[(GuardClass::Effect, "Write".into())]));
     }
 
     #[test]

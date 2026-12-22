@@ -323,7 +323,7 @@ impl DeviceBroker {
         // now past its heartbeat or TTL — BEFORE this command is judged — so the command that
         // crosses a deadline is a deterministic function of the sequence. A no-op under `Wall`.
         step_and_sweep(&self.inner);
-        let mut leases = self.inner.leases.lock().unwrap();
+        let mut leases = locked(&self.inner.leases);
         let Some(lease) = leases.get_mut(device) else {
             // A device the broker never leased. Fail closed: the interpreter should not be able to
             // reach this (the mint checks the grant), and if it ever can, the answer is still no.
@@ -362,7 +362,7 @@ impl DeviceBroker {
         // used to live in one process, making this "structural rehearsal"; with a subprocess the
         // split is real.
         if matches!(self.inner.profile, Profile::Hw { .. }) {
-            let mut slot = self.inner.adapter.lock().unwrap();
+            let mut slot = locked(&self.inner.adapter);
             let Some(ad) = slot.as_mut() else {
                 // A hardware profile with no driver attached must not look like success. A program
                 // told "COMMANDED" while nothing moved is the worst failure mode available here.
@@ -380,7 +380,7 @@ impl DeviceBroker {
             }
         }
         if matches!(self.inner.profile, Profile::Sim { .. }) {
-            self.inner.sim.lock().unwrap().drive(device, fields);
+            locked(&self.inner.sim).drive(device, fields);
         }
         lease.last_command_us = Some(now);
         lease.last_beat_us = now;
@@ -419,7 +419,7 @@ impl DeviceBroker {
     /// refused attempt advance the clock, which is what the wall clock does for free.
     pub fn note_refused_attempt(&self, device: &str) -> Option<String> {
         step_and_sweep(&self.inner);
-        let leases = self.inner.leases.lock().unwrap();
+        let leases = locked(&self.inner.leases);
         let lease = leases.get(device)?;
         lease.revoked.map(|r| revoked_reason(device, r, lease))
     }
@@ -439,13 +439,13 @@ impl DeviceBroker {
             // could not tell" and poisons itself on the latter, so a broken driver stops answering
             // rather than answering wrongly.
             Profile::Hw { .. } => {
-                let mut slot = self.inner.adapter.lock().unwrap();
+                let mut slot = locked(&self.inner.adapter);
                 match slot.as_mut() {
                     None => None,
                     Some(ad) => ad.read(device).unwrap_or(None),
                 }
             }
-            Profile::Sim { .. } => self.inner.sim.lock().unwrap().read(device),
+            Profile::Sim { .. } => locked(&self.inner.sim).read(device),
         }
     }
 
@@ -456,7 +456,7 @@ impl DeviceBroker {
         // due is honored, not beaten past), then refresh every LIVE lease's beat.
         step_and_sweep(&self.inner);
         let now = self.inner.now_us();
-        for lease in self.inner.leases.lock().unwrap().values_mut() {
+        for lease in locked(&self.inner.leases).values_mut() {
             if lease.revoked.is_none() {
                 lease.last_beat_us = now;
             }
@@ -465,7 +465,7 @@ impl DeviceBroker {
 
     /// Operator e-stop (spec §5.2): revoke a device's lease now, engaging its fail-state.
     pub fn revoke(&self, device: &str) -> bool {
-        let mut leases = self.inner.leases.lock().unwrap();
+        let mut leases = locked(&self.inner.leases);
         let Some(lease) = leases.get_mut(device) else { return false };
         if lease.revoked.is_some() {
             return false;
@@ -476,19 +476,19 @@ impl DeviceBroker {
 
     /// The revocation record for a device, if its lease died.
     pub fn revocation(&self, device: &str) -> Option<Revocation> {
-        self.inner.leases.lock().unwrap().get(device).and_then(|l| l.revoked)
+        locked(&self.inner.leases).get(device).and_then(|l| l.revoked)
     }
 
     /// Every device event so far, in the order they happened.
     pub fn events(&self) -> Vec<DeviceEvent> {
-        self.inner.journal.lock().unwrap().clone()
+        locked(&self.inner.journal).clone()
     }
 
     /// Stop the watchdog and join it. Called before the process reports its verdict, so a run
     /// never leaves a thread deciding things about devices after the program is over.
     pub fn shutdown(&self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(h) = self.watchdog.lock().unwrap().take() {
+        if let Some(h) = locked(&self.watchdog).take() {
             let _ = h.join();
         }
     }
@@ -497,7 +497,7 @@ impl DeviceBroker {
 impl Drop for DeviceBroker {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(h) = self.watchdog.lock().unwrap().take() {
+        if let Some(h) = locked(&self.watchdog).take() {
             let _ = h.join();
         }
     }
@@ -540,7 +540,7 @@ fn spawn_watchdog(
             // to this thread's scheduling.
             if matches!(inner.clock, ClockMode::Wall) {
                 let now_us = inner.now_us();
-                let mut leases = inner.leases.lock().unwrap();
+                let mut leases = locked(&inner.leases);
                 let devices: Vec<String> = leases.keys().cloned().collect();
                 for device in devices {
                     let Some(lease) = leases.get_mut(&device) else { continue };
@@ -555,11 +555,17 @@ fn spawn_watchdog(
     }))
 }
 
+/// Take a lock of the broker's, whoever panicked while holding it. Refusing a poisoned one ended the watchdog, and with it
+/// the dead-man; the leases behind it are whole at every step, and what they need then is to be watched (DEADMAN-POISON-1).
+fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// One e-stop check of every live lease against the grant tree: a device whose authority is gone loses its lease,
 /// cause `operator-revoke`. Run once when the broker is built and then on every watchdog tick.
 fn estop_sweep(inner: &Arc<BrokerInner>, probe: &AuthorityProbe) {
     let live: Vec<String> = {
-        let leases = inner.leases.lock().unwrap();
+        let leases = locked(&inner.leases);
         leases.iter().filter(|(_, l)| l.revoked.is_none()).map(|(d, _)| d.clone()).collect()
     };
     for device in live {
@@ -567,7 +573,7 @@ fn estop_sweep(inner: &Arc<BrokerInner>, probe: &AuthorityProbe) {
         // lock across it would stall every command in the interpreter for its
         // duration — turning the safety mechanism into a latency problem.
         let AuthorityState::Dead(why) = probe(&device) else { continue };
-        let mut leases = inner.leases.lock().unwrap();
+        let mut leases = locked(&inner.leases);
         let Some(lease) = leases.get_mut(&device) else { continue };
         // THE SKIP BRANCH, re-checked after re-acquiring: the dead-man may have taken
         // this same lease while the probe was in flight, and revoking twice would
@@ -620,7 +626,7 @@ fn step_and_sweep(inner: &Arc<BrokerInner>) {
     let ClockMode::Stepped { step_us } = inner.clock else { return };
     inner.virtual_us.fetch_add(step_us, Ordering::SeqCst);
     let now_us = inner.virtual_us.load(Ordering::SeqCst);
-    let mut leases = inner.leases.lock().unwrap();
+    let mut leases = locked(&inner.leases);
     let devices: Vec<String> = leases.keys().cloned().collect();
     for device in devices {
         let Some(lease) = leases.get_mut(&device) else { continue };
@@ -645,7 +651,7 @@ fn revoke_lease(
     let detected = Instant::now();
     let fail = lease.env.fail_state;
     if matches!(inner.profile, Profile::Sim { .. }) {
-        inner.sim.lock().unwrap().engage(device, fail, &lease.env);
+        locked(&inner.sim).engage(device, fail, &lease.env);
     }
     // Engage latency is a real measurement in `Wall`; in `Stepped` no simulated time passes during
     // a synchronous sweep, so the fail-state engages at the same simulated instant it is detected —
@@ -657,7 +663,7 @@ fn revoke_lease(
     lease.revoked = Some(Revocation { cause, overdue_us, engage_us });
     // Ordering stamp on the broker's own clock: real ms since start, or simulated ms.
     let at_ms = inner.now_us() / 1000;
-    let mut journal = inner.journal.lock().unwrap();
+    let mut journal = locked(&inner.journal);
     journal.push(DeviceEvent {
         op: "lease.revoked".to_string(),
         device: device.to_string(),
@@ -930,6 +936,26 @@ mod tests {
         // Both halves of the story are in the journal, in order.
         let ops: Vec<String> = b.events().iter().map(|e| e.op.clone()).collect();
         assert_eq!(ops, vec!["lease.revoked", "failstate.engaged"]);
+        b.shutdown();
+    }
+
+    /// DEADMAN-POISON-1 (RW 4.92): a thread that panics holding the broker's locks does not end the watch over its leases.
+    #[test]
+    fn the_dead_man_fires_though_every_lock_was_poisoned() {
+        let e = env("arm0/elbow", 300, 60_000);
+        let b = DeviceBroker::new(Profile::Sim { seed: 7 }, std::slice::from_ref(&e), &[]);
+        let inner = b.inner.clone();
+        let died = std::thread::spawn(move || {
+            let _all = (inner.leases.lock().unwrap(), inner.sim.lock().unwrap(), inner.journal.lock().unwrap());
+            panic!("on purpose, with the locks held");
+        });
+        assert!(died.join().is_err() && b.inner.leases.is_poisoned());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while b.revocation("arm0/elbow").is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(b.revocation("arm0/elbow").map(|r| r.cause), Some(RevokeCause::MissedHeartbeat));
+        assert_eq!(b.events().len(), 2, "and it is parked and journalled: {:?}", b.events());
         b.shutdown();
     }
 

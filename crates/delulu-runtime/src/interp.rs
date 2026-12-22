@@ -2729,6 +2729,8 @@ impl Interp {
         let CapScope::Sensor { device } = &cap.scope else {
             return Err(Fault::at("DL0907", "Sensor capability without a device scope (wiring bug)", span));
         };
+        // No operation of its own on the custody's wire; that the node is live and holds `Read` is asked (SENSE-HELD-1).
+        self.held(delulu_check::Effect::Read, span)?;
         Ok(crate::device::sense(self.devices.as_deref(), device))
     }
 

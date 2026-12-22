@@ -9977,7 +9977,15 @@ pub(crate) fn resolve_device_profile(file: &str, opts: &Opts) -> Result<delulu_r
 }
 
 /// Write the sim sign-off record (spec §5.4).
-pub(crate) fn write_signoff(file: &str, path: &str, profile: &delulu_runtime::Profile) -> Result<(), String> {
+/// Written as the run report is (RW 6.87): never through a link, and lost with exit 1, since the program ran.
+pub(crate) fn write_signoff(file: &str, path: &str, profile: &delulu_runtime::Profile) -> Result<(), i32> {
+    sign_off(file, path, profile).map_err(|e| {
+        eprintln!("error: the program ran, and whatever it did stands, but it is not signed off: {e}");
+        1
+    })
+}
+
+fn sign_off(file: &str, path: &str, profile: &delulu_runtime::Profile) -> Result<(), String> {
     // Only a simulator run can approve an artifact for hardware. A null-adapter run commanded
     // nothing and observed nothing; letting it sign would make the gate a formality.
     let profile_name = match profile {
@@ -9993,7 +10001,8 @@ pub(crate) fn write_signoff(file: &str, path: &str, profile: &delulu_runtime::Pr
     let bytes = std::fs::read(file).map_err(|e| format!("cannot read `{file}` to sign it off: {e}"))?;
     let approval =
         delulu_runtime::Approval { artifact: file.to_string(), hash: delulu_broker::content_hash(&bytes), profile: profile_name };
-    std::fs::write(path, approval.to_json()).map_err(|e| format!("cannot write the sign-off record `{path}`: {e}"))?;
+    crate::run_cmd::write_nofollow(path, approval.to_json().as_bytes())
+        .map_err(|e| format!("cannot write the sign-off record `{path}`: {e}"))?;
     eprintln!("device sign-off: wrote `{path}` for {} ({})", approval.artifact, approval.hash);
     Ok(())
 }

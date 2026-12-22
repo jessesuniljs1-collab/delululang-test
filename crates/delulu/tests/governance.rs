@@ -424,6 +424,8 @@ fn what_ci_runs_is_pinned_and_may_only_read() {
                 assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()), "{name}: `{line}` names no commit");
                 seen += 1;
             }
+            // A cache is written by every run and read by a tag's: a way into a release for what is not in its commit.
+            assert!(!name.contains("release") || !line.contains("cache"), "{name}: `{line}` puts a cache in a release");
             assert!(!line.contains("pip install") || line.contains("--require-hashes"), "{name}: `{line}` checks no hash");
         }
         let top = text.lines().skip_while(|l| !l.starts_with("permissions:")).skip(1).take_while(|l| l.starts_with(' '));

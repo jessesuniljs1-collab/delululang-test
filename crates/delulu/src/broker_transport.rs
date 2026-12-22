@@ -47,10 +47,12 @@ mod imp {
         GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE,
     };
     use windows_sys::Win32::Security::Authorization::{
-        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1,
+        SE_KERNEL_OBJECT,
     };
     use windows_sys::Win32::Security::{
-        CopySid, EqualSid, GetLengthSid, GetTokenInformation, TokenUser, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
+        CopySid, EqualSid, GetLengthSid, GetTokenInformation, TokenUser, OWNER_SECURITY_INFORMATION, PSID, SECURITY_ATTRIBUTES,
+        TOKEN_QUERY, TOKEN_USER,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FlushFileBuffers, ReadFile, WriteFile, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
@@ -460,6 +462,37 @@ mod imp {
         }
     }
 
+    /// Whose pipe is this? Any account may open one under the daemon's name while no daemon runs, and would be sent a lease's
+    /// token (PIPE-SERVER-1). An object's owner is one its maker's token may give: this account, or the administrators' group
+    /// for an elevated daemon. Another account can write neither.
+    fn owner_is_ours(owner: &str, me: &str) -> bool {
+        owner == me || owner == "S-1-5-32-544" || owner == "S-1-5-18"
+    }
+
+    fn served_by_us(pipe: HANDLE) -> io::Result<bool> {
+        let me = unsafe { process_user_sid(GetCurrentProcess()).and_then(|s| sid_to_string(s.as_ptr() as PSID))? };
+        let (mut owner, mut sd): (PSID, *mut core::ffi::c_void) = (ptr::null_mut(), ptr::null_mut());
+        let e = unsafe {
+            GetSecurityInfo(
+                pipe,
+                SE_KERNEL_OBJECT,
+                OWNER_SECURITY_INFORMATION,
+                &mut owner,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                &mut sd,
+            )
+        };
+        if e != 0 {
+            // A server that hung up already answers this way: the daemon is not there.
+            return Err(io::Error::new(io::ErrorKind::NotConnected, format!("GetSecurityInfo: win32 error {e}")));
+        }
+        let owner = unsafe { sid_to_string(owner) };
+        unsafe { LocalFree(sd as _) };
+        Ok(owner_is_ours(&owner?, &me))
+    }
+
     /// Connect to the daemon's pipe. A missing pipe (daemon down) fails FAST (never hangs) so the
     /// caller fails closed (DL1401). A busy pipe is waited on briefly, then retried.
     ///
@@ -491,7 +524,13 @@ mod imp {
                 )
             };
             if h != INVALID_HANDLE_VALUE {
-                return Ok(Connection { handle: h, server: false, read_timeout: None, write_timeout: None });
+                let c = Connection { handle: h, server: false, read_timeout: None, write_timeout: None };
+                // Before a byte is sent. What cannot be asked is not trusted.
+                if !served_by_us(h)? {
+                    let why = "the broker's pipe is served by another account of this machine";
+                    return Err(io::Error::new(io::ErrorKind::PermissionDenied, why));
+                }
+                return Ok(c);
             }
             let e = unsafe { GetLastError() };
             let before_deadline = std::time::Instant::now() < deadline;
@@ -508,6 +547,24 @@ mod imp {
             // Daemon down (window elapsed) or a hard error → fail closed, fast.
             return Err(io::Error::new(io::ErrorKind::NotConnected, format!("connect: win32 error {e}")));
         }
+    }
+
+    /// PIPE-SERVER-1. Another account's pipe cannot be made here (an owner that is not the maker's needs a privilege), so the
+    /// rule is asked of names, and the question of a real pipe.
+    #[test]
+    fn a_pipe_is_ours_or_an_administrators_and_nobody_elses() {
+        let me = "S-1-5-21-1-2-3-1001";
+        assert!(["S-1-5-21-1-2-3-1001", "S-1-5-32-544", "S-1-5-18"].iter().all(|o| owner_is_ours(o, me)));
+        for other in ["S-1-5-21-1-2-3-1002", "S-1-5-21-1-2-3-10011", "S-1-5-32-545", "S-1-1-0", "S-1-5-19", ""] {
+            assert!(!owner_is_ours(other, me), "{other}");
+        }
+        let dir = std::env::temp_dir().join(format!("delulu-pipe-owner-{}", std::process::id()));
+        let l = Listener::bind(&dir).unwrap();
+        let server = std::thread::spawn(move || l.accept().map(|mut c| drop(c.read(&mut [0u8; 1]))));
+        let c = connect(&dir).expect("this account's own pipe is answered");
+        assert!(served_by_us(c.handle).unwrap());
+        drop(c);
+        server.join().unwrap().unwrap();
     }
 }
 

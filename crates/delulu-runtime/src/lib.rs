@@ -398,6 +398,15 @@ mod tests {
         let interp = Interp::new(&checked.module).with_trace(sink.clone()).with_custody(Box::new(Ended));
         let ran = interp.run_main(Value::Root(Rc::new(g.build_root())));
         assert_eq!(ran.err().map(|f| f.code), Some("DL1403"));
+        // SENSE-HELD-1: a sensor's read, which has no operation of its own either.
+        let src = "module m\nfn main(root: Root) ! {Read} { let _r = root.sensor(\"rig/temp\").read() }\n";
+        let checked = check_source(0, src);
+        assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+        let mut g = Grants::default();
+        g.add("sensor=rig/temp").unwrap();
+        let main = |i: Interp| i.run_main(Value::Root(Rc::new(g.build_root()))).err().map(|f| f.code);
+        assert_eq!(main(Interp::new(&checked.module).with_custody(Box::new(Ended))), Some("DL1403"));
+        assert_eq!(main(Interp::new(&checked.module)), None, "and read where nothing ended");
         assert_eq!(sink.records().iter().map(|r| r.op.clone()).collect::<Vec<_>>(), ["readline", "readline.refused"]);
     }
 
