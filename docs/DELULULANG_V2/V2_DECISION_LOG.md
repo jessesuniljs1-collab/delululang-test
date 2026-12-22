@@ -8070,3 +8070,18 @@ the grant tree holds more than its parent.
 **Open and recorded, none of them an escape past a grant:** a sensor's read does not ask the custody, so a revocation reaches it
 only through the device's lease (RW 4.105); a mint's permit is not asked for effects and its uses are not counted (RW 4.106);
 `break` or `continue` as the value of an arm, and an `iso` given again in a loop's body, are refused (RW 2.61).
+
+## D-V2-257 — A lease's end reaches foreign code too — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fourteenth pre-launch reading, which followed every form of `--grant` and of a lease's scope from the flag to the
+use. **In an ordinary run it found nothing that gets past a grant.** Under a lease or the daemon it found one gap, in three places.
+
+**LEASE-FOREIGN-1.** A revocation, or a lease's time running out, promised to end what a program does within one interval. Calls
+into Python, calls into a C library already bound, compute dispatches and lines read from the console never asked, for the
+broker's wire has no operation for them. A revoked run stopped at its next print and its Python did not; and a lease with a
+Python scope and no `ForeignCall` ran Python. Each asks now, before it happens, that the run's node is live, by the snapshot
+the other uncounted operations are judged by, and under a lease that the node holds the effect. The wire is unchanged.
+
+**What it does not do.** Foreign code already running is not interrupted: the question is asked at the next call, as for
+everything else. A Guard rule on `effect:ForeignCall` set after a lease was made is still not asked of Python (RW 4.107), and a
+sensor's read is as it was (RW 4.105), since ending a supervisor's sight along with its arm is not a decision for a launch day.

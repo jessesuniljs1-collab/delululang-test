@@ -369,6 +369,38 @@ mod tests {
         assert!(span.contains(':'), "span is file:start:end shaped: {span}");
     }
 
+    /// LEASE-FOREIGN-1 (D-V2-257): a line read from the console asks the custody, which had been asked of what is printed there and
+    /// not of what is read. Refused, nothing is read, and the trace says so.
+    #[test]
+    fn a_line_is_read_only_while_the_custody_holds() {
+        struct Ended;
+        impl Custody for Ended {
+            fn check(&mut self, _: Op, _: Option<&str>) -> CustodyDecision {
+                CustodyDecision::Allow
+            }
+            fn check_held(&mut self, effect: delulu_check::Effect) -> CustodyDecision {
+                assert_eq!(effect, delulu_check::Effect::Read);
+                CustodyDecision::Deny(CustodyDenial::new("DL1403", "revoked"))
+            }
+            fn expose(&mut self, _: &str, _: Option<&str>) -> Result<String, CustodyDenial> {
+                unreachable!()
+            }
+            fn refresh_epoch(&mut self) {}
+            fn mode(&self) -> &'static str {
+                "daemon"
+            }
+        }
+        let src = "module m\nfn main(root: Root) ! {Read} { let _l = root.console().readline() }\n";
+        let checked = check_source(0, src);
+        assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+        let sink = TraceSink::new();
+        let g = Grants { console: true, ..Default::default() };
+        let interp = Interp::new(&checked.module).with_trace(sink.clone()).with_custody(Box::new(Ended));
+        let ran = interp.run_main(Value::Root(Rc::new(g.build_root())));
+        assert_eq!(ran.err().map(|f| f.code), Some("DL1403"));
+        assert_eq!(sink.records().iter().map(|r| r.op.clone()).collect::<Vec<_>>(), ["readline", "readline.refused"]);
+    }
+
     /// Phase 5f: a custody denial faults the effectful op with the BROKER'S code (here DL1403 with
     /// the revoking seq in the message) — the interpreter surfaces it as a clean Fault, and the
     /// denied effect is never performed.

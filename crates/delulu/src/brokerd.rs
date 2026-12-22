@@ -3508,6 +3508,34 @@ mod tests {
         assert_eq!(device_state, "live", "a device node is the device close's to revoke, after its watchdog stops");
     }
 
+    /// LEASE-FOREIGN-1 (D-V2-257): a use that is no `Op` of the broker's asks that its node is live, within one epoch interval of a
+    /// revocation, and under a lease that it holds the effect. An actor's client of the same node answers as its run's does.
+    #[test]
+    fn a_use_the_broker_has_no_op_for_ends_with_its_node() {
+        use delulu_check::Effect;
+        use delulu_runtime::CustodyDecision;
+        let state = temp_state("held");
+        let handle = start_daemon(&state);
+        let code = |d: CustodyDecision| match d {
+            CustodyDecision::Allow => "allow",
+            CustodyDecision::Deny(d) => d.code,
+        };
+        let mut own = BrokerClientCustody::issue_root(state.clone(), spec(&["Write"]), Some(1)).expect("a root");
+        let (node, authority) = (own.node().clone(), spec_to_authority(&spec(&["Write"])));
+        let mut lease = BrokerClientCustody::for_node(state.clone(), node.clone(), authority, Some(1));
+        let mut actors = own.same_node_clients()();
+        let before = [&mut own, &mut actors, &mut lease].map(|c| code(c.check_held(Effect::ForeignCall)));
+        let of_its_effects = code(lease.check_held(Effect::Write));
+        let revoked = request(&state, ReqBody::Revoke { caller: node.as_str().to_string(), target: node.as_str().to_string() });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let after = [&mut own, &mut actors, &mut lease].map(|c| code(c.check_held(Effect::Write)));
+        stop_daemon(&state, handle);
+        assert_eq!(before, ["allow", "allow", "DL0904"], "a run's own root is asked if it is live; a lease, its effects too");
+        assert_eq!(of_its_effects, "allow");
+        assert!(revoked.is_ok(), "{revoked:?}");
+        assert_eq!(after, ["DL1403"; 3], "the node is revoked");
+    }
+
     /// A root node minted over the wire, and the revocation records the daemon wrote, read from DISK — not
     /// through the daemon, so reading them sends it no request.
     fn issue(state: &Path) -> String {

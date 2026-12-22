@@ -2495,6 +2495,13 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                     caller.data_mut().push_refusal_trace("ForeignCall", &method, &handle.name, file, start, end);
                     return 0;
                 }
+                // LEASE-FOREIGN-1: the bind asked the custody once; each call asks that the run's node still stands.
+                let held = caller.data().custody.clone().map(|c| c.borrow_mut().check_held(delulu_check::Effect::ForeignCall));
+                if let Some(CustodyDecision::Deny(d)) = held {
+                    caller.data_mut().push_refusal_trace("ForeignCall", &method, &handle.name, file, start, end);
+                    caller.refuse(format!("{}: {}", d.code, d.message));
+                    return 0;
+                }
                 let Some(args) = read_fvals(&mut caller, args_ptr, argc) else {
                     caller.refuse("DL0903: foreign args buffer is out of bounds".into());
                     return 0;

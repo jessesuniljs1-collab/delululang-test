@@ -63,6 +63,9 @@ pub struct BrokerClientCustody {
     /// snapshot without shipping the whole authority every refresh.
     authority: Authority,
     epoch_ms: u64,
+    /// Whether the node is a lease's, whose effects are its delegator's words. A root this run issued for its own grants names
+    /// the effects its broker judges by, and leaves out what the grants give besides (a console's `Read`).
+    leased: bool,
     /// The cached epoch snapshot + when it was taken. `None` until the first epoch-class check.
     cache: Option<(Instant, Snapshot)>,
     /// Guard classes with any guarded/sealed rule (Stage 5 chunk 6), refreshed with the epoch. An
@@ -103,6 +106,7 @@ impl BrokerClientCustody {
                 node: GrantId::from_trusted(node),
                 authority,
                 epoch_ms: clamp_epoch_ms(epoch_ms),
+                leased: false,
                 cache: None,
                 guarded_classes: Vec::new(),
                 warned: std::collections::HashSet::new(),
@@ -127,6 +131,7 @@ impl BrokerClientCustody {
             node,
             authority,
             epoch_ms: clamp_epoch_ms(epoch_ms),
+            leased: true,
             cache: None,
             guarded_classes: Vec::new(),
             warned: std::collections::HashSet::new(),
@@ -142,9 +147,12 @@ impl BrokerClientCustody {
     /// worker (ACTOR-CUSTODY-1). Each starts with an empty epoch cache, so it asks the daemon before
     /// its first use: a revocation that already happened is seen there, never served from a copy.
     pub fn same_node_clients(&self) -> impl Fn() -> BrokerClientCustody + Send + Sync + 'static {
-        let (state_dir, node, authority, epoch_ms) =
-            (self.state_dir.clone(), self.node.clone(), self.authority.clone(), self.epoch_ms);
-        move || BrokerClientCustody::for_node(state_dir.clone(), node.clone(), authority.clone(), Some(epoch_ms))
+        let (state_dir, node, authority, epoch_ms, leased) =
+            (self.state_dir.clone(), self.node.clone(), self.authority.clone(), self.epoch_ms, self.leased);
+        move || BrokerClientCustody {
+            leased,
+            ..BrokerClientCustody::for_node(state_dir.clone(), node.clone(), authority.clone(), Some(epoch_ms))
+        }
     }
 
     /// The node this custody client holds (displayed by `run --lease`; revoked in tests).
@@ -415,6 +423,25 @@ impl Custody for BrokerClientCustody {
                         CustodyDecision::Deny(CustodyDenial::new(static_code(diag.code), diag.message))
                     }
                 }
+            }
+        }
+    }
+
+    /// Against the snapshot an epoch-class op is judged by, and so within one interval of a revocation.
+    fn check_held(&mut self, effect: delulu_check::Effect) -> CustodyDecision {
+        if !self.cache_is_fresh() {
+            if let Err(d) = self.refresh_cache() {
+                return CustodyDecision::Deny(d);
+            }
+        }
+        let Some((_, snap)) = &self.cache else {
+            return CustodyDecision::Deny(dl1401("epoch snapshot unavailable"));
+        };
+        match snap.held(&self.node, self.leased.then_some(effect)) {
+            delulu_broker::Decision::Allow { .. } => CustodyDecision::Allow,
+            delulu_broker::Decision::Deny(denial) => {
+                let diag = denial.to_diagnostic();
+                CustodyDecision::Deny(CustodyDenial::new(static_code(diag.code), diag.message))
             }
         }
     }

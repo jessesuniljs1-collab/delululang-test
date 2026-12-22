@@ -959,6 +959,12 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
                         }
                     }
                 }
+                if capv.kind == delulu_check::ResourceKind::Console && method == "readline" {
+                    let held = self.custody.as_ref().map(|c| c.borrow_mut().check_held(delulu_check::Effect::Read));
+                    if let Some(crate::custody::CustodyDecision::Deny(d)) = held {
+                        return Response::Fault { code: d.code.to_string(), message: d.message };
+                    }
+                }
                 // P8-01: a device operation, where the interpreter performs it — after the custody
                 // gate (an actuator command round-trips to the grant tree, the e-stop's way in), by
                 // the interpreter's own body, against the run's broker. Its refusals are values the

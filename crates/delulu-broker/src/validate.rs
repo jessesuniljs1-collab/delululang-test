@@ -548,6 +548,24 @@ impl Snapshot {
         self.epoch
     }
 
+    /// Is the node live and, where `effect` is asked, does it hold it: the first two questions [`validate`] asks, for a use
+    /// that is no [`Op`] (LEASE-FOREIGN-1, D-V2-257).
+    pub fn held(&self, node_id: &GrantId, effect: Option<Effect>) -> Decision {
+        let Some(sn) = self.nodes.get(node_id) else {
+            return Decision::Deny(Denial::UnknownNode { node: node_id.clone() });
+        };
+        match (sn.eff, effect) {
+            (EffState::Revoked { by_seq }, _) => Decision::Deny(Denial::Revoked { node: node_id.clone(), by_seq }),
+            (EffState::Expired { ttl_millis, now_millis }, _) => {
+                Decision::Deny(Denial::Expired { node: node_id.clone(), ttl_millis, now_millis })
+            }
+            (EffState::Live, Some(e)) if !sn.authority.effects.contains(&e) => {
+                Decision::Deny(Denial::OutOfScope { node: node_id.clone(), dimension: "effects", arg: e.name().to_string() })
+            }
+            (EffState::Live, _) => Decision::Allow { audit_seq: None },
+        }
+    }
+
     /// Validate an **epoch-class** op against this frozen view (spec §4.4). No audit seq: epoch-class
     /// uses produce no audit record. A synchronous-class op should go through [`Broker::check`]
     /// against live state instead — passing one here is still validated (fail-closed) but callers

@@ -863,6 +863,14 @@ impl Interp {
         }
     }
 
+    /// The custody still holds this run to `effect`, for a use that is no `Op` of its own ([`Custody::check_held`]).
+    fn held(&self, effect: delulu_check::Effect, span: delulu_diag::Span) -> Result<(), Fault> {
+        match self.custody().borrow_mut().check_held(effect) {
+            CustodyDecision::Allow => Ok(()),
+            CustodyDecision::Deny(d) => Err(Fault::at(d.code, d.message, span)),
+        }
+    }
+
     /// Nothing outside is touched while a secret's plaintext is in a function's hands. The fault's words are not shown.
     fn unsealed(&self, span: delulu_diag::Span) -> Result<(), Fault> {
         if self.sealed.get() {
@@ -1823,6 +1831,14 @@ impl Interp {
             self.in_row(effect, span).map_err(Escape::Fault)?;
         }
         let dispatched = self.trace_dispatch(&recvv, name, &argvals, span);
+        if matches!((&recvv, name.name.as_str()), (Value::Cap(c), "readline") if c.kind == ResourceKind::Console) {
+            if let Err(f) = self.held(delulu_check::Effect::Read, span) {
+                if let Some(t) = &dispatched {
+                    self.trace_refusal(t, &name.name, f.code, &f.message, span);
+                }
+                return Err(Escape::Fault(f));
+            }
+        }
         // Custody gate (Stage 5 phase 5f): authorize the effectful op through the trait BEFORE
         // performing it. Embedded custody always allows (the in-process `prim` scope check remains the
         // enforcement — criterion 11); daemon custody round-trips synchronous ops to the broker and
@@ -2498,6 +2514,7 @@ impl Interp {
             return Err(Fault::at("DL0907", format!("unknown foreign method `{method}` (checker bug)"), span));
         };
         self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         let fargs: Vec<FVal> = sig.params.iter().zip(args).map(|(k, v)| value_to_fval(*k, v)).collect();
         self.trace_foreign(&handle.name, method, span);
         match handle.exec.call(method, &fargs, self.foreign_max_ret) {
@@ -2567,6 +2584,7 @@ impl Interp {
     /// name argument as `detail`.
     fn call_python(&self, cap: &Rc<CapVal>, method: &str, args: &[Value], span: delulu_diag::Span) -> Result<Value, Fault> {
         self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         self.trace_python(method, python_detail(method, args), span);
         crate::python::call_python_cap(cap, method, args, self.foreign_max_ret, span)
     }
@@ -2582,6 +2600,7 @@ impl Interp {
         span: delulu_diag::Span,
     ) -> Result<Value, Fault> {
         self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         self.trace_python(method, python_detail(method, args), span);
         crate::python::call_pyobj(obj, method, args, self.foreign_max_ret, span)
     }
@@ -2661,6 +2680,7 @@ impl Interp {
             _ => return Err(Fault::at("DL0907", "compute.dispatch without a buffer (checker bug)", span)),
         };
         self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         // No adapter bound: absence, never a fabricated result. This is invariant 50's rule at
         // silicon — the same reason an unbound sensor reads `NoDevice` instead of a plausible float.
         let Some(broker) = &self.computes else {
