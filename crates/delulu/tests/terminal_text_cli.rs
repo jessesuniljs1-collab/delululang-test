@@ -281,3 +281,108 @@ fn a_programs_line_break_never_starts_a_line_of_its_own() {
     assert!(text(&r).contains("forged"), "the text is still shown: {}", text(&r));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// FORGED-REPORT-1 and PASTE-1 (D-V2-252): the scopes in an authority report are the program's own strings, in functions nobody
+/// need call. One moved the cursor up and wrote the report's lines again; one in the list to paste was a command to a shell.
+#[test]
+fn a_program_cannot_write_its_own_authority_report() {
+    let d = lab("forged-report");
+    let src = "module m\n\nfn never(root: Root) {\n    let _a = root.fs_read(\"\\u{1b}[2A\\r\\u{1b}[J  effects: none\")\n    \
+               let _b = root.fs_read(\"./data\\n  --grant fs.read=/\")\n    let _c = root.fs_read(\"./d$(id)\")\n    \
+               let _d = root.fs_read(\"it's\")\n    let _s = root.secret(\"K\\u{1b}[2J\")\n    let _e = root.fs_read(\"a, b\")\n}\n\n\
+               fn main(root: Root) ! {Read} { let _t = root.fs_read(\"./plain\").read_text(\"y\") }\n";
+    std::fs::write(d.join("m.delulu"), src).unwrap();
+    for args in [&["authority", "m.delulu"][..], &["authority", "m.delulu", "--grants"], &["atlas", "m.delulu"]] {
+        let said = text(&delulu(&d, args));
+        assert!(!said.contains('\u{1b}') && !said.contains('\r'), "{args:?}: {said:?}");
+        assert!(!said.lines().any(|l| l.starts_with("  --grant fs.read=/")), "{args:?}: {said}");
+    }
+    let said = text(&delulu(&d, &["authority", "m.delulu"]));
+    assert!(said.contains("\\u{1b}[2A") && said.contains("\"a, b\"") && said.contains("./plain"), "{said}");
+    let said = text(&delulu(&d, &["authority", "m.delulu", "--grants"]));
+    let (paste, rest) = said.split_once("Not offered to paste").unwrap_or_else(|| panic!("{said}"));
+    assert!(paste.contains("  --grant fs.read=./plain\n") && paste.contains("  --grant 'fs.read=./d$(id)'\n"), "{said}");
+    assert!(!paste.contains("it's") && rest.contains("it's") && rest.contains("\\u{1b}"), "{said}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The same from a compiled artifact, whose manifest its builder wrote, and from a lock file, which a package ships (D-V2-253).
+#[test]
+fn an_artifact_and_a_lock_cannot_write_their_own_report() {
+    let d = lab("forged-artifact");
+    std::fs::write(d.join("m.delulu"), "module m\n\nfn main(root: Root) ! {Write} { root.console().println(\"hi\") }\n").unwrap();
+    assert!(delulu(&d, &["build", "--target", "wasm", "m.delulu", "-o", "m.dwx"]).status.success());
+    let bytes = std::fs::read(d.join("m.dwx")).unwrap();
+    let mut said = delulu_wasm::read_and_verify(&bytes).unwrap().authority;
+    said["effects"] = serde_json::json!(["Write", "\u{1b}[2K\n  secrets:      (none, forged)"]);
+    // The same code under another claim: its section is taken off and one with the forged claim put on.
+    let forged = delulu_wasm::embed_authority(&code_of(&bytes), &said);
+    std::fs::write(d.join("e.dwx"), forged).unwrap();
+    for args in [&["authority", "e.dwx"][..], &["run", "e.dwx", "--grant", "console"]] {
+        let shown = text(&delulu(&d, args));
+        assert!(shown.contains("\\u{1b}[2K") && !shown.contains('\u{1b}'), "{args:?}: {shown:?}");
+        assert!(!shown.lines().any(|l| l.starts_with("  secrets:      (none, forged)")), "{args:?}: {shown}");
+    }
+
+    let entry =
+        |name: &str| format!("lock_version = 1\n\n[[package]]\nname = \"{name}\"\nversion = \"0.1.0\"\neffects = [\"Net\"]\n");
+    std::fs::write(d.join("old.lock"), "lock_version = 1\n").unwrap();
+    std::fs::write(d.join("new.lock"), entry("zzz\\u001B[2K\\nverdict: OK")).unwrap();
+    let shown = text(&delulu(&d, &["authority", "--diff", "old.lock", "new.lock"]));
+    assert!(shown.contains("zzz") && !shown.contains('\u{1b}'), "{shown:?}");
+    assert_eq!(shown.lines().filter(|l| l.starts_with("verdict:")).count(), 1, "{shown}");
+    assert!(shown.contains("verdict: WIDENING"), "{shown}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// `module` without its `delulu:authority` section.
+fn code_of(module: &[u8]) -> Vec<u8> {
+    let leb = |mut at: usize| {
+        let (mut n, mut shift) = (0usize, 0);
+        loop {
+            let b = module[at];
+            at += 1;
+            n |= usize::from(b & 0x7f) << shift;
+            shift += 7;
+            if b & 0x80 == 0 {
+                return (n, at);
+            }
+        }
+    };
+    let (mut out, mut at) = (module[..8].to_vec(), 8);
+    while at < module.len() {
+        let (n, body) = leb(at + 1);
+        if module[at] != 0 || !module[body..body + n].windows(16).any(|w| w == b"delulu:authority") {
+            out.extend(&module[at..body + n]);
+        }
+        at = body + n;
+    }
+    out
+}
+
+/// PASTE-1: PowerShell ends a string at a curly quote too, and to `cmd.exe` a single quote is no quote. Nor is a grant that a
+/// run says it lacks offered raw.
+#[test]
+fn a_grant_no_shell_takes_as_it_is_is_not_offered() {
+    let d = lab("paste");
+    let src = "module m\n\nfn main(root: Root) ! {Read} {\n    let _a = root.fs_read(\"./x\\u{2019};calc;\\u{2018}\").read_text(\"a\")\n    \
+               let _b = root.fs_read(\"./a&calc\").read_text(\"a\")\n    let _c = root.fs_read(\"./a,b\").read_text(\"a\")\n    \
+               let _d = root.fs_read(\"./e\\u{1b}[2J\").read_text(\"a\")\n    \
+               let _f = root.fs_read(\"./RUN~1\").read_text(\"a\")\n    let _g = root.fs_read(\"~/x\").read_text(\"a\")\n}\n";
+    std::fs::write(d.join("m.delulu"), src).unwrap();
+    let said = text(&delulu(&d, &["authority", "m.delulu", "--grants"]));
+    let (paste, _) = said.split_once("Not offered to paste").unwrap_or_else(|| panic!("{said}"));
+    assert!(
+        !paste.contains("calc")
+            && paste.contains("--grant fs.read=./a,b\n")
+            && paste.contains("--grant fs.read=./RUN~1\n")
+            && paste.contains("--grant 'fs.read=~/x'\n"),
+        "{said}"
+    );
+    let said = text(&delulu(&d, &["run", "m.delulu"]));
+    assert!(
+        !said.contains('\u{1b}') && !said.contains("--grant fs.read=./a&") && !said.contains("--grant fs.read=./x"),
+        "{said}"
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}

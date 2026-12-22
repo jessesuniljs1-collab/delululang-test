@@ -446,6 +446,8 @@ pub struct ActorSystem {
 /// which is exactly `main`'s own interpreter when nothing is attached to it.
 #[derive(Clone, Default)]
 pub struct WorkerEffects {
+    /// The program's row, `main`'s: what a turn performs is in it, by way of the send that caused it (ROW-GATE-1).
+    pub row: Option<crate::interp::ProgramRow>,
     /// Builds each worker's custody ON the worker's thread. A custody client caches its node's epoch
     /// and is not shared between threads, so each worker holds its own client for the same node.
     pub custody: Option<Arc<dyn Fn() -> Box<dyn crate::custody::Custody> + Send + Sync>>,
@@ -717,6 +719,9 @@ fn worker_loop(wi: usize, rx: mpsc::Receiver<Job>, setup: WorkerSetup) {
     // brokers, exactly as `main`'s do — never a pass-through that answers for a device nobody holds.
     if let Some(make) = &effects.custody {
         interp = interp.with_custody(make());
+    }
+    if let Some(row) = &effects.row {
+        interp = interp.with_row(row.clone());
     }
     if let Some(devices) = &effects.devices {
         interp = interp.with_devices(devices.clone());
@@ -1089,6 +1094,13 @@ fn to_msg_step(
             open_cell(work, ToMsg::Variant(name.to_string(), fields.len()), Holder::Variant(fields.clone()));
             return Ok(());
         }
+        // A plugin's function answers to its plugin's node, in the thread that loaded it: an actor could neither ask that node
+        // nor find the plugin's own functions, and ran the program's of the same names (PLUGIN-GIVES-FN-1, D-V2-250).
+        Value::Closure(c) if c.home.as_ref().is_some_and(|h| h.is_a_plugin()) => return Err(Fault::new(
+            "DL0801",
+            "a function a plugin handed out cannot be sent to an actor, where an `unload` could not reach it — load the plugin \
+                 inside the actor that uses it",
+        )),
         Value::Closure(c) => {
             let scopes = captured_scopes(c);
             let shapes = scopes.iter().map(|vars| vars.iter().map(|(n, _)| n.clone()).collect()).collect();
@@ -1161,7 +1173,7 @@ fn to_msg_step(
 /// CLOSURE-SEND-1: every binding of every enclosing scope crossed. A closure bound by `let` is one of those bindings, so
 /// sending it walked into itself without end — a stack overflow before DATA-DEPTH-2, the memory budget after — and a
 /// closure carried values it never reads, an `iso` value held beside it included.
-fn captured_scopes(c: &Closure) -> Vec<Vec<(String, Value)>> {
+pub(crate) fn captured_scopes(c: &Closure) -> Vec<Vec<(String, Value)>> {
     let mut chain = Vec::new();
     let mut cur = Some(c.env.clone());
     while let Some(s) = cur {

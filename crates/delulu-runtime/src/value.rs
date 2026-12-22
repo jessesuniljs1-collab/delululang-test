@@ -291,13 +291,9 @@ impl Value {
     fn display_step(&self, out: &mut String, inside: &mut BTreeSet<usize>, work: &mut Vec<Shown>) {
         match self {
             Value::Int(i) => out.push_str(&i.to_string()),
-            Value::Float(x) => {
-                if x.fract() == 0.0 && x.is_finite() {
-                    out.push_str(&format!("{x:.1}"))
-                } else {
-                    out.push_str(&x.to_string())
-                }
-            }
+            // RW 2.37: the formatter's text of a Float literal — the same digits as before from 1e-4 up to 1e16, and an
+            // exponent outside it, where every digit was printed (`str(1.0e300)` was 301 of them, `str(100.0.exp())` 44).
+            Value::Float(x) => out.push_str(&delulu_syntax::num::float_text(*x)),
             Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             Value::Str(s) => out.push_str(s),
             Value::Unit => out.push_str("()"),
@@ -575,6 +571,8 @@ impl ComputeEnvelope {
             Ok((lo, hi))
         };
 
+        // A term stated twice is refused, as an actuator's is: this parser kept the last of the two.
+        let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
         for part in rest.split(',') {
             let part = part.trim();
             if part.is_empty() {
@@ -588,6 +586,10 @@ impl ComputeEnvelope {
             }
             let (k, v) = part.split_once('=').ok_or_else(|| format!("bad compute grant part `{part}`"))?;
             let (k, v) = (k.trim(), v.trim());
+            // `kernel` is the one term that is a list, stated once a kernel.
+            if k != "kernel" && !seen.insert(k.to_string()) {
+                return Err(format!("`{k}` appears twice in this grant — a term stated twice is an ambiguity; state `{k}` once"));
+            }
             match k {
                 "memory_bytes" => {
                     let n: u64 = v.parse().map_err(|_| format!("bad memory_bytes `{v}`"))?;
@@ -728,7 +730,11 @@ impl ActuatorEnvelope {
             seen.insert(k.to_string());
             match k {
                 "rate_hz" => {
-                    rate_hz = Some(v.parse::<u32>().map_err(|_| format!("bad rate_hz `{v}`"))?);
+                    let n = v.parse::<u32>().map_err(|_| format!("bad rate_hz `{v}`"))?;
+                    if n == 0 {
+                        return Err("rate_hz=0 would allow no command — leave `rate_hz` out for no bound of its own".into());
+                    }
+                    rate_hz = Some(n);
                     continue;
                 }
                 "heartbeat_ms" => {
@@ -1283,6 +1289,10 @@ impl Scope {
         for (_, v) in &self.vars.borrow().slots {
             f(v);
         }
+    }
+    /// The names bound here.
+    pub fn names(&self) -> Vec<String> {
+        self.vars.borrow().slots.iter().map(|(n, _)| n.to_string()).collect()
     }
     /// Empty this scope's bindings — called by the cycle collector ONLY on scopes it has
     /// proven unreachable from every root; the drop cascade collapses the rest of the cycle.

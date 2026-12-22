@@ -209,3 +209,25 @@ fn a_damaged_policy_keeps_the_host_strict_and_doctor_says_so() {
     let _ = Path::new(&h.dir);
     let _ = std::fs::remove_dir_all(&h.dir);
 }
+
+/// TICKET-MORPH-1 (D-V2-253): a ticket is for a program's own bytes. A program in a skin is read through another file, which could
+/// be changed after the ticket was signed, so it is refused, and the ticket is not spent.
+#[test]
+fn a_ticket_does_not_open_the_glass_for_a_program_in_a_skin() {
+    let h = Host::new("skin");
+    let (key, public) = h.keygen("bg");
+    let skins = Path::new(h.path("work").as_str()).join("morphs");
+    std::fs::create_dir_all(&skins).unwrap();
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../morphs/compact-ai.toml"), skins.join("compact-ai.toml"))
+        .unwrap();
+    let o = h.delulu(&["morph", "render", "hello.delulu", "--to", "compact-ai"]);
+    assert!(o.status.success(), "{}", text(&o));
+    std::fs::write(h.path("work/skinned.delulu"), &o.stdout).unwrap();
+    assert!(ran(&h.delulu(&["run", "skinned.delulu", "--grant", "console"])), "the control: it is the same program");
+    assert!(h.delulu(&["sandbox", "require", "--break-glass-key", &public]).status.success());
+    let t = h.path("skinned.ticket");
+    h.ticket(&key, &["--program", &h.path("work/skinned.delulu")], &t);
+    let o = h.delulu(&["run", "skinned.delulu", "--grant", "console", "--break-glass", &t]);
+    assert_eq!(o.status.code(), Some(2), "{}", text(&o));
+    assert!(text(&o).contains("written in the skin `compact-ai`") && !text(&o).contains("started"), "{}", text(&o));
+}

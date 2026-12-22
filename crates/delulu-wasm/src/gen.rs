@@ -35,6 +35,15 @@ pub fn random_pure_program(seed: u64) -> (String, Vec<i64>) {
     let mut r = Rng::new(seed);
     let g_body = gen_expr(&mut r, 2, &["x"], false);
     let f_body = gen_expr(&mut r, 3, &["a", "b", "c"], true);
+    // RW 2.35: the bitwise operators, from a stream of their own so every other part is what this seed always gave. A
+    // shift's count is sometimes an argument, which is usually outside 0 to 63: the shift's fault is drawn as well.
+    let mut bits = Rng::new(seed ^ 0x1F83_D9AB_FB41_BD6B);
+    let f_body = if bits.chance(1, 3) {
+        let vars = ["a", "b", "c"];
+        format!("({f_body}) ^ {}", gen_bits(&mut bits, 3, &|r| gen_leaf(r, &vars), false))
+    } else {
+        f_body
+    };
     let src = format!("module gp\nfn g(x: Int) -> Int {{ {g_body} }}\nfn f(a: Int, b: Int, c: Int) -> Int {{ {f_body} }}\n");
     // Arguments span a large range so multiplication overflows and edge values appear.
     let args = vec![gen_arg(&mut r), gen_arg(&mut r), gen_arg(&mut r)];
@@ -62,6 +71,41 @@ fn gen_expr(r: &mut Rng, depth: u32, vars: &[&str], allow_call: bool) -> String 
         // Negation goes through the checked multiply on WASM (WASM-NEG-1); here it is exercised on ordinary values.
         6 => format!("(-{})", sub(r)),
         _ => format!("g({})", gen_leaf(r, vars)),
+    }
+}
+
+/// RW 2.35: an expression of `&`, `|`, `^`, `~`, `<<` and `>>` over `leaf`. A shift's count is a number from 0 to 63, an
+/// expression masked into that range, or (unless `safe`) a leaf, which may be outside it and fault on both engines.
+fn gen_bits(r: &mut Rng, depth: u32, leaf: &dyn Fn(&mut Rng) -> String, safe: bool) -> String {
+    if depth == 0 || r.chance(1, 3) {
+        return leaf(r);
+    }
+    match r.below(6) {
+        0 => format!("({} & {})", gen_bits(r, depth - 1, leaf, safe), gen_bits(r, depth - 1, leaf, safe)),
+        1 => format!("({} | {})", gen_bits(r, depth - 1, leaf, safe), gen_bits(r, depth - 1, leaf, safe)),
+        2 => format!("({} ^ {})", gen_bits(r, depth - 1, leaf, safe), gen_bits(r, depth - 1, leaf, safe)),
+        3 => format!("(~{})", gen_bits(r, depth - 1, leaf, safe)),
+        k => {
+            let op = if k == 4 { "<<" } else { ">>" };
+            let value = gen_bits(r, depth - 1, leaf, safe);
+            let count = match r.below(4) {
+                0 if !safe => leaf(r),
+                0 | 1 => r.below(64).to_string(),
+                _ => format!("({} & 63)", gen_bits(r, depth - 1, leaf, safe)),
+            };
+            format!("({value} {op} {count})")
+        }
+    }
+}
+
+/// RW 2.35: a literal for a bitwise expression, in each of the bases a program can write one in.
+fn gen_bits_literal(r: &mut Rng) -> String {
+    match r.below(5) {
+        0 => r.below(10).to_string(),
+        1 => format!("0x{:X}", r.below(1 << 32)),
+        2 => format!("0b{:b}", r.below(256)),
+        3 => format!("0o{:o}", r.below(4096)),
+        _ => r.below(4_000_000_000).to_string(),
     }
 }
 
@@ -164,6 +208,20 @@ pub fn random_console_program(seed: u64) -> String {
         decls = decl;
         body.push_str(&line);
     }
+    // RW 2.35: a line of bitwise arithmetic over literals in every base, from a stream of its own; fault-free, as this
+    // program is: every shift's count is from 0 to 63.
+    let mut w = Rng::new(seed ^ 0x5BE0_CD19_137E_2179);
+    if w.chance(1, 3) {
+        body.push_str(&format!("  out.println(str({}))\n", gen_bits(&mut w, 3, &gen_bits_literal, true)));
+    }
+    // RW 2.50 (D-V2-240): a line through the methods of `Option` and `Result`, from a stream of its own. The receiver is
+    // `[a, b].get(k)` — `Some` for the two places the list has, `None` for the two past its end — and its `ok_or` for a
+    // `Result`, so both variants of both types are drawn. No `parse_int(` and no ` == `: the lines that count those stay
+    // the only ones that write them.
+    let mut o = Rng::new(seed ^ 0x1F83_D9AB_FB41_BD6B);
+    if o.chance(1, 3) {
+        body.push_str(&format!("  out.println({})\n", gen_option_method(&mut o)));
+    }
     // `Str == Str` and `!=` (on the WASM engine since 2026-10-20), from a stream of their own so every other line is what
     // this seed always gave: a string against itself as often as against another.
     let mut q = Rng::new(seed ^ 0x9FB2_1C65_1E98_DF25);
@@ -245,6 +303,29 @@ fn gen_sum(r: &mut Rng) -> (String, String) {
     let line =
         format!("  out.println({})\n", values.iter().map(|v| format!("str(pick({v}))")).collect::<Vec<_>>().join(" + \" \" + "));
     (decls, line)
+}
+
+/// One `Str` made through a method of `Option` or `Result` (RW 2.50): total, so fault-free. A function it hands over
+/// is fault-free too (`&` and `|` with a literal never overflow).
+fn gen_option_method(r: &mut Rng) -> String {
+    let int = |r: &mut Rng| (r.below(100) as i64 - 20).to_string();
+    let opt = format!("[{}, {}].get({})", int(r), int(r), r.below(4));
+    let res = format!("{opt}.ok_or(\"absent\")");
+    let d = int(r);
+    match r.below(10) {
+        0 => format!("str({opt}.unwrap_or({d}))"),
+        1 => format!("str({opt}.is_some()) + str({opt}.is_none())"),
+        2 => format!("str({opt}.map(fn(n: Int) -> Int {{ n & 255 }}).unwrap_or({d}))"),
+        3 => format!("str({opt}.and_then(fn(n: Int) -> Option[Int] {{ if n > {d} {{ Some(n | 1) }} else {{ None }} }}))"),
+        4 => format!("str({res})"),
+        5 => format!("str({res}.is_ok()) + str({res}.is_err()) + str({res}.ok()) + str({res}.err())"),
+        6 => format!("str({res}.unwrap_or({d}))"),
+        7 => format!("str({res}.map(fn(n: Int) -> Str {{ str(n & 15) }}).map_err(fn(e: Str) -> Int {{ len(e) }}))"),
+        8 => {
+            format!("str({res}.and_then(fn(n: Int) -> Result[Int, Str] {{ if n > {d} {{ Ok(n) }} else {{ Err(\"small\") }} }}))")
+        }
+        _ => format!("{opt}.map(fn(n: Int) -> Str {{ \"got \" + str(n) }}).unwrap_or(\"nothing\")"),
+    }
 }
 
 fn gen_str_expr(r: &mut Rng, depth: u32) -> String {

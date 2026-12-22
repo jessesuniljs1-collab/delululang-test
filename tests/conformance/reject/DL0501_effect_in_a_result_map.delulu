@@ -1,0 +1,10 @@
+// anchors: ref.prim.result.map
+module conf
+
+// The function `map` calls is the caller's to answer for: its `Write` is `f`'s, whichever variant `r` is.
+fn f(out: Cap[Console], r: Result[Int, Str]) -> Result[Int, Str] {
+  r.map(fn(x: Int) -> Int ! {Write} {
+    out.println("x")
+    x
+  })
+}

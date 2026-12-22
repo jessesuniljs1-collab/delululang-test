@@ -158,11 +158,18 @@ disagrees with itself — worth reading before you trust a number you found in p
 | Code | Meaning |
 |---|---|
 | `0` | Success. The command did what was asked. |
-| `1` | Diagnostics or a failed verification. The program is wrong, or the check did not pass. |
+| `1` | Diagnostics or a failed verification. The program is wrong, or the check did not pass — or, for `run`, it stopped at a fault or its `main` returned `Err`. |
 | `2` | Usage error. Your invocation was wrong; the program was never examined. |
 
 **`1` and `2` mean genuinely different things.** `2` means fix your command line; `1` means fix the
 code. Never collapse them.
+
+**A `main` that returns `Err` is a failed run** (DL0909, since 2.0.0, D-V2-241). `fn main(root: Root) -> Result[Unit, E]`
+ends in `Ok` when its work is done; an `Err`, returned or passed up by `?`, exits `1` with *"`main` returned `Err`: …"* on
+standard error, as a DL0909 diagnostic under `--json` and in the run report (`outcome: {ran: true, exit: 1}`), on both
+engines, for a `.dwx` and under `--sandbox`; a `--signoff` is withheld. What the program did first stands. An error whose
+type can hold a secret or a capability is reported without its contents. Before 2.0.0 the `Err` was dropped and the run
+exited `0`, so a harness that read that exit code read a failed job as done. Any other answer from `main` is ignored.
 
 ## [agents.json-envelope] The JSON envelope
 
@@ -172,7 +179,7 @@ Every `--json` command emits one object:
 {
   "command": "check",
   "schema": 1,
-  "delulu_version": "1.0.0",
+  "delulu_version": "2.0.0",
   "diagnostics": [ ... ],
   "summary": { "errors": 1, "warnings": 0 }
 }
@@ -189,6 +196,12 @@ Every `--json` command emits one object:
   said `usage` and `2`, collapsing the two codes the table above keeps apart). No DL
   code is invented for these, because the code registry is a stable contract and a usage error is not
   a language diagnostic, so `diagnostics` is `[]`.
+- **A report that says "no" counts what it found.** `schema validate <name> <file> --json` on a document
+  that does not conform exits 1 with `summary.errors` equal to the number of problems, an `error` object
+  (`kind: "failed"`, `exit: 1`) and the problems in `validate.errors` beside `validate.valid: false`
+  (since 2026-11-17, RW 6.79; it said `summary.errors: 0`). `authority` refuses a `--broker`,
+  `--isolation` or `--foreign-isolation` value that `run` refuses, in the same words, exit 2 — a report
+  is never labelled with a mode no run can have (RW 6.78).
 
   This is gated, not merely promised: `crates/delulu/tests/json_contract.rs` sweeps every subcommand
   against malformed-argument shapes and asserts stdout parses as **exactly one** JSON value. It was
@@ -205,6 +218,17 @@ Every `--json` command emits one object:
   "stopped from outside", not as a crash of the program.
   A run stopped by its **budget** (`--limits`) exits 1 with **nothing** on standard output, even under `--json`;
   the report's `outcome.stopped_by` says which budget (row 6.60). Read the report, not standard output, for the outcome.
+  **The report path is proved before the program starts** (since 2026-11-14, D-V2-227): a `--report-out` or
+  `--trace-out` that names a directory, lies in a directory that does not exist, or cannot be opened for writing is
+  refused with exit `2` — nothing ran, so correcting the path and running again repeats nothing. If the report or the
+  trace is lost *after* the program ran (the disk filled, the path changed under it), the exit is `1` and `failed`,
+  never `2`: stderr says *the program ran*, and a program's own failing code is kept. Do not re-run for the record alone
+  unless repeating the program's effects is safe.
+  **A run refused before its program started says why in the report:** `outcome.ran` is `false`, `diagnostics`
+  carries what refused it (the checker's diagnostics, a manifest's `DL0701`, `--preflight`'s `DL0703` with
+  `missing_grants`), and `summary` counts them — on the sandboxed route as on the ordinary one, where
+  `sandbox.backend` is `none` because no backend was started. A usage error in the command line itself (an unknown
+  flag, a budget that cannot be meant) is decided before any of this and may leave no report: read exit `2`.
 - **Diagnostic volume is bounded on the human channel and not on yours.** `--json` reports every
   diagnostic; the human render caps at 50 with a note saying how many were withheld. If you are
   parsing, use `--json` and you lose nothing. (Campaign C32: one 10 KB file used to produce 76 MB of
@@ -260,6 +284,12 @@ the policy below — only `exact` repairs, never an `authority_widening` one unl
 `--accept-widening <id>`, and never at all if the file is stored in a surface morph (its repairs
 describe the canonical text, not the bytes on disk). Every repair comes back with a `verdict`
 saying what happened to it, so a skipped one is visible rather than looking like nothing to do.
+
+**`fix` exits 1 while the result still has an error, and 0 only when it has none** (since 2026-11-17, RW 6.55;
+it exited 0 whatever was left). The envelope's `diagnostics` and `summary` describe **the program after the
+repairs** — with `--dry-run`, the program the repairs would leave — so `summary.errors` is what is still wrong, and
+`fix.errors_before` / `fix.errors_after` say what changed. A loop that reads the exit code or `summary.errors` now
+stops when the program is clean, never when `fix` merely ran.
 
 > ### `authority_widening: true` means DO NOT APPLY AUTOMATICALLY.
 >
@@ -433,8 +463,8 @@ path-scoped entry *exceeds*, named at the request by the narrowest line that tak
   left. This holds on the ordinary run and under `--sandbox` alike.
 - **What stays lazy.** A scope the program computes is still decided at its call. Against no grant of its kind it is
   refused up front, by its placeholder (`fs.write=PATH`).
-- **Not yet.** A `.dwx` refuses `--preflight` by name. A sandboxed run refused before its guest starts writes no report
-  yet (row 6.83), so read the envelope.
+- **Not yet.** A `.dwx` refuses `--preflight` by name. A sandboxed run refused before its guest starts writes a report
+  too, with `ran: false`.
 
 **When a run is refused, ask for the narrowest grant, not a wider one** (P9-03): run with `--report-out FILE` —
 sandboxed or not, the report records the refusal and the call it was made at — then `delulu grants propose FILE --json`.
@@ -527,15 +557,33 @@ effects, prefer a package around them, so the ceiling is reviewable in one place
 
 ```toml
 [test-authority]
-effects = ["Write"]
-fs_read = ["./fixtures"]
+effects = ["Read", "Write"]
+fs.read = ["./fixtures"]
 ```
 
 Inside a package, bare `delulu test` targets the package; outside one it refuses rather than guess a
 directory.
 
-**Zero tests is exit 0.** A file or package with no `test` block passes with `summary.passed: 0` and
-`failed: 0`; read `passed` if "no test ran" must not count as success.
+**A package's tests read inside the package.** A folder outside it, named in the package's own `[test-authority]`, is not
+given: whoever runs the tests names it, with `--test-authority 'fs.read = ["…"]'` (D-V2-252).
+
+**Zero tests is exit 0 — when you asked for no test in particular.** A file or package with no `test` block passes
+with `summary.passed: 0` and `failed: 0`; read `passed` if "no test ran" must not count as success.
+
+**What you NAMED must exist, or nothing runs and the exit is 2** (since 2026-11-17, RW 6.51; each of these was a
+green run of nothing):
+
+- **a path that is not there** — an argument that contains `/` or `\`, ends in `.delulu` or `.solulu`, or is `.` or
+  `..`, and names nothing on disk — is refused: *"`test` was given a path that does not exist"*. It is never read as
+  a filter;
+- **a filter that matches no test** is refused before the first test runs: *"`test` was given a filter that matches
+  no test"*, with how many tests were found. Every filter you give must match at least one test name (a filter
+  selects the tests whose name contains it). A program that does not check is reported as before, exit 1 — its
+  names cannot be searched;
+- **an option the command does not know**, with one dash or two (`-v`, `--filter`), is refused.
+
+Under `--json` each of these is the usage envelope (`error.kind: "usage"`, `error.exit: 2`), with the reason on
+standard error.
 
 ## [agents.sandbox] Running code you did not write
 
@@ -568,7 +616,6 @@ assuming the list above.
 - **Still open.**
   - A guest that ends without saying goodbye (killed by a signal, or a channel closed) is reported as exit 1 with an
     empty `diagnostics` and no outcome of its own (row 6.84). Read that as "the guest failed", with the reason on stderr.
-  - A sandboxed run refused before its guest starts writes no report (row 6.83).
 
 **Three isolation levels**, and the report's `level` says which one you got: **L1** `--sandbox` (a
 jailed process, all three systems); **L2** `--isolation microvm` (its own kernel under Firecracker —
@@ -785,7 +832,7 @@ overstate it downstream:
   state directory, the boundary is not there.
 - **The guarantee is about the authority boundary, not intent.** A dependency that was always
   granted `Net` and starts using it differently is not caught.
-- **The network client is `GET` over verified HTTPS, host-side, and nothing more.** `http.get` is
+- **The network client is verified HTTPS alone, host-side: `GET`, `POST`, `PUT`, `PATCH` and `DELETE`.** Each request is
   performed by the runtime (for a `--sandbox` guest, by the HOST — the guest has no socket and no
   resolver): allowlisted host, name resolved once and pinned, special-use addresses refused unless the
   host was granted with `--grant net.special=HOST` (never plain `net=`; under a lease, only when its node was delegated
@@ -796,7 +843,7 @@ overstate it downstream:
   a path outside it, or one a server could read another way — `..`, `//`, `;`, an escaped `/` — is
   refused at the call, DL0904, under every custody), and its methods (`--grant net=api.example.com:GET,POST/v1/**`,
   P9-05 (d), D-V2-182: named after the host in the order GET, HEAD, POST, PUT, PATCH, DELETE, each once; an entry
-  naming none allows GET alone, the one request a program makes today, so a POST-only entry refuses it, DL0904),
+  naming none allows GET alone, and a request outside the methods named is refused, DL0904),
   response bounded, TLS verified against the platform store, no plain HTTP. The program sees only
   `NetErr`'s three variants; `Refused` is deliberately opaque. The reason is machine-readable in the
   run report: `egress.records[].reason` under `--report-out` (for a guest, also in `sandbox.denied`).
@@ -852,7 +899,7 @@ overstate it downstream:
 - **Foreign code is outside the proof.** `ForeignCall` is a hole, enumerated in the report.
 - **The collection surface, and what it refuses.** As of 2026-09-20 (V2 phase P3) `List` has fifteen
   methods (`len`, `is_empty`, `get`, `push`, `pop`, `map`, `filter`, `find`, `fold`, `sort`,
-  `reverse`, `concat`, `slice`, `contains`, `join`), `Str` has ten, and `Map[K, V]` exists
+  `reverse`, `concat`, `slice`, `contains`, `join`), `Str` has ten (twenty since 2026-11-10, *Strings* below), and `Map[K, V]` exists
   (`Map()` constructs one; `len`, `is_empty`, `get`, `contains_key`, `insert`, `remove`, `keys`,
   `values`). There is no `Set`. Four things a generator needs to know:
   - **`fold`'s callback is argument 1** — `xs.fold(init, fn(acc, x) { … })`. Every higher-order one
@@ -867,6 +914,68 @@ overstate it downstream:
     gives — use `Secret.verify`, which is constant-time and carries `Declassify`); a `Map` key that is
     not one of the three scalars. Do not work around these by reaching for a flag; there is none, and
     the refusal is the answer.
+  - **Ranges** (RW 2.36, D-V2-224): `lo..hi` is `lo` up to but not including `hi`, `lo..=hi` includes `hi`; both are
+    `range(lo, hi)`'s `List[Int]` written as operators, on both engines. A `for` over one counts without building a list,
+    so `for i in 0..n` is right for any `n`; as a value a range holds at most 268,435,456 values (DL0908 past it, in the
+    same words on both engines). A range binds looser than arithmetic and tighter than comparison (`0..n + 1`,
+    `xs == 0..3`) and does not chain (`a..b..c` is DL0201). There is no three-argument `range` (DL0403 names
+    `(lo..hi).step_by(k)`); count down with `(lo..hi).reverse()`; `for _ in 0..n` repeats a body. `...` is DL0101. Every
+    free builtin takes exactly its arguments (`str(1, 2)` is DL0403; `len` reads a `Str`, a `List` or a `Map`).
+  - **Strings** (RW 2.37, D-V2-225): `f"…{expr}…"` interpolates, each hole `str(expr)` — the checker refuses a
+    secret, a capability or `Root` in a hole as `str` does (DL0604), and an effect or capability used in a hole is in
+    the function's row and in `authority` like any other call. `{{` and `}}` are braces; a plain string is never
+    interpolated. A hole is one expression: `{x:.2f}`, `{x!r}` and `{x=}` are DL0201 naming `x.to_fixed(2)` and
+    `s.pad_left(8, " ")`; `{}` is DL0202; a lone `}` is DL0101; an f-string ends on its line (DL0102). `s[i]` is a
+    one-character `Str` (DL0903 past either end, the list's words); `s[i] = …` is DL0405. Positions are characters:
+    `find`/`rfind` → `Option[Int]`, `count`, `ends_with`, `repeat(n)`, `pad_left(width, fill)` / `pad_right` (one-character
+    fill), `trim_start`, `trim_end`, `is_empty`; `Float.to_fixed(digits)` (0–100 digits), ties to even on the exact value as
+    Python's `:.Nf`. A `repeat` or pad past 2^28 bytes is DL0908 before anything is allocated. `str(Float)` uses an
+    exponent outside 1e-4..1e16, spelled as a literal (`1.0e300`, `6.123233995736766e-17`); `1e300` is DL0104 with that
+    spelling. All pure, the same answers and faults on both engines (the WASM engine calls the interpreter's own
+    functions). A `match` on a `Str`, an `Int` or a `Bool` with literal arms compiles on WASM too.
+  - **Bitwise operators** (RW 2.35, D-V2-226): `&`, `|`, `^`, `~`, `<<` and `>>` on an `Int`'s 64 bits in two's
+    complement, the compound forms `&=`, `|=`, `^=`, `<<=`, `>>=`, and `0b`/`0o` literals beside `0x` (any base grouped
+    by `_`; a digit the base lacks is DL0104 naming it; a literal past `Int`'s largest is DL0104 in any base, naming
+    `1 << 63` and `~`). Precedence, loosest first: `||`, `&&`, comparisons, ranges, `|`, `^`, `&`, the shifts, `+ -`,
+    `* / %`, prefix — Python's and Rust's order, never C's (`x & 1 == 0` is `(x & 1) == 0`); all left-associative. `fmt`
+    parenthesizes a bitwise or shift operator beside any different binary operator, so the canonical text shows the
+    grouping to a reader from C, Java or JavaScript. `>>` is arithmetic (the sign copied in); `<<` drops bits past the
+    64th and is not a checked multiplication (`1 << 63` is `Int`'s smallest, no DL0901); a count outside 0 to 63 is
+    DL0908 in the same words on both engines, never a count modulo 64. `&`, `|`, `^` and `~` cannot fault. Refusals,
+    each once (DL0401): two `Bool`s under `&`, `|`, `^` (naming `&&`, `||`, `!=`), a `Float` operand (naming `int(x)`),
+    `!` on an `Int` (naming `~`), `~` on a `Bool` (naming `!`); a line that begins with `|` is DL0202 (*end the line
+    above with the operator*). Pure, on both engines. No unsigned shift (`>>>`), no wrapping arithmetic, no bit counts
+    and no `Int` text in another base yet (RW 2.52): mask instead (`(x >> n) & ~(-1 << (64 - n))` is a logical shift
+    for `n` from 1 to 63 — `(1 << (64 - n)) - 1` would overflow at `n` = 1), and write the loops.
+  - **`Option` and `Result` have methods** (RW 2.50, D-V2-240), every one total and pure: `Option`: `is_some`, `is_none`,
+    `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`; `Result`: `is_ok`, `is_err`, `unwrap_or(default)`,
+    `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)`. There is no `unwrap` and no `expect`: nothing faults on `None`
+    or `Err`, and DL0405 says what is written instead. A default and an error are ordinary arguments, evaluated whichever
+    variant the value is; a function is called at most once, for the one variant its method names, and its effects are
+    the caller's either way (DL0501 when undeclared). `and_then`'s function answers an `Option` or a `Result` itself
+    (DL0401 names `map` for a plain value). Both engines agree. `DL1201` on `--target wasm`: `map` or `and_then` over a
+    `Unit` payload, and a function whose parameter is a `Unit` (RW 3.37).
+  - **Math is written as methods** (RW 2.38, D-V2-223), so a program's own `fn abs` or `fn max` keeps its meaning.
+    `Int`: `abs`, `min`, `max`, `clamp(lo, hi)`, `pow(e)`, and the checked forms `checked_add`, `checked_sub`,
+    `checked_mul`, `checked_div`, `checked_rem`. `Float`: `abs`, `min`, `max`, `clamp`, `sqrt`, `floor`, `ceil`,
+    `round`, `trunc`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `ln`, `log10`, `is_nan`,
+    `is_finite`, and the checked conversion `to_int`. All are pure (no effect row) and run on both engines with the same
+    answers — the WASM engine calls the interpreter's own functions, and the transcendental ones are the `libm` crate's,
+    so the digits do not depend on the OS. They are not always the correctly rounded digits: `1.0.exp()` is
+    `2.7182818284590455`, one ulp above e (Python on Linux prints `2.718281828459045`), so compare a transcendental
+    answer within a tolerance, not digit for digit with another language. What a generator needs to know:
+    - **`abs(x)` names nothing** (DL0301, whose message says `x.abs()`); `n.sqrt()` on an `Int` is DL0405, whose
+      message says `float(n).sqrt()`. Numbers never mix implicitly: `x.max(0)` on a `Float` is DL0401 — write `0.0`.
+    - **`n.checked_op(m)` is `None` exactly where `n op m` stops the program** (DL0901 overflow, DL0902 a zero divisor;
+      `Int`'s minimum `/ -1` and `% -1` overflow). `abs` of `Int`'s minimum and a `pow` past the range are DL0901.
+    - **DL0908** is a value no answer exists for: `n.pow(e)` with `e < 0` (write `2.0.pow(-1.0)`), `clamp(lo, hi)` with
+      `lo > hi` or a NaN bound.
+    - **A `Float` never faults:** a NaN or an infinity is a value (`(-1.0).sqrt()` is `NaN`, `0.0.ln()` is `-inf`).
+      `min`/`max` are IEEE 754-2019's `minimumNumber`/`maximumNumber` (a NaN loses; `-0.0` is below `0.0`), so the
+      order of the operands never changes the answer. `round` is half away from zero (`2.5.round()` is `3.0`, not
+      Python's `2`). `y.atan2(x)` is C's `atan2(y, x)`: the receiver is `y`.
+    - **`int(x)` saturates and keeps that meaning** (a NaN is `0`, an infinity `Int`'s limit); `x.to_int()` asks
+      first — `Some` of `x` truncated toward zero, `None` for a NaN, an infinity or a value past the range.
   - **`to_upper`/`to_lower` are full Unicode and are not a security normalization.** They do not
     round-trip (`ß` uppercases to `SS`). **Never case-fold to compare a path, a host name, or
     anything that decides an authority question** — four defects in this project's own P22 campaign

@@ -13,6 +13,7 @@ pub mod deprecation;
 #[doc(hidden)]
 pub mod fuzz;
 pub mod lockfile;
+pub mod main_outcome;
 pub mod manifest;
 pub mod package;
 pub mod plugin;
@@ -40,6 +41,7 @@ pub use dir::{deserialize as dir_deserialize, serialize as dir_serialize, verify
 pub use lockfile::{
     authority_widened, compute_entry, compute_lockfile, content_hash, enforce_semver_law, verify_locked, LockEntry, Lockfile,
 };
+pub use main_outcome::main_error_shown;
 pub use manifest::{AuthoritySpec, DepSource, Dependency, Manifest, PackageKind};
 pub use package::{
     canonical_file, load_package, load_package_into, load_package_overlaid, LoadedModules, ModuleUnit, Overlay, Package,
@@ -103,24 +105,105 @@ pub fn check_source(file: FileId, src: &str) -> Checked {
 /// fail-closed edge beats an unbounded one that sometimes runs the wrong function. Lifting it needs
 /// per-module resolution inside `Interp`, for which the checker already computes
 /// `Program::call_owner`.
-pub fn flatten_sources(entry_module: &str, sources: &[&str]) -> String {
-    let mut out = format!("module {entry_module}\n");
-    for src in sources {
-        for line in src.lines() {
-            let t = line.trim_start();
-            // The module header and imports are dropped: every name they resolved to is now in this
-            // one text, and asking the resolver to find modules the flattened program no longer has
-            // would fail. Matched at line start on the canonical spellings, which is where the
-            // grammar puts them; a mis-strip cannot pass silently — it becomes a check error.
-            if t.starts_with("module ") || t.starts_with("import ") || t.starts_with("pub import ") {
-                continue;
+///
+/// **What is taken out of each text is exactly what the parser read as its header and its imports** (FLAT-TEXT-1, D-V2-249).
+/// Every line that BEGAN with `module ` or `import ` was dropped, inside a comment too, and a comment that opened or closed
+/// on such a line then covered other text: a program whose `check` and `authority` saw one `main` ran another, reading a
+/// secret no report named. [`check_flattened`] holds the result to the modules that were checked, whatever the text did.
+pub fn flatten_sources(entry_module: &str, sources: &[(&str, &delulu_syntax::ast::Module)]) -> String {
+    let mut attrs: Vec<&str> = Vec::new();
+    let mut body = String::new();
+    for (src, m) in sources {
+        let end = |span: delulu_diag::Span| (span.end as usize).min(src.len());
+        // The header is the file's first words: nothing before its name but comments and its own attributes.
+        let mut cut = vec![(0, end(m.name.span()))];
+        cut.extend(m.imports.iter().map(|i| (i.span.start as usize, end(i.span))));
+        for a in &m.attrs {
+            let text = &src[a.span.start as usize..end(a.span)];
+            if !attrs.contains(&text) {
+                attrs.push(text);
             }
-            out.push_str(line);
-            out.push('\n');
         }
-        out.push('\n');
+        let mut at = 0;
+        for (from, to) in cut {
+            body.push_str(&src[at..from.max(at)]);
+            // Its lines stay, empty, and so does no `;` that ended it.
+            body.extend(src[from..to].chars().filter(|c| *c == '\n'));
+            let rest = &src[to..];
+            let gap = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+            at = if rest[gap..].starts_with(';') { to + gap + 1 } else { to };
+        }
+        body.push_str(&src[at..]);
+        body.push_str("\n\n");
     }
-    out
+    // A hint on any module's header is asked of the program that runs (`@jit`, and the policy that may refuse it).
+    let attrs: String = attrs.iter().map(|a| format!("{a}\n")).collect();
+    format!("{attrs}module {entry_module}\n{body}")
+}
+
+/// Check the flattened form of `modules` ([`flatten_sources`]), adding the collision the check itself cannot see
+/// (FLAT-CTOR-1, D-V2-247). In one scope a constructor is taken before a function of its name, so where one module has a
+/// constructor `Wrap` and another a function `Wrap`, the function's callers built the first one's value: a program that
+/// checked ran something else, and a dependency's PRIVATE type was enough. It is a DL0302 here, as two functions of one name
+/// are.
+pub fn check_flattened(file: FileId, flat: &str, modules: &[&delulu_syntax::ast::Module]) -> Checked {
+    use delulu_syntax::ast::{Item, TypeDeclKind};
+    let mut checked = check_source(file, flat);
+    let mut ctors: std::collections::BTreeMap<&str, usize> = Default::default();
+    let mut shared: Vec<String> = Vec::new();
+    for (at, m) in modules.iter().enumerate() {
+        for item in &m.items {
+            if let Item::Type(d) = item {
+                if let TypeDeclKind::Sum(vs) = &d.kind {
+                    for v in vs {
+                        let first = *ctors.entry(&v.name.name).or_insert(at);
+                        if first != at {
+                            let (here, there) = (m.name.dotted(), modules[first].name.dotted());
+                            shared.push(format!("`{}` is a constructor in module `{here}` and in `{there}`", v.name.name));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // FLAT-TEXT-1: the flattened program is the checked modules' items, one after another, or it does not run.
+    let whole = delulu_syntax::ast::Module {
+        name: checked.module.name.clone(),
+        imports: Vec::new(),
+        items: modules.iter().flat_map(|m| m.items.iter().cloned()).collect(),
+        attrs: checked.module.attrs.clone(),
+        recovered: checked.module.recovered.clone(),
+    };
+    let same = delulu_syntax::fmt::same_tree(&checked.module, &whole);
+    let collision =
+        |message: String| delulu_diag::Diagnostic::error("DL0302", message).with_bare_span(delulu_diag::Span::new(file, 0, 0));
+    // Two of one name are a collision only where the bare name is written, which the check above refused as unknown: say
+    // why first.
+    if !same {
+        checked.diagnostics.insert(
+            0,
+            collision("the program these modules make when they are joined is not the one that was checked".to_string()),
+        );
+    }
+    if checked.has_errors() {
+        checked.diagnostics.splice(0..0, shared.into_iter().map(collision));
+    }
+    for (at, m) in modules.iter().enumerate() {
+        for item in &m.items {
+            let (what, name) = match item {
+                Item::Fn(f) => ("a function", &f.name.name),
+                Item::Const(c) => ("a constant", &c.name.name),
+                _ => continue,
+            };
+            if let Some(&owner) = ctors.get(name.as_str()).filter(|&&o| o != at) {
+                let (here, there) = (m.name.dotted(), modules[owner].name.dotted());
+                checked
+                    .diagnostics
+                    .push(collision(format!("`{name}` is {what} in module `{here}` and a constructor in `{there}`")));
+            }
+        }
+    }
+    checked
 }
 
 #[cfg(test)]
@@ -133,6 +216,20 @@ mod tests {
 
     fn errors(src: &str) -> Vec<String> {
         check(src).diagnostics.iter().filter(|d| d.is_error()).map(|d| d.code.to_string()).collect()
+    }
+
+    /// FLAT-TEXT-1: the joined program is the modules that were checked, and anything else is refused, whatever made it so.
+    #[test]
+    fn a_joined_program_that_is_not_the_checked_one_is_refused() {
+        let of = |src: &str| delulu_syntax::parse_file(0, src).0;
+        let (a, b) = ("module a; import b\nfn f() -> Int { g() }\n", "module b\n\npub fn g() -> Int { 1 }\n");
+        let (ma, mb) = (of(a), of(b));
+        let flat = flatten_sources("a", &[(a, &ma), (b, &mb)]);
+        assert!(!check_flattened(0, &flat, &[&ma, &mb]).has_errors(), "{flat}");
+        for other in [flat.replace("{ 1 }", "{ 2 }"), format!("{flat}fn h() {{}}\n"), flat.replace("fn f", "pub fn f")] {
+            let said = check_flattened(0, &other, &[&ma, &mb]);
+            assert!(said.diagnostics.iter().any(|d| d.message.contains("is not the one that was checked")), "{other}");
+        }
     }
 
     // ----- prelude-builtin collisions (HARDENING_CAMPAIGN C11) ---------------
@@ -194,6 +291,37 @@ mod tests {
             "PRELUDE_BUILTINS and the names `check_builtin_call` intercepts have diverged. \
              Any name in one and not the other is either un-refusable or un-callable."
         );
+    }
+
+    /// RW 2.36: every prelude builtin's argument count is read — by `builtin_arity`'s gate, or by an arm's own refusal
+    /// (`load`, `assert`, `assert_eq`, `range`, `Map`). A builtin added to the prelude with neither would take any number of
+    /// arguments again, as eleven did: so each is called with one argument too many and must be DL0403.
+    #[test]
+    fn every_prelude_builtin_reads_its_argument_count() {
+        let own = ["load", "assert", "assert_eq", "range", "Map"];
+        for name in crate::check::PRELUDE_BUILTINS.iter().copied().filter(|n| *n != "None") {
+            let n = match crate::check::builtin_arity(name) {
+                Some((n, _)) => {
+                    assert!(!own.contains(&name), "`{name}` is counted twice: by the gate and by its own arm");
+                    n
+                }
+                None => {
+                    assert!(own.contains(&name), "`{name}` has no count: add it to `builtin_arity`, or give its arm one");
+                    match name {
+                        "load" => 3,
+                        "assert" => 1,
+                        "assert_eq" | "range" => 2,
+                        _ => 0,
+                    }
+                }
+            };
+            let args = vec!["1"; n + 1].join(", ");
+            let c = check(&format!("module m\nfn f() -> Int {{\n    let v = {name}({args})\n    0\n}}\n"));
+            let wrong_count = |d: &&delulu_diag::Diagnostic| {
+                matches!(d.code, "DL0403" | "DL0401") && (d.message.contains("argument") || d.message.contains("takes"))
+            };
+            assert!(c.diagnostics.iter().any(|d| wrong_count(&d)), "`{name}` with {} argument(s): {:?}", n + 1, c.diagnostics);
+        }
     }
 
     #[test]
@@ -2663,5 +2791,79 @@ mod pattern_binding_rcap_tests {
         // the field promises no one writes: refused, because the binding is not `val`.
         let src = "module m\ntype H { xs: List[Int] }\nfn f() -> Int {\nlet h = H { xs: [] }\nlet ys: ref List[Int] = [1]\nmatch Some(ys) {\nSome(w) => { h.xs = w }\nNone => {}\n}\nys.push(2)\n0\n}\n";
         assert_eq!(errors(src), vec!["DL1603".to_string()], "a `ref` list out of a pattern is not stored as `val`");
+    }
+}
+
+#[cfg(test)]
+mod math_spelling_tests {
+    use super::check_source;
+
+    /// Each error's code and message.
+    fn errors(src: &str) -> Vec<(String, String)> {
+        check_source(0, src)
+            .diagnostics
+            .iter()
+            .filter(|d| d.is_error())
+            .map(|d| (d.code.to_string(), d.message.clone()))
+            .collect()
+    }
+
+    fn body(stmt: &str) -> String {
+        format!("module m\nfn f(n: Int, x: Float) -> Float {{\n  {stmt}\n}}\n")
+    }
+
+    /// **RW 2.38 (D-V2-223).** Math is written as methods, so `abs(x)` — the spelling most languages use, and the one a
+    /// model reaches for first — names nothing. The refusal stays DL0301, alone, and says how the call is written, with
+    /// the receiver types that have it and, for a `Float`-only one, the conversion an `Int` needs.
+    #[test]
+    fn a_math_function_spelling_is_dl0301_saying_how_the_method_is_written() {
+        for (stmt, says) in [
+            ("float(abs(n))", "math is written as a method of `Int` and `Float` — `x.abs()`, not `abs(x)`"),
+            ("float(max(n, 2))", "a method of `Int` and `Float` — `a.max(b)`, not `max(a, b)`"),
+            ("float(clamp(n, 0, 9))", "`x.clamp(lo, hi)`, not `clamp(x, lo, hi)`"),
+            ("sqrt(x)", "a method of `Float` — `x.sqrt()`, not `sqrt(x)` (an `Int` converts first: `float(n).sqrt()`)"),
+            ("atan2(x, 1.0)", "`a.atan2(b)`, not `atan2(a, b)` (an `Int` converts first: `float(n).atan2(…)`)"),
+            ("float(checked_add(n, 1))", "math is written as a method of `Int` — `a.checked_add(b)`"),
+        ] {
+            let e = errors(&body(stmt));
+            assert_eq!(e.len(), 1, "`{stmt}`: one error, no cascade: {e:?}");
+            assert_eq!(e[0].0, "DL0301", "`{stmt}`: {e:?}");
+            assert!(e[0].1.contains(says), "`{stmt}` should say {says:?}: {}", e[0].1);
+        }
+        // A name that is no math method keeps the plain message.
+        let e = errors(&body("float(absolute(n))"));
+        assert_eq!(e, vec![("DL0301".to_string(), "unknown name `absolute`".to_string())]);
+    }
+
+    /// A program's own `fn abs` is still its own: the methods take no name from a program (C11's reason for methods).
+    #[test]
+    fn a_program_may_still_declare_its_own_abs() {
+        let src = "module m\nfn abs(n: Int) -> Int {\n  if n < 0 { 0 - n } else { n }\n}\n\
+                   fn f(n: Int) -> Int {\n  abs(n) + n.abs()\n}\n";
+        assert!(errors(src).is_empty(), "{:?}", errors(src));
+    }
+
+    /// A math method of the OTHER number type: DL0405, saying which type has it and how to reach it.
+    #[test]
+    fn a_method_of_the_other_number_type_says_how_to_reach_it() {
+        for (stmt, says) in [
+            ("n.sqrt()", "`sqrt` is a `Float` method — convert first, `float(n).sqrt()`"),
+            ("n.pow(2.0)", ""),
+            ("n.atan2(x)", "convert first, `float(n).atan2(…)`"),
+            ("float(n.to_int())", "an `Int` is already an `Int`: no conversion is needed"),
+            ("x.checked_add(1.0)", "`checked_add` is an `Int` method — `x.to_int()` gives an `Option[Int]`"),
+        ] {
+            let e = errors(&body(stmt));
+            if says.is_empty() {
+                // `pow` is a method of both: its refusal is the argument's type, DL0401.
+                assert_eq!(e.first().map(|d| d.0.as_str()), Some("DL0401"), "`{stmt}`: {e:?}");
+                continue;
+            }
+            assert_eq!(e.first().map(|d| d.0.as_str()), Some("DL0405"), "`{stmt}`: {e:?}");
+            assert!(e[0].1.contains(says), "`{stmt}` should say {says:?}: {}", e[0].1);
+        }
+        // A method no number type has keeps the plain message.
+        let e = errors(&body("n.frobnicate()"));
+        assert_eq!(e.first().map(|d| d.1.as_str()), Some("type `Int` has no method `frobnicate`"));
     }
 }

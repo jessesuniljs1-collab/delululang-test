@@ -3,6 +3,9 @@
 //! (Constitution §8.4). Exit codes are part of the stable contract: 0 ok / 1 diagnostics /
 //! 2 internal.
 
+#[macro_use]
+mod say; // first: its macros are the ones every module below prints with
+
 mod advisories;
 mod atlas_chain;
 mod attest;
@@ -60,6 +63,21 @@ use std::process::ExitCode;
 #[global_allocator]
 static ALLOCATOR: ceiling::CeilingAware = ceiling::CeilingAware;
 
+/// LIB-SEARCH-1 (D-V2-255): Windows looks for a library named without a folder in the working folder before `PATH`, and the
+/// working folder is where a downloaded package is. `--grant foreign.c=z:zlib1.dll` names the system's or the `PATH`'s. A
+/// library in the project is named by its path. (Linux and macOS never look there.)
+fn leave_the_working_folder_out_of_the_library_search() {
+    #[cfg(windows)]
+    // SAFETY: an empty, NUL-terminated string, which is the documented way to take the working folder out.
+    unsafe {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn SetDllDirectoryW(path: *const u16) -> i32;
+        }
+        SetDllDirectoryW([0u16].as_ptr());
+    }
+}
+
 /// The interpreter is a tree-walker: one DeluluLang call costs several native frames, and a debug
 /// build's frames are large. On a default 1 MiB main stack, recursion a few hundred deep exhausted
 /// the native stack and the process died with a raw stack-overflow abort — no diagnostic, no exit
@@ -85,6 +103,7 @@ static ALLOCATOR: ceiling::CeilingAware = ceiling::CeilingAware;
 /// largest rung of `INTERPRETER_STACK_LADDER` the host grants, and every interpreter it builds takes the bound that fits
 /// that stack (`delulu_runtime::on_laddered_thread`), so the guard still fires first.
 fn main() -> ExitCode {
+    leave_the_working_folder_out_of_the_library_search();
     let args: Vec<String> = std::env::args().skip(1).collect();
     // A worker panic becomes exit 2 (internal), never a pretended success. Rust has already printed the panic itself.
     // **This mapping is load-bearing and must not be "simplified" into something that loses it**: `json_contract.rs` once

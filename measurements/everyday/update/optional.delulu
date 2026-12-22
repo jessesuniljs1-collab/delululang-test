@@ -1,0 +1,17 @@
+module job
+fn main(root: Root) ! {Read, Write} {
+    let out = root.console()
+    let t = match root.fs_read("./data").read_text("in.txt") {
+        Ok(s) => s.trim()
+        Err(e) => ""
+    }
+    out.println("main job done: " + t)
+    let want_cache = len(t) > 100
+    if want_cache {
+        match root.fs_write("./cache").write_text("c.txt", t) {
+            Ok(_) => out.println("cached")
+            Err(e) => out.println("no cache, fine")
+        }
+    }
+    out.println("finished")
+}

@@ -37,7 +37,8 @@ it; inspect remotes before any git operation; never distribute a microVM image u
 release only on objective readiness, never because CI is green; record honest blockers; never weaken a test to pass.
 
 **The licence is not open.** The owner decided it on 2026-07-24 — Apache-2.0, `NOTICE`, `TRADEMARK.md` (ruling D27,
-§11.1). On 2026-10-17 the head chef wrongly told him it was undecided, and the prompt took that over. What is open is a
+§11.1). On 2026-11-27 he withdrew the name policy: `TRADEMARK.md` is deleted, `NOTICE` holds attribution only, and no
+file states trademark rights that are not established, since none is registered or applied for (D-V2-239). On 2026-10-17 the head chef wrongly told him it was undecided, and the prompt took that over. What is open is a
 binary distribution's compliance (third-party notices) and the GPL microVM image.
 
 **The order** (the prompt's §1–§7): audit the state → **P9-05** → the decisions → the WSL microVM images, the WSL suite
@@ -57,7 +58,8 @@ every session — laptop or cloud — starts by fetching `origin`** and reading 
 programming language are not in delululang. Still cannot write complete program like in java or python."* A probe
 bore him out: 25 of 39 everyday constructs were refused (RW 1.15, 2.33–2.40). The release checklist had measured
 quality, security and proof, never an ordinary program. So "objective readiness" now includes writing the programs
-users will write (§11.2). Whether the launch waits for the language basics is his choice, asked that day.
+users will write (§11.2). Whether the launch waited for the language basics was his choice, asked that day; on
+2026-12-22 he said to launch (D-V2-243).
 
 **Commit identity.** From 2026-10-17 this repository commits as
 `227307678+jessesuniljs1-collab@users.noreply.github.com` (a repository-local `git config user.email`; account id
@@ -248,7 +250,7 @@ repository, which is already connected to Claude; the laptop's checkout is synce
 | Memory | auto memory, loaded every session | none — §11 and `docs/assistant-memory/` |
 | Other operating systems | native Windows; macOS through CI | all through CI |
 | KVM and the microVM | the WSL2 lab | none documented — CI's `microvm` job |
-| Agent-pass folders | `D:\nelan\DeluluLang-agent-transcripts\` | nothing persists outside the repository — record verified results in `V2_LOG.md` |
+| Agent-pass folders | `D:\nelan\DeluluLang\local\agent-transcripts\` (gitignored) | nothing persists outside the repository — record verified results in `V2_LOG.md` |
 
 **Rules for the cloud period** — §1 still holds in full; these are added to it:
 
@@ -336,7 +338,7 @@ none of its crates a dependency — bind every run.
 | --- | --- |
 | **Push only to the testing remote — nowhere else.** `origin` is `github.com/jessesuniljs1-collab/delululang-test`, **public since 2026-09-17** (private from 2026-09-14). No other remote, and never rewrite history that has been pushed. **Push every commit there as soon as it is made**, so the local repository and GitHub stay in sync — no need to ask first (owner's standing permission, 2026-09-17). **In a cloud session (§0), `git push` reaches only the session's own branch: push there, open a pull request into `master`, and the owner merges.** | Owner's instruction, 2026-09-14, replacing the *"NEVER push to GitHub"* that held from the first commit (and is why CI never ran before then). The remote exists for **testing on macOS and other operating systems** (CI) and for **editing from the cloud**, and the owner made it public on 2026-09-17. **The project's final public repository will be a different one, a step the owner takes personally** — do not create one or push to one. Pushed history stays as it is because the documents cite commit hashes throughout. See §1.1. |
 | **The final public repository is gated on the owner's decisions — remind him first, then wait.** **Since 2026-10-17 these decisions are delegated to the head chef** (the owner's commission, at the top of this file): resolve each §1.1 item with a recorded `D-V2-nn`, then act. Before it is created, added as a remote, or pushed to, put the items in §1.1 *Before the final public repository* in front of the owner, with the suggestions recorded there, and get his decision on each. Nothing is pushed there until every one is decided. | Owner's instruction, 2026-09-17: *"before moving to real public repo later remind to make changes to these and remind me that time before even push happens. Do not push to new real repo (future) unless my decision on these are given."* The items are already visible in the public testing repository; the final one is the chance to leave them behind. |
-| **Never auto-decide the licence.** | **Delegated 2026-10-17** (the commission at the top of this file): a change is now the head chef's, as a recorded decision that serves the owner's intent of 2026-07-24 (§11.1). Before that: owner-reserved. The decision itself is made: Apache-2.0 for the code, `NOTICE`, and `TRADEMARK.md` for the name, under ruling **D27** (§8, §11.1). Any *change* to it is the owner's — present options and wait. (This row said "recommended and staged, not decided" until 2026-09-25, contradicting §8 and §11.1 of this same file.) |
+| **Never auto-decide the licence.** | **Delegated 2026-10-17** (the commission at the top of this file): a change is now the head chef's, as a recorded decision that serves the owner's intent of 2026-07-24 (§11.1). Before that: owner-reserved. The decision itself is made: Apache-2.0 for the code, `NOTICE`, and `TRADEMARK.md` for the name, under ruling **D27** (§8, §11.1); on 2026-11-27 the owner withdrew the name policy, and `NOTICE` became attribution only (**D-V2-239**). Any *change* to it is the owner's — present options and wait. (This row said "recommended and staged, not decided" until 2026-09-25, contradicting §8 and §11.1 of this same file.) |
 | **Harden, never redefine, Authority and Guard.** | You may close holes in them. You may not change what they *mean* without the owner. |
 | **Latest owner instruction beats older scheduled work.** | If a timer, a plan, or this document conflicts with what the owner just said, the owner wins. |
 | **Never claim execution that did not happen.** | "Prepared" and "green" are different words and this project keeps them different. See §8. |
@@ -350,7 +352,7 @@ none of its crates a dependency — bind every run.
 | | |
 | --- | --- |
 | **Where** | `origin` → `https://github.com/jessesuniljs1-collab/delululang-test.git`. **Public since 2026-09-17**, when the owner changed its visibility; private from its first push on 2026-09-14 until then. It is a testing repository: the project's final public repository will be a different one. |
-| **Why** | In the owner's words: for testing DeluluLang *"in mac os and other os"*, and for *"editing and working on delululang from the cloud"*. It is not a distribution channel — README's *Not distributed* row still holds. |
+| **Why** | In the owner's words: for testing DeluluLang *"in mac os and other os"*, and for *"editing and working on delululang from the cloud"*. It is not a distribution channel: releases go to `DeluluLang` (D-V2-243). |
 | **What was pushed** | `master` (the GitHub default branch; local `master` tracks `origin/master`), `rc/1.0.0-drill` (DRILL-001's one unmerged commit, kept as a record) and the annotated tag `v1.0.0` (`198bf44`). The branch stays `master`, the name this history has always used, rather than GitHub's suggested `main`; `ci.yml` triggers on both. |
 | **What it switched on** | `.github/workflows/ci.yml` — the three-OS matrix **including `macos-latest`**, arm64, clippy, Miri, the editor build, `cargo deny` and the formal models — on every push to `master` and on pull requests; **by hand** from Actions → CI → *Run workflow*, whose `jobs` choice runs `everything` by default, or just `heavy` (`heavy-gates` and `miri-slow`, the two jobs no push runs), or one of those two; and **nightly at 03:00 UTC, every job, unless the repository variable `NIGHTLY` is `off`** (see *What it costs*). **Activated is not executed**, and the first run's result is read and recorded in `docs/design/CROSS_PLATFORM_VERIFICATION.md` §9. |
 | **What it costs** | **Nothing, since 2026-09-17.** GitHub documents its standard hosted runners as *free and unlimited on public repositories*. While the repository was private (2026-09-14 to 2026-09-17) its minutes came out of the account's quota, with macOS and Windows billed at higher rates than Linux, so three things were rationed: the nightly schedule was **opt-in** (it ran only where the repository variable `NIGHTLY` was `on`), the manual button defaulted to the two heavy jobs, and docs-only commits said `[skip ci]`. On 2026-09-17 the owner asked for the restrictions kept for cost to be reconsidered, and all three were lifted: the nightly runs every job unless `NIGHTLY` is `off` (Settings → Secrets and variables → Actions → Variables) — kept as an off-switch for a private copy, which would pay again — the button defaults to `everything`, and every push runs CI. Two things remain true: a nightly run re-tests the newest commit on `master` whether or not anything changed, and GitHub disables a public repository's scheduled workflows after 60 days without activity. |
@@ -398,7 +400,7 @@ change to these yet, only for this reminder:
 | 1. The banned word | **Done 2026-10-17 (D-V2-152):** the two rule lines reworded so they do not spell it; the old commits stay in this history | Start from a fresh history |
 | 2. The author e-mail | New commits use GitHub's private no-reply address. Change git's `user.email` **before** switching on GitHub's *Block command line pushes that expose my email*, or pushes are refused | A fresh history, authored with the no-reply address |
 | 3. The CODEOWNERS placeholder | **Done 2026-10-17 (D-V2-154):** `@jessesuniljs1-collab` | Replace it with the owner's real handle, and update `governance.rs::pending_public_controls_are_still_marked_as_pending`, which requires the placeholder today |
-| 4. The `PENDING-PUBLIC` controls | They stay pending; the testing repository has the interim reporting channel above. **2026-10-17 (D-V2-153):** on the public repository private vulnerability reporting, secret scanning, push protection and Dependabot alerts are ON (read back); development moves there at the launch | Decide which to switch on at launch: the `security@` address and its PGP key, branch protection, signed commits, SLSA L3, the Scorecard floor |
+| 4. The `PENDING-PUBLIC` controls | They stay pending; the testing repository has the interim reporting channel above. **2026-10-17 (D-V2-153):** on the public repository private vulnerability reporting, secret scanning, push protection and Dependabot alerts are ON (read back); releases go there, development does not (D-V2-243) | Decide which to switch on at launch: the `security@` address and its PGP key, branch protection, signed commits, SLSA L3, the Scorecard floor |
 
 Rewriting *this* repository's history would remove items 1 and 2 from it, and is not recommended: it
 changes every commit hash from July onward, and these documents cite hashes throughout.
@@ -595,6 +597,14 @@ wins, and you should update the memory to match.
   (`docs/design/DeluluLang_Autonomous_Development_Prompt.md`; its terms and limits are at the top of this file).
   Where a bullet below reserves something to the owner, read it through that commission. The owner's pronouns are
   he/his (stated 2026-10-17).
+- **The models and the effort are the owner's choice** (owner, 2026-11-12: *"I will be using different models as Head
+  Chef or Sous Chef or Agents for building delululang"*, asking at the same time how to change a routine run's effort).
+  Any current Claude model may be the head chef, a sous-chef or an agent, at the effort he sets. The repository pins
+  neither: `.claude/settings.json` lost its three effort keys that day, because its `env.CLAUDE_CODE_EFFORT_LEVEL`
+  outranked `/effort` and held every session at `xhigh`. A routine run's model is the routine's setting, and its effort
+  the `CLAUDE_CODE_EFFORT_LEVEL` line in its cloud environment (`docs/CLOUD_ROUTINE.md`, *Models and effort*). A
+  session reads its model and effort from the run, records them, signs its commits with that model, and never changes
+  either itself.
 - **Development never waits for the laptop** (owner, 2026-10-17): *"Not just routine or scheduled task runs, I will be using claude code cloud sessions also occasionally using test GitHub repo … I don't want delululang development and testing and addition of new features to be stopped just because of my lap not available and I am busy with other projects."* Routine runs and interactive cloud
   sessions continue the work by `docs/CLOUD_ROUTINE.md`; a cloud session's pull request is merged by whoever comes next.
 - **A routine run is ONE milestone, then a clean stop** (owner, 2026-10-26: *"Update the routine instructions so that
@@ -634,7 +644,7 @@ wins, and you should update the memory to match.
   a commit on it a session had not pushed stayed on the disk alone, and a `master` ahead was pushed onto `origin`'s
   `master` — both witnessed on throwaway repositories.) It also snapshots uncommitted work — tracked edits and new
   unignored files — of the repository's own checkout to `autosave/laptop`, and of each linked worktree to
-  `autosave/laptop-<its folder>` (`D:\nelan\dl-launch`, where `launch/2.0.0` is merged, to `autosave/laptop-dl-launch`;
+  `autosave/laptop-<its folder>` (until the launch, `D:\nelan\dl-launch` to `autosave/laptop-dl-launch`; that worktree is gone and its snapshots are kept;
   the owner, 2026-10-22: *"also snapshot the dl-launch worktree"*), each through a private index, so HEAD, the index and the tree are untouched; each snapshot's parents are the previous one and HEAD,
   so the branch only fast-forwards. It refuses a snapshot carrying the banned word (guard falsified with a probe token),
   a file over 50 MB, or a HEAD on no branch of `origin` — after the launch `origin` is the public repository, and a
@@ -649,7 +659,10 @@ wins, and you should update the memory to match.
 - **Only the test repository until the owner says otherwise** (owner, 2026-10-17, night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Every push goes to
   `delululang-test`; no session pushes to `DeluluLang` or any other repository, pushes a tag, switches `origin`, moves the
   routine's repository or changes a repository's visibility until he says so. It outranks the commission's launch steps
-  (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10 on `launch/2.0.0`): the launch is prepared and waits for his word.
+  (D-V2-153 §3, `CHECKLIST-2.0.md` steps 4–10). **He gave the word for one act on 2026-12-22: *"Let's Launch 2.0.0"*
+  (D-V2-243).** The launch session pushed the 2.0.0 snapshot and the tag `v2.0.0` to `DeluluLang` and published the release (2026-12-22 05:13 UTC, run `50974874588`).
+  The rule stands for everything else: development stays on `delululang-test`, `origin` is unchanged, and the next push to
+  `DeluluLang`, the next tag and any change of visibility wait for his word again.
 - **When the laptop cannot run or finish the tests, GitHub runs them** (owner, 2026-10-19): *"Whenever tests cannot be run locally on lap or run cannot be completed from lap for any reason, automatically run them using GitHub Actions runners or any other alternatives instead. Ensure the tests complete successfully and review the results."* A suite
   the laptop cannot start or finish — stopped for low memory, too long for the session, a target that needs another OS —
   goes to GitHub without asking: push the branch to `origin` (the test repository) and dispatch `ci.yml` at it
@@ -673,7 +686,8 @@ wins, and you should update the memory to match.
   commit message whose push should run CI. The final public repository's gate above is unaffected.
 - **Never auto-decide the licence.** It is already decided: **Apache-2.0** for the code plus `NOTICE`
   and `TRADEMARK.md` for the name, shipped under ruling **D27** (commit `42702e2`) and discharging
-  hardening finding C9. The rule still binds any *change* to it — owner-reserved, present options and
+  hardening finding C9. Since 2026-11-27 (D-V2-239, the owner's word) there is no name policy: `NOTICE`
+  is attribution only, and no file states trademark rights that are not established. The rule still binds any *change* to it — owner-reserved, present options and
   wait — but the decision itself is not outstanding.
 - **Harden, never redefine, Authority and Guard.** Closing a hole is welcome. Changing what they mean
   is not, without the owner. The owner has stated this as a guardrail more than once.
@@ -758,8 +772,8 @@ wins, and you should update the memory to match.
   pattern-based; the boundary against a determined process is a second account (`docs/DEPLOYMENT.md` Tier 2).
 - **Save everything agents do as they go** (owner, 2026-10-24: *"save everything agents are doing to storage. My usage
   limits will hit faster when running agents. I don't want anything to be lost"*). A timer outside Claude (Task
-  Scheduler) mirrors the agents' workdirs to `D:\nelan\dogfood-campaign\mirror\`, copies their transcripts to
-  `D:\nelan\DeluluLang-agent-transcripts\` (local only: a transcript holds reasoning), and pushes a filtered snapshot
+  Scheduler) mirrors the agents' workdirs to `D:\nelan\DeluluLang\local\evidence\dogfood-campaign\mirror\`, copies their transcripts to
+  `D:\nelan\DeluluLang\local\agent-transcripts\` (local only: a transcript holds reasoning), and pushes a filtered snapshot
   to `autosave/dogfood` (no keys, tokens, owner code or test secret; never merged; no CI). Write every brief to a file
   at launch, and tell each agent to write findings to disk the moment they are confirmed.
 - **The owner may be told to change any rule** (owner, 2026-11-05, during the AI-first pipeline audit: *"I allow u to
@@ -784,6 +798,16 @@ wins, and you should update the memory to match.
     examples.
   - **Changing code.** Change, remove or rewrite code freely where a basic needs it, because git is the history.
     *Never delete a `.md` file* still holds: it is about documents.
+- **He works alone, so every tester and reviewer is an AI** (owner, 2026-11-22: *"I am solo developer. Idk any
+  developer or experts expect for u guys LLMs itself"*). A plan step that needs a human developer, reviewer or expert
+  cannot run as written.
+  - **Testers and reviewers** are fresh AI agents with no DeluluLang context, from at least two vendors where possible
+    (he uses Claude and Codex), and never the model that built what they judge.
+  - **Acceptance is checked by machine** wherever it can be: exit codes, output compared byte for byte, `authority
+    --within` verdicts, an answer key held apart from the tester.
+  - **The owner is the first human user,** in the operator's role: he approves the grants and answers an *exceeds*
+    update. Other people arrive only after a public preview, which is his word.
+  - **What does not change:** agents testing DeluluLang hold no authority, and one AI works on the repository at a time.
 
 ### 11.2 Working rules the project has paid for
 
@@ -912,6 +936,51 @@ wins, and you should update the memory to match.
     record held in a list cannot be written through its binding (RW 2.45), and that WASM refused `== None` on an
     `Option` of a record (RW 3.31). Probing the refusals found a `let` that can be reassigned while DL0207's explanation
     says it cannot (RW 2.46). Write the programs before closing the row, and check each answer by hand.
+  - **A rule the documentation states and no pass reads is a defect in both** (the laptop, 2026-11-08, RW 2.46).
+    DL0207's explanation said a `let` cannot be assigned; the parser recorded `mutable` on every binding and no pass
+    read it. Where an explanation states a rule, find the pass that enforces it before trusting either.
+  - **A feature decided by the checker's types needs its untyped path tested** (on-demand routine run 22, RW 2.38). The
+    WASM compile has two entries: `compile_checked`, with the checker's node types, and `compile_module`, without them,
+    which recompiles a Verified plugin from its DIR. The math import was decided from the node types, so the untyped
+    entry refused every math method, and every test went through the typed one. Grep a new feature's decision for
+    `node_types`, and test the entry that passes none.
+  - **A basic's programs test the toolchain as well as the basic** (run 22). `delulu fmt` on the new `loan.delulu`
+    squashed a nested `match` onto one 700-character line. Five gated files in the repository had carried the same
+    flattening for weeks, canonical by definition, and nothing flagged it. Format every new program and read the diff.
+  - **A builtin whose arguments no pass reads gives wrong answers, not refusals** (on-demand routine run 23, RW 2.36).
+    `range(lo, hi)` had been documented and run since Stage 1, and its checker arm never looked at what it was given:
+    `range(1.5, "x")` was an empty list, `range(1)` the same, and `range(0, 10^12)` aborted the process. Eleven more
+    builtins were the same, and `len(m)` of a `Map` answered 0. Before building on a prelude name, call it with one
+    argument too many and one of the wrong type; `every_prelude_builtin_reads_its_argument_count` now does it for all.
+  - **A basic's programs find the engine's gaps, not only the basic's** (run 23). The calendar's first line on WASM was
+    `c.print(…)`, DL1201 since the WASM engine was built; the free `len(x)` and `push(xs, v)` were the same, and `for _
+    in 0..n` did not parse on either engine. Run every program on both engines before writing a test that assumes one.
+  - **A witness of one trigger must hold the other triggers off** (on-demand routine run 24, RW 2.37). The WASM engine
+    takes its string interface for a `Str` method by name, or for `s[i]`. The untyped-compile witness used both, so the
+    mutant that removed the index trigger survived (M1273): the method brought the import in anyway. A decision with
+    several causes needs one witness per cause, each with no other cause present. A mutant that changes only a span
+    (M1250) is the same question about the witness: assert the span.
+  - **Measure an answer that moves on the repository's own outputs first** (run 24). `str` of a `Float` past 1e16 or below
+    1e-4 now prints an exponent. Before deciding, every program's expected output and the core snapshot were checked:
+    one file moved, `math_table.out`, five lines, and nothing in the snapshot. Record the measure in the decision.
+  - **A fix to one arm of a function asks the question of its other arms** (a cloud session, 2026-11-12, RW 2.35,
+    FMT-INT-BASE-1). `fmt.rs`'s `lit_text` printed a literal's VALUE. Run 22 fixed its `Float` arm (FMT-FLOAT-EXP-1),
+    and the note that found that defect had said the function *"prints the value, not the source spelling"*. The `Int`
+    arm one line above did the same and was left: `delulu fmt` rewrote `0xFF00` as `65280` and `1_000_000` as
+    `1000000` in every program, canonical by definition, until a basic needed masks. The AST holds a literal's value,
+    so whatever the tree drops the formatter drops with it; a spelling that must survive travels beside the tree, as
+    comments do. When a defect reads *"this function prints X where the source said Y"*, read every arm of the
+    function for the same loss before closing it. (Fixed on the RW 2.35 branch; it lands with that slice.)
+  - **A refusal is witnessed in every place its value can stand** (the laptop, 2026-11-12, RW 2.35, D-V2-226). The
+    branch's refusals for `b & b`, `~b` and `!n` each gave the refused expression a type — the one the operator returns,
+    or the one the writer probably meant — and each looked right where it was probed. In an `if` condition, or as an
+    `Int` function's result, the guess was wrong and a second error followed (DL0408, a body of the wrong type). When
+    what the writer meant is not known, the value is poisoned (D-V2-19) and nothing after it fires. Probe a new
+    refusal in a condition, an argument, a `let` and a function's result before calling it "one refusal".
+  - **A formatter's "needed parentheses" are the parser's, not the reader's** (the same slice). Printing only the
+    parentheses a precedence table needs made `(x & 1) == 0` into `x & 1 == 0`: the same tree here, and the opposite
+    grouping to a reader from C, Java or JavaScript. Where a new operator's precedence differs between the languages a
+    reader comes from, the canonical text shows the grouping (`fmt::operand_min`).
 
 ### 11.3 Environment facts a new session will otherwise rediscover the hard way
 
@@ -947,6 +1016,8 @@ wins, and you should update the memory to match.
   `.claude/settings.json`'s `env.CLAUDE_CODE_EFFORT_LEVEL = xhigh`**: the owner saw the routine's runs at `medium` despite
   both settings keys, and only the environment variable outranks an explicit `--effort` or `/effort`. The routine API refuses
   environment variables on a trigger; the owner set the variable in the routine's cloud environment on 2026-10-23.
+  **Since 2026-11-12 the repository sets no effort** (§11.1, *the models and the effort are the owner's choice*): the
+  three keys are gone, and the cloud environment's `CLAUDE_CODE_EFFORT_LEVEL` line is the routine's one lever.
   **Read the effort from the run, not a page** (2026-10-26): Claude Code sets `CLAUDE_EFFORT` in each Bash command's
   environment to the level in effect, and a transcript's every reply carries `"effort":"…"`; `docs/CLOUD_ROUTINE.md`
   step 0 records both each run. A cybersecurity-flagged
@@ -965,7 +1036,7 @@ wins, and you should update the memory to match.
   day KVM was not loaded at all: there was no `/dev/kvm` and no `kvm_amd` module.
 - **The GitHub CLI** is at `C:\Program Files\GitHub CLI\gh.exe`, not on Git-Bash's `PATH`; one job's
   log: `gh api --allow-escape-sequences repos/…/actions/jobs/<id>/logs` (only once the job finishes).
-- **Agent-pass folders live outside the repository**, at `D:\nelan\DeluluLang-agent-transcripts\` —
+- **Agent-pass folders are never committed.** They are at `D:\nelan\DeluluLang\local\agent-transcripts\`, gitignored —
   `2026-09-18-ps0`, `2026-09-18-psa`, `2026-09-26-ai-usability-pilot`, `2026-09-27-p5-multios`,
   `2026-09-27-p5b-haiku-guard` — each with its brief, the agents' logs and a `FINDINGS.md` carrying the
   head chef's verdicts. The verified results are in `V2_LOG.md`.
@@ -1006,6 +1077,11 @@ wins, and you should update the memory to match.
   filled the volume on 2026-11-05. Run the full suite on CI (`ci.yml`, `witness.yml`), not in the cloud VM.
 - **A broker started under the cloud scratch path is refused**: its socket path is 116 bytes, and Linux allows 107.
   Give `DELULU_STATE_DIR` a short path.
+- **A session may run on Fable 5.2** (2026-11-12). The owner opened a cloud session with the routine's prompt rewritten
+  for *"Fable 5.2 at xhigh effort"* (`claude-fable-5-2`). The routine itself was unchanged that day: `get_trigger` read
+  Opus 5.5, paused. A session reads its own model from `get_session` and from the transcript's `"model"` field, and
+  signs its commits with that one; the documents that say the head chef is Opus 5.5 describe the routine and the
+  laptop until the owner says otherwise.
 
 ### 11.4 Findings that must never be quietly re-softened
 
@@ -1514,6 +1590,22 @@ spells the same thing?**
   whose answer read as the DELETE's. Only a POST becomes a GET on a 301 or 302 (RFC 9110 §15.4.2–3), a 303 makes every
   method a GET, and a kept PUT, PATCH or DELETE goes to its own origin only (`body-elsewhere`, `method-elsewhere`). Never
   widen either back. Search key: `to_get` and `MethodElsewhere` in `egress.rs`.
+
+- **The pre-launch readings of 2026-12-22 (D-V2-244 to D-V2-258), what they taught.** fifteen passes, two readers at a time who
+  had not written the code, about a hundred findings; the project's own tests were green before each.
+  - **A guarantee must not rest on a rule with known gaps.** The rule that kept a secret inside `Secret.map` rested on `val`,
+    which had gaps on the list (RW 2.56), and was walked past four ways the next day. The run holds it now (copies, and no
+    effect while it runs), and holds every program to its checked row (ROW-GATE-1). Never move either back into the checker
+    alone. Search key: `sealed`, `in_row`, `closure_apart`.
+  - **The report is read by a person, from strings the program chose.** Each new line of a report, and each list to paste, asks
+    what a string with a line break, a cursor movement, a comma or a quote does there. A fix for one printer asks every
+    printer (`say.rs`). Search key: FORGED-REPORT-1, PASTE-1.
+  - **Two readers of one text must be one reader** (MANIFEST-READ-1), and **what runs is compared with what was judged**
+    (FLAT-TEXT-1), not made again by another rule.
+  - **A grant is its whole entry.** Wherever `host_of` or a name is taken from a grant, ask what happens to the rest of it
+    (SPECIAL-PATH-1). Wherever a check is asked once, ask what happens next (REDIRECT-GUARD-1, LOOP-COND-1).
+  - **A pinned test may be right and the new fix wrong**: twice a fix here was the mistake (a comma in PowerShell, `kernel=` twice),
+    and the old test said so. Run the claim before changing the test.
 
 ### 11.5 Operational traps, recorded because each one cost time
 
@@ -2242,6 +2334,21 @@ Added in V2 (2026-09-17 → 2026-09-28):
 - **Inside `crates/delulu`, the Survey's module-level `impact` is the same number for every module** (106 for each of
   13 queried, 2026-11-04; RW 6.63). Plan a removal there from `cargo` references and the tests that name the module,
   never from that number. The crate-level numbers are sound.
+- **Read a timing witness's margin, not its verdict** (D-V2-236's second amendment, 2026-11-17). Print-and-reparse
+  at decode raised `verify`'s ratio against one check of the same program to 4.4 on a quiet laptop, against a bound of
+  5. The crate's suite passed, so the number went unread — and `master`'s push run read 5.19 on macOS two runs later.
+  When a change adds work to a timed path, run its timing witness alone, read the number it prints and record it; a
+  ratio within a quarter of its bound is a red waiting for a busy runner. Cut the cost; never the bound.
+- **Nothing the laptop depends on lives under `AppData\Local\Temp`** (2026-12-21). The PreToolUse gate
+  (`agent_gate.py`) was configured in the untracked `.claude/settings.local.json` to run from a 2026-10-24 session's
+  scratchpad in Temp. When that folder was emptied, the hook failed and refused EVERY tool call of the main session,
+  `echo` included, so the session could do nothing until the owner restored it. It now runs from
+  `C:\Users\jesse\.claude\authority-gate\` (its source: `D:\nelan\dogfood-campaign\…\_head-chef\authority-public\`).
+  A hook, script or binary the laptop relies on goes somewhere durable; Temp is for what may vanish
+  (`docs/maintenance/DISK-CLEANUP-2026-12-21.md`).
+- **Clean a worktree's `target` when its work ends** (2026-12-21). The merged Fable audit worktree `dl-fable-audit`
+  kept a 35 GB cache for five weeks after its branch landed; with the main checkout's 50 GB it was the whole of the
+  86 GB the owner saw. `cargo clean` in the worktree keeps the worktree.
 
 ### 11.6 If you are an assistant with memory, keep it current
 

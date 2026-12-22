@@ -14,6 +14,7 @@ use crate::foreign::{self, FKind, FVal, ForeignBinder, ForeignHandle, ForeignSig
 use crate::prim;
 use crate::trace::{self, TraceRecord, TraceSink};
 use crate::value::{CapScope, CapVal, Closure, Env, Fault, NameMap, NameSet, Scope, SecretVal, Value};
+use delulu_broker::GrantId;
 
 /// The default logical call-depth bound, and the native stack it assumes.
 ///
@@ -319,6 +320,21 @@ enum Escape {
 
 type R<T> = Result<T, Escape>;
 
+/// A custody and the interpreters that share it.
+pub type SharedCustody = Rc<RefCell<Box<dyn Custody>>>;
+
+/// The effects a program was checked to have, by name, shared by every interpreter of its run.
+pub type ProgramRow = std::sync::Arc<std::collections::BTreeSet<String>>;
+
+/// What a run says of an effect outside its program's row, on either engine.
+pub fn outside_the_row(effect: &str, row: &std::collections::BTreeSet<String>) -> String {
+    let declared = if row.is_empty() { "none".to_string() } else { row.iter().cloned().collect::<Vec<_>>().join(", ") };
+    format!(
+        "this would perform `{effect}`, an effect the checked program does not declare (it declares {declared}), so it did not \
+         happen. The checker let it through, which is a bug in DeluluLang: please report the program"
+    )
+}
+
 /// What a module's code resolves its free names against — its functions and its globals (CLOSURE-SCOPE-1,
 /// RW 4.55). Held by the interpreter that runs the module and by every closure that module's code builds, so
 /// a closure resolves its names in its OWN module whoever calls it: a host callback run by a plugin export
@@ -327,17 +343,42 @@ type R<T> = Result<T, Escape>;
 /// environment, and a call by name looked in the CALLER's table — a plugin loaded with an all-empty grant
 /// wrote a file of its choosing through a host callback's `FsWrite` by naming its own function like the
 /// host's.
+#[derive(Clone)]
 pub struct Home {
-    funcs: NameMap<FnDecl>,
+    funcs: Rc<NameMap<FnDecl>>,
     globals: Env,
     /// Each record type's fields, by name, at their place in the order the type declares them — the order its values
     /// hold them in, whatever order a literal writes them (RECORD-ORDER-1: `==` pairs fields by position, and `str`
     /// prints them in it). A name maps to its place so that putting a literal in order and finding a field in a wide
     /// record cost no scan of the declaration (RW 2.10): a 1,600-field literal written out of order took 39 ms to build.
-    records: NameMap<NameMap<usize>>,
+    records: Rc<NameMap<NameMap<usize>>>,
     /// The constructors of the module's own sum types. CTOR-SHADOW-1: a function may share a name with one, and the
     /// checker resolves the name to the constructor, as a call and as a value; so does this interpreter.
-    ctors: NameSet,
+    ctors: Rc<NameSet>,
+    /// The grant node of the plugin this module is, where it is one: what a function it builds answers to wherever it runs.
+    plugin: Option<GrantId>,
+    /// Each `p.get(name)` site's settled `F` and class (from the checker's `plugin_gets`, RW 4.95): what
+    /// `plugin_get` checks the loaded export against — rule R-Get's runtime half. Empty unless
+    /// `with_plugin_sites` is called, and then every `get` is refused: a site with no checked `F` cannot
+    /// be decided, and R-Get is a security rule, so an undecidable answer is not an allow.
+    ///
+    /// The module's, not the interpreter's: a site is a number in its own module, and a plugin's function the program runs
+    /// was checked against the program's site of the same number (PLUGIN-SITE-1, D-V2-250).
+    plugin_gets: std::sync::Arc<HashMap<NodeId, delulu_check::PluginGet>>,
+    /// Each `load(..)` site's class as the program asked for it (from the checker's `plugin_loads`, RW 4.96).
+    plugin_loads: std::sync::Arc<HashMap<NodeId, delulu_check::Type>>,
+}
+
+impl Home {
+    pub(crate) fn globals(&self) -> &Env {
+        &self.globals
+    }
+    pub(crate) fn with_globals(&self, globals: Env) -> Home {
+        Home { globals, ..self.clone() }
+    }
+    pub(crate) fn is_a_plugin(&self) -> bool {
+        self.plugin.is_some()
+    }
 }
 
 /// A record at most this wide has its field found by a scan; a wider one asks its type's places first (RW 2.10). A
@@ -359,6 +400,8 @@ pub struct Interp {
     /// never by any normal execution path (invariant 41).
     tests: HashMap<String, delulu_syntax::ast::Block>,
     consts: Vec<(String, Expr)>,
+    /// DL0909 (D-V2-241): `Some` when `main` answers a `Result`, holding whether its error's type may be shown.
+    main_error: Option<bool>,
     depth: Cell<u32>,
     /// The logical call-depth bound this interpreter enforces (DL0905). Defaults to
     /// [`DEFAULT_MAX_DEPTH`]; an embedder on a small native stack lowers it via
@@ -387,13 +430,6 @@ pub struct Interp {
     foreign_binds: HashMap<NodeId, String>,
     foreign_grants: HashMap<String, String>,
     foreign_max_ret: usize,
-    /// Each `p.get(name)` site's settled `F` and class (from the checker's `plugin_gets`, RW 4.95): what
-    /// `plugin_get` checks the loaded export against — rule R-Get's runtime half. Empty unless
-    /// `with_plugin_gets` is called, and then every `get` is refused: a site with no checked `F` cannot
-    /// be decided, and R-Get is a security rule, so an undecidable answer is not an allow.
-    plugin_gets: std::sync::Arc<HashMap<NodeId, delulu_check::PluginGet>>,
-    /// Each `load(..)` site's class as the program asked for it (from the checker's `plugin_loads`, RW 4.96).
-    plugin_loads: std::sync::Arc<HashMap<NodeId, delulu_check::Type>>,
     /// How a bound foreign lib executes (Stage 5 phase 5h). Default [`InProcBinder`] — Stage-4
     /// in-process load, so `--foreign-isolation inproc` (and every program that never opts in) is
     /// byte-identical to Stage 4. `--foreign-isolation process` injects the CLI's worker-spawning
@@ -411,7 +447,14 @@ pub struct Interp {
     /// mutability because `eval_*` take `&self` and custody `check`/`expose` mutate the epoch cache.
     /// `Rc` because a plugin export's nested interpreter SHARES it for the call (PLUGIN-CUSTODY-1): the
     /// host is suspended while the export runs, so one custody answers both, one borrow at a time.
-    custody: Rc<RefCell<Box<dyn Custody>>>,
+    ///
+    /// Which one can change while a function runs: a plugin's closure runs behind its plugin's node (`call_closure`).
+    custody: RefCell<SharedCustody>,
+    /// The effects the checked program declares, when the run holds it to them ([`Interp::with_row`]).
+    row: Option<ProgramRow>,
+    /// Set while the function given to `Secret.map` runs: no effect happens then, and no plugin or library is loaded or
+    /// dropped, for it holds the plaintext and shares its capabilities with the program (SECRET-KEEP-1).
+    sealed: Cell<bool>,
     /// Best-effort execution limits (spec §5.4, Stage 6 phase 6e.5). **`None` for every Stage-1..5
     /// entry point** — attached only for a Verified plugin run via [`Interp::with_plugin_budget`], so
     /// a program built with `Interp::new` is byte-identical to Stages 1–4 (criterion 11). When
@@ -428,6 +471,8 @@ pub struct Interp {
     current_self: RefCell<Option<(Value, crate::actors::ActorId, String, String)>>,
     /// Consts evaluated into `globals` (idempotence guard — Stage 7 evaluates per turn).
     consts_ready: Cell<bool>,
+    /// The constants being evaluated, outermost first: one that needs itself is a fault that names it, never a loop.
+    consts_open: RefCell<Vec<String>>,
     /// `--debug-rcaps` (Stage 7 phase 7i, spec §6.4): the checker's iso-move send-argument
     /// node ids. When set, each such argument's graph is verified unaliased at the boundary
     /// (DL1610 on violation — a compiler-bug detector, never the guarantee).
@@ -496,9 +541,18 @@ impl Interp {
             }
         }
         Interp {
-            home: RefCell::new(Rc::new(Home { funcs, globals: Scope::root(), records, ctors })),
+            home: RefCell::new(Rc::new(Home {
+                funcs: Rc::new(funcs),
+                globals: Scope::root(),
+                records: Rc::new(records),
+                ctors: Rc::new(ctors),
+                plugin: None,
+                plugin_gets: std::sync::Arc::new(HashMap::new()),
+                plugin_loads: std::sync::Arc::new(HashMap::new()),
+            })),
             tests,
             consts,
+            main_error: delulu_check::main_error_shown(module),
             depth: Cell::new(0),
             max_depth: process_max_depth(),
             in_turn: Cell::new(false),
@@ -510,16 +564,17 @@ impl Interp {
             foreign_binds: HashMap::new(),
             foreign_grants: HashMap::new(),
             foreign_max_ret: foreign::DEFAULT_MAX_RET,
-            plugin_gets: std::sync::Arc::new(HashMap::new()),
-            plugin_loads: std::sync::Arc::new(HashMap::new()),
             foreign_binder: Rc::new(InProcBinder),
             plugin_engine: None,
-            custody: Rc::new(RefCell::new(Box::new(EmbeddedCustody::new()))),
+            custody: RefCell::new(Rc::new(RefCell::new(Box::new(EmbeddedCustody::new())))),
+            row: None,
+            sealed: Cell::new(false),
             budget: None,
             actors,
             actors_host: None,
             current_self: RefCell::new(None),
             consts_ready: Cell::new(false),
+            consts_open: RefCell::new(Vec::new()),
             debug_rcaps: None,
             devices: None,
             computes: None,
@@ -749,8 +804,19 @@ impl Interp {
     /// `BrokerClientCustody` here for `--broker daemon`; the default is [`EmbeddedCustody`], so every
     /// existing entry point is unchanged (criterion 11). Builder style; additive.
     pub fn with_custody(mut self, custody: Box<dyn Custody>) -> Interp {
-        self.custody = Rc::new(RefCell::new(custody));
+        self.custody = RefCell::new(Rc::new(RefCell::new(custody)));
         self
+    }
+
+    /// The custody the code running now answers to.
+    fn custody(&self) -> SharedCustody {
+        Rc::clone(&self.custody.borrow())
+    }
+
+    /// `node`'s gate in front of the custody the running code answers to: a plugin's code, wherever it runs, stops at its next
+    /// use once the plugin is unloaded or revoked (RW 4.56).
+    fn behind(&self, node: &GrantId) -> SharedCustody {
+        Rc::new(RefCell::new(Box::new(crate::custody::PluginUseCustody::new(self.custody(), node.clone()))))
     }
 
     /// Attach the Stage-4 foreign runtime data (builder style): the checker's `root.foreign(load)`
@@ -772,9 +838,45 @@ impl Interp {
         gets: std::sync::Arc<HashMap<NodeId, delulu_check::PluginGet>>,
         loads: std::sync::Arc<HashMap<NodeId, delulu_check::Type>>,
     ) -> Interp {
-        self.plugin_gets = gets;
-        self.plugin_loads = loads;
+        let home = Rc::make_mut(self.home.get_mut());
+        home.plugin_gets = gets;
+        home.plugin_loads = loads;
         self
+    }
+
+    /// Hold the run to `row`, the effects `main` was checked to have (ROW-GATE-1, D-V2-251): any other does not happen, DL1101.
+    ///
+    /// The checker computes the row, and `delulu authority` reports it. Were the checker wrong about a program, the report
+    /// would be too, and the run performed the effect all the same: seven ways to make it wrong were found in the two days
+    /// before 2.0.0. An artifact's run already refused an effect its manifest does not declare (ARTIFACT-CLAIM-1).
+    pub fn with_row(mut self, row: ProgramRow) -> Interp {
+        self.row = Some(row);
+        self
+    }
+
+    /// `effect` is one the program declares, or it does not happen.
+    fn in_row(&self, effect: &str, span: delulu_diag::Span) -> Result<(), Fault> {
+        self.unsealed(span)?;
+        match &self.row {
+            Some(row) if !row.contains(effect) => Err(Fault::at("DL1101", outside_the_row(effect, row), span)),
+            _ => Ok(()),
+        }
+    }
+
+    /// The custody still holds this run to `effect`, for a use that is no `Op` of its own ([`Custody::check_held`]).
+    fn held(&self, effect: delulu_check::Effect, span: delulu_diag::Span) -> Result<(), Fault> {
+        match self.custody().borrow_mut().check_held(effect) {
+            CustodyDecision::Allow => Ok(()),
+            CustodyDecision::Deny(d) => Err(Fault::at(d.code, d.message, span)),
+        }
+    }
+
+    /// Nothing outside is touched while a secret's plaintext is in a function's hands. The fault's words are not shown.
+    fn unsealed(&self, span: delulu_diag::Span) -> Result<(), Fault> {
+        if self.sealed.get() {
+            return Err(Fault::at("DL0603", "the function given to `Secret.map` may perform no effect", span));
+        }
+        Ok(())
     }
 
     /// Attach a trace sink (builder style, spec §6.1): every EFFECTFUL primitive operation
@@ -815,23 +917,38 @@ impl Interp {
 
     /// The run is over (RW 4.51): its custody revokes the grant nodes it minted for plugins.
     pub fn end_run(&self) {
-        self.custody.borrow_mut().end_of_run();
+        self.custody().borrow_mut().end_of_run();
     }
 
     /// Run `main(root)`. Returns the runtime value or a fault.
     pub fn run_main(&self, root: Value) -> Result<Value, Fault> {
         self.eval_consts().map_err(unwrap_fault)?;
-        self.call_fn("main", vec![root]).map_err(unwrap_fault)
+        let returned = self.call_fn("main", vec![root]).map_err(unwrap_fault)?;
+        // D-V2-241: `Err` from `main` is the program saying it failed. It ends the run as DL0909, so every reader of a
+        // run's end (the exit code, `--json`, the report, a sandbox's host, the sign-off) hears it as they hear a fault.
+        match (&returned, self.main_error) {
+            (Value::Variant { name, fields }, Some(shown)) if &**name == "Err" => {
+                let error = fields.first().cloned().unwrap_or(Value::Unit);
+                Err(Fault::new("DL0909", prim::main_error_words(shown.then_some(&error))))
+            }
+            _ => Ok(returned),
+        }
     }
 
     /// Run one `test` block body (Stage 8, phase 8g): `test_root` bound, `Unit` result.
     /// The ONLY entry point that executes a test — `run_main` and every other path never
     /// touch the tests map (invariant 41).
     pub fn run_test(&self, name: &str, test_root: Value) -> Result<Value, Fault> {
-        self.eval_consts().map_err(unwrap_fault)?;
         let Some(body) = self.tests.get(name) else {
             return Err(Fault::new("DL0907", format!("unknown test \"{name}\"")));
         };
+        self.run_test_body(body, test_root)
+    }
+
+    /// [`Interp::run_test`] of one `test` block itself. Two may share a name — in two modules of a package, or a package and its
+    /// dependency — and a name ran the last one for each (TEST-NAME-1, D-V2-250).
+    pub fn run_test_body(&self, body: &Block, test_root: Value) -> Result<Value, Fault> {
+        self.eval_consts().map_err(unwrap_fault)?;
         let run = || -> R<Value> {
             self.enter()?;
             let env = Scope::child(&self.home().globals);
@@ -887,13 +1004,36 @@ impl Interp {
         if self.consts_ready.get() {
             return Ok(());
         }
-        for (name, expr) in &self.consts {
-            let globals = self.home().globals.clone();
-            let v = self.eval_expr(expr, &globals)?;
-            globals.define(name, v);
+        for i in 0..self.consts.len() {
+            self.eval_const(i)?;
         }
         self.consts_ready.set(true);
         Ok(())
+    }
+
+    /// The value of the `i`th constant, evaluated once. One that names a later constant, itself or through a function it
+    /// calls, evaluates that first: the order constants are written in is not a rule a program can see (CONST-ORDER-1,
+    /// D-V2-245 — `let A: Int = B + 1` above `let B: Int = 2` checked clean and stopped with a compiler-bug fault).
+    fn eval_const(&self, i: usize) -> R<Value> {
+        let (name, expr) = &self.consts[i];
+        let globals = self.home().globals.clone();
+        if let Some(v) = globals.get_here(name) {
+            return Ok(v);
+        }
+        if self.consts_open.borrow().contains(name) {
+            let through = self.consts_open.borrow().join("` → `");
+            return Err(Escape::Fault(Fault::at(
+                "DL0905",
+                format!("the constant `{name}` is defined by itself (`{through}` → `{name}`), so it has no value"),
+                expr.span(),
+            )));
+        }
+        self.consts_open.borrow_mut().push(name.clone());
+        let v = self.eval_expr(expr, &globals);
+        self.consts_open.borrow_mut().pop();
+        let v = v?;
+        globals.define(name, v.clone());
+        Ok(v)
     }
 
     // ----- calls ----------------------------------------------------------
@@ -940,6 +1080,18 @@ impl Interp {
         self.finish_call(result)
     }
 
+    /// Call `f`, a function of the program's or one a plugin exports. A method that takes a function took only the first, and an
+    /// export given to `map` checked and stopped as a checker bug (PLUGIN-HOF-1, D-V2-253).
+    fn call_function(&self, f: &Value, args: Vec<Value>, span: delulu_diag::Span) -> R<Value> {
+        match f {
+            Value::Closure(clo) => self.call_closure(clo, args),
+            Value::PluginFn(f) => self.call_plugin_export(f, args, span),
+            other => {
+                Err(Escape::Fault(Fault::at("DL0907", format!("`{}` is not a function (checker bug)", other.display()), span)))
+            }
+        }
+    }
+
     fn call_closure(&self, clo: &Rc<Closure>, args: Vec<Value>) -> R<Value> {
         self.enter()?;
         let env = Scope::child_sized(&clo.env, clo.params.len());
@@ -949,8 +1101,26 @@ impl Interp {
         // CLOSURE-SCOPE-1: the body resolves its names in the module that built the closure, whoever calls it.
         // The interpreter's own custody, brokers and effect sink stay — a plugin export's nested interpreter
         // shares the host's — so only the NAMES move; restored before the call returns, faults included.
+        //
+        // A plugin's closure, called outside its plugin, answers to the plugin's node as an export does (PLUGIN-GIVES-FN-1,
+        // D-V2-250): it was handed out and went on writing after `unload` and after a revoke.
+        let node = clo.home.as_ref().and_then(|h| h.plugin.as_ref()).filter(|n| self.home().plugin.as_ref() != Some(*n));
+        if let Some(node) = node {
+            let live = crate::plugin::PluginRef::new(node.clone(), "").check_call(&**self.custody().borrow());
+            if let Err(e) = live {
+                self.leave();
+                return Err(Escape::Fault(Fault::new(
+                    crate::plugin::plugin_err_code(&e),
+                    format!("a function a plugin handed out is no longer callable: {e:?} — it is the plugin's, and dies with it"),
+                )));
+            }
+        }
+        let outside = node.map(|n| self.custody.replace(self.behind(n)));
         let caller = clo.home.as_ref().map(|h| self.home.replace(Rc::clone(h)));
         let result = self.exec_block_value(&clo.body, &env);
+        if let Some(outside) = outside {
+            self.custody.replace(outside);
+        }
         if let Some(caller) = caller {
             *self.home.borrow_mut() = caller;
         }
@@ -1046,6 +1216,26 @@ impl Interp {
                 Ok(Value::Unit)
             }
             Stmt::For { var, iter, body, .. } => {
+                // RW 2.36: a range is counted, never built — `for i in 0..1000000000000` holds no list — and its bounds
+                // are read once, before the first pass, as the list's were.
+                if let Some((lo, hi, inclusive)) = self.for_range(iter, env)? {
+                    let mut i = lo;
+                    while if inclusive { i <= hi } else { i < hi } {
+                        let loop_env = Scope::child_sized(env, 1);
+                        loop_env.define(&var.name, Value::Int(i));
+                        match self.exec_block_value(body, &loop_env) {
+                            Ok(_) | Err(Escape::Continue) => {}
+                            Err(Escape::Break) => break,
+                            Err(other) => return Err(other),
+                        }
+                        // `i == hi` ends an inclusive range before the step, so `..=` reaches `Int`'s largest value.
+                        if i == hi {
+                            break;
+                        }
+                        i += 1;
+                    }
+                    return Ok(Value::Unit);
+                }
                 let iterable = self.eval_expr(iter, env)?;
                 let Value::List(items) = iterable else {
                     // The checker (DL0411) guarantees a `List` here; anything else is a checker bug.
@@ -1206,6 +1396,9 @@ impl Interp {
             }
             Expr::Binary { op, lhs, rhs, span, .. } => self.binary(*op, lhs, rhs, *span, env),
             Expr::If { cond, then_, else_, .. } => match self.eval_expr(cond, env)? {
+                // Without an `else` it is a statement, `Unit` whatever its block ends in, as the checker types it: the block's
+                // value was handed on, and a `Unit` printed `5` (IF-UNIT-1, D-V2-253).
+                Value::Bool(true) if else_.is_none() => self.exec_block_value(then_, env).map(|_| Value::Unit),
                 Value::Bool(true) => self.exec_block_value(then_, env),
                 _ => match else_ {
                     Some(e) => self.eval_expr(e, env),
@@ -1252,6 +1445,7 @@ impl Interp {
                         *span,
                     )));
                 };
+                self.in_row("Async", *span).map_err(Escape::Fault)?;
                 let name = &actor.segs.last().expect("path has segments").name;
                 let mut msgs = Vec::with_capacity(args.len());
                 for a in args {
@@ -1284,6 +1478,12 @@ impl Interp {
         let name = &path.segs[0].name;
         if let Some(v) = env.get_near(name) {
             return Ok(v);
+        }
+        // A constant not evaluated yet (CONST-ORDER-1).
+        if !self.consts_ready.get() {
+            if let Some(i) = self.consts.iter().position(|(n, _)| n == name) {
+                return self.eval_const(i);
+            }
         }
         // A nullary constructor of the module's own types as a value (a user enum's `Red`) — before a function of the same
         // name, as the checker resolves it (CTOR-SHADOW-1).
@@ -1366,7 +1566,17 @@ impl Interp {
                 // it holds, as the checker resolves the name. LOCAL-CALLEE-1: only a closure was asked for, so a plugin's
                 // export kept in a local named like one of the module's functions called that function — the checker
                 // had typed a pure export there, and the function wrote.
-                match env.get(name) {
+                //
+                // A constant not evaluated yet is evaluated for the call, as it is for a use (`eval_var`): a capitalized
+                // one, called through a function by an earlier constant, was taken for a constructor (CONST-ORDER-1).
+                let bound = match env.get(name) {
+                    None if !self.consts_ready.get() => match self.consts.iter().position(|(n, _)| n == name) {
+                        Some(i) => Some(self.eval_const(i)?),
+                        None => None,
+                    },
+                    bound => bound,
+                };
+                match bound {
                     Some(Value::Closure(clo)) => return self.call_closure(&clo, argvals),
                     Some(Value::PluginFn(f)) => return self.call_plugin_export(&f, argvals, span),
                     Some(other) => {
@@ -1385,6 +1595,15 @@ impl Interp {
                     let v = self.load_plugin(&argvals, node_id, span).map_err(Escape::Fault)?;
                     self.note_alloc(&v);
                     return Ok(v);
+                }
+                // RW 2.36: `range(lo, hi)` is `lo..hi`, charged to the run's memory budget as the operator is.
+                if name == "range" {
+                    return self.range_value(
+                        argvals.first().unwrap_or(&Value::Unit),
+                        argvals.get(1).unwrap_or(&Value::Unit),
+                        false,
+                        span,
+                    );
                 }
                 // Prelude builtins/constructors.
                 if let Some(res) = prim::call_builtin(name, &argvals, span) {
@@ -1443,21 +1662,15 @@ impl Interp {
         // definition a reader can rely on, and it is the same definition `map` already has.
         if matches!(name.name.as_str(), "filter" | "find" | "fold") {
             if let Value::List(items) = &recvv {
-                let cb_at = if name.name == "fold" { 1 } else { 0 };
-                let f = self.eval_expr(&args[cb_at], env)?;
-                let Value::Closure(clo) = f else {
-                    return Err(Escape::Fault(Fault::at(
-                        "DL0907",
-                        format!("List.{} expects a function (checker bug)", name.name),
-                        span,
-                    )));
-                };
+                // Arguments run left to right: `fold`'s start before its function (FOLD-ORDER-1).
+                let start = if name.name == "fold" { Some(self.eval_expr(&args[0], env)?) } else { None };
+                let f = self.eval_expr(&args[usize::from(start.is_some())], env)?;
                 let snapshot: Vec<Value> = items.borrow().clone();
                 match name.name.as_str() {
                     "filter" => {
                         let mut out = Vec::new();
                         for it in snapshot {
-                            match self.call_closure(&clo, vec![it.clone()])? {
+                            match self.call_function(&f, vec![it.clone()], span)? {
                                 Value::Bool(true) => out.push(it),
                                 Value::Bool(false) => {}
                                 other => {
@@ -1479,7 +1692,7 @@ impl Interp {
                     // reference makes rather than an implementation detail.
                     "find" => {
                         for it in snapshot {
-                            match self.call_closure(&clo, vec![it.clone()])? {
+                            match self.call_function(&f, vec![it.clone()], span)? {
                                 Value::Bool(true) => return Ok(Value::variant("Some", vec![it])),
                                 Value::Bool(false) => {}
                                 other => {
@@ -1496,9 +1709,9 @@ impl Interp {
                     // `fold(init, f)` — left fold, `f(acc, x)`. The argument order is the reason
                     // `higher_order_callback_arg` returns a POSITION: the callback is argument 1.
                     _ => {
-                        let mut acc = self.eval_expr(&args[0], env)?;
+                        let mut acc = start.unwrap_or(Value::Unit);
                         for it in snapshot {
-                            acc = self.call_closure(&clo, vec![acc, it])?;
+                            acc = self.call_function(&f, vec![acc, it], span)?;
                         }
                         self.note_alloc(&acc);
                         return Ok(acc);
@@ -1507,18 +1720,47 @@ impl Interp {
             }
         }
 
+        // RW 2.50 (D-V2-240): the three methods of `Option` and `Result` that call a function. The function is
+        // evaluated whichever variant the receiver is, as any argument is, and called at most once: `map` and
+        // `and_then` for `Some` or `Ok` alone, `map_err` for `Err` alone. Any other variant is handed on as it is.
+        if let Value::Variant { name: variant, fields } = &recvv {
+            let calls = match (&**variant, name.name.as_str()) {
+                ("Some" | "Ok", "map" | "and_then") | ("Err", "map_err") => Some(true),
+                ("None" | "Err", "map" | "and_then") | ("Ok", "map_err") => Some(false),
+                _ => None,
+            };
+            if let Some(calls) = calls {
+                let Some(f) = args.first().map(|a| self.eval_expr(a, env)).transpose()? else {
+                    return Err(Escape::Fault(Fault::at(
+                        "DL0907",
+                        format!("`{}` expects a function (checker bug)", name.name),
+                        span,
+                    )));
+                };
+                if !calls {
+                    return Ok(recvv.clone());
+                }
+                let made = self.call_function(&f, vec![fields.first().cloned().unwrap_or(Value::Unit)], span)?;
+                let v = match name.name.as_str() {
+                    // `and_then`'s function answers the whole `Option` or `Result`.
+                    "and_then" => made,
+                    "map_err" => Value::err(made),
+                    _ => Value::variant(variant, vec![made]),
+                };
+                self.note_alloc(&v);
+                return Ok(v);
+            }
+        }
+
         // Closure-taking methods are handled here (they call back into evaluation).
         if name.name == "map" {
             match &recvv {
                 Value::List(items) => {
                     let f = self.eval_expr(&args[0], env)?;
-                    let Value::Closure(clo) = f else {
-                        return Err(Escape::Fault(Fault::at("DL0907", "map expects a function", span)));
-                    };
                     let mut out = Vec::new();
                     let snapshot: Vec<Value> = items.borrow().clone();
                     for it in snapshot {
-                        out.push(self.call_closure(&clo, vec![it])?);
+                        out.push(self.call_function(&f, vec![it], span)?);
                     }
                     let v = Value::List(Rc::new(std::cell::RefCell::new(out)));
                     self.note_alloc(&v); // 10d
@@ -1541,11 +1783,27 @@ impl Interp {
                         )));
                     }
                     let f = self.eval_expr(&args[0], env)?;
-                    let Value::Closure(clo) = f else {
-                        return Err(Escape::Fault(Fault::at("DL0907", "Secret.map expects a function", span)));
-                    };
                     let inner = Value::str(s.reveal());
-                    let mapped = self.call_closure(&clo, vec![inner])?;
+                    // SECRET-KEEP-1 (D-V2-250): it runs on a copy of all it could write, so nothing keeps what it was given.
+                    let f = match f {
+                        Value::Closure(clo) => Value::Closure(crate::apart::closure_apart(&clo, &self.home())),
+                        // A plugin's export runs in an interpreter of its own, with constants of its own.
+                        other => other,
+                    };
+                    // SECRET-SAY-1: a fault's words can hold what the function was given, `assert_eq(x, "")` printed the
+                    // plaintext, and its code and its line say which branch it took. One bit is left, that it failed.
+                    let before = self.sealed.replace(true);
+                    let mapped = self.call_function(&f, vec![inner], span);
+                    self.sealed.set(before);
+                    let mapped = mapped.map_err(|e| match e {
+                        Escape::Fault(_) => Escape::Fault(Fault::at(
+                            "DL0603",
+                            "the function given to `Secret.map` failed; what it said, and where, is withheld, because it was given \
+                             the secret",
+                            span,
+                        )),
+                        e => e,
+                    })?;
                     // Stage 1 supports Secret[Str].map(fn(Str) -> Str). The result is derived from the secret's
                     // bytes, so it goes where they may go (P9-04 (c)): the audience is carried, never dropped
                     // and never widened.
@@ -1564,7 +1822,23 @@ impl Interp {
         for a in args {
             argvals.push(self.eval_expr(a, env)?);
         }
+        let kind = match &recvv {
+            Value::Cap(c) => Some(c.kind.name()),
+            Value::Secret(_) => Some("Secret"),
+            _ => None,
+        };
+        if let Some(effect) = kind.and_then(|k| trace::effect_for(k, &name.name)) {
+            self.in_row(effect, span).map_err(Escape::Fault)?;
+        }
         let dispatched = self.trace_dispatch(&recvv, name, &argvals, span);
+        if matches!((&recvv, name.name.as_str()), (Value::Cap(c), "readline") if c.kind == ResourceKind::Console) {
+            if let Err(f) = self.held(delulu_check::Effect::Read, span) {
+                if let Some(t) = &dispatched {
+                    self.trace_refusal(t, &name.name, f.code, &f.message, span);
+                }
+                return Err(Escape::Fault(f));
+            }
+        }
         // Custody gate (Stage 5 phase 5f): authorize the effectful op through the trait BEFORE
         // performing it. Embedded custody always allows (the in-process `prim` scope check remains the
         // enforcement — criterion 11); daemon custody round-trips synchronous ops to the broker and
@@ -1580,13 +1854,13 @@ impl Interp {
             // RW 4.79: the program's own capability first — it may hold less than its node, and a use it refuses cannot
             // happen, so its custody is not asked to allow it; the custody is told the refusal, and its chain says so.
             if let Some(refused) = capability_refusal_for(&recvv, &name.name, &argvals, span) {
-                self.custody.borrow_mut().note_capability_refusal(op, arg.as_deref(), url_path, method, refused.reason);
+                self.custody().borrow_mut().note_capability_refusal(op, arg.as_deref(), url_path, method, refused.reason);
                 if let Some(t) = &dispatched {
                     self.trace_refusal(t, &name.name, refused.fault.code, &refused.fault.message, span);
                 }
                 return Err(Escape::Fault(refused.fault));
             }
-            if let CustodyDecision::Deny(d) = self.custody.borrow_mut().check_at(op, arg.as_deref(), url_path, method) {
+            if let CustodyDecision::Deny(d) = self.custody().borrow_mut().check_at(op, arg.as_deref(), url_path, method) {
                 // `Actuate` is the one custody refusal that is a VALUE rather than a fault, and the
                 // asymmetry is deliberate (10e's law, carried up a layer). Every other denial here
                 // means the program asked for something it never held; this one can also mean an
@@ -1606,7 +1880,7 @@ impl Interp {
                 return Err(Escape::Fault(Fault::at(d.code, d.message, span)));
             }
             if let (CustodyOp::Net, Some(Value::Str(url))) = (op, argvals.first()) {
-                crate::egress::begin_fetch();
+                crate::egress::begin_fetch(Some(self.custody()));
                 fetch_allowed = Some(url.to_string());
             }
         }
@@ -1618,6 +1892,7 @@ impl Interp {
                 let Some(host) = &self.actors_host else {
                     return Err(Escape::Fault(Fault::at("DL0907", "behavior send without an actor system attached", span)));
                 };
+                self.in_row("Async", span).map_err(Escape::Fault)?;
                 let mut msgs = Vec::with_capacity(argvals.len());
                 for (a, v) in args.iter().zip(&argvals) {
                     self.debug_check_iso(a, v).map_err(Escape::Fault)?;
@@ -1669,6 +1944,7 @@ impl Interp {
                                     span,
                                 )));
                             };
+                            self.in_row("Async", span).map_err(Escape::Fault)?;
                             let self_id = self.current_self.borrow().as_ref().map(|(_, id, _, _)| *id);
                             let id = self_id.expect("turn context has an address");
                             let mut msgs = Vec::with_capacity(argvals.len());
@@ -1745,7 +2021,8 @@ impl Interp {
             // both touch custody: `get` re-checks the node's liveness, `unload` revokes it.
             Value::Plugin(p) => match name.name.as_str() {
                 "get" => self.plugin_get(p, &argvals, node_id, span),
-                "unload" => self.plugin_unload(p),
+                // Whether a plugin is still loaded is something a program can ask, so a bit of the plaintext could be left in it.
+                "unload" => self.unsealed(span).and_then(|()| self.plugin_unload(p)),
                 other => Err(Fault::at("DL0907", format!("a plugin has no method `{other}`"), span)),
             },
             Value::Secret(s) => prim::call_secret_method(s, &name.name, &argvals, span),
@@ -1755,6 +2032,10 @@ impl Interp {
             Value::Float(x) => prim::call_float_method(*x, &name.name, &argvals, span),
             Value::List(l) => prim::call_list_method(l, &name.name, &argvals, span),
             Value::Map(m) => prim::call_map_method(m, &name.name, &argvals, span),
+            // RW 2.50 (D-V2-240): an `Option`'s and a `Result`'s first-order methods.
+            Value::Variant { name: variant, fields } if matches!(&**variant, "Some" | "None" | "Ok" | "Err") => {
+                prim::call_variant_method(variant, fields, &name.name, &argvals, span)
+            }
             other => Err(Fault::at("DL0907", format!("type has no method `{}` on `{}`", name.name, other.display()), span)),
         };
         // RW 4.62: an operation the trace recorded at its dispatch and that then FAULTED — a daemon's refusal of
@@ -1767,7 +2048,7 @@ impl Interp {
         // client then refused is said to it, as an envelope's refusal is (`call_actuator`).
         if let Some(url) = fetch_allowed {
             if let Some(reason) = crate::egress::fetch_refusal() {
-                self.custody.borrow_mut().note_egress_refusal(&host_of(&url), reason);
+                self.custody().borrow_mut().note_egress_refusal(&host_of(&url), reason);
             }
         }
         // 10d: a primitive may mint a fresh mutable cell (`split`, `slice`, …) — register its
@@ -1851,12 +2132,13 @@ impl Interp {
     /// `ForeignErr::Unavailable`, and — belt-and-suspenders behind the CLI grant pre-flight — an
     /// ungranted lib is `ForeignErr::NotGranted` (DL1303).
     fn bind_foreign(&self, node_id: NodeId, span: delulu_diag::Span) -> Result<Value, Fault> {
+        self.unsealed(span)?;
         let Some(lib_name) = self.foreign_binds.get(&node_id).cloned() else {
             return Err(Fault::at("DL0907", "foreign bind site with no resolved lib (checker/wiring bug)", span));
         };
         // Custody gate (Stage 5 phase 5f): `ForeignBind` is synchronous-class — authorize the bind
         // through the broker (daemon) before loading any native code. Embedded custody always allows.
-        if let CustodyDecision::Deny(d) = self.custody.borrow_mut().check(CustodyOp::ForeignBind, Some(&lib_name)) {
+        if let CustodyDecision::Deny(d) = self.custody().borrow_mut().check(CustodyOp::ForeignBind, Some(&lib_name)) {
             return Err(Fault::at(d.code, d.message, span));
         }
         // The path is grant data (spec §4.1). No grant → NotGranted; the CLI normally refuses at
@@ -1895,6 +2177,7 @@ impl Interp {
     /// Every refusal reaches the program as a `PluginErr` VALUE, never a fault: the point of the load
     /// sequence is that a host can decide what to do when a plugin will not load.
     fn load_plugin(&self, args: &[Value], node_id: NodeId, span: delulu_diag::Span) -> Result<Value, Fault> {
+        self.in_row("Load", span)?;
         use crate::plugin::{LoadedHandle, PluginErr};
 
         let Some(Value::Cap(host)) = args.first() else {
@@ -1924,7 +2207,7 @@ impl Interp {
         // Verified artifact ran under a `Plugin[Contained]` annotation (its `get` sites typed under R-1 and
         // R-6a, rules this handle never met), and a Contained one was refused for a request the program
         // never made ("the host requested `Plugin[verified]`").
-        if matches!(self.plugin_loads.get(&node_id), Some(delulu_check::Type::Contained)) {
+        if matches!(self.home().plugin_loads.get(&node_id), Some(delulu_check::Type::Contained)) {
             return Ok(Value::err(plugin_err_value(&PluginErr::NotGranted(format!(
                 "this program asks for `{path}` as a Contained plugin (`Plugin[Contained]`), and in this build a \
                  program can load only Verified plugins: a Contained plugin's opaque WebAssembly is confined by \
@@ -2045,7 +2328,8 @@ impl Interp {
                 )))));
             }
         }
-        let mut custody = self.custody.borrow_mut();
+        let held = self.custody();
+        let mut custody = held.borrow_mut();
         match crate::plugin::load_verified(&art, &grant, &mut **custody) {
             Ok(crate::plugin::LoadedPlugin::Verified { grant_id, authority, verified, signer }) => {
                 // Drop the custody borrow before tracing: `trace_load` takes `&self`, and holding a
@@ -2087,7 +2371,7 @@ impl Interp {
             return Err(Fault::at("DL0907", "`get` expects a Str export name", span));
         };
         let reference = PluginRef::new(p.grant_id.clone(), export.to_string());
-        if let Err(e) = reference.check_call(&**self.custody.borrow()) {
+        if let Err(e) = reference.check_call(&**self.custody().borrow()) {
             return Ok(Value::err(plugin_err_value(&e)));
         }
         if !p.exports.contains_key(export.as_ref()) {
@@ -2097,7 +2381,8 @@ impl Interp {
                 p.exports.keys().cloned().collect::<Vec<_>>().join(", ")
             )))));
         }
-        let Some(asked) = self.plugin_gets.get(&node_id) else {
+        let home = self.home();
+        let Some(asked) = home.plugin_gets.get(&node_id) else {
             return Ok(Value::err(plugin_err_value(&PluginErr::VerifyFailed(format!(
                 "this `get` of `{export}` carries no type the checker settled, so rule R-Get cannot be \
                  decided here: refused, never guessed (the run was started without the program's checked \
@@ -2115,6 +2400,9 @@ impl Interp {
             )))));
         }
         if let Err(e) = crate::plugin::r_get_verified(p.verified.dir.fn_types.get(export.as_ref()), &asked.f, export) {
+            return Ok(Value::err(plugin_err_value(&e)));
+        }
+        if let Err(e) = crate::plugin::within_grant(p.verified.dir.fn_types.get(export.as_ref()), &p.authority.effects, export) {
             return Ok(Value::err(plugin_err_value(&e)));
         }
         Ok(Value::ok(Value::PluginFn(Rc::new(PluginFn { reference, plugin: p.clone() }))))
@@ -2147,7 +2435,7 @@ impl Interp {
     /// is never handed them. Every other dimension is bounded by the capability the HOST hands in,
     /// checked by the same primitive table on the same resolved paths, and now by the host's custody.
     fn call_plugin_export(&self, f: &Rc<crate::plugin::PluginFn>, args: Vec<Value>, span: delulu_diag::Span) -> R<Value> {
-        if let Err(e) = f.reference.check_call(&**self.custody.borrow()) {
+        if let Err(e) = f.reference.check_call(&**self.custody().borrow()) {
             let code = crate::plugin::plugin_err_code(&e);
             return Err(Escape::Fault(Fault::at(
                 code,
@@ -2169,15 +2457,16 @@ impl Interp {
             sub = sub.with_trace(t.clone());
         }
         sub = sub.with_effect_sink(self.effects.clone());
+        sub.row = self.row.clone();
+        sub.sealed.set(self.sealed.get());
         // PLUGIN-CUSTODY-1 (RW 4.50): the export's uses go through the HOST's custody — under the daemon,
         // checked against the run's node and recorded, as the host's own uses of the same capability
         // are — never a fresh embedded custody that allows everything. No borrow of it is held here.
         // RW 4.56: behind a gate on the PLUGIN's node, so its revoke reaches the export's next use — not only its
         // next call, which is all `check_call` above can see.
-        sub.custody = Rc::new(RefCell::new(Box::new(crate::custody::PluginUseCustody::new(
-            Rc::clone(&self.custody),
-            f.reference.grant_id.clone(),
-        ))));
+        sub.custody = RefCell::new(self.behind(&f.reference.grant_id));
+        // What the export builds and hands back is the plugin's still, and says so (PLUGIN-GIVES-FN-1).
+        Rc::make_mut(sub.home.get_mut()).plugin = Some(f.reference.grant_id.clone());
         // An actuator or sensor the host hands an export is the RUN's, so the plugin's commands meet the
         // run's device broker — its lease, rate bound and dead-man — as the host's own do, never a null
         // device that answers `Ok` for a machine nobody commands.
@@ -2198,13 +2487,16 @@ impl Interp {
                 span,
             )));
         }
+        // All of them now: a closure this hands back reads them later, in a run whose own constants are others.
+        self.eval_consts()?;
         self.call_fn(name, args)
     }
 
     /// `p.unload()` — revoke the plugin's custody node. Every retained callable dies with it, because
     /// each one re-checks the node's liveness on every call rather than trusting the handle it holds.
     fn plugin_unload(&self, p: &Rc<crate::plugin::LoadedHandle>) -> Result<Value, Fault> {
-        let mut custody = self.custody.borrow_mut();
+        let held = self.custody();
+        let mut custody = held.borrow_mut();
         let _ = crate::plugin::unload(&mut **custody, &p.grant_id);
         Ok(Value::Unit)
     }
@@ -2224,6 +2516,8 @@ impl Interp {
         let Some(sig) = handle.exec.sig(method) else {
             return Err(Fault::at("DL0907", format!("unknown foreign method `{method}` (checker bug)"), span));
         };
+        self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         let fargs: Vec<FVal> = sig.params.iter().zip(args).map(|(k, v)| value_to_fval(*k, v)).collect();
         self.trace_foreign(&handle.name, method, span);
         match handle.exec.call(method, &fargs, self.foreign_max_ret) {
@@ -2292,6 +2586,8 @@ impl Interp {
     /// (criterion 5). The op is recorded as `py.<method>`; `import`/`attr`/`call_method` carry the
     /// name argument as `detail`.
     fn call_python(&self, cap: &Rc<CapVal>, method: &str, args: &[Value], span: delulu_diag::Span) -> Result<Value, Fault> {
+        self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         self.trace_python(method, python_detail(method, args), span);
         crate::python::call_python_cap(cap, method, args, self.foreign_max_ret, span)
     }
@@ -2306,6 +2602,8 @@ impl Interp {
         args: &[Value],
         span: delulu_diag::Span,
     ) -> Result<Value, Fault> {
+        self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         self.trace_python(method, python_detail(method, args), span);
         crate::python::call_pyobj(obj, method, args, self.foreign_max_ret, span)
     }
@@ -2355,7 +2653,7 @@ impl Interp {
         };
         let v = crate::device::actuate(self.devices.as_deref(), env, args.first(), &mut refused);
         for reason in &envelope_refusals {
-            self.custody.borrow_mut().note_device_refusal(&env.device, reason);
+            self.custody().borrow_mut().note_device_refusal(&env.device, reason);
         }
         Ok(v)
     }
@@ -2384,6 +2682,8 @@ impl Interp {
                 .collect(),
             _ => return Err(Fault::at("DL0907", "compute.dispatch without a buffer (checker bug)", span)),
         };
+        self.in_row("ForeignCall", span)?;
+        self.held(delulu_check::Effect::ForeignCall, span)?;
         // No adapter bound: absence, never a fabricated result. This is invariant 50's rule at
         // silicon — the same reason an unbound sensor reads `NoDevice` instead of a plausible float.
         let Some(broker) = &self.computes else {
@@ -2457,7 +2757,7 @@ impl Interp {
     /// by the broker (`Custody::verify` — the Guard decides, the chain records it); one of each is
     /// refused, because neither side holds both (VERIFY-FABRICATED-1: the old path answered `false`).
     fn verify_secret(&self, s: &Rc<SecretVal>, args: &[Value], span: delulu_diag::Span) -> Result<Value, Fault> {
-        secret_verify(&mut **self.custody.borrow_mut(), s, args, span)
+        secret_verify(&mut **self.custody().borrow_mut(), s, args, span)
     }
 
     /// P9-04 (d), D-V2-134: `http.get_with_secret` of a broker-held secret. The effect's own refusals answer first, in their
@@ -2468,7 +2768,7 @@ impl Interp {
     /// and the request is made with a secret that holds them and whose audience is that origin alone — so a redirect to
     /// another origin, even one the grant names, drops it. The bytes reach the egress client; no program value holds them.
     fn send_broker_secret(&self, c: &CapVal, method: &str, argvals: &[Value], span: delulu_diag::Span) -> Result<Value, Fault> {
-        let send = broker_secret_send(&mut **self.custody.borrow_mut(), c, method, argvals, span)?;
+        let send = broker_secret_send(&mut **self.custody().borrow_mut(), c, method, argvals, span)?;
         match send {
             SecretSend::AsGiven => self.effects.cap_method_pinned(c, method, argvals, span, None),
             SecretSend::Answered(v) => Ok(v),
@@ -2480,7 +2780,7 @@ impl Interp {
         match s.handle_name() {
             Some(name) => {
                 let span_str = format!("{}:{}:{}", span.file, span.start, span.end);
-                match self.custody.borrow_mut().expose(name, Some(&span_str)) {
+                match self.custody().borrow_mut().expose(name, Some(&span_str)) {
                     Ok(bytes) => Ok(Value::str(bytes)),
                     Err(d) => Err(Fault::at(d.code, d.message, span)),
                 }
@@ -2556,6 +2856,8 @@ impl Interp {
                     Ok(b[n as usize].clone())
                 }
             }
+            // RW 2.37: `s[i]`, the `i`th character, by the one rule both engines run.
+            (Value::Str(s), Value::Int(n)) => prim::str_index(&s, n, span).map_err(Escape::Fault),
             _ => Err(Escape::Fault(Fault::at("DL0907", "cannot index this value", span))),
         }
     }
@@ -2568,7 +2870,47 @@ impl Interp {
                 .ok_or_else(|| Escape::Fault(Fault::at("DL0901", "integer overflow negating Int::MIN", span))),
             (UnOp::Neg, Value::Float(f)) => Ok(Value::Float(-f)),
             (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
+            // RW 2.35: every bit flipped, `-i - 1`: no `Int` is outside its answer.
+            (UnOp::BitNot, Value::Int(i)) => Ok(Value::Int(!i)),
             _ => Err(Escape::Fault(Fault::at("DL0907", "bad operand for unary operator", span))),
+        }
+    }
+
+    /// RW 2.36: the list a range stands for — `lo..hi`, `lo..=hi` or `range(lo, hi)` — counted against the run's memory
+    /// budget like a list literal (spec §5.4) before it is built, and DL0908 when it is longer than a list holds.
+    fn range_value(&self, l: &Value, r: &Value, inclusive: bool, span: delulu_diag::Span) -> R<Value> {
+        let (Value::Int(lo), Value::Int(hi)) = (l, r) else {
+            return Err(Escape::Fault(Fault::at("DL0907", "a range's bounds were not `Int`s", span)));
+        };
+        let n = prim::range_len(*lo, *hi, inclusive).map_err(|m| Escape::Fault(Fault::at("DL0908", m, span)))?;
+        self.charge_alloc(n.saturating_mul(16).saturating_add(16))?;
+        let v = prim::range_list(*lo, *hi, inclusive, span).map_err(Escape::Fault)?;
+        self.note_alloc(&v); // 10d
+        Ok(v)
+    }
+
+    /// RW 2.36: the bounds of a `for` loop's range — `lo..hi`, `lo..=hi`, or a call of the prelude's `range` (no local
+    /// of that name) — evaluated as the list's would be: one step for the node, then `lo`, then `hi`. `None` for any
+    /// other iterable, which is evaluated as before.
+    fn for_range(&self, iter: &Expr, env: &Env) -> R<Option<(i64, i64, bool)>> {
+        let (lo, hi, inclusive) = match iter {
+            Expr::Binary { op: op @ (BinOp::Range | BinOp::RangeInclusive), lhs, rhs, .. } => {
+                (lhs.as_ref(), rhs.as_ref(), *op == BinOp::RangeInclusive)
+            }
+            Expr::Call { callee, args, .. }
+                if args.len() == 2
+                    && matches!(&**callee, Expr::Var { path, .. } if path.segs.len() == 1 && path.segs[0].name == "range")
+                    && env.get("range").is_none() =>
+            {
+                (&args[0], &args[1], false)
+            }
+            _ => return Ok(None),
+        };
+        self.charge_step()?;
+        let span = iter.span();
+        match (self.eval_expr(lo, env)?, self.eval_expr(hi, env)?) {
+            (Value::Int(lo), Value::Int(hi)) => Ok(Some((lo, hi, inclusive))),
+            _ => Err(Escape::Fault(Fault::at("DL0907", "a range's bounds were not `Int`s", span))),
         }
     }
 
@@ -2589,7 +2931,9 @@ impl Interp {
         match op {
             Eq => Ok(Value::Bool(l.eq(&r))),
             Ne => Ok(Value::Bool(!l.eq(&r))),
-            Add if matches!(l, Value::Str(_)) => {
+            // RW 2.37: an f-string's step is `Str + str(hole)` — the hole's text as `str` gives it, which is what `+` of a
+            // `Str` writes, charged the same way.
+            Add | Interp if matches!(l, Value::Str(_)) => {
                 // Charge the projected result size (best-effort memory, spec §5.4) BEFORE allocating
                 // it, so a runaway doubling concatenation trips the byte budget instead of the heap.
                 let ls = l.display();
@@ -2598,7 +2942,10 @@ impl Interp {
                 Ok(Value::str(format!("{ls}{rs}")))
             }
             Add | Sub | Mul | Div | Rem => self.arith(op, l, r, span),
+            Range | RangeInclusive => self.range_value(&l, &r, op == RangeInclusive, span),
+            Interp => Err(Escape::Fault(Fault::at("DL0907", "an f-string's text was not a `Str` (checker bug)", span))),
             Lt | Le | Gt | Ge => self.compare(op, l, r, span),
+            BitAnd | BitOr | BitXor | Shl | Shr => self.bitwise(op, l, r, span),
             // Unreachable because the `matches!(op, And | Or)` branch at the top of this function
             // returns unconditionally for exactly these two operators. That guard is twenty-five
             // lines away, which is far enough for the argument to rot, so it is written down here:
@@ -2651,6 +2998,24 @@ impl Interp {
             }
             _ => Err(Escape::Fault(Fault::at("DL0907", "arithmetic on non-numeric values", span))),
         }
+    }
+
+    /// RW 2.35: `&`, `|`, `^`, `<<` and `>>` of two `Int`s, on their 64 bits in two's complement. The first three
+    /// cannot fault; a shift's count is from 0 to 63, DL0908 otherwise, by the rule both engines run (`prim::shift`).
+    fn bitwise(&self, op: BinOp, l: Value, r: Value, span: delulu_diag::Span) -> R<Value> {
+        let (Value::Int(a), Value::Int(b)) = (l, r) else {
+            return Err(Escape::Fault(Fault::at("DL0907", "a bitwise operator on a value that is not an `Int`", span)));
+        };
+        let v = match op {
+            BinOp::BitAnd => a & b,
+            BinOp::BitOr => a | b,
+            BinOp::BitXor => a ^ b,
+            BinOp::Shl | BinOp::Shr => {
+                prim::shift(op == BinOp::Shl, a, b).map_err(|m| Escape::Fault(Fault::at("DL0908", m, span)))?
+            }
+            _ => unreachable!("`bitwise` is called for the five bitwise operators only"),
+        };
+        Ok(Value::Int(v))
     }
 
     fn compare(&self, op: BinOp, l: Value, r: Value, span: delulu_diag::Span) -> R<Value> {

@@ -57,6 +57,14 @@ pub trait Custody {
         self.check(op, arg)
     }
 
+    /// A use of `effect` that is no [`Op`] of the custody's: a call into a bound C library or Python, a compute dispatch, a line
+    /// read from the console. Is the run's node still live, and does a lease hold the effect? LEASE-FOREIGN-1 (D-V2-257): none
+    /// of them asked, so a revocation or a lease's end stopped a program's next file or print and not its Python.
+    fn check_held(&mut self, effect: delulu_check::Effect) -> CustodyDecision {
+        let _ = effect;
+        CustodyDecision::Allow
+    }
+
     /// Reveal a broker-held secret's bytes — a synchronous declassification (spec §4.4), audit-logged
     /// with the calling `span`. Embedded custody never routes here (local secrets reveal in-process);
     /// this is the daemon path where the bytes cross for the first time on `expose`.
@@ -229,6 +237,12 @@ impl Custody for PluginUseCustody {
             return CustodyDecision::Deny(d);
         }
         self.host.borrow_mut().check_at(op, arg, url_path, method)
+    }
+    fn check_held(&mut self, effect: delulu_check::Effect) -> CustodyDecision {
+        if let Err(d) = self.gate() {
+            return CustodyDecision::Deny(d);
+        }
+        self.host.borrow_mut().check_held(effect)
     }
     fn expose(&mut self, name: &str, span: Option<&str>) -> Result<String, CustodyDenial> {
         self.gate()?;

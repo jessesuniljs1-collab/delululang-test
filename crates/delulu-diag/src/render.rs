@@ -49,6 +49,25 @@ pub fn terminal_line(text: &str) -> Cow<'_, str> {
     escape_for_terminal(text, true)
 }
 
+/// One argument of a command line, as a person may paste it: as it is where no shell reads anything in it, and otherwise in
+/// single quotes, which bash, zsh and PowerShell all take literally. `None` where there is no such spelling: it holds a
+/// quote, one of the curly ones PowerShell ends a string at too, a character `cmd.exe` acts on, to which a single quote is no
+/// quote at all, or one a terminal would act on or hide.
+///
+/// PASTE-1 (D-V2-252): `delulu authority --grants` is a list to paste, made of strings the program's author chose, and
+/// `root.fs_read("./data$(…)")` was a command in it.
+pub fn pasteable(arg: &str) -> Option<Cow<'_, str>> {
+    let acts = |c: char| matches!(c, '\'' | '\u{2018}'..='\u{201F}' | '"' | '&' | '|' | '<' | '>' | '^' | '%') || hidden(c, true);
+    if arg.chars().any(acts) {
+        return None;
+    }
+    // A comma inside a word is a character to every one of them, PowerShell too (run, 2026-12-22); a backslash is a Windows path there and an escape in a POSIX shell.
+    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@,~".contains(c) || (cfg!(windows) && c == '\\');
+    // `~` is somebody's home folder where a word or a value begins, and a letter inside one: `RUNNER~1`, a Windows short name.
+    let home = arg.starts_with('~') || arg.contains("=~") || arg.contains(":~");
+    Some(if arg.chars().all(plain) && !home { Cow::Borrowed(arg) } else { Cow::Owned(format!("'{arg}'")) })
+}
+
 /// A character a terminal would act on or hide rather than show.
 fn hidden(c: char, one_line: bool) -> bool {
     (c.is_control() && c != '\t' && (one_line || c != '\n'))

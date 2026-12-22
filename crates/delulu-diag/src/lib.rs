@@ -25,6 +25,6 @@ pub use codes::{
 pub use diagnostic::{Confidence, Diagnostic, Edit, LabeledSpan, Repair, Severity};
 pub use json::{envelope, envelope_to_string};
 pub use palette::{color_enabled, named_color_sgr, resolve_theme, ColorChoice, Palette, Role, Theme, RESET};
-pub use render::{render_human, render_human_localized, render_human_with, terminal_line, terminal_safe};
+pub use render::{pasteable, render_human, render_human_localized, render_human_with, terminal_line, terminal_safe};
 pub use source::{SourceFile, SourceMap};
 pub use span::{FileId, Span};

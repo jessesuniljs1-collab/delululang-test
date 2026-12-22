@@ -1,0 +1,9 @@
+module job
+fn main(root: Root) ! {Net, Read, Write} {
+    let out = root.console()
+    let h = root.http(["example.com"])
+    match h.get("https://example.com/") {
+        Ok(r) => out.println("fetched")
+        Err(e) => out.println("fetch failed")
+    }
+}

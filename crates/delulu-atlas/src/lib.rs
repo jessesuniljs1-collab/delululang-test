@@ -52,6 +52,7 @@ mod tests {
         let program = delulu_check::program::Program {
             diagnostics: vec![],
             facts,
+            given: checked.result.given.iter().map(|(n, g)| (format!("{root}::{n}"), g.clone())).collect(),
             fn_types: std::collections::HashMap::new(),
             call_owner,
             entry_module,

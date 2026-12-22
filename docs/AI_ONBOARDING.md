@@ -70,8 +70,8 @@ digest. The full texts are in the files each line names, and the head chef's who
 
 | Never | Why / where |
 | --- | --- |
-| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (the future public home, empty) until he says so in words. |
-| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). The launch (steps 4–10 of the release procedure) waits for the owner's word. |
+| Push anywhere but `origin` = `github.com/jessesuniljs1-collab/delululang-test` (public, a TESTING repository). | The owner, 2026-10-17 (night): *"Only push to and use test repo until I tell u to change. Do not change repo, unless told by me. Always push only to my repo"*. Nothing goes to `github.com/jessesuniljs1-collab/DeluluLang` (releases only; 2.0.0 is there) without his word for that push (D-V2-243). |
+| Force-push, rewrite pushed history, push a tag, or create a release. | Documents cite commit hashes everywhere. A `v*` tag publishes (D-NE-7). 2.0.0 was launched at the owner's word of 2026-12-22; the next release, tag or push to `DeluluLang` waits for his next one (D-V2-243). |
 | Put CI's skip token (the bracketed word *skip* followed by *ci*) in a commit message. | It silently skips the push run, so nothing is tested. |
 | Write the word the owner banned: *graph* and *ify* as one word. | It may appear in no file, commit, branch or product surface. Check every diff with `grep -ci 'graph''ify'` before committing. |
 | Delete a `.md` file. | Move a superseded document to `docs/archive/`. |
@@ -79,9 +79,9 @@ digest. The full texts are in the files each line names, and the head chef's who
 | Claim what did not run, or invent a result, contact, key or compliance claim. | "Prepared", "dispatched" and "green" are different words. A CI run counts only once its result is READ and recorded. Failed runs are recorded, not tidied away. |
 | Change what Authority and the Guard *mean*. | Harden, never redefine: closing a hole is welcome, redefining is the owner's. |
 | Edit an entrenched file casually. | Entrenched files: `docs/design/` CONSTITUTION, DELULU_CORE, STABILITY, SOUNDNESS_AUDIT; `SECURITY.md`; `rfcs/`; `docs/security/`; `crates/delulu-check/tests/laundering.rs`; `crates/delulu-conform/`; `tests/conformance/witnesses.toml`; CODEOWNERS "entrenched"; the licence. Each change needs a `D-V2-nn` decision plus an `ENTRENCHED_CHANGE_RECORD.md` entry. Ask `cargo run -p delulu-survey -- query doc:<path>` before editing under `docs/design/`. |
-| Add a new `DL` diagnostic code casually. | There are 157. A new one needs a `D-V2-nn`, and several documents quote the count. |
+| Add a new `DL` diagnostic code casually. | There are 158. A new one needs a `D-V2-nn`, and several documents quote the count. |
 | Commit or ship a built Linux kernel or microVM image. | D-NE-27: GPL obligations first. |
-| Change the licence (Apache-2.0 + `NOTICE` + `TRADEMARK.md`, ruling D27). | The owner's intent of 2026-07-24 is the evidence any change must serve. |
+| Change the licence (Apache-2.0 + `NOTICE`, ruling D27; the name policy withdrawn 2026-11-27, D-V2-239). | The owner's intent of 2026-07-24, as he narrowed it on 2026-11-27, is the evidence any change must serve. |
 
 **Decisions.** The owner's commission of 2026-10-17 ([`design/DeluluLang_Autonomous_Development_Prompt.md`](design/DeluluLang_Autonomous_Development_Prompt.md))
 delegates every outstanding DeluluLang decision to the working AI, owner-reserved ones included. Each is written in
@@ -112,7 +112,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 6. **Record:**
    - a `V2_LOG.md` entry (what, why, evidence);
    - `CHANGELOG.md` for anything a user sees;
-   - a `D-V2-nn` for a decision (the last is **D-V2-208**);
+   - a `D-V2-nn` for a decision (the last is **D-V2-238**);
    - the row in `REMAINING_WORK.md`. A table row is **one line**: never wrap it, a gate checks;
    - `V2_PHASE_STATUS.md`;
    - the sync-log entry;
@@ -132,7 +132,7 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 | Dispatch | `gh workflow run ci.yml --ref <branch> -f jobs=everything` (or `heavy`, `heavy-gates`, `miri-slow`); `release.yml` (a dry run without a tag); `witness.yml -f os=macos-latest -f target=<test file> -f filter=<name>` for one test on one runner |
 | A run's verdicts | `python3 scripts/ci-annotations.py <run-id>…` and `python3 scripts/ci-log-summary.py` |
 | Interpreter profile | `scripts/interp-profile.sh [--base REF] [--profile NAME]` (RW 3.24's harness) |
-| The launch branch | `launch/2.0.0` lives in the worktree `D:\nelan\dl-launch`. Bring it current with `git merge --no-ff --no-commit origin/master`, then `git checkout --theirs docs/survey/`, `python3 -I scripts/launch-changelog.py`, `python3 -I scripts/launch-criterion-2.py '<who>'` and `bash scripts/launch-gates.sh` (it must print `LAUNCH-GATES=ok`) |
+| A release | `docs/release/CHECKLIST-2.0.md`, *Release procedure*, on `master`; `bash scripts/launch-gates.sh` on a `launch/*` branch must print `LAUNCH-GATES=ok`. Steps 4 to 9 wait for the owner's word, each release (D-V2-243) |
 | Other OSes | `scripts/check-other-os.sh` lints macOS and Windows code from Linux. `witness.yml` runs it for real. |
 | The owner's installed toolchain | `which delulu` and its date. On 2026-11-02 the laptop's `delulu` on `PATH` and its VS Code extension were from 2026-08-07, three months behind (RW 6.53). Reinstall only on the owner's word. |
 | WSL | Ubuntu with `/dev/kvm`. The microVM toolchain is at `~/microvm-image-a` and `~/bin/firecracker`. Builds there can be killed for lack of memory, so don't restart a killed job on your own. |
@@ -162,13 +162,17 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 ## 8. The memory, digested (the full files are in `docs/assistant-memory/`)
 
 **Owner instructions in force** (newest first):
+- **2026-11-12:** *"I will be using different models as Head Chef or Sous Chef or Agents for building delululang."* The
+  model and the effort are his choice. The repository pins neither (`.claude/settings.json` sets no effort since that
+  day). A routine run's effort is the `CLAUDE_CODE_EFFORT_LEVEL` line in its cloud environment
+  (`docs/CLOUD_ROUTINE.md`, *Models and effort*). Read your own model and effort from the run, record them, and sign
+  your commits with that model.
 - **2026-11-05:** *"I allow u to suggest any changes that is against current constitution.md, license or any other .md
   file rules and regulations"*. A recommendation may cross any rule; it names the rule and its cost, and stays a
   suggestion. Entrenched files change only by the recorded route (`HANDOFF.md` §11.1).
 - **2026-11-02:**
   - *"Still cannot write complete program like in java or python"*: "ready" is judged against an ordinary program too,
-    not only against gates (RW 1.15, 2.33–2.40). Whether the launch waits for the language basics is his choice,
-    asked and not yet answered.
+    not only against gates (RW 1.15, 2.33–2.40). On 2026-12-22 he answered: launch (*"Let's Launch 2.0.0"*, D-V2-243).
   - The autosave task renewed for seven days, to 2026-11-09.
 - **2026-11-01:**
   - One AI at a time, handed over through git (§1).
@@ -198,9 +202,11 @@ and a backup; no microVM image until its GPL obligations are met; never weaken a
 - **2026-09-17:**
   - Push every verified commit to the test repository at once, without asking.
   - The banned word.
-  - Sous-chef agents only where they add real value, one at a time preferred. Claude's are Sonnet 5.5 or Haiku 5.5.
+  - Sous-chef agents only where they add real value, one at a time preferred. Claude's are the model the owner names, else Sonnet 5.5 or
+    Haiku 5.5 (2026-11-12).
     Judge an agent by its logs, never its summary, and re-run every claim against the current binary.
-- **2026-07-24:** Apache-2.0 + `NOTICE` + `TRADEMARK.md` (D27).
+- **2026-07-24:** Apache-2.0 + `NOTICE` + `TRADEMARK.md` (D27). **2026-11-27:** the name policy is withdrawn and
+  deleted; `NOTICE` is attribution only; no file states trademark rights that are not established (D-V2-239).
 
 **What the project has paid to learn** (each is a memory file; search its name):
 - *"Ready" includes an ordinary program* (2026-11-02): write the programs users will write before calling anything
@@ -275,7 +281,26 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 - `docs/REPOSITORY_STRUCTURE.md` lists every file and what it is for.
 - `docs/for-agents.md` is different: it is for agents that *use* DeluluLang, not for developers of it.
 
-## 10. Where the project stands (2026-11-05) — the newest sync-log entry supersedes this
+## 10. Where the project stands (2026-12-22) — the newest sync-log entry supersedes this
+
+- **2.0.0 is released** (D-V2-243), from `github.com/jessesuniljs1-collab/DeluluLang`, at the owner's word. That repository
+  holds releases only. Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
+- **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
+- **Independent readings before the launch found holes in the checker, the engines and the package layer, closed in 2.0.0
+  or listed** (D-V2-244 to D-V2-258). A run is held to its program's checked effects since (ROW-GATE-1). Among them: an
+  effect that left a lambda by its `return`, constants whose type nothing compared, and authority a constant hid from
+  `delulu authority`. Two shapes where a `val` can still be written through a `ref` are open (RW 2.56).
+- **Next: the roadmap** ([`DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](DELULULANG_AI_FIRST_RECOVERY_PLAN.md) §5), step 2: a trial
+  with fresh agents from two vendors. Step 1 is done (D-V2-241).
+- **The owner's raw evidence is in `local/`**, in the checkout on his laptop, gitignored. Never commit it, and never run
+  `git clean -x` there.
+
+*What follows is the state of 2026-11-05 to 11-22, kept as written.*
+
+**Since 2026-11-17 the current account is [`DELULULANG_AI_FIRST_RECOVERY_PLAN.md`](DELULULANG_AI_FIRST_RECOVERY_PLAN.md),
+Part I** — status by area, the open issues that matter, the build queue with files and tests, and exact next
+actions. It is on `master` since 2026-11-17 (D-V2-235).
+Read it before the list below, which is the state of 2026-11-05.
 
 - `master` holds #119 to #123 and on-demand routine runs 17 to 19's milestones, each landed on a green run (the reviews
   below are #124 to #128, also each landed on a green run):
@@ -294,10 +319,14 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
     240 on `41383380395`, 8,119 s of it in one test; path canonicalization's tests now do their work once, over the same
     inputs and laws.
   - #123, records: the everyday-program probe (RW 1.15, 2.33–2.40) and what touring every surface found (RW 6.50–6.53).
-- `launch/2.0.0` is at `728a582`, **prepared, not launched**, with `LAUNCH-GATES=ok`. It holds `master` through `04db8fb`
+- *(As it stood before the launch of 2026-12-22; that branch is merged and gone.)* `launch/2.0.0` was at `728a582`, prepared, not launched, with `LAUNCH-GATES=ok`. It holds `master` through `04db8fb`
   (D-V2-208 is additive). CHECKLIST-2.0 cites `1487163`'s runs, read green. `728a582`'s `everything` `41416143488` and
   release dry run `41416147296` were read green by on-demand routine run 19 (18 of 18; the broker's Miri 2 h 01 min). The
   launch itself (a fresh history in the public repository, the tag, the release) waits for the owner's word.
+  **At its next authorized sync (handoff, 2026-11-22):** it still locks wasmtime 48.0.8 and url 2.5.8, which `master`
+  replaced for RUSTSEC-2026-0566 to -0573 and -0592. Verify the merged tree's resolved `Cargo.lock` (wasmtime 48.0.9 or
+  later in the 48 line, url 2.5.9 or later), then rerun `supply-chain` — `cargo deny check advisories`, then `bans
+  licenses sources` — against the advisories current that day.
 - **2.0's readiness is in question (the owner, 2026-11-02):** *"Still cannot write complete program like in java or
   python."* A probe of 39 everyday constructs: 14 ran, 25 were refused (RW 1.15; the gaps are RW 2.33–2.40). The head
   chef recommended holding the launch until the language basics land; **the owner's answer is pending.**
@@ -377,27 +406,42 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
     from `delulu schema`), and ~~RW 6.75~~ (D-V2-219: a sandboxed guest's fault reaches the envelope and the report,
     carried in its goodbye as the guest's word; its abnormal-end half is RW 6.84). The audit's §7 P1 items are done
     except P1-6's answer bound (RW 6.62) and the rest of P1-7 (RW 6.60, 6.68);
+  - **Since 2026-11-18 the order of work is the roadmap at the top of `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md` §5
+    (D-V2-238):** M1 the everyday language — the basics order below is M1's — then M2 fast by default, M3 truthful
+    outcomes, M4 one file to download, M5 agents first, M6 the public preview. Nothing outside it before the preview.
+    **Amended 2026-11-22 (the fifth amendment):** the work runs in six steps — (1) `main`'s `Err`, directly or through
+    `?`, exits 1 with a diagnostic, and the probe and the orders starter prove it; (2) the first fresh-agent trial at
+    once; (3) the M1 items it names; (4) M2, with the order report's target (`measurements/order-report/`); (5) one GPU
+    experiment on the RTX 4050, capped at 2–3 sessions; (6) the rest of M1, then M3–M6. **Next: step 1.**
   - **NOW, at the owner's word (2026-11-06, D-V2-220): the language basics first.** *"Build basics first for DeluluLang
     … After each build, write and run programs and softwares of varying complexities and test and verify and fix it."*
     - The order: ~~compound assignment (2.34)~~ (done 2026-11-08 by on-demand routine run 21, D-V2-221; its programs
-      found RW 2.45, 2.46 and 3.32, and RW 3.31, fixed) → RW 2.46 → math and the checked forms (2.38) → ranges (2.36) →
-      strings (2.37) →
-      bitwise (2.35) → methods on a program's own types (2.33) → tuples, sets, keyed sorting, comprehensions (2.39) →
+      found RW 2.45, 2.46 and 3.32, and RW 3.31, fixed) → ~~RW 2.46~~ (done 2026-11-08 by the laptop, D-V2-222, with
+      RW 2.47) → ~~math and the checked forms (2.38)~~ (done 2026-11-09 by on-demand routine run 22, D-V2-223; its
+      programs found two formatter defects, fixed, and RW 2.48 and 2.49) → ~~ranges (2.36)~~ (done 2026-11-10 by on-demand
+      routine run 23, D-V2-224, with every free builtin's arguments read; its programs found WASM's missing `print`,
+      `len(x)` and `push`, fixed, and RW 2.50, 2.51 and 6.85) → ~~strings (2.37)~~ (done 2026-11-10 by on-demand routine
+      run 24, D-V2-225: f-strings, `s[i]`, the everyday `Str` table and `to_fixed`, with RW 2.48; its programs found
+      WASM's missing `match` on a `Str`, fixed, and RW 6.86) →
+      ~~bitwise (2.35)~~ (done 2026-11-12, D-V2-226: begun by a cloud session on Fable 5.2 on
+      `claude/eloquent-brown-7i7fhs`, finished by the laptop; its programs found RW 2.52, 2.53 and 3.33) →
+      methods on a program's own types (2.33, with RW 2.50 and 2.51 first; **RW 2.50 is half-built on
+      `claude/relaxed-brown-2l78i1`, `d5e647d`, 2026-11-13 — finish it from there**, the newest sync-log entry lists what is left) → tuples, sets, keyed sorting, comprehensions (2.39) →
       argv, environment, exit code, sleep (2.40) → JSON (2.41) → interfaces (2.33, 2.9) → RW 3.24.
     - Each is built as surface syntax and prelude over the core, so no RFC period applies; one that would change
       `DELULU_CORE.md` gets its own decision.
     - After each: programs of varying size, run on both engines, and what they find fixed;
   - then the outcome contracts: RW 6.83, 6.77, 6.84, 6.76 and 6.78–6.81 (the audit's §11.7);
-  - the DIR and review-surface defects (RW 4.93, 4.94, 5.7, 6.67), then RW 6.68;
+  - ~~the DIR and review-surface defects (RW 4.93, 4.94, 5.7, 6.67)~~ — done 2026-11-17 (D-V2-234, D-V2-236) but for RW 4.94's
+    terminal-safe rendering of string data; then RW 6.68;
   - the answer contracts: RW 6.50–6.52, 6.54–6.60 and 4.88, each witnessed red first;
   - the OpenShell pin bump (RW 7.28);
   - the launch, only on the owner's word.
 - **Counters:**
-  - the last decision is D-V2-220;
-  - the last mutant is M1172;
-  - there are 157 DL codes and 366 reference anchors;
-  - pull requests are numbered on GitHub, and #140 was the last merged (#139 and #140 together, by fast-forward, the
-    laptop, 2026-11-06).
+  - the last decision is D-V2-258 (the next is D-V2-259);
+  - the last mutant is M1439, so continue from M1440;
+  - there are 158 DL codes, 151 primitives and 426 reference anchors;
+  - pull requests are numbered on GitHub, and #145 was the last merged (by fast-forward, on the owner's instruction, 2026-11-17, D-V2-235).
 
 ## 11. Keep this file true
 

@@ -50,8 +50,23 @@ enum K {
         lift_val: bool,
         lift_iso: bool,
         blame: Option<Span>,
+        /// Whether something in it is KNOWN to be writable elsewhere, where `lift_val: false` may only mean that its
+        /// capability is undetermined.
+        writable: bool,
     },
     Unknown,
+}
+
+/// Where a returned value goes (RET-RCAP-1).
+#[derive(Clone, Copy)]
+struct RetDest {
+    rcap: Rcap,
+    /// Whether the result type writes it. A written one is a demand, which a value of undetermined capability does not
+    /// meet; one that is only its type's default is not (`check_storable`).
+    written: bool,
+    /// A lambda's result, whose parameters with a write surface are undetermined: a fresh value holding one is then no
+    /// proof of anything, so only what is KNOWN to be writable is refused, unless the type demands more.
+    lambda: bool,
 }
 
 struct Binding {
@@ -101,7 +116,9 @@ pub fn check_rcaps(
         scopes: Vec::new(),
         recover_boundary: None,
         capture_boundary: None,
+        ret_dest: None,
         iso_moves: HashSet::new(),
+        assigned_at: usize::MAX,
     };
     for item in &module.items {
         match item {
@@ -110,6 +127,29 @@ pub fn check_rcaps(
             // Stage 8 (phase 8a): test bodies walk under the SAME rcap rules — consume flow
             // and the recover/capture boundaries do not relax inside a `test` block.
             Item::Test(t) => pass.check_test(t),
+            // A constant's value holds lambdas too, and was never walked: one that pushed to its `val` parameter checked.
+            Item::Const(c) => {
+                pass.scopes.clear();
+                pass.push_scope();
+                pass.ret_dest = None;
+                let k = pass.walk_expr(&c.value);
+                pass.pop_scope();
+                // CONST-KEEP-1 (D-V2-250): every function sees a constant, so one that holds a function with something of its own
+                // to write is a variable they all share, which a module may not have.
+                if node_types.get(&c.value.id()).is_some_and(|t| holds_fn(t, table)) && !proven_val(k) {
+                    pass.diags.push(
+                        Diagnostic::error(
+                            "DL0305",
+                            format!(
+                                "constant `{0}` holds a function that may keep something from one call to the next, or nothing here says \
+                                 that it does not: write it as a `fn`, or give the function that makes it a result type `val fn(…)`",
+                                c.name.name
+                            ),
+                        )
+                        .with_span(c.value.span(), "a constant is the same at every use"),
+                    );
+                }
+            }
             _ => {}
         }
     }
@@ -128,9 +168,17 @@ struct Pass<'a> {
     /// Scope depth at the innermost lambda entry: a `consume` of a binding below this index
     /// would consume a CAPTURE — refused (the closure may run any number of times).
     capture_boundary: Option<usize>,
+    /// What a `return` in the innermost function, a lambda included, must be storable as. RET-RCAP-1 (D-V2-244): it was
+    /// a parameter that the walk of an `if`'s block, a `match` arm's and a loop's dropped, so `if now { return ys }` gave
+    /// a `ref` out as `val` and the caller wrote through what the program held as deeply immutable. A lambda's result
+    /// was not asked at all.
+    ret_dest: Option<RetDest>,
     /// Send/spawn argument node ids that are statically-proven iso MOVES (phase 7i): the
     /// runtime's `--debug-rcaps` verifies each one's graph is unaliased at the boundary.
     iso_moves: HashSet<NodeId>,
+    /// The outermost scope a name was assigned in by the lambda being walked: one below the lambda's own is a name it
+    /// captured, so the closure writes and is no `val`.
+    assigned_at: usize,
 }
 
 /// How a binding is being referenced, for the centralized use path.
@@ -292,10 +340,14 @@ impl<'a> Pass<'a> {
             let rcap = p.ty.written_rcap().or_else(|| ty.as_ref().and_then(|t| self.default_of(t)));
             self.bind(&p.name.name, Binding { rcap, ty, fresh_lift: None, consumed: None, rcap_written: false, why_val: None });
         }
-        let ret_dest = f.ret.as_ref().and_then(|r| r.written_rcap()).or_else(|| match self.fn_types.get(&f.name.name) {
-            Some(Type::Fn { ret, .. }) => self.default_of(ret),
-            _ => None,
-        });
+        let written = f.ret.as_ref().and_then(|r| r.written_rcap());
+        let ret_dest = written
+            .or_else(|| match self.fn_types.get(&f.name.name) {
+                Some(Type::Fn { ret, .. }) => self.default_of(ret),
+                _ => None,
+            })
+            .map(|rcap| RetDest { rcap, written: written.is_some(), lambda: false });
+        self.ret_dest = ret_dest;
         self.walk_block_with_tail(&f.body, ret_dest, f.ret.is_some());
         self.pop_scope();
     }
@@ -311,7 +363,8 @@ impl<'a> Pass<'a> {
             "test_root",
             Binding { rcap, ty: Some(root), fresh_lift: None, consumed: None, rcap_written: false, why_val: None },
         );
-        let ret_dest = self.default_of(&Type::Unit);
+        let ret_dest = self.default_of(&Type::Unit).map(|rcap| RetDest { rcap, written: false, lambda: false });
+        self.ret_dest = ret_dest;
         self.walk_block_with_tail(&t.body, ret_dest, false);
         self.pop_scope();
     }
@@ -418,7 +471,9 @@ impl<'a> Pass<'a> {
                 Some(Type::Fn { ret, .. }) => self.default_of(ret),
                 _ => None,
             })
-            .flatten();
+            .flatten()
+            .map(|rcap| RetDest { rcap, written: false, lambda: false });
+        self.ret_dest = ret_dest;
         self.walk_block_with_tail(body, ret_dest, has_ret);
         self.pop_scope();
     }
@@ -427,7 +482,7 @@ impl<'a> Pass<'a> {
 
     /// Walk a block; `ret_dest`/`has_ret` describe the enclosing function's return position
     /// so the tail expression (and every `return`) gets the storability check + fresh lift.
-    fn walk_block_with_tail(&mut self, b: &Block, ret_dest: Option<Rcap>, has_ret: bool) {
+    fn walk_block_with_tail(&mut self, b: &Block, ret_dest: Option<RetDest>, has_ret: bool) {
         self.push_scope();
         let n = b.stmts.len();
         for (i, stmt) in b.stmts.iter().enumerate() {
@@ -437,11 +492,7 @@ impl<'a> Pass<'a> {
                     let k = self.walk_expr(e);
                     self.check_return_position(e, k, ret_dest);
                 }
-                Stmt::Return { value: Some(v), .. } => {
-                    let k = self.walk_expr(v);
-                    self.check_return_position(v, k, ret_dest);
-                }
-                other => self.walk_stmt(other, ret_dest, has_ret),
+                other => self.walk_stmt(other),
             }
         }
         self.pop_scope();
@@ -507,7 +558,7 @@ impl<'a> Pass<'a> {
         }
     }
 
-    fn walk_stmt(&mut self, stmt: &Stmt, ret_dest: Option<Rcap>, has_ret: bool) {
+    fn walk_stmt(&mut self, stmt: &Stmt) {
         match stmt {
             Stmt::Let { name, ty, value, span, .. } => {
                 let vk = self.walk_expr(value);
@@ -532,11 +583,7 @@ impl<'a> Pass<'a> {
                     _ => None,
                 };
                 // If the value was another binding, that binding is now aliased.
-                if let Expr::Var { path, .. } = value {
-                    if path.segs.len() == 1 {
-                        self.mark_escaped(&path.segs[0].name);
-                    }
-                }
+                self.escape_arg(value);
                 // C6 (the agent test campaign): `let b: List[Int] = []` is `val` by its written type, where `let b = []` is
                 // `ref`; a refused write through it says so, at the type.
                 let why_val = match (written, annotated_default, ty) {
@@ -550,11 +597,7 @@ impl<'a> Pass<'a> {
             }
             Stmt::Assign { target, value, span, .. } => {
                 let vk = self.walk_expr(value);
-                if let Expr::Var { path, .. } = value {
-                    if path.segs.len() == 1 {
-                        self.mark_escaped(&path.segs[0].name);
-                    }
-                }
+                self.escape_arg(value);
                 // INDEX-TARGET-1: the target's indices run after the value, so a `consume` written in `xs[…]` kills its
                 // binding for what follows (it was never walked, and a use after it was accepted).
                 for idx in target.index_exprs() {
@@ -563,12 +606,15 @@ impl<'a> Pass<'a> {
                 self.check_write(target, vk, *span);
             }
             Stmt::While { cond, body, .. } => {
-                self.walk_expr(cond);
                 // Loop-carried consume: a consume anywhere in the body kills the binding for
                 // every LATER iteration, so an outer binding consumed in the body is dead at
                 // body entry — every in-body use (including the consume itself, which would
                 // re-consume a dead binding) and every post-loop use gets DL1602.
+                //
+                // The condition is of every iteration too: `while eat(consume x) { }` handed on the same `iso` each time, and
+                // one the body consumed was read by the next condition (LOOP-COND-1, D-V2-256).
                 let mut carried = Vec::new();
+                consumed_free_in_expr(cond, &mut HashSet::new(), &mut carried);
                 consumed_free_names(body, &mut HashSet::new(), &mut carried);
                 for (name, site) in &carried {
                     if let Some(b) = self.lookup_mut(name) {
@@ -577,6 +623,7 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
+                self.walk_expr(cond);
                 self.walk_block_with_tail(body, None, false);
             }
             Stmt::For { var, iter, body, .. } => {
@@ -611,9 +658,8 @@ impl<'a> Pass<'a> {
             Stmt::Return { value, .. } => {
                 if let Some(v) = value {
                     let k = self.walk_expr(v);
-                    self.check_return_position(v, k, ret_dest);
+                    self.check_return_position(v, k, self.ret_dest);
                 }
-                let _ = has_ret;
             }
             Stmt::Expr(e) => {
                 self.walk_expr(e);
@@ -624,8 +670,11 @@ impl<'a> Pass<'a> {
     /// Return/tail position: a fresh-born, never-escaped local lifts freely (control leaves
     /// the frame, so the binding provably dies with no other alias); everything else is the
     /// ordinary storability check against the return rcap.
-    fn check_return_position(&mut self, e: &Expr, k: K, ret_dest: Option<Rcap>) {
-        let Some(dest) = ret_dest else { return };
+    fn check_return_position(&mut self, e: &Expr, k: K, ret_dest: Option<RetDest>) {
+        let Some(RetDest { rcap: dest, written, lambda }) = ret_dest else { return };
+        if lambda && !written && matches!(k, K::Fresh { writable: false, .. }) {
+            return;
+        }
         if let Expr::Var { path, .. } = e {
             if path.segs.len() == 1 {
                 if let Some(b) = self.lookup(&path.segs[0].name) {
@@ -649,7 +698,7 @@ impl<'a> Pass<'a> {
                 }
             }
         }
-        self.check_storable(k, dest, e.span(), "return value", false);
+        self.check_storable(k, dest, e.span(), "return value", written);
     }
 
     /// The storability rule (spec §3): an unconsumed value stores through `alias(κ)`; a
@@ -703,7 +752,7 @@ impl<'a> Pass<'a> {
             b.rcap = Some(Rcap::Val);
             b.fresh_lift = None;
         }
-        K::Fresh { natural, lift_val, lift_iso, blame: None }
+        K::Fresh { natural, lift_val, lift_iso, blame: None, writable: !lift_val }
     }
 
     /// The `fresh_lift` of a bare-variable expression, if it still has one. Read at argument sites
@@ -771,6 +820,9 @@ impl<'a> Pass<'a> {
     fn check_write(&mut self, target: &LValue, vk: K, span: Span) {
         match target {
             LValue::Var(name) => {
+                if let Some(at) = self.scopes.iter().rposition(|s| s.contains_key(&name.name)) {
+                    self.assigned_at = self.assigned_at.min(at);
+                }
                 let dest = self.lookup(&name.name).and_then(|b| b.rcap);
                 if let Some(d) = dest {
                     self.check_storable(vk, d, span, "assignment", false);
@@ -793,6 +845,11 @@ impl<'a> Pass<'a> {
             }
             LValue::Index(base, _) => {
                 let (recv_k, recv_ty) = self.resolve_lvalue(base);
+                // RW 2.37: a `Str` written through an index is refused by the type checker (DL0405), which says a string
+                // does not change in place; a second refusal about a list's element would be about nothing there is.
+                if matches!(recv_ty, Some(Type::Str)) {
+                    return;
+                }
                 let lift = self.lift_of_lvalue(base);
                 // "list element", as a `push` or a `pop` names it: an index assigns into a list alone (RW 6.41: it was
                 // "element", and the sentence read "cannot write a element").
@@ -892,14 +949,17 @@ impl<'a> Pass<'a> {
             self.iso_moves.insert(arg.id());
         }
         let span = arg.span();
-        if matches!(self.node_types.get(&arg.id()), Some(Type::PyObj)) {
-            self.diags.push(
-                Diagnostic::error(
-                    "DL1601",
-                    "a PyObj can never cross an actor boundary — it is pinned to its creating actor (CPython affinity, invariant 36)",
-                )
-                .with_span(span, "PyObj is actor-pinned"),
-            );
+        // Alone or inside another value: an `Option[PyObj]` was let through, and stopped at the boundary as a checker's bug.
+        if let Some(what) = self.node_types.get(&arg.id()).and_then(|t| pinned(t, self.table, &mut HashSet::new())) {
+            let message = match what {
+                "PyObj" => {
+                    "a PyObj can never cross an actor boundary — it is pinned to its creating actor (CPython affinity, invariant 36)"
+                        .to_string()
+                }
+                what => format!("{what} can never cross an actor boundary: it belongs to the actor that made it"),
+            };
+            let label = if what == "PyObj" { "PyObj is actor-pinned" } else { "stays where it was made" };
+            self.diags.push(Diagnostic::error("DL1601", message).with_span(span, label));
             return;
         }
         let ok = match k {
@@ -1214,6 +1274,38 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
+                // RET-RCAP-1: a function VALUE's type carries no parameter's capability, so nothing here held a `ref`
+                // argument to what the function may do with it, its handing it back included. The result is then no
+                // `val` this pass can vouch for: undetermined, so a write, a send and a written `val` refuse it.
+                let through_a_value = match &**callee {
+                    Expr::Var { path, .. } => {
+                        let name = &path.segs[0].name;
+                        path.segs.len() == 1 && (self.lookup(name).is_some() || self.table.consts.contains_key(name))
+                    }
+                    _ => true,
+                };
+                // A `box` is a view of what someone else may write, and a fresh list can hold a `ref`; a function given as
+                // an argument is `box` by default and is nothing to write.
+                let writable = |k: &K, t: Option<&Type>| match k {
+                    K::Known(Rcap::Box_) => !matches!(t, Some(Type::Fn { .. })),
+                    k => {
+                        matches!(
+                            k,
+                            K::Known(Rcap::Ref | Rcap::Trn | Rcap::Iso)
+                                | K::Unaliased(Rcap::Ref)
+                                | K::Fresh { writable: true, .. }
+                        )
+                    }
+                };
+                if through_a_value
+                    && args.iter().zip(&arg_ks).any(|(a, (k, _))| {
+                        let t = self.node_types.get(&a.id());
+                        writable(k, t) && !t.is_some_and(has_no_write_surface)
+                    })
+                    && !self.node_types.get(&e.id()).is_some_and(has_no_write_surface)
+                {
+                    return K::Unknown;
+                }
                 self.default_k(e)
             }
             Expr::Method { recv, name, args, span, .. } => {
@@ -1262,6 +1354,26 @@ impl<'a> Pass<'a> {
                         }
                     }
                 }
+                // SECRET-KEEP-1 (D-V2-250): the function is handed the PLAINTEXT, and an empty row says only that it performs no
+                // effect. One that writes to something it captured kept a copy: `k.map(fn(x: Str) -> Str { push(seen, x); x })`,
+                // and `seen` was printed by a program whose report named no `Declassify`. A `val` function writes nothing.
+                if matches!(recv_ty, Some(Type::Secret(_))) && name.name == "map" {
+                    let keeps = |k: &K| !matches!(k, K::Known(Rcap::Val) | K::Unaliased(Rcap::Val));
+                    if let (Some(a), Some(true)) = (args.first(), arg_ks.first().map(keeps)) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                "DL0603",
+                                "`Secret.map` hands its function the secret, and this one may keep it: it writes to something \
+                                 outside itself, or nothing here says that it does not",
+                            )
+                            .with_span(
+                                a.span(),
+                                "let it capture only what does not change (`let xs: val List[Int] = …`), assign no name from outside \
+                                 it, and write a parameter that is passed on as `val fn(Str) -> Str`",
+                            ),
+                        );
+                    }
+                }
                 // T-SyncMethod (7e): an actor's `fn` method is callable only from `self` —
                 // `self` is the ONLY `ref` to an actor; every outsider holds `tag`, and tag
                 // denies synchronous access. Messages are the only cross-actor interface.
@@ -1286,6 +1398,15 @@ impl<'a> Pass<'a> {
             Expr::Field { recv, name, span, .. } => {
                 let rk = self.walk_expr(recv);
                 let recv_ty = self.node_types.get(&recv.id()).cloned();
+                // An actor's fields are its own, read through `self`, its one `ref` (ACTOR-FIELD-1, D-V2-250): of a generic
+                // one, whose field's type is not known here, the read was let through and stopped as a compiler-bug fault.
+                if matches!(recv_ty, Some(Type::Actor(..))) && rk != K::Known(Rcap::Ref) {
+                    self.diags.push(
+                        Diagnostic::error("DL1604", "no field access through a `tag` receiver — tag is identity/send only")
+                            .with_span(*span, "field access refused"),
+                    );
+                    return K::Unknown;
+                }
                 match (rk, recv_ty.as_ref().and_then(|t| self.field_info(t, &name.name))) {
                     (K::Known(o) | K::Unaliased(o), Some((f, _))) => match viewpoint(o, f) {
                         Some(v) => K::Known(v),
@@ -1322,6 +1443,13 @@ impl<'a> Pass<'a> {
                 self.walk_expr(operand);
                 K::Known(Rcap::Val)
             }
+            // RW 2.36: a range is the prelude's `range(lo, hi)` written as an operator, and its list is judged as that
+            // call's is (its type's default), not as an arithmetic result's `val`.
+            Expr::Binary { op: BinOp::Range | BinOp::RangeInclusive, lhs, rhs, .. } => {
+                self.walk_expr(lhs);
+                self.walk_expr(rhs);
+                self.default_k(e)
+            }
             Expr::Binary { lhs, rhs, .. } => {
                 self.walk_expr(lhs);
                 self.walk_expr(rhs);
@@ -1339,17 +1467,13 @@ impl<'a> Pass<'a> {
                     None => K::Known(Rcap::Val),
                 };
                 self.consumed_join(&after_then);
-                if a == b {
-                    a
-                } else {
-                    self.default_k(e)
-                }
+                self.join_arms(&[a, b], e)
             }
             Expr::Match { scrutinee, arms, .. } => {
                 self.walk_expr(scrutinee);
                 let pre = self.consumed_snapshot();
                 let mut arm_states = Vec::new();
-                let mut out: Option<K> = None;
+                let mut out: Vec<K> = Vec::new();
                 for arm in arms {
                     self.consumed_restore(&pre);
                     self.push_scope();
@@ -1358,22 +1482,15 @@ impl<'a> Pass<'a> {
                     let k = self.walk_expr(&arm.body);
                     self.pop_scope();
                     arm_states.push(self.consumed_snapshot());
-                    out = Some(match out {
-                        None => k,
-                        Some(prev) if prev == k => k,
-                        Some(_) => K::Unknown,
-                    });
+                    out.push(k);
                 }
                 self.consumed_restore(&pre);
                 for st in &arm_states {
                     self.consumed_join(st);
                 }
-                match out {
-                    Some(K::Unknown) | None => self.default_k(e),
-                    Some(k) => k,
-                }
+                self.join_arms(&out, e)
             }
-            Expr::Lambda { params, body, .. } => {
+            Expr::Lambda { params, ret, body, .. } => {
                 // Closure rcap inference (spec §3): all captures val/tag ⇒ val (sendable);
                 // otherwise ref. Captures are free variables resolved in the enclosing env.
                 let mut bound: HashSet<String> = params.iter().map(|p| p.name.name.clone()).collect();
@@ -1388,7 +1505,12 @@ impl<'a> Pass<'a> {
                         // sendability claim must not rest on a capture we cannot see, unless
                         // it is a known top-level item.
                         None => {
-                            if !(self.table.fns.contains_key(c) || self.table.consts.contains_key(c)) {
+                            // A builtin (`len`, `push`) and a constructor hold nothing either.
+                            let named = self.table.fns.contains_key(c)
+                                || self.table.consts.contains_key(c)
+                                || crate::check::PRELUDE_BUILTINS.contains(&c.as_str())
+                                || self.table.declares_ctor(c);
+                            if !named {
                                 all_immutable = false;
                             }
                         }
@@ -1400,19 +1522,44 @@ impl<'a> Pass<'a> {
                 // any number of times), while the enclosing recover boundary — if any —
                 // still applies to reads that reach past it.
                 let saved_cb = self.capture_boundary;
-                self.capture_boundary = Some(self.scopes.len());
+                let own = self.scopes.len();
+                self.capture_boundary = Some(own);
+                let assigned_outside = std::mem::replace(&mut self.assigned_at, usize::MAX);
                 self.push_scope();
-                for p in params {
-                    let rcap = p.ty.written_rcap();
+                let param_types = match self.node_types.get(&e.id()) {
+                    Some(Type::Fn { params, .. }) => params.clone(),
+                    _ => Vec::new(),
+                };
+                for (i, p) in params.iter().enumerate() {
+                    // An `Int`, a `Str` or a handle has nothing to write, so it is `val` however it came (RW 2.47's fact
+                    // about every such value). Any other parameter stays undetermined unless it says: a function value's
+                    // type carries no capability, so no caller was held to one.
+                    let plain = param_types.get(i).is_some_and(has_no_write_surface).then_some(Rcap::Val);
+                    // Nor does `val` written for a FUNCTION say it here: no caller of a function value was held to it (RW 2.56),
+                    // and `val` is what vouches that a function keeps nothing of a secret (SECRET-KEEP-1).
+                    let vouched = !matches!(param_types.get(i), Some(Type::Fn { .. }));
+                    let rcap = p.ty.written_rcap().filter(|_| vouched).or(plain);
                     self.bind(
                         &p.name.name,
                         Binding { rcap, ty: None, fresh_lift: None, consumed: None, rcap_written: false, why_val: None },
                     );
                 }
-                self.walk_block_with_tail(body, None, false);
+                // RET-RCAP-1: what a lambda gives back is held to its result type, as a function's result is.
+                let written = ret.as_ref().and_then(|r| r.written_rcap());
+                let dest = written
+                    .or_else(|| match self.node_types.get(&e.id()) {
+                        Some(Type::Fn { ret, .. }) => self.default_of(ret),
+                        _ => None,
+                    })
+                    .map(|rcap| RetDest { rcap, written: written.is_some(), lambda: true });
+                let outer = std::mem::replace(&mut self.ret_dest, dest);
+                self.walk_block_with_tail(body, dest, true);
+                self.ret_dest = outer;
                 self.pop_scope();
                 self.capture_boundary = saved_cb;
-                K::Known(if all_immutable { Rcap::Val } else { Rcap::Ref })
+                let keeps_nothing = self.assigned_at >= own;
+                self.assigned_at = self.assigned_at.min(assigned_outside);
+                K::Known(if all_immutable && keeps_nothing { Rcap::Val } else { Rcap::Ref })
             }
             Expr::Try { inner, .. } => {
                 self.walk_expr(inner);
@@ -1430,8 +1577,25 @@ impl<'a> Pass<'a> {
             Expr::Recover { target, body, .. } => {
                 let saved = self.recover_boundary;
                 self.recover_boundary = Some(self.scopes.len());
-                self.walk_block_value(body);
+                let k = self.walk_block_value(body);
                 self.recover_boundary = saved;
+                // A function that writes what it captured writes it whatever it is called, and whatever holds it: nothing makes it
+                // `val`.
+                if self.node_types.get(&e.id()).is_some_and(|t| holds_fn(t, self.table)) && !proven_val(k) {
+                    return K::Unknown;
+                }
+                // Nor does it make its own what others already hold: `recover { K }` of a constant, or of a `val` binding, was an
+                // `iso`, and what was written through it was read through the `val` (RECOVER-VAL-1, D-V2-256).
+                let scalar =
+                    matches!(self.node_types.get(&e.id()), Some(Type::Int | Type::Float | Type::Bool | Type::Str | Type::Unit));
+                if let (
+                    false,
+                    K::Known(shared @ (Rcap::Val | Rcap::Tag | Rcap::Box_))
+                    | K::Unaliased(shared @ (Rcap::Val | Rcap::Tag | Rcap::Box_)),
+                ) = (scalar, k)
+                {
+                    return K::Known(shared);
+                }
                 K::Unaliased(target.unwrap_or(Rcap::Iso))
             }
             // T-Spawn (7f): construction is a send to the new actor — constructor arguments
@@ -1466,10 +1630,18 @@ impl<'a> Pass<'a> {
             if i + 1 == n {
                 if let Stmt::Expr(e) = stmt {
                     out = self.walk_expr(e);
+                    // A local of THIS block that still holds its own fresh value, never shared, is the value's only name,
+                    // and that name ends here: what leaves is fresh, as a list literal in its place would be.
+                    if let (Expr::Var { path, .. }, Some(scope)) = (e, self.scopes.last()) {
+                        let own = path.segs.first().filter(|_| path.segs.len() == 1).and_then(|s| scope.get(&s.name));
+                        if let Some((lift_val, lift_iso)) = own.and_then(|b| b.fresh_lift) {
+                            out = K::Fresh { natural: Rcap::Ref, lift_val, lift_iso, blame: None, writable: !lift_val };
+                        }
+                    }
                     continue;
                 }
             }
-            self.walk_stmt(stmt, None, false);
+            self.walk_stmt(stmt);
         }
         self.pop_scope();
         out
@@ -1516,12 +1688,50 @@ impl<'a> Pass<'a> {
         }
     }
 
-    /// Passing a named binding anywhere it may be retained ends its fresh-unescaped life.
+    /// Passing a named binding anywhere it may be retained ends its fresh-unescaped life — through an `if`, a `match` or a
+    /// block that gives it too: `keep = if now { a } else { keep }` shares `a` as `keep = a` does.
     fn escape_arg(&mut self, e: &Expr) {
-        if let Expr::Var { path, .. } = e {
-            if path.segs.len() == 1 {
-                self.mark_escaped(&path.segs[0].name);
+        match e {
+            Expr::Var { path, .. } if path.segs.len() == 1 => self.mark_escaped(&path.segs[0].name),
+            Expr::If { then_, else_, .. } => {
+                self.escape_tail(then_);
+                if let Some(e) = else_ {
+                    self.escape_arg(e);
+                }
             }
+            Expr::Match { arms, .. } => arms.iter().for_each(|a| self.escape_arg(&a.body)),
+            Expr::Block(b) => self.escape_tail(b),
+            _ => {}
+        }
+    }
+
+    /// [`Pass::escape_arg`] of what a block gives, unless that is a local of its own.
+    fn escape_tail(&mut self, b: &Block) {
+        let Some(Stmt::Expr(e)) = b.stmts.last() else { return };
+        let own = |n: &str| b.stmts.iter().any(|s| matches!(s, Stmt::Let { name, .. } if name.name == n));
+        if !matches!(e, Expr::Var { path, .. } if path.segs.len() == 1 && own(&path.segs[0].name)) {
+            self.escape_arg(e);
+        }
+    }
+
+    /// What an `if` or a `match` gives, from what its arms do. Arms that agree give that. Where they differ the type's
+    /// default stood for all of them, so `if c { a } else { [2] }` was a `val` though `a` is a `ref` the caller still
+    /// writes through (RET-RCAP-1). One writable arm now makes the whole a `ref` when the others could be one, and
+    /// undetermined when they could not.
+    fn join_arms(&self, arms: &[K], e: &Expr) -> K {
+        let agreed = arms.first().copied().filter(|a| arms.iter().all(|k| k == a) && *a != K::Unknown);
+        if let Some(k) = agreed {
+            return k;
+        }
+        let writable =
+            |k: &K| matches!(k, K::Known(Rcap::Ref | Rcap::Trn) | K::Unaliased(Rcap::Ref) | K::Fresh { writable: true, .. });
+        if !arms.iter().any(writable) || self.node_types.get(&e.id()).is_some_and(has_no_write_surface) {
+            return self.default_k(e);
+        }
+        if arms.iter().all(|k| writable(k) || matches!(k, K::Fresh { .. })) {
+            K::Known(Rcap::Ref)
+        } else {
+            K::Unknown
         }
     }
 
@@ -1581,7 +1791,13 @@ fn fresh_composite(elems: &[K], spans: &[Span]) -> K {
         }
         note(lift_val, &mut blame);
     }
-    K::Fresh { natural: Rcap::Ref, lift_val, lift_iso, blame }
+    let writable = elems.iter().any(|k| match k {
+        K::Known(kk) => !subcap(alias(*kk), Rcap::Val),
+        K::Unaliased(kk) => !subcap(*kk, Rcap::Val),
+        K::Fresh { writable, .. } => *writable,
+        K::Unknown => false,
+    });
+    K::Fresh { natural: Rcap::Ref, lift_val, lift_iso, blame, writable }
 }
 
 /// Component types of a user type for the default-rcap rule (records: field types; sums: all
@@ -1609,14 +1825,76 @@ fn has_no_write_surface(t: &Type) -> bool {
     )
 }
 
-fn components_of(table: &DeclTable, id: TypeDefId) -> Option<Vec<Type>> {
-    let td = table.type_def(id);
-    let tes: Vec<&TypeExpr> = match &td.kind {
+/// Is a value of this capability a `val` by what it is made of, not only by a name given to it?
+fn proven_val(k: K) -> bool {
+    matches!(k, K::Known(Rcap::Val) | K::Unaliased(Rcap::Val) | K::Fresh { lift_val: true, .. })
+}
+
+/// Does a value of type `t` hold a function, itself or in anything in it?
+fn holds_fn(t: &Type, table: &DeclTable) -> bool {
+    fn written(t: &TypeExpr, within: TypeDefId, table: &DeclTable, seen: &mut HashSet<TypeDefId>) -> bool {
+        match t {
+            TypeExpr::Fn { .. } => true,
+            TypeExpr::Rcap { inner, .. } => written(inner, within, table, seen),
+            TypeExpr::Named { path, args, .. } => {
+                let named = path.segs.last().and_then(|s| table.type_in(within, &s.name));
+                args.iter().any(|a| written(a, within, table, seen)) || named.is_some_and(|id| declared(id, table, seen))
+            }
+        }
+    }
+    fn declared(id: TypeDefId, table: &DeclTable, seen: &mut HashSet<TypeDefId>) -> bool {
+        seen.insert(id)
+            && match &table.type_def(id).kind {
+                TypeDefKind::Record(fields) => fields.iter().any(|(_, t)| written(t, id, table, seen)),
+                TypeDefKind::Sum(variants) => variants.iter().flat_map(|(_, ts)| ts).any(|t| written(t, id, table, seen)),
+                TypeDefKind::Alias(t) => written(t, id, table, seen),
+            }
+    }
+    match t {
+        Type::Fn { .. } => true,
+        Type::List(a) | Type::Option(a) | Type::Secret(a) | Type::Plugin(a) => holds_fn(a, table),
+        Type::Result(a, b) | Type::Map(a, b) => holds_fn(a, table) || holds_fn(b, table),
+        Type::Record(id, args) | Type::Sum(id, args) => {
+            args.iter().any(|a| holds_fn(a, table)) || declared(*id, table, &mut HashSet::new())
+        }
+        _ => false,
+    }
+}
+
+/// What in a value of type `t` belongs to the thread that made it, in words.
+///
+/// What a record or a variant was DECLARED to hold is asked too: `Held(h)` of `type H = Held(mathlib) | No` checked, and the run
+/// stopped at the boundary as a checker bug (PINNED-FIELD-1, D-V2-255).
+fn pinned(t: &Type, table: &DeclTable, seen: &mut HashSet<TypeDefId>) -> Option<&'static str> {
+    match t {
+        Type::PyObj => Some("PyObj"),
+        Type::Plugin(_) => Some("a plugin's handle"),
+        Type::Foreign(_) | Type::ForeignPtr => Some("a foreign library's handle"),
+        Type::List(a) | Type::Option(a) | Type::Secret(a) => pinned(a, table, seen),
+        Type::Result(a, b) | Type::Map(a, b) => pinned(a, table, seen).or_else(|| pinned(b, table, seen)),
+        Type::Actor(_, args) => args.iter().find_map(|a| pinned(a, table, seen)),
+        Type::Record(id, args) | Type::Sum(id, args) => args.iter().find_map(|a| pinned(a, table, seen)).or_else(|| {
+            if !seen.insert(*id) {
+                return None;
+            }
+            // Part by part: one this pass cannot name does not hide the others.
+            parts_of(table, *id).into_iter().filter_map(|te| lower_shallow(te, table)).find_map(|t| pinned(&t, table, seen))
+        }),
+        _ => None,
+    }
+}
+
+pub(crate) fn components_of(table: &DeclTable, id: TypeDefId) -> Option<Vec<Type>> {
+    parts_of(table, id).into_iter().map(|te| lower_shallow(te, table)).collect()
+}
+
+/// Every type written in the declaration of `id`.
+fn parts_of(table: &DeclTable, id: TypeDefId) -> Vec<&TypeExpr> {
+    match &table.type_def(id).kind {
         TypeDefKind::Record(fields) => fields.iter().map(|(_, t)| t).collect(),
         TypeDefKind::Sum(variants) => variants.iter().flat_map(|(_, ts)| ts.iter()).collect(),
         TypeDefKind::Alias(t) => vec![t],
-    };
-    tes.iter().map(|te| lower_shallow(te, table)).collect()
+    }
 }
 
 /// A small structural TypeExpr → Type lowering, deep enough for rcap defaults and field

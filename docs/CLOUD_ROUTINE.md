@@ -1,5 +1,8 @@
 # The cloud routine — how DeluluLang develops itself when the laptop is away
 
+**The routine works on `delululang-test`, `master`, before and after the 2.0.0 launch (D-V2-243).** The public repository
+`DeluluLang` holds releases only, one snapshot commit each, pushed at the owner's word. No routine run pushes there.
+
 **Since 2026-10-17: on demand (D-V2-146).** The owner, 2026-10-17: *"Create a new claude code cloud routine like last
 time, I will be running it occasionally whenever I can't use my laptop. Let it be paused at start, I will start it
 whenever I need … Enable Push and Email notifications for new routine. Let new routine run every 5hr and 5 mins."* The
@@ -43,8 +46,7 @@ So every routine run has this shape:
    for it — which becomes the first line of the sync-log entry's *What*. A milestone is a substantial, coherent unit that
    moves the work order: a defect class closed end to end (witnessed red, fixed, mutants, suite, runners); a feature or
    phase slice built, tested and documented; a decision taken with its evidence and records; a related group of smaller
-   items closed together (three to six papercuts of one subsystem from the campaign ledger, say); `launch/2.0.0` brought
-   current with its `everything` run read. One records edit, one trivial papercut, or reading CI alone is not a
+   items closed together (three to six papercuts of one subsystem from the campaign ledger, say). One records edit, one trivial papercut, or reading CI alone is not a
    milestone: when such a thing is done and the inbox holds more, go on until the named milestone is done.
 3. **Build it to done** (steps 5–7): every change through the inner loop, each verified slice committed and pushed as
    soon as it is green — a usage limit can still end a run early, and a pushed checkpoint is never lost work — and the
@@ -113,7 +115,33 @@ licence and `NOTICE` are the owner's); a workflow that exercises it downloads a 
 run time and ships nothing. Its §4.3 items are **hypotheses**: witness each red before fixing it,
 or record it refuted.
 
-**Effort.** The owner asked for Opus 5.5 at **xhigh** effort: the routine is set to Opus 5.5, and the
+**Models and effort — the owner's choice (since 2026-11-12).** The owner: *"I will be using different models as Head
+Chef or Sous Chef or Agents for building delululang"*, and he asked how to change a routine run's effort, which every
+run showed as `xhigh`. So nothing in the repository pins either any more. That day `.claude/settings.json` lost its
+`effortLevel`, `modelSettings` and `env.CLAUDE_CODE_EFFORT_LEVEL` keys. The last of them outranked `/effort`, `--effort`
+and every settings key, so it had held every session in this repository at `xhigh` whatever was picked: laptop, routine
+and cloud. What decides now:
+- **A routine run's model:** the routine's own setting (claude.ai → Scheduled → the routine → Edit → the model).
+  Opus 5.5 until the owner changes it.
+- **A routine run's effort:** the line `CLAUDE_CODE_EFFORT_LEVEL=<level>` among the Environment variables of the
+  routine's cloud environment (the routine → Edit → Cloud environment → its pencil → Environment variables). The levels
+  are `low`, `medium`, `high`, `xhigh` and `max`. With `auto`, or no line at all, Claude Code sends no level, so the
+  model's default applies. A level the model lacks runs as the highest one below it. The routine's settings have no
+  effort field and its API refuses environment variables (HTTP 400, 2026-10-19), so the environment's line is the one
+  lever. It outranks `/effort`, so a session in that environment cannot lower it from inside.
+- **One environment serves every session in it.** The Default environment (`env_012Mxeiw6zvfyxPy9ZEEFf3p`) serves the
+  routine and the owner's interactive cloud sessions alike, so its line sets both. For a different effort in each, give
+  the routine its own environment: the same setup script, the variable at the routine's level. Select it as the
+  routine's *Cloud environment*, then delete the line from Default, so an interactive session runs at the effort picked
+  in it.
+- **A laptop session** follows the owner's own `~/.claude/settings.json` and `/effort`.
+- **Every session** reads its model and its effort from the run (step 0) and records them. It never changes them, and
+  its commit trailer names the model actually running.
+
+The order and the levels come from Claude Code's model-configuration documentation (`code.claude.com/docs/en/model-config`),
+read through a search on 2026-11-12. The paragraphs below are the history up to that day.
+
+**Effort, 2026-09-28 → 2026-11-11 (history; the paragraph above supersedes it).** The owner asked for Opus 5.5 at **xhigh** effort: the routine is set to Opus 5.5, and the
 repository's `.claude/settings.json` sets `effortLevel` to `xhigh` for every session that opens it —
 without it Claude Code runs Opus 5.5 at `medium`, its default (official docs, read 2026-09-28). **Since 2026-10-17** the file also names the model (`modelSettings` → `claude-opus-5-5` → `effortLevel: xhigh`):
 the settings reference (read 2026-10-17) says a top-level `effortLevel` in a project file applies to every model, but Opus 5.5
@@ -160,8 +188,9 @@ anthropic can do something about it I guess."* So it is left, and step 0 only re
 `CLAUDE_EFFORT` and the `effort` field the transcript writes with every reply — at no cost. A **Run now** with
 `CHECK ONLY` does just that.
 
-**Models (the owner, 2026-09-28: *"run Opus 5.5 at xhigh effort. if needed use sonnet 5.5 (latest) as agents and haiku 5.5 will be launched in coming weeks, use haiku 5.5 as agent after launching"*).** The head chef is **Opus 5.5 at xhigh** (the
-routine's setting). **Sous-chefs, where one is needed, are Sonnet 5.5** (`claude-sonnet-5-5`, the
+**Models (the owner, 2026-09-28: *"run Opus 5.5 at xhigh effort. if needed use sonnet 5.5 (latest) as agents and haiku 5.5 will be launched in coming weeks, use haiku 5.5 as agent after launching"*).** The head chef was **Opus 5.5 at xhigh** (the
+routine's setting) until 2026-11-12; since then it is the model the owner picks (*Models and effort*, above), and a
+sous-chef's too when he names one. **Where he names none, sous-chefs are Sonnet 5.5** (`claude-sonnet-5-5`, the
 `sonnet` alias — launched 2026-09-28). **Since 2026-10-17 Haiku 5.5 is released** (`claude-haiku-5-5`), and the owner
 said: *"Claude code cloud routine can run sonnet 5.5 and haiku 5.5 as sub agents if and whenever needed just like for u
 claude code local sessions, But it consumes more usage when running parallely"* — so a run may use a Sonnet 5.5 or
@@ -203,8 +232,9 @@ committed and pushed — the VM is discarded when the run ends, and anything unc
 **Read the effort in effect, from the run itself** (2026-10-26): `echo "CLAUDE_EFFORT=$CLAUDE_EFFORT"; grep -oh
 '"effort":"[a-z]*"' ~/.claude/projects/*/*.jsonl | sort | uniq -c`. Claude Code sets `CLAUDE_EFFORT` in every Bash
 command's environment to the effort level in effect (the environment-variable reference, read 2026-10-26), and the
-session's transcript records the level each reply was sent at. Write both into the sync-log entry; anything but `xhigh`
-is the run's first finding.
+session's transcript records the level each reply was sent at. Write both into the sync-log entry, with the model the
+run is on. **Since 2026-11-12 the owner sets the level** (*Models and effort*): no level is wrong in itself. If the run's
+level differs from the one his environment's line names, that is the run's first finding.
 
 **1. Orient.** Read `HANDOFF.md` §0, the newest entries of `docs/CLOUD_SYNC_LOG.md` (their "Open / next"
 lines are this run's inbox) and of `docs/DELULULANG_V2/V2_LOG.md`, and `V2_PHASE_STATUS.md`.
@@ -311,10 +341,13 @@ another OS, and then takes about seven minutes itself (run 5).
      3. **the language basics, FIRST from 2026-11-06 at the owner's word** (D-V2-220: *"Build basics first for
         DeluluLang … After each build, write and run programs and softwares of varying complexities and test and verify
         and fix it"*):
-        - in this order: ~~compound assignment (RW 2.34)~~ — done (on-demand routine run 21, D-V2-221); RW 2.46 (a `let`
-          reassigned, which DL0207's explanation forbids — found by 2.34's programs); math and the checked forms (2.38);
-          ranges (2.36); strings
-          (2.37); bitwise (2.35); methods on a program's own types (2.33); tuples, sets, keyed sorting and
+        - in this order: ~~compound assignment (RW 2.34)~~ — done (on-demand routine run 21, D-V2-221); ~~RW 2.46~~ —
+          done (the laptop, 2026-11-08, D-V2-222); ~~math and the checked forms (2.38)~~ — done (on-demand routine run 22,
+          D-V2-223); ~~ranges (2.36)~~ — done (on-demand routine run 23, D-V2-224); ~~strings (2.37)~~ — done
+          (on-demand routine run 24, D-V2-225); ~~bitwise (2.35)~~ — done (begun by a cloud session on Fable 5.2, finished by
+          the laptop, 2026-11-12, D-V2-226); methods on a program's own types (2.33, with RW 2.50 and 2.51 first — **RW 2.50 is half-built on
+          `claude/relaxed-brown-2l78i1`, `d5e647d`, on-demand routine run 25, 2026-11-13: finish it from that branch**, the
+          newest sync-log entry lists what is left); tuples, sets, keyed sorting and
           comprehensions (2.39); argv, environment, exit code and sleep (2.40); JSON (2.41); then interfaces (2.33, 2.9)
           and RW 3.24;
         - built as surface syntax and prelude over the core, so the core's answers do not move and no RFC period
@@ -339,7 +372,8 @@ another OS, and then takes about seven minutes itself (run 5).
    images (no KVM in the VM), the VS Code test on Windows, and every launch step (configuring the public repository, the
    fresh-history push, the tag, `RELEASES=on`, publishing) — each named in *Open / next* as the laptop's. When nothing a
    VM can do is left, go on to items 4–7 below.
-   **Keeping `launch/2.0.0` current is a VM's work too** (on-demand run 1, release procedure step 1): `git worktree add
+   **The launch branch is gone: 2.0.0 is released and `master` is 2.0.0 (D-V2-243).** What follows is how
+   `launch/2.0.0` was kept current, for the next release that needs a branch of its own (on-demand run 1, release procedure step 1): `git worktree add
    ../launch-wt launch/2.0.0` with its own target (the worktree's default `target/`: the pre-commit hook looks for the
    Survey's binary there, so an exported `CARGO_TARGET_DIR` elsewhere fails it); `git merge --no-ff origin/master`; fold
    `master`'s new `## Unreleased` CHANGELOG sections into `## [2.0.0]` as `###` entries with `python3 -I
@@ -564,8 +598,25 @@ witness print what each party said (its `ended` line, `broker.log`) before sampl
 HEAD:claude/…`, or set it back with `git branch --set-upstream-to=origin/master master`. **A basic's programs probe the
 basic** (D-V2-220's step; run 21): run each program and each probe on both engines, check every answer by hand or
 against Python before saving its `.out`, and give a rewritten form a right side that changes what its copied side
-reads; that is how RW 2.34's split place was found.
-**Write the next slice in a git worktree while a suite runs** (run 25): `git worktree add ../NEXT HEAD`, edit there without
+reads; that is how RW 2.34's split place was found. **Run `delulu fmt` on each new program and read what it changed**
+(run 22): the formatter is part of what a program tests, and `loan.delulu` found it squashing a nested `match` onto
+one 700-character line (FMT-MATCH-ARM-1). **A new primitive the WASM engine compiles is tested through both compile
+entries** (run 22): `compile_checked` carries the checker's types and `compile_module` does not (a Verified plugin's DIR
+recompile); the math import was decided from the types, and the untyped entry refused every math method.
+**Probe the prelude a basic rests on, with a wrong count and a wrong type** (run 23): `range(1.5, "x")` was `[]` and
+`range(0, 3, 9)` dropped its third, and eleven more builtins never read their arguments — `len(m)` of a `Map` answered 0.
+`every_prelude_builtin_reads_its_argument_count` now calls each with one too many; a basic that adds a builtin gives it a
+count. **Mutants that can hang or eat the VM are written to fail fast** (run 23): a WASM loop's overflow guard removed
+wraps forever, and a range bound removed allocates gigabytes, so each such mutant breaks a comparison the witness
+reaches first, never the guard whose absence loops. **A test that holds a gap refused is a premise a basic overturns**
+(run 23): `conformance_parity` listed `len(range(0, 5))` among the programs WASM must refuse, and the first full suite
+went red on it alone. Before the suite, grep the tests for the construct a basic adds (its name, `DL1201`, a compile's
+`is_err()`) and move each such case to a gap that remains.
+**A witness of one trigger holds the other triggers off** (on-demand run 24): a feature decided by several causes (an
+import taken for a method's name OR for an index) needs one witness per cause with no other cause in it — M1273 survived
+a witness that held both. **Write a program's long data as a list bound to a `let`** (run 24, RW 6.86): the formatter
+breaks a list that is a value one item a line, but joins a long `+` chain onto one line and leaves a long method receiver
+whole. **Write the next slice in a git worktree while a suite runs** (run 25): `git worktree add ../NEXT HEAD`, edit there without
 compiling (four CPUs are the suite's), then `git diff` it into the tree once the suite has reported, and `git worktree remove`
 — the suite's tree never moves, and a slice's code is ready when its predecessor lands. A worktree may also BUILD and
 commit (on-demand run 1 merged `master` into `launch/2.0.0` in one, with its own `CARGO_TARGET_DIR`): its `.git` is a
@@ -649,6 +700,13 @@ in *Open / next* as pending with its id; no background job left (`jobs`; stop a 
 one short final message — the milestone, its commits, the CI runs and their state, *Open / next* — and start nothing
 after it.
 
+**A slice stopped at the owner's word, mid-build** (a cloud session, 2026-11-12, RW 2.35). Bring the workspace to a
+state that compiles and passes `scripts/clippy.sh`, commit it as ONE commit titled `WIP …` on the session's own branch,
+and push it at once. Then the records, as a second commit on the same branch: the sync-log entry says what was probed
+by hand, what has a test and what has none, and its *Open / next* item 1 is the list that finishes the slice. `master`
+is not moved. Dispatch `ci.yml` at the branch, so the next session reads what the half-built slice breaks, and name
+the run as unread.
+
 **Branches** (2026-10-26: `origin` held 91; 84 were removed — 80 already in `master`'s history, one in `launch/2.0.0`'s,
 three superseded ones kept reachable on `archive/superseded-2026-10-26` — every name and tip in
 `docs/maintenance/BRANCH-CLEANUP-2026-10-26.md`). A cloud session makes a `claude/…` branch on every fire, and the laptop
@@ -657,7 +715,9 @@ whose tip is in `master`'s history — checked with `git merge-base --is-ancesto
 before `git push origin --delete BRANCH` — and at step 9 this run's own the same way. Never one with a commit `master`
 lacks (land it or record it first), and never `master`, `launch/*`, `rc/*`, `archive/*` or `autosave/*`. If the git proxy
 refuses a deletion, name the branch in *Open / next* for the laptop (on-demand run 20: the push answered `Everything
-up-to-date` and deleted nothing — fetch with `--prune` and list the branches again to know).
+up-to-date` and deleted nothing — fetch with `--prune` and list the branches again to know). On-demand run 22's session
+refused the command itself: its auto-mode permission policy named `git push origin --delete` destructive. Do not work
+around such a refusal; list the branches for the laptop.
 **A repeated `witness.yml` run (`repeat` > 1) is read by its verdict, then its red's block** (on-demand run 20): a green one
 had no red (the step exits nonzero on any); for a red one, save the whole log to a file (`tail_lines` above its
 `original_length`) and find `... FAILED`: the failure's message is the next 15 lines, and `run N of M FAILED` follows it.

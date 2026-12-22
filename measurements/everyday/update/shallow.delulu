@@ -1,0 +1,12 @@
+module job
+fn main(root: Root) ! {Read, Write} {
+    let r = root.fs_read("./data")
+    var n = 0
+    for i in 0..10000 {
+        match r.read_text("in.txt") {
+            Ok(t) => { n += len(t) }
+            Err(e) => {}
+        }
+    }
+    root.console().println(str(n))
+}

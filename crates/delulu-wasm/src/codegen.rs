@@ -407,8 +407,13 @@ struct Descs {
 
 /// The address of `t`'s descriptor in the module's memory, laid out on first use.
 fn desc_ptr(cx: &Cx, t: Ty) -> Result<i32, CompileError> {
-    let text = type_desc(cx.env, t)?;
-    let mut d = cx.descs.borrow_mut();
+    desc_in(cx.env, cx.descs, t)
+}
+
+/// [`desc_ptr`] outside a function being compiled (`main`'s wrapper).
+fn desc_in(env: &EnumEnv, descs: &RefCell<Descs>, t: Ty) -> Result<i32, CompileError> {
+    let text = type_desc(env, t)?;
+    let mut d = descs.borrow_mut();
     if let Some(&at) = d.at.get(&text) {
         return Ok(at as i32);
     }
@@ -829,6 +834,29 @@ struct Imports {
     /// `delulu:match.no_arm` — a `match` testing inside a constructor that no arm matched records the interpreter's fault
     /// here, then the guest traps. `u32::MAX` when no `match` of the module tests inside a constructor.
     match_no_arm: u32,
+    /// `delulu:list.range_len` — how many `Int`s a range used as a list holds, counted by the interpreter's own
+    /// `prim::range_len`, or its DL0908 recorded and -1 (the guest then traps). After every other import, so a module
+    /// without a range is unchanged (RW 2.36). `u32::MAX` when the module has no range.
+    range_len: u32,
+    /// `delulu:list.step_by` — `List.step_by(k)`, every `k`th slot copied host-side into a new list, or the interpreter's
+    /// DL0908 for a step below 1 (RW 2.36). After `range_len`. `u32::MAX` when the module calls no `step_by`.
+    list_step_by: u32,
+    /// `delulu:cap.console_print` — `Cap[Console].print(s)`, `println` without the line's end. After `step_by`, so a
+    /// module that never calls `print` is unchanged. `u32::MAX` when it never does.
+    console_print: u32,
+    /// `delulu:str.str_find` — `Str.find`, `rfind` and `count`, answered by the interpreter's own `call_str_method` as a
+    /// flag and an `Int` (RW 2.37). After `console_print`. `u32::MAX` when the module calls none of them on a `Str`.
+    str_find: u32,
+    /// `delulu:math.float_to_fixed` — `Float.to_fixed(digits)`, the interpreter's own text, or its DL0908 (a trap) for
+    /// a count of digits outside 0 to 100 (RW 2.37). After `str_find`. `u32::MAX` when no `to_fixed` is called.
+    float_to_fixed: u32,
+    /// `delulu:math.shift_fault` — a shift whose count is outside 0 to 63 records the interpreter's DL0908 here, in
+    /// its words (`prim::shift_count_fault`), then the guest traps (RW 2.35). After `float_to_fixed`, so a module with
+    /// no `<<` or `>>` is unchanged. `u32::MAX` when the module shifts nothing.
+    shift_fault: u32,
+    /// `delulu:main.returned_err` — `main`'s wrapper tells the host that `main` returned `Err` (DL0909, D-V2-241).
+    /// `u32::MAX` unless `main` answers a `Result`.
+    returned_err: u32,
     /// Does the module `pop` a list? Then every walk that runs code per element (`for`, `map`, `filter`, `find`, `fold`)
     /// walks a private copy of the slots, taken when it begins: a `pop` and then a `push` reuse the popped slot, which a
     /// walk of the list's own slots could still reach, where the interpreter's walk — a copy — never sees the change.
@@ -1102,6 +1130,8 @@ fn module_shows_values(env: &EnumEnv, module: &Module, node_types: &HashMap<Node
     let hit = |e: &Expr| match e {
         Expr::Call { callee, args, .. } => matches!((&**callee, &args[..]),
             (Expr::Var { path, .. }, [a]) if path.segs.len() == 1 && path.segs[0].name == "str" && compound(a)),
+        // RW 2.37: an f-string's hole is `str(hole)`.
+        Expr::Binary { op: BinOp::Interp, rhs, .. } => compound(rhs),
         Expr::Binary { op: BinOp::Eq | BinOp::Ne, lhs, .. } => compound(lhs),
         // A list's `contains` compares as `==` does: an element the host's `eq` answers needs the interface too.
         Expr::Method { recv, name, args, .. } if name.name == "contains" && is_list_typed(recv, node_types) => {
@@ -1118,6 +1148,15 @@ fn module_shows_values(env: &EnumEnv, module: &Module, node_types: &HashMap<Node
 fn module_uses_lists(env: &EnumEnv, module: &Module, node_types: &HashMap<NodeId, delulu_check::Type>) -> bool {
     let hit = |e: &Expr| match e {
         Expr::List { .. } | Expr::Index { .. } => true,
+        // RW 2.36: a range used as a value is a list (one a `for` counts builds none, but walks the same helpers' way);
+        // the free `push(xs, v)` writes one.
+        e if is_range(e) => true,
+        Expr::Call { callee, args, .. }
+            if args.len() == 2
+                && matches!(&**callee, Expr::Var { path, .. } if path.segs.len() == 1 && path.segs[0].name == "push") =>
+        {
+            true
+        }
         Expr::Method { name, .. } if matches!(name.name.as_str(), "split" | "push" | "map") => true,
         // A list method that makes a list or walks one, on a receiver the checker typed a `List` (`contains` and `slice`
         // are `Str` methods too, so the name alone does not say).
@@ -1125,6 +1164,23 @@ fn module_uses_lists(env: &EnumEnv, module: &Module, node_types: &HashMap<NodeId
         _ => false,
     };
     module_any(env, module, &hit, true)
+}
+
+/// RW 2.36: is `e` a range — `lo..hi`, `lo..=hi`, or a call of the prelude's `range` with its two bounds? Read from the
+/// syntax alone, so the untyped compile entry (`compile_module`, a Verified plugin's DIR) decides as the typed one does.
+fn is_range(e: &Expr) -> bool {
+    match e {
+        Expr::Binary { op: BinOp::Range | BinOp::RangeInclusive, .. } => true,
+        Expr::Call { callee, args, .. } => {
+            args.len() == 2 && matches!(&**callee, Expr::Var { path, .. } if path.segs.len() == 1 && path.segs[0].name == "range")
+        }
+        _ => false,
+    }
+}
+
+/// RW 2.36: does any compiled body hold a range? Then the module imports `delulu:list.range_len`.
+fn module_uses_ranges(env: &EnumEnv, module: &Module) -> bool {
+    module_any(env, module, &is_range, false)
 }
 
 /// Does any compiled body call the list method `name` on a receiver the checker typed a `List`?
@@ -1165,7 +1221,10 @@ fn module_calls_str_methods(env: &EnumEnv, module: &Module) -> bool {
 }
 
 /// Does any compilable function call a method on a receiver the checker typed `want` (`Int` or `Float`) whose name is
-/// one the host runs? Then the module carries that `delulu:math` import.
+/// one the host runs? Then the module carries that `delulu:math` import. A receiver the compile has no type for — every
+/// receiver, when a module is compiled without the checker's types, as a Verified plugin's DIR is recompiled
+/// (`verified_executable_wasm`) — is decided by the name alone: an import the module never calls costs nothing, since
+/// the host defines both, while one it lacks refused the program.
 fn module_calls_num_methods(
     env: &EnumEnv,
     module: &Module,
@@ -1175,7 +1234,7 @@ fn module_calls_num_methods(
 ) -> bool {
     let hit = |e: &Expr| {
         matches!(e, Expr::Method { recv, name, .. }
-            if names.contains(&name.name.as_str()) && node_types.get(&recv.id()) == Some(want))
+            if names.contains(&name.name.as_str()) && node_types.get(&recv.id()).is_none_or(|t| t == want))
     };
     module_any(env, module, &hit, false)
 }
@@ -1222,18 +1281,39 @@ fn mentions_float(t: &TypeExpr) -> bool {
 /// The `Str` methods the WASM engine runs host-side, through the interpreter's own `call_str_method` — so each answers
 /// exactly what the interpreter answers, Unicode and all (RW 3.4). A method's id is its index here; `host.rs` reads it
 /// back. `len` and `split` have their own paths (`__str_len`, `delulu:list.str_split`).
-pub(crate) const STR_METHODS: [&str; 8] =
-    ["trim", "to_upper", "to_lower", "chars", "contains", "starts_with", "replace", "slice"];
+pub(crate) const STR_METHODS: [&str; 16] = [
+    "trim",
+    "to_upper",
+    "to_lower",
+    "chars",
+    "contains",
+    "starts_with",
+    "replace",
+    "slice",
+    // RW 2.37 (D-V2-225), after the older ones so their ids do not move. `[]` is `s[i]`, which no program spells as a
+    // method.
+    "ends_with",
+    "is_empty",
+    "trim_start",
+    "trim_end",
+    "repeat",
+    "pad_left",
+    "pad_right",
+    "[]",
+];
 
 /// A `Str` method's id, its arguments' types and its result's type.
 fn str_method_sig(name: &str) -> Option<(u32, &'static [Ty], Ty)> {
     let id = STR_METHODS.iter().position(|m| *m == name)? as u32;
     let (args, ret): (&'static [Ty], Ty) = match name {
-        "trim" | "to_upper" | "to_lower" => (&[], Ty::Str),
+        "trim" | "to_upper" | "to_lower" | "trim_start" | "trim_end" => (&[], Ty::Str),
         "chars" => (&[], Ty::List(Scalar::Str)),
-        "contains" | "starts_with" => (&[Ty::Str], Ty::I32),
+        "contains" | "starts_with" | "ends_with" => (&[Ty::Str], Ty::I32),
+        "is_empty" => (&[], Ty::I32),
         "replace" => (&[Ty::Str, Ty::Str], Ty::Str),
         "slice" => (&[Ty::I64, Ty::I64], Ty::Str),
+        "repeat" | "[]" => (&[Ty::I64], Ty::Str),
+        "pad_left" | "pad_right" => (&[Ty::I64, Ty::Str], Ty::Str),
         _ => return None,
     };
     Some((id, args, ret))
@@ -1260,8 +1340,8 @@ fn int_method_sig(name: &str) -> Option<(u32, usize, bool)> {
 /// `call_float_method` (RW 2.38, D-V2-223): `libm`'s functions, not a second implementation. `is_nan` and `is_finite`
 /// are not here — they are compiled in the guest, as comparisons.
 pub(crate) const FLOAT_METHODS: [&str; 20] = [
-    "abs", "min", "max", "clamp", "sqrt", "floor", "ceil", "round", "trunc", "pow", "sin", "cos", "tan", "asin", "acos",
-    "atan", "atan2", "exp", "ln", "log10",
+    "abs", "min", "max", "clamp", "sqrt", "floor", "ceil", "round", "trunc", "pow", "sin", "cos", "tan", "asin", "acos", "atan",
+    "atan2", "exp", "ln", "log10",
 ];
 
 /// A `Float` method's id, and how many `Float` arguments it takes.
@@ -1274,15 +1354,19 @@ fn float_method_sig(name: &str) -> Option<(u32, usize)> {
     })
 }
 
-/// What `host.rs` hands `call_str_method` for the method numbered `id`: its name, and how many `Str` arguments (the
-/// import's `a` and `b`) and `Int` arguments (`lo` and `hi`) it takes — read from `str_method_sig`, so the two sides
-/// cannot disagree on a slot.
-pub(crate) fn str_method_arity(id: i32) -> Option<(&'static str, usize, usize)> {
+/// What `host.rs` hands `call_str_method` for the method numbered `id`: its name, and for each argument in order whether
+/// it is a `Str` (taken from the import's `a`, then `b`) or an `Int` (from `lo`, then `hi`) — read from `str_method_sig`,
+/// so the two sides cannot disagree on a slot. RW 2.37: in the method's own order, since `pad_left(width, fill)` takes
+/// an `Int` before a `Str`.
+pub(crate) fn str_method_arity(id: i32) -> Option<(&'static str, Vec<bool>)> {
     let name = *STR_METHODS.get(usize::try_from(id).ok()?)?;
     let (_, params, _) = str_method_sig(name)?;
-    let strs = params.iter().filter(|t| **t == Ty::Str).count();
-    Some((name, strs, params.len() - strs))
+    Some((name, params.iter().map(|t| *t == Ty::Str).collect()))
 }
+
+/// RW 2.37: the `Str` methods that answer an `Int` (`count`) or an `Option[Int]` (`find`, `rfind`), run host-side
+/// (`delulu:str.str_find`) by the interpreter's own `call_str_method`. A method's id is its index here.
+pub(crate) const STR_FIND_METHODS: [&str; 3] = ["find", "rfind", "count"];
 
 /// Does any compilable function compare with `==` or `!=`? Then the module carries `__str_eq` (after the list helpers),
 /// which a comparison of two `Str`s calls.
@@ -1300,7 +1384,12 @@ fn module_compares(env: &EnumEnv, module: &Module, node_types: &HashMap<NodeId, 
 /// Does a `match` of the module test inside a constructor (`tests_inside`)? It compiles arm by arm, and carries
 /// `delulu:match.no_arm` for the case no arm matches.
 fn module_matches_inside(env: &EnumEnv, module: &Module) -> bool {
-    let hit = |e: &Expr| matches!(e, Expr::Match { arms, .. } if arms.iter().any(|a| tests_inside(&a.pattern)));
+    // RW 2.37: a literal arm (`"left" => …`, `0 => …`) is a scalar `match`'s, tried in order the same way. No module with
+    // one compiled before (a `match` on a scalar was refused), so no module that did changes.
+    let hit = |e: &Expr| {
+        matches!(e, Expr::Match { arms, .. }
+            if arms.iter().any(|a| tests_inside(&a.pattern) || matches!(a.pattern, Pattern::Lit(..))))
+    };
     module_any(env, module, &hit, false)
 }
 
@@ -1345,10 +1434,42 @@ fn module_any(env: &EnumEnv, module: &Module, hit: &dyn Fn(&Expr) -> bool, fors:
     module.items.iter().any(|it| matches!(it, Item::Fn(f) if body_is_compiled(env, f) && block(&f.body, hit, fors)))
 }
 
+/// Does this body hold a `return` or a `?` of its own — one that leaves IT, so not one inside a lambda it writes? An
+/// inlined body that does is compiled in a block of its own to leave (INLINE-RET-1).
+fn leaves_early(b: &Block) -> bool {
+    fn expr(e: &Expr) -> bool {
+        match e {
+            Expr::Try { .. } => true,
+            Expr::Lambda { .. } | Expr::Lit { .. } | Expr::Var { .. } | Expr::Consume { .. } => false,
+            Expr::List { items, .. } => items.iter().any(expr),
+            Expr::Record { fields, .. } => fields.iter().any(|(_, x)| expr(x)),
+            Expr::Call { callee, args, .. } => expr(callee) || args.iter().any(expr),
+            Expr::Method { recv, args, .. } => expr(recv) || args.iter().any(expr),
+            Expr::Field { recv, .. } => expr(recv),
+            Expr::Index { recv, index, .. } => expr(recv) || expr(index),
+            Expr::Unary { operand, .. } => expr(operand),
+            Expr::Binary { lhs, rhs, .. } => expr(lhs) || expr(rhs),
+            Expr::If { cond, then_, else_, .. } => expr(cond) || leaves_early(then_) || else_.as_deref().is_some_and(expr),
+            Expr::Match { scrutinee, arms, .. } => expr(scrutinee) || arms.iter().any(|a| expr(&a.body)),
+            Expr::Block(b) | Expr::Recover { body: b, .. } => leaves_early(b),
+            Expr::Spawn { args, .. } => args.iter().any(expr),
+        }
+    }
+    b.stmts.iter().any(|s| match s {
+        Stmt::Return { .. } => true,
+        Stmt::Let { value, .. } => expr(value),
+        Stmt::Assign { target, value, .. } => expr(value) || target.index_exprs().into_iter().any(expr),
+        Stmt::While { cond, body, .. } => expr(cond) || leaves_early(body),
+        Stmt::For { iter, body, .. } => expr(iter) || leaves_early(body),
+        Stmt::Expr(e) => expr(e),
+        Stmt::Break { .. } | Stmt::Continue { .. } => false,
+    })
+}
+
 /// Does the module perform console output (so it needs the console host imports)? Public helper;
 /// builds its own enum environment for callers that don't have one.
 pub fn uses_console(module: &Module) -> bool {
-    module_calls_method(&build_enum_env(module), module, &["console", "println"])
+    module_calls_method(&build_enum_env(module), module, &["console", "println", "print"])
 }
 
 /// Compile a checked module's compilable functions to a WASM module exporting each by name. A
@@ -1423,7 +1544,7 @@ fn compile_module_typed(
         }
     }
 
-    let needs_console = module_calls_method(&env, module, &["console", "println"]);
+    let needs_console = module_calls_method(&env, module, &["console", "println", "print"]);
     let needs_clock = module_calls_method(&env, module, &["clock", "now_ms"]);
     let needs_rand = module_calls_method(&env, module, &["rand", "int"]);
     // A21: `r.float()` imports `rand_float` only where it is called, so a module drawing only `int`s keeps its imports.
@@ -1487,6 +1608,13 @@ fn compile_module_typed(
         list_sort: u32::MAX,
         list_join: u32::MAX,
         match_no_arm: u32::MAX,
+        range_len: u32::MAX,
+        list_step_by: u32::MAX,
+        console_print: u32::MAX,
+        str_find: u32::MAX,
+        float_to_fixed: u32::MAX,
+        shift_fault: u32::MAX,
+        returned_err: u32::MAX,
         pops_lists: false,
     };
     if needs_console {
@@ -1600,7 +1728,19 @@ fn compile_module_typed(
         imp.index_fault = n_imports + 1;
         n_imports += 2;
     }
-    let needs_str_methods = module_calls_str_methods(&env, module);
+    // RW 2.37: `s[i]` is the `[]` method. A module compiled with the checker's types carries the interface when it indexes
+    // a `Str`; one compiled without them (a Verified plugin's DIR) cannot tell a `Str`'s index from a list's, so it carries
+    // the interface whenever it indexes anything — rather than refusing a `Str` index it could have run.
+    let needs_str_methods = module_calls_str_methods(&env, module)
+        || module_any(
+            &env,
+            module,
+            &|e| {
+                matches!(e, Expr::Index { recv, .. }
+                    if node_types.is_empty() || matches!(node_types.get(&recv.id()), Some(delulu_check::Type::Str)))
+            },
+            false,
+        );
     if needs_str_methods {
         imp.str_method = n_imports;
         n_imports += 1;
@@ -1610,8 +1750,7 @@ fn compile_module_typed(
         imp.int_method = n_imports;
         n_imports += 1;
     }
-    let needs_float_methods =
-        module_calls_num_methods(&env, module, node_types, &delulu_check::Type::Float, &FLOAT_METHODS);
+    let needs_float_methods = module_calls_num_methods(&env, module, node_types, &delulu_check::Type::Float, &FLOAT_METHODS);
     if needs_float_methods {
         imp.float_method = n_imports;
         n_imports += 1;
@@ -1670,6 +1809,57 @@ fn compile_module_typed(
     let needs_no_arm = module_matches_inside(&env, module);
     if needs_no_arm {
         imp.match_no_arm = n_imports;
+        n_imports += 1;
+    }
+    // RW 2.36: after every other import, so a module without a range is unchanged.
+    let needs_range_len = module_uses_ranges(&env, module);
+    if needs_range_len {
+        imp.range_len = n_imports;
+        n_imports += 1;
+    }
+    // By the method's name alone (no other receiver has a `step_by`), so the untyped compile entry decides as the typed
+    // one does (RW 2.38's lesson).
+    let needs_step_by = module_any(&env, module, &|e| matches!(e, Expr::Method { name, .. } if name.name == "step_by"), false);
+    if needs_step_by {
+        imp.list_step_by = n_imports;
+        n_imports += 1;
+    }
+    let needs_console_print = needs_console && module_calls_method(&env, module, &["print"]);
+    if needs_console_print {
+        imp.console_print = n_imports;
+        n_imports += 1;
+    }
+    // RW 2.37: after every other import, so a module without them is unchanged. `rfind` and `count` are `Str`'s alone;
+    // `find` is a list's too, so a receiver the checker typed a `List` does not count.
+    let needs_str_find = module_any(
+        &env,
+        module,
+        &|e| {
+            matches!(e, Expr::Method { recv, name, .. }
+                if STR_FIND_METHODS.contains(&name.name.as_str()) && !is_list_typed(recv, node_types))
+        },
+        false,
+    );
+    if needs_str_find {
+        imp.str_find = n_imports;
+        n_imports += 1;
+    }
+    let needs_to_fixed = module_any(&env, module, &|e| matches!(e, Expr::Method { name, .. } if name.name == "to_fixed"), false);
+    if needs_to_fixed {
+        imp.float_to_fixed = n_imports;
+        n_imports += 1;
+    }
+    // RW 2.35: decided from the syntax (a compound `<<=` is a `Binary` in its statement's value), so the untyped compile
+    // entry decides as the typed one does, and after every other import, so a module that shifts nothing is unchanged.
+    let needs_shift = module_any(&env, module, &|e| matches!(e, Expr::Binary { op: BinOp::Shl | BinOp::Shr, .. }), false);
+    if needs_shift {
+        imp.shift_fault = n_imports;
+        n_imports += 1;
+    }
+    // D-V2-241: after every older import, so a module whose `main` answers no `Result` is unchanged.
+    let needs_returned_err = fns.iter().any(|f| f.name.name == "main" && matches!(ret_ty(&env, f), Some(Ty::Result(..))));
+    if needs_returned_err {
+        imp.returned_err = n_imports;
         n_imports += 1;
     }
     let arith_base = n_imports; // the 4 checked-arithmetic helpers occupy [n_imports, n_imports+4)
@@ -1966,6 +2156,50 @@ fn compile_module_typed(
         types.ty().function([], []); // no_arm(): records DL0907, then the guest traps
         next_type += 1;
     }
+    let mut range_len_ty = 0;
+    if needs_range_len {
+        range_len_ty = next_type;
+        // range_len(lo, hi, inclusive) -> the count, or -1 with DL0908 recorded (the guest then traps)
+        types.ty().function([ValType::I64, ValType::I64, ValType::I32], [ValType::I64]);
+        next_type += 1;
+    }
+    let mut step_by_ty = 0;
+    if needs_step_by {
+        step_by_ty = next_type;
+        types.ty().function([ValType::I32, ValType::I64], [ValType::I32]); // step_by(list, k) -> list; DL0908 traps
+        next_type += 1;
+    }
+    let mut console_print_ty = 0;
+    if needs_console_print {
+        console_print_ty = next_type;
+        types.ty().function([ValType::I32, ValType::I32, ValType::I32, ValType::I32, ValType::I32], []); // console_print(cap, ptr, file, start, end)
+        next_type += 1;
+    }
+    let mut str_find_ty = 0;
+    if needs_str_find {
+        str_find_ty = next_type;
+        // str_find(s, method, sub) -> (found, value): `count`'s answer, or `find`'s place and whether there was one
+        types.ty().function([ValType::I32, ValType::I32, ValType::I32], [ValType::I32, ValType::I64]);
+        next_type += 1;
+    }
+    let mut to_fixed_ty = 0;
+    if needs_to_fixed {
+        to_fixed_ty = next_type;
+        types.ty().function([ValType::F64, ValType::I64], [ValType::I32]); // float_to_fixed(x, digits) -> Str; DL0908 traps
+        next_type += 1;
+    }
+    let mut shift_fault_ty = 0;
+    if needs_shift {
+        shift_fault_ty = next_type;
+        types.ty().function([ValType::I64, ValType::I32], []); // shift_fault(count, left): records DL0908, then the guest traps
+        next_type += 1;
+    }
+    let mut returned_err_ty = 0;
+    if needs_returned_err {
+        returned_err_ty = next_type;
+        types.ty().function([ValType::I32, ValType::I32], []); // returned_err(cell, desc): records DL0909
+        next_type += 1;
+    }
     let helper_type = next_type;
     types.ty().function([ValType::I64, ValType::I64], [ValType::I64]);
     next_type += 1;
@@ -1993,7 +2227,7 @@ fn compile_module_typed(
     // `main` that takes it and discards what `main` returns, so a `main` of any other shape it runs — `fn main()`, or one
     // that returns a value — is called through a wrapper exported as `main` in the host's shape, and its own export is
     // left out. One that takes something other than `root: Root` the host has nothing to pass to: refused (DL1201).
-    let main_wrapper = main_wrapper_plan(&env, &fns)?;
+    let main_wrapper = main_wrapper_plan(&env, &fns, module, &descs)?;
     let main_wrapper_type = next_type;
     if main_wrapper.is_some() {
         types.ty().function([ValType::I32], []);
@@ -2147,6 +2381,27 @@ fn compile_module_typed(
     if needs_no_arm {
         imports.import("delulu:match", "no_arm", EntityType::Function(no_arm_ty));
     }
+    if needs_range_len {
+        imports.import("delulu:list", "range_len", EntityType::Function(range_len_ty));
+    }
+    if needs_step_by {
+        imports.import("delulu:list", "step_by", EntityType::Function(step_by_ty));
+    }
+    if needs_console_print {
+        imports.import("delulu:cap", "console_print", EntityType::Function(console_print_ty));
+    }
+    if needs_str_find {
+        imports.import("delulu:str", "str_find", EntityType::Function(str_find_ty));
+    }
+    if needs_to_fixed {
+        imports.import("delulu:math", "float_to_fixed", EntityType::Function(to_fixed_ty));
+    }
+    if needs_shift {
+        imports.import("delulu:math", "shift_fault", EntityType::Function(shift_fault_ty));
+    }
+    if needs_returned_err {
+        imports.import("delulu:main", "returned_err", EntityType::Function(returned_err_ty));
+    }
 
     // Functions (in code order): the 4 arithmetic helpers, `__concat`, `__int_to_str`, `__alloc`, `__str_len`, users,
     // then the actor members (Stage 7 phase 7h).
@@ -2272,7 +2527,7 @@ fn compile_module_typed(
         code.function(&str_eq_fn());
     }
     if let Some(w) = &main_wrapper {
-        code.function(&main_wrapper_fn(w, user_base + w.main as u32));
+        code.function(&main_wrapper_fn(w, user_base + w.main as u32, imp.returned_err));
     }
 
     // The type descriptors the bodies named follow the literals, so the heap starts past both.
@@ -2460,6 +2715,9 @@ const HEAP_GLOBAL: u32 = 0;
 struct Callable {
     params: Vec<Param>,
     body: Block,
+    /// The result type a lambda writes (`fn(x: Int) -> Result[Float, Bad] { … }`), which its inlined body is compiled
+    /// against, as a function's own body is (WASM-LAMBDA-RET-1). `None` when it writes none, and for a named function.
+    ret: Option<TypeExpr>,
     /// Where it was defined (WASM-HYGIENE-1): the frames hidden there, and how many scope and callable frames there
     /// were. Inlined anywhere, its body sees those frames and no other — as the interpreter's closure sees its own.
     hidden: Vec<Hidden>,
@@ -2482,6 +2740,9 @@ enum Lexical<'c> {
     /// A function value: what was visible where it was defined.
     Value(&'c Callable),
 }
+
+/// The local a name has where it is bound to no local (`Cx::cover`).
+const COVERED: u32 = u32::MAX;
 
 struct Cx<'a> {
     index: &'a HashMap<String, (u32, Vec<Ty>, Ty)>,
@@ -2517,6 +2778,10 @@ struct Cx<'a> {
     /// Each enclosing `while`, innermost last: the label depths of its `block` (`break` leaves it) and its `loop`
     /// (`continue` runs it again).
     loops: Vec<(u32, u32)>,
+    /// Where a `return` and a `?` go: out of the function being compiled (`None`), or, in an inlined body that has one, to
+    /// the end of the block that body is compiled in, whose label depth this is. INLINE-RET-1 (D-V2-244): each was a WASM
+    /// `return`, so `Some(1).map(fn(x: Int) -> Int { return x * 10 })` ended the function around it.
+    ret_to: Option<u32>,
     /// The first scope of the body being inlined (`inline_call`), or 0: an assignment inside an inlined body may name only
     /// a variable that body declared — what a function value does to its caller's variables is not this backend's to guess.
     inline_floor: usize,
@@ -2556,10 +2821,19 @@ impl<'a> Cx<'a> {
     fn lookup(&self, name: &str) -> Option<(u32, Ty)> {
         self.lookup_frame(name).map(|(_, b)| b)
     }
-    /// A local's binding and the index of the scope frame that holds it — the innermost frame this body can see.
+    /// A local's binding and the index of the scope frame that holds it — the innermost frame this body can see. `None`
+    /// where that binding is [`Cx::cover`]ed.
     fn lookup_frame(&self, name: &str) -> Option<(usize, (u32, Ty))> {
         let seen = |i: usize| !self.hidden.iter().any(|h| (h.scopes.0..h.scopes.1).contains(&i));
-        self.scopes.iter().enumerate().rev().filter(|(i, _)| seen(*i)).find_map(|(i, s)| s.get(name).map(|b| (i, *b)))
+        let found =
+            self.scopes.iter().enumerate().rev().filter(|(i, _)| seen(*i)).find_map(|(i, s)| s.get(name).map(|b| (i, *b)));
+        found.filter(|(_, (local, _))| *local != COVERED)
+    }
+    /// `name` is bound here to something that is no local: a function value, or a `Unit`. An older local of the name is
+    /// not what a read of it means now (WASM-COVER-1, D-V2-247: `Ok(x) => str(x)` over a `Result[Unit, Str]` printed the
+    /// outer `x`, and so did a `let n = fn …` read as a value). Such a read is refused, in words.
+    fn cover(&mut self, name: &str) {
+        self.scopes.last_mut().unwrap().insert(name.to_string(), (COVERED, Ty::Unit));
     }
     fn lookup_callable(&self, name: &str) -> Option<Callable> {
         let seen = |i: usize| !self.hidden.iter().any(|h| (h.callables.0..h.callables.1).contains(&i));
@@ -2567,12 +2841,13 @@ impl<'a> Cx<'a> {
     }
     /// A function value defined here: it will see what this body sees (WASM-HYGIENE-1), and no binding made after it
     /// (LATE-LET-1).
-    fn callable(&self, params: &[Param], body: &Block) -> Callable {
+    fn callable(&self, params: &[Param], ret: Option<&TypeExpr>, body: &Block) -> Callable {
         let (scopes, callables) = self.held.get();
         self.held.set((scopes.max(self.scopes.len()), callables.max(self.callables.len())));
         Callable {
             params: params.to_vec(),
             body: body.clone(),
+            ret: ret.cloned(),
             hidden: self.hidden.clone(),
             scopes_at: self.scopes.len(),
             callables_at: self.callables.len(),
@@ -2708,6 +2983,7 @@ fn compile_fn<'a>(
         str_len_fn: arith_base + N_ARITH_HELPERS + 3,
         depth: 0,
         loops: Vec::new(),
+        ret_to: None,
         inline_floor: 0,
         held: std::cell::Cell::new((0, 0)),
         hidden: Vec::new(),
@@ -2796,6 +3072,7 @@ fn compile_actor_member<'a>(
         str_len_fn: arith_base + N_ARITH_HELPERS + 3,
         depth: 0,
         loops: Vec::new(),
+        ret_to: None,
         inline_floor: 0,
         held: std::cell::Cell::new((0, 0)),
         hidden: Vec::new(),
@@ -2885,10 +3162,11 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
     match stmt {
         Stmt::Let { name, ty, value, .. } => {
             // Binding a lambda binds a function VALUE (inlined at its call sites), not a runtime local.
-            if let Expr::Lambda { params, body, .. } = value {
-                let c = cx.callable(params, body);
+            if let Expr::Lambda { params, ret, body, .. } = value {
+                let c = cx.callable(params, ret.as_ref(), body);
                 // A `let` is not recursive: the function value does not see its own name (LATE-LET-1).
                 cx.bind_after();
+                cx.cover(&name.name);
                 cx.callables.last_mut().unwrap().insert(name.name.clone(), c);
                 return Ok(Ty::Unit);
             }
@@ -2898,6 +3176,7 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
                 if path.segs.len() == 1 && cx.lookup(&path.segs[0].name).is_none() && !cx.env.is_ctor(&path.segs[0].name) {
                     if let Ok(c) = resolve_callable(value, cx) {
                         cx.bind_after();
+                        cx.cover(&name.name);
                         cx.callables.last_mut().unwrap().insert(name.name.clone(), c);
                         return Ok(Ty::Unit);
                     }
@@ -2948,15 +3227,15 @@ fn compile_stmt_unplaced(stmt: &Stmt, cx: &mut Cx, is_last: bool, expected: Opti
                 Ok(Ty::Unit)
             }
         }
-        // `return e` always targets the function's declared return type (`cx.ret`).
+        // `return e` always targets the innermost function's return type (`cx.ret`), an inlined one's included.
         Stmt::Return { value: Some(e), .. } => {
             let ret = cx.ret;
             compile_expr_as(e, cx, ret)?;
-            cx.emit(Instruction::Return);
+            emit_leave(cx);
             Ok(if is_last { ret } else { Ty::Unit })
         }
         Stmt::Return { value: None, .. } => {
-            cx.emit(Instruction::Return);
+            emit_leave(cx);
             Ok(Ty::Unit)
         }
         // Stage 7 phase 7h: `self.field = …` lowers to the actor-state host import. Other
@@ -3658,6 +3937,14 @@ fn compile_ctor(name: &str, args: &[Expr], cx: &mut Cx, expected: Ty) -> Result<
 /// typed field binding. `expected` is the arms' result type; in synthesis it comes from the 1st arm.
 fn compile_match(scrutinee: &Expr, arms: &[Arm], cx: &mut Cx, expected: Option<Ty>) -> Result<Ty, CompileError> {
     let sty = compile_expr(scrutinee, cx)?;
+    // RW 2.37: a `match` on a `Str`, an `Int` or a `Bool` — its arms literals, names and `_` — tries each arm in order, as
+    // the interpreter's `eval_match` does (a `Str` literal by `__str_eq`). Found by the strings basic's `wrap.delulu`,
+    // whose `match how { "left" => … }` was DL1201 on this engine alone.
+    if matches!(sty, Ty::Str | Ty::I64 | Ty::I32) {
+        let sp = cx.alloc_local(sty)?;
+        cx.emit(Instruction::LocalSet(sp));
+        return compile_match_ordered(arms, sp, sty, cx, expected);
+    }
     let ctors = cx
         .env
         .ctors_of(sty)
@@ -3674,6 +3961,11 @@ fn compile_match(scrutinee: &Expr, arms: &[Arm], cx: &mut Cx, expected: Option<T
     let mut arm_for_tag: Vec<Option<usize>> = vec![None; ntags];
     let mut catch_all: Option<usize> = None;
     for (ai, arm) in arms.iter().enumerate() {
+        // The first arm that fits is taken, so none after a `_` or a name is reached (WASM-ARM-ORDER-1, D-V2-247: they were,
+        // and `match c { _ => 1, Red => 2 }` was 2 here and 1 on the interpreter).
+        if catch_all.is_some() {
+            break;
+        }
         match &arm.pattern {
             Pattern::Variant { path, .. } if path.segs.len() == 1 => {
                 if let Some(t) = ctors.iter().position(|(n, _)| *n == path.segs[0].name) {
@@ -3845,6 +4137,9 @@ fn compile_pattern_test(pat: &Pattern, v: u32, t: Ty, fail: u32, cx: &mut Cx) ->
             for (i, (fp, ps)) in fields.iter().zip(payloads).enumerate() {
                 // A `Unit` field has no slot, and only `_` or a name can stand for it.
                 if matches!(fp, Pattern::Wildcard(_)) || ps == Scalar::Unit {
+                    if let Pattern::Bind(name) = fp {
+                        cx.cover(&name.name);
+                    }
                     continue;
                 }
                 let fty = ps.to_ty();
@@ -3874,7 +4169,9 @@ fn compile_arm(
         // `Ctor(f0, f1, …)` — bind each field named by a `Bind` pattern at its slot.
         Pattern::Variant { fields, .. } => {
             for (i, (fp, ps)) in fields.iter().zip(payloads.iter()).enumerate() {
-                if let (Pattern::Bind(name), false) = (fp, *ps == Scalar::Unit) {
+                if let (Pattern::Bind(name), Scalar::Unit) = (fp, ps) {
+                    cx.cover(&name.name);
+                } else if let Pattern::Bind(name) = fp {
                     let fty = ps.to_ty();
                     let flocal = cx.alloc_local(fty)?;
                     cx.emit(Instruction::LocalGet(sp));
@@ -3917,7 +4214,7 @@ fn named_value(f: &FnDecl) -> Callable {
     } else {
         f.body.clone()
     };
-    Callable { params: f.params.clone(), body, hidden: Vec::new(), scopes_at: 0, callables_at: 0 }
+    Callable { params: f.params.clone(), body, ret: None, hidden: Vec::new(), scopes_at: 0, callables_at: 0 }
 }
 
 /// Resolve a function-typed argument to the `Callable` we will inline: a lambda literal, a name already bound to a
@@ -3925,7 +4222,7 @@ fn named_value(f: &FnDecl) -> Callable {
 /// of a function type compiles.)
 fn resolve_callable(arg: &Expr, cx: &Cx) -> Result<Callable, CompileError> {
     match arg {
-        Expr::Lambda { params, body, .. } => Ok(cx.callable(params, body)),
+        Expr::Lambda { params, ret, body, .. } => Ok(cx.callable(params, ret.as_ref(), body)),
         Expr::Var { path, .. } if path.segs.len() == 1 => {
             let name = &path.segs[0].name;
             cx.lookup_callable(name)
@@ -3940,7 +4237,16 @@ fn resolve_callable(arg: &Expr, cx: &Cx) -> Result<Callable, CompileError> {
 /// into fresh locals in the current scope, bind function-typed arguments as callables, then compile
 /// the body in a new frame. This is how the backend handles generics and non-capturing lambdas —
 /// `apply(fn(x) { x * 2 }, 21)` reduces to inlined arithmetic, no function table needed (Phase 3r).
-fn inline_call(params: &[Param], body: &Block, args: &[Expr], cx: &mut Cx, lexical: Lexical) -> Result<Ty, CompileError> {
+///
+/// `result` is the call's type where the checker settled it: what a generic's early `return` gives back (INLINE-RET-1).
+fn inline_call(
+    params: &[Param],
+    body: &Block,
+    args: &[Expr],
+    cx: &mut Cx,
+    lexical: Lexical,
+    result: Option<Ty>,
+) -> Result<Ty, CompileError> {
     if cx.inline_depth >= 64 {
         return Err(CompileError::Unsupported("inlining too deep (recursive generic or lambda?)".into()));
     }
@@ -3960,7 +4266,7 @@ fn inline_call(params: &[Param], body: &Block, args: &[Expr], cx: &mut Cx, lexic
             local_binds.push((p.name.name.clone(), l, ty));
         }
     }
-    inline_body(body, local_binds, fn_binds, cx, lexical)
+    inline_body(body, local_binds, fn_binds, cx, lexical, result)
 }
 
 /// Apply a one-parameter function value to the value held in `local` (`List.map`'s per-element call): the same inlining
@@ -3975,7 +4281,7 @@ fn inline_apply(c: &Callable, local: u32, ty: Ty, cx: &mut Cx) -> Result<Ty, Com
     if is_fn_type(&p.ty) {
         return Err(CompileError::Unsupported("a function value applied to a function".into()));
     }
-    inline_body(&c.body, vec![(p.name.name.clone(), local, ty)], Vec::new(), cx, Lexical::Value(c))
+    inline_body(&c.body, vec![(p.name.name.clone(), local, ty)], Vec::new(), cx, Lexical::Value(c), None)
 }
 
 /// [`inline_apply`] of a two-parameter function value — `fold`'s step, `f(acc, x)`.
@@ -3990,7 +4296,16 @@ fn inline_apply2(c: &Callable, a: (u32, Ty), b: (u32, Ty), cx: &mut Cx) -> Resul
         return Err(CompileError::Unsupported("a function value applied to a function".into()));
     }
     let binds = vec![(p.name.name.clone(), a.0, a.1), (q.name.name.clone(), b.0, b.1)];
-    inline_body(&c.body, binds, Vec::new(), cx, Lexical::Value(c))
+    inline_body(&c.body, binds, Vec::new(), cx, Lexical::Value(c), None)
+}
+
+/// Leave the innermost function, whose result is on the stack: a WASM `return` in a function's own body, a branch to the
+/// end of its block in an inlined one (INLINE-RET-1).
+fn emit_leave(cx: &mut Cx) {
+    match cx.ret_to {
+        Some(at) => cx.emit(Instruction::Br(cx.depth - at)),
+        None => cx.emit(Instruction::Return),
+    }
 }
 
 /// Compile an inlined body with its parameters bound (`inline_call`, `inline_apply`).
@@ -4000,10 +4315,30 @@ fn inline_body(
     fn_binds: Vec<(String, Callable)>,
     cx: &mut Cx,
     lexical: Lexical,
+    result: Option<Ty>,
 ) -> Result<Ty, CompileError> {
     // Enter the inlined body with the parameters bound. It sees the names of where it was written and no others
     // (WASM-HYGIENE-1); its `break`/`continue` reach no loop of the caller's, and its assignments no variable of the
     // caller's (RW 3.4).
+    // A lambda that writes its result type has its body held to it: a bare `Ok(…)`, `None`, `[]` or `Map()` at its end
+    // says only half of its type, and the other half is what the lambda wrote (WASM-LAMBDA-RET-1). Only the containers
+    // need it; a type parameter of an enclosing generic is no type here, and such a body is synthesized as before.
+    let written = match &lexical {
+        Lexical::Value(c) => c.ret.as_ref().and_then(|t| wasm_ty(cx.env, t)),
+        Lexical::Generic => None,
+    };
+    let declared = written.filter(|t| matches!(t, Ty::Option(_) | Ty::Result(..) | Ty::List(_) | Ty::Map(..)));
+    // INLINE-RET-1 (D-V2-244): a body with a `return` or a `?` of its own leaves the block it is compiled in, and never the
+    // function it is inlined into. The block needs its type first: what the lambda writes, or the checker's type of the call.
+    let leaves = if leaves_early(body) {
+        Some(written.or(result).ok_or_else(|| {
+            CompileError::Unsupported(
+                "an early `return` or a `?` in a function value or a generic function whose result type is not written".into(),
+            )
+        })?)
+    } else {
+        None
+    };
     let here = Hidden { scopes: (0, cx.scopes.len()), callables: (0, cx.callables.len()) };
     let env = match lexical {
         Lexical::Generic => vec![here],
@@ -4018,8 +4353,20 @@ fn inline_body(
     let floor = std::mem::replace(&mut cx.inline_floor, cx.scopes.len());
     let loops = std::mem::take(&mut cx.loops);
     cx.scopes.push(local_binds.into_iter().map(|(n, l, t)| (n, (l, t))).collect());
+    fn_binds.iter().for_each(|(n, _)| cx.cover(n));
     cx.callables.push(fn_binds.into_iter().collect());
-    let r = compile_block(body, cx);
+    let r = match (leaves, declared) {
+        (Some(t), _) => {
+            cx.emit(Instruction::Block(wasm_valtype(t).map_or(BlockType::Empty, BlockType::Result)));
+            let outer = (std::mem::replace(&mut cx.ret, t), cx.ret_to.replace(cx.depth));
+            let r = compile_block_as(body, cx, t).map(|()| t);
+            (cx.ret, cx.ret_to) = outer;
+            cx.emit(Instruction::End);
+            r
+        }
+        (None, Some(t)) => compile_block_as(body, cx, t).map(|()| t),
+        (None, None) => compile_block(body, cx),
+    };
     cx.scopes.pop();
     cx.callables.pop();
     cx.loops = loops;
@@ -4126,6 +4473,12 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                     cx.emit(Instruction::I32Eqz);
                     Ok(Ty::I32)
                 }
+                // RW 2.35: `~n` is every bit flipped, `n ^ -1`, as the interpreter's `!i`; it cannot fault.
+                UnOp::BitNot if ty == Ty::I64 => {
+                    cx.emit(Instruction::I64Const(-1));
+                    cx.emit(Instruction::I64Xor);
+                    Ok(Ty::I64)
+                }
                 _ => Err(CompileError::Unsupported("this unary operator on this type".into())),
             }
         }
@@ -4193,7 +4546,14 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             }
             // Phase 3b: Cap[Console].println(str) -> host import; Unit result. The `(file,start,end)`
             // span is passed so the host records the Write `TraceRecord` (phase 4g).
-            if name.name == "println" && args.len() == 1 {
+            // RW 2.36's programs: `print(str)`, the same without the line's end, through `delulu:cap.console_print`.
+            if (name.name == "println" || name.name == "print") && args.len() == 1 {
+                let import = if name.name == "println" { cx.imp.console_println } else { cx.imp.console_print };
+                if import == u32::MAX {
+                    return Err(CompileError::Unsupported(
+                        "print in a module compiled without `delulu:cap.console_print`".into(),
+                    ));
+                }
                 let rt = compile_expr(recv, cx)?;
                 if rt != Ty::Cap {
                     return Err(CompileError::Unsupported("println on a non-Console receiver".into()));
@@ -4203,7 +4563,7 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                     return Err(CompileError::Unsupported("println of a non-Str argument".into()));
                 }
                 emit_span(cx, *span);
-                cx.emit(Instruction::Call(cx.imp.console_println));
+                cx.emit(Instruction::Call(import));
                 return Ok(Ty::Unit);
             }
             // Phase 3k: Cap[Clock].now_ms() -> host import returning the (fixed or wall) clock as Int.
@@ -4641,6 +5001,20 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                     return compile_str_method(id, params, ret, args, cx);
                 }
             }
+            // RW 2.37: `find`, `rfind` and `count`, the receiver on the stack.
+            if let (Ty::Str, Some(id), [sub]) = (recv_ty, STR_FIND_METHODS.iter().position(|m| *m == name.name), &args[..]) {
+                return compile_str_find(id as u32, name.name == "count", sub, cx);
+            }
+            if let (Ty::F64, "to_fixed", [digits]) = (recv_ty, name.name.as_str(), &args[..]) {
+                if cx.imp.float_to_fixed == u32::MAX {
+                    return Err(CompileError::Unsupported(
+                        "`to_fixed` in a module compiled without `delulu:math.float_to_fixed`".into(),
+                    ));
+                }
+                compile_expr_as(digits, cx, Ty::I64)?;
+                cx.emit(Instruction::Call(cx.imp.float_to_fixed));
+                return Ok(Ty::Str);
+            }
             // RW 2.38 (D-V2-223): the math methods, the receiver on the stack.
             if let (Ty::I64, Some((id, n, checked))) = (recv_ty, int_method_sig(&name.name)) {
                 if n == args.len() {
@@ -4656,10 +5030,13 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                     cx.emit(Instruction::F64Ne);
                 } else {
                     cx.emit(Instruction::F64Sub);
-                    cx.emit(Instruction::F64Const(0.0.into()));
+                    cx.emit(Instruction::F64Const(0.0));
                     cx.emit(Instruction::F64Eq);
                 }
                 return Ok(Ty::I32);
+            }
+            if recv_ty == Ty::F64 && args.is_empty() && name.name == "to_int" {
+                return compile_float_to_int(cx);
             }
             if let (Ty::F64, Some((id, n))) = (recv_ty, float_method_sig(&name.name)) {
                 if n == args.len() {
@@ -4672,6 +5049,13 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             if let Ty::Map(k, v) = recv_ty {
                 return compile_map_method(k, v, &name.name, args, cx);
             }
+            // RW 2.50 (D-V2-240): the total methods of `Option` and `Result`, the receiver's cell on the stack.
+            if let Ty::Option(s) = recv_ty {
+                return compile_option_method(s, &name.name, args, cx);
+            }
+            if let Ty::Result(t, e) = recv_ty {
+                return compile_result_method(t, e, &name.name, args, cx);
+            }
             Err(CompileError::Unsupported(format!("the method `.{}`", name.name)))
         }
         Expr::Call { callee, args, .. } => {
@@ -4683,7 +5067,8 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             // first, as the checker resolves a name to its innermost binding: a local `str` or `int` is called, never the
             // builtin of its name (WASM-BUILTIN-SHADOW-1 — the builtin ran, and a checked program printed other values).
             if let Some(c) = cx.lookup_callable(&name) {
-                return inline_call(&c.params, &c.body, args, cx, Lexical::Value(&c));
+                let result = cx.node_types.get(&e.id()).and_then(checked_ty);
+                return inline_call(&c.params, &c.body, args, cx, Lexical::Value(&c), result);
             }
             // Phase 3j: `str(x)` — Int formats via `__int_to_str`; a Str is already a string (identity).
             // RW 3.4: `parse_int(s)`, parsed host-side by the interpreter's own rule into `Some(n)` or `None`.
@@ -4703,6 +5088,34 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             }
             if name == "parse_float" && args.len() == 1 {
                 return compile_parse_float(&args[0], cx);
+            }
+            // RW 2.36: `len(x)` is `x.len()` — a `Str`'s characters as `__str_len` counts them, a `List`'s or a `Map`'s length
+            // from its header (the two share its layout). It was DL1201: "a call to `len` (not a compilable function)".
+            if name == "len" && args.len() == 1 {
+                return match compile_expr(&args[0], cx)? {
+                    Ty::Str => {
+                        cx.emit(Instruction::Call(cx.str_len_fn));
+                        Ok(Ty::I64)
+                    }
+                    Ty::List(_) | Ty::Map(..) => {
+                        cx.emit(Instruction::I32Load(list_mem(LIST_LEN)));
+                        cx.emit(Instruction::I64ExtendI32U);
+                        Ok(Ty::I64)
+                    }
+                    t => Err(CompileError::Unsupported(format!("`len` of {t:?}"))),
+                };
+            }
+            // RW 2.36's programs: the free `push(xs, v)` is `xs.push(v)` — the list, then the value. It was DL1201.
+            if name == "push" && args.len() == 2 {
+                let Ty::List(s) = compile_expr(&args[0], cx)? else {
+                    return Err(CompileError::Unsupported("`push` onto a value that is not a List".into()));
+                };
+                return compile_list_method(s, "push", &args[1..], cx);
+            }
+            // RW 2.36: `range(lo, hi)` is `lo..hi` (its arguments are evaluated in order, as the interpreter's are).
+            if name == "range" && args.len() == 2 {
+                compile_range_bounds(&args[0], &args[1], cx)?;
+                return compile_range_list(false, cx);
             }
             // `float(x)` and `int(x)` as the interpreter's `as` casts: an `Int` rounded to the nearest `Float`
             // (`f64.convert_i64_s`), and a `Float` truncated toward zero and saturated at the `Int` range, a NaN to 0
@@ -4724,53 +5137,7 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                 };
             }
             if name == "str" && args.len() == 1 {
-                let at = compile_expr(&args[0], cx)?;
-                return match at {
-                    Ty::I64 => {
-                        cx.emit(Instruction::Call(cx.int_to_str_fn));
-                        Ok(Ty::Str)
-                    }
-                    Ty::Str => Ok(Ty::Str), // str(<Str>) is the identity; the pointer is already on the stack
-                    // Stage 4 phase 4g: `str(Float)` formats host-side (`float_to_str`) with the EXACT
-                    // `Value::Float` display logic, so both engines print a foreign Float identically.
-                    Ty::F64 if cx.imp.float_to_str != u32::MAX => {
-                        cx.emit(Instruction::Call(cx.imp.float_to_str));
-                        Ok(Ty::Str)
-                    }
-                    // Stage 4 phase 4g: `str(Bool)` selects the interned "true"/"false" literal (matches
-                    // `Value::Bool.display()`). Every module interns them (RW 3.4).
-                    Ty::I32 => {
-                        let t = *cx
-                            .str_off
-                            .get("true")
-                            .ok_or_else(|| CompileError::Unsupported("str(Bool) without its interned literals".into()))?
-                            as i32;
-                        let f = *cx
-                            .str_off
-                            .get("false")
-                            .ok_or_else(|| CompileError::Unsupported("str(Bool) without its interned literals".into()))?
-                            as i32;
-                        cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
-                        cx.emit(Instruction::I32Const(t));
-                        cx.emit(Instruction::Else);
-                        cx.emit(Instruction::I32Const(f));
-                        cx.emit(Instruction::End);
-                        Ok(Ty::Str)
-                    }
-                    // A list, an option, a result, a sum or a record: rendered host-side by the interpreter's own
-                    // `display`, over the value rebuilt by its type's descriptor.
-                    t @ (Ty::List(_) | Ty::Map(..) | Ty::Option(_) | Ty::Result(..) | Ty::Enum(_) | Ty::Record(_))
-                        if cx.imp.value_display != u32::MAX =>
-                    {
-                        cx.emit(Instruction::I32Const(desc_ptr(cx, t)?));
-                        cx.emit(Instruction::Call(cx.imp.value_display));
-                        Ok(Ty::Str)
-                    }
-                    _ => Err(CompileError::Unsupported(
-                        "str() of this type (Int, Str, Float, Bool, lists, maps, options, results, sums and records compile)"
-                            .into(),
-                    )),
-                };
+                return compile_str_of(&args[0], cx);
             }
             // A constructor with no expected type: `Some(x)` takes its payload's type; another, its sum's or the checker's.
             // CTOR-SHADOW-1: a constructor of the module's own types is built even where a function or a generic shares its
@@ -4792,7 +5159,8 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
                 }
             }
             if let Some(g) = cx.generics.get(&name).cloned() {
-                return inline_call(&g.params, &g.body, args, cx, Lexical::Generic);
+                let result = cx.node_types.get(&e.id()).and_then(checked_ty);
+                return inline_call(&g.params, &g.body, args, cx, Lexical::Generic, result);
             }
             let (fidx, ptys, ret) = {
                 let e = cx
@@ -4838,7 +5206,7 @@ fn compile_expr_unplaced(e: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
             cx.emit(Instruction::If(BlockType::Empty));
             cx.emit(Instruction::Else);
             cx.emit(Instruction::LocalGet(sp));
-            cx.emit(Instruction::Return);
+            emit_leave(cx);
             cx.emit(Instruction::End);
             // Ok path: the value of `expr?` is the Ok payload at `sp + 4`.
             if t == Scalar::Unit {
@@ -4897,6 +5265,57 @@ fn compile_parse(arg: &Expr, cx: &mut Cx, import: u32, s: Scalar, name: &str) ->
     cx.emit(Instruction::I32Add);
     cx.emit(Instruction::LocalGet(value));
     store_scalar(cx, s);
+    cx.emit(Instruction::Else);
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::I32Const(none));
+    cx.emit(Instruction::I32Store(u32_at()));
+    cx.emit(Instruction::End);
+    cx.emit(Instruction::LocalGet(cell));
+    Ok(opt)
+}
+
+/// RW 2.37: `find`, `rfind` or `count` run host-side (`delulu:str.str_find`), the receiver on the stack and `sub` computed
+/// after it. `count` keeps the `Int`; `find` and `rfind` build their `Option[Int]` from the flag, as `parse_int` does.
+fn compile_str_find(id: u32, count: bool, sub: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
+    if cx.imp.str_find == u32::MAX {
+        return Err(CompileError::Unsupported(
+            "`find`, `rfind` or `count` in a module compiled without `delulu:str.str_find`".into(),
+        ));
+    }
+    let recv = cx.alloc_local(Ty::Str)?;
+    cx.emit(Instruction::LocalSet(recv));
+    compile_expr_as(sub, cx, Ty::Str)?;
+    let given = cx.alloc_local(Ty::Str)?;
+    cx.emit(Instruction::LocalSet(given));
+    cx.emit(Instruction::LocalGet(recv));
+    cx.emit(Instruction::I32Const(id as i32));
+    cx.emit(Instruction::LocalGet(given));
+    cx.emit(Instruction::Call(cx.imp.str_find));
+    let (found, value) = (cx.alloc_local(Ty::I32)?, cx.alloc_local(Ty::I64)?);
+    cx.emit(Instruction::LocalSet(value));
+    cx.emit(Instruction::LocalSet(found));
+    if count {
+        cx.emit(Instruction::LocalGet(value));
+        return Ok(Ty::I64);
+    }
+    let opt = Ty::Option(Scalar::I64);
+    let ctors = cx.env.ctors_of(opt).expect("Option has constructors");
+    let tag = |n: &str| ctors.iter().position(|(c, _)| c == n).expect("Option's constructor") as i32;
+    let (some, none) = (tag("Some"), tag("None"));
+    let cell = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::I32Const(variant_cell_size(&ctors)));
+    cx.emit(Instruction::Call(cx.alloc_fn));
+    cx.emit(Instruction::LocalSet(cell));
+    cx.emit(Instruction::LocalGet(found));
+    cx.emit(Instruction::If(BlockType::Empty));
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::I32Const(some));
+    cx.emit(Instruction::I32Store(u32_at()));
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::I32Const(field_offset(0)));
+    cx.emit(Instruction::I32Add);
+    cx.emit(Instruction::LocalGet(value));
+    store_scalar(cx, Scalar::I64);
     cx.emit(Instruction::Else);
     cx.emit(Instruction::LocalGet(cell));
     cx.emit(Instruction::I32Const(none));
@@ -4976,6 +5395,12 @@ fn compile_int_method(id: u32, checked: bool, args: &[Expr], cx: &mut Cx) -> Res
         cx.emit(Instruction::LocalGet(value));
         return Ok(Ty::I64);
     }
+    build_option_i64(answered, value, cx)
+}
+
+/// An `Option[Int]` cell built from two locals: `Some(value)` when `answered` is 1, `None` when it is 0 — as
+/// `compile_parse` builds its answer. Left on the stack.
+fn build_option_i64(answered: u32, value: u32, cx: &mut Cx) -> Result<Ty, CompileError> {
     let opt = Ty::Option(Scalar::I64);
     let ctors = cx.env.ctors_of(opt).expect("Option has constructors");
     let tag = |n: &str| ctors.iter().position(|(c, _)| c == n).expect("Option's constructor") as i32;
@@ -5003,6 +5428,30 @@ fn compile_int_method(id: u32, checked: bool, args: &[Expr], cx: &mut Cx) -> Res
     Ok(opt)
 }
 
+/// `x.to_int()`, the receiver on the stack, compiled in the guest: `Some` of `x` truncated toward zero when
+/// `-2^63 <= x < 2^63`, `None` otherwise — a NaN fails both comparisons. Both bounds are exact in binary64, and the
+/// interpreter's `prim::float_to_int` makes the same two comparisons, so the engines cannot disagree on a boundary.
+fn compile_float_to_int(cx: &mut Cx) -> Result<Ty, CompileError> {
+    const TWO_63: f64 = 9_223_372_036_854_775_808.0;
+    let x = cx.alloc_local(Ty::F64)?;
+    cx.emit(Instruction::LocalSet(x));
+    let (answered, value) = (cx.alloc_local(Ty::I32)?, cx.alloc_local(Ty::I64)?);
+    cx.emit(Instruction::LocalGet(x));
+    cx.emit(Instruction::F64Const(-TWO_63));
+    cx.emit(Instruction::F64Ge);
+    cx.emit(Instruction::LocalGet(x));
+    cx.emit(Instruction::F64Const(TWO_63));
+    cx.emit(Instruction::F64Lt);
+    cx.emit(Instruction::I32And);
+    cx.emit(Instruction::LocalTee(answered));
+    cx.emit(Instruction::If(BlockType::Empty));
+    cx.emit(Instruction::LocalGet(x));
+    cx.emit(Instruction::I64TruncF64S);
+    cx.emit(Instruction::LocalSet(value));
+    cx.emit(Instruction::End);
+    build_option_i64(answered, value, cx)
+}
+
 /// A `Float` method run host-side (`delulu:math.float_method`), as `compile_int_method` runs an `Int` one.
 fn compile_float_method(id: u32, args: &[Expr], cx: &mut Cx) -> Result<Ty, CompileError> {
     if cx.imp.float_method == u32::MAX {
@@ -5022,7 +5471,7 @@ fn compile_float_method(id: u32, args: &[Expr], cx: &mut Cx) -> Result<Ty, Compi
     for k in 0..2 {
         match given.get(k) {
             Some(l) => cx.emit(Instruction::LocalGet(*l)),
-            None => cx.emit(Instruction::F64Const(0.0.into())),
+            None => cx.emit(Instruction::F64Const(0.0)),
         }
     }
     cx.emit(Instruction::Call(cx.imp.float_method));
@@ -5056,6 +5505,75 @@ fn list_helpers(cx: &Cx) -> Result<(), CompileError> {
         return Err(CompileError::Unsupported("a list in a module compiled without the list helpers".into()));
     }
     Ok(())
+}
+
+/// RW 2.36: a range's two bounds, each an `Int`, left on the stack in order: `lo`, then `hi`.
+fn compile_range_bounds(lo: &Expr, hi: &Expr, cx: &mut Cx) -> Result<(), CompileError> {
+    for b in [lo, hi] {
+        if compile_expr(b, cx)? != Ty::I64 {
+            return Err(CompileError::Unsupported("a range whose bounds are not `Int`s".into()));
+        }
+    }
+    Ok(())
+}
+
+/// RW 2.36: the list a range stands for, its bounds on the stack (`lo`, `hi`). The host counts it by the interpreter's own
+/// rule (`prim::range_len`) — or records DL0908, in the interpreter's words, for a range longer than a list holds, and the
+/// guest traps — then the guest fills `lo`, `lo + 1`, … into a list of exactly that many slots. `lo + k` is at most `hi`, so
+/// the fill never overflows.
+fn compile_range_list(inclusive: bool, cx: &mut Cx) -> Result<Ty, CompileError> {
+    list_helpers(cx)?;
+    if cx.imp.range_len == u32::MAX {
+        return Err(CompileError::Unsupported("a range in a module compiled without `delulu:list.range_len`".into()));
+    }
+    let (lo, hi, n, k) = (cx.alloc_local(Ty::I64)?, cx.alloc_local(Ty::I64)?, cx.alloc_local(Ty::I64)?, cx.alloc_local(Ty::I64)?);
+    let (list, data) = (cx.alloc_local(Ty::I32)?, cx.alloc_local(Ty::I32)?);
+    cx.emit(Instruction::LocalSet(hi));
+    cx.emit(Instruction::LocalSet(lo));
+    cx.emit(Instruction::LocalGet(lo));
+    cx.emit(Instruction::LocalGet(hi));
+    cx.emit(Instruction::I32Const(i32::from(inclusive)));
+    cx.emit(Instruction::Call(cx.imp.range_len));
+    cx.emit(Instruction::LocalTee(n));
+    cx.emit(Instruction::I64Const(0));
+    cx.emit(Instruction::I64LtS);
+    cx.emit(Instruction::If(BlockType::Empty));
+    cx.emit(Instruction::Unreachable);
+    cx.emit(Instruction::End);
+    cx.emit(Instruction::LocalGet(n));
+    cx.emit(Instruction::I32WrapI64);
+    cx.emit(Instruction::Call(cx.imp.list_new));
+    cx.emit(Instruction::LocalTee(list));
+    cx.emit(Instruction::I32Load(list_mem(LIST_DATA)));
+    cx.emit(Instruction::LocalSet(data));
+    cx.emit(Instruction::I64Const(0));
+    cx.emit(Instruction::LocalSet(k));
+    cx.emit(Instruction::Block(BlockType::Empty));
+    cx.emit(Instruction::Loop(BlockType::Empty));
+    cx.emit(Instruction::LocalGet(k));
+    cx.emit(Instruction::LocalGet(n));
+    cx.emit(Instruction::I64GeU);
+    cx.emit(Instruction::BrIf(1));
+    // data + k * 8 ← lo + k
+    cx.emit(Instruction::LocalGet(data));
+    cx.emit(Instruction::LocalGet(k));
+    cx.emit(Instruction::I32WrapI64);
+    cx.emit(Instruction::I32Const(8));
+    cx.emit(Instruction::I32Mul);
+    cx.emit(Instruction::I32Add);
+    cx.emit(Instruction::LocalGet(lo));
+    cx.emit(Instruction::LocalGet(k));
+    cx.emit(Instruction::I64Add);
+    cx.emit(Instruction::I64Store(i64_at()));
+    cx.emit(Instruction::LocalGet(k));
+    cx.emit(Instruction::I64Const(1));
+    cx.emit(Instruction::I64Add);
+    cx.emit(Instruction::LocalSet(k));
+    cx.emit(Instruction::Br(0));
+    cx.emit(Instruction::End);
+    cx.emit(Instruction::End);
+    cx.emit(Instruction::LocalGet(list));
+    Ok(Ty::List(Scalar::I64))
 }
 
 /// `[a, b, …]`: a list of the items, each at the element type (the first item's, or `want`, the annotation's).
@@ -5113,7 +5631,13 @@ fn list_scalar(env: &EnumEnv, t: &delulu_check::Type) -> Option<Scalar> {
 
 /// `xs[i]`: the element, or DL0903 in the interpreter's words when `i` is outside the list.
 fn compile_index(recv: &Expr, index: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
-    let Ty::List(s) = compile_expr(recv, cx)? else {
+    let recv_ty = compile_expr(recv, cx)?;
+    // RW 2.37: `s[i]`, the `i`th character, by the interpreter's own `str_index` (its DL0903 traps past either end).
+    if recv_ty == Ty::Str {
+        let (id, params, ret) = str_method_sig("[]").expect("`[]` is a Str method");
+        return compile_str_method(id, params, ret, std::slice::from_ref(index), cx);
+    }
+    let Ty::List(s) = recv_ty else {
         return Err(CompileError::Unsupported("indexing a value that is not a List".into()));
     };
     if cx.imp.index_fault == u32::MAX {
@@ -5154,6 +5678,237 @@ fn compile_index(recv: &Expr, index: &Expr, cx: &mut Cx) -> Result<Ty, CompileEr
     emit_slot_addr(cx, data, i32ix);
     load_scalar(cx, s);
     Ok(s.to_ty())
+}
+
+/// The tag of constructor `ctor` of the variant type `ty` (RW 2.50).
+fn ctor_tag(cx: &Cx, ty: Ty, ctor: &str) -> Result<i32, CompileError> {
+    cx.env
+        .ctors_of(ty)
+        .and_then(|cs| cs.iter().position(|(n, _)| n == ctor))
+        .map(|at| at as i32)
+        .ok_or_else(|| CompileError::Unsupported(format!("`{ctor}` is not a constructor of {ty:?}")))
+}
+
+/// Push whether the variant cell at the i32 local `cell` holds the constructor tagged `tag`.
+fn emit_tag_is(cx: &mut Cx, cell: u32, tag: i32) {
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::I32Load(u32_at()));
+    cx.emit(Instruction::I32Const(tag));
+    cx.emit(Instruction::I32Eq);
+}
+
+/// Push the one payload, of scalar `s`, of the variant cell at the i32 local `cell`; a `Unit` occupies no slot.
+fn emit_payload(cx: &mut Cx, cell: u32, s: Scalar) {
+    if s != Scalar::Unit {
+        cx.emit(Instruction::LocalGet(cell));
+        cx.emit(Instruction::I32Const(field_offset(0)));
+        cx.emit(Instruction::I32Add);
+        load_scalar(cx, s);
+    }
+}
+
+/// A new cell of the variant type `ty` holding its constructor `ctor`, whose one payload of scalar `payload` is on the
+/// stack (nothing is, for a `Unit` or a constructor without one). Leaves the cell's pointer.
+fn emit_wrap(cx: &mut Cx, ty: Ty, ctor: &str, payload: Scalar) -> Result<(), CompileError> {
+    let tag = ctor_tag(cx, ty, ctor)?;
+    let ctors = cx.env.ctors_of(ty).expect("a type with a constructor has its constructors");
+    let held = match payload {
+        Scalar::Unit => None,
+        s => {
+            let l = cx.alloc_local(s.to_ty())?;
+            cx.emit(Instruction::LocalSet(l));
+            Some(l)
+        }
+    };
+    let rp = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::I32Const(variant_cell_size(&ctors)));
+    cx.emit(Instruction::Call(cx.alloc_fn));
+    cx.emit(Instruction::LocalSet(rp));
+    cx.emit(Instruction::LocalGet(rp));
+    cx.emit(Instruction::I32Const(tag));
+    cx.emit(Instruction::I32Store(u32_at()));
+    if let Some(l) = held {
+        cx.emit(Instruction::LocalGet(rp));
+        cx.emit(Instruction::I32Const(field_offset(0)));
+        cx.emit(Instruction::I32Add);
+        cx.emit(Instruction::LocalGet(l));
+        store_scalar(cx, payload);
+    }
+    cx.emit(Instruction::LocalGet(rp));
+    Ok(())
+}
+
+/// `unwrap_or(default)` (RW 2.50): the payload of the cell at `cell` when it holds the constructor tagged `tag`, else
+/// the default — which is computed first and whichever it is, as the interpreter computes an argument.
+fn emit_payload_or(cx: &mut Cx, cell: u32, tag: i32, s: Scalar, default: &Expr) -> Result<Ty, CompileError> {
+    let t = s.to_ty();
+    compile_expr_as(default, cx, t)?;
+    let Some(vt) = wasm_valtype(t) else { return Ok(Ty::Unit) };
+    let d = cx.alloc_local(t)?;
+    cx.emit(Instruction::LocalSet(d));
+    emit_tag_is(cx, cell, tag);
+    cx.emit(Instruction::If(BlockType::Result(vt)));
+    emit_payload(cx, cell, s);
+    cx.emit(Instruction::Else);
+    cx.emit(Instruction::LocalGet(d));
+    cx.emit(Instruction::End);
+    Ok(t)
+}
+
+/// `map`, `and_then` and `map_err` (RW 2.50): when the cell at `cell` holds the constructor tagged `tag`, the function
+/// value `c` inlined over its payload — `wrap` is handed the answer's type with the answer on the stack, leaves a
+/// pointer and says what type the whole call has — else the cell itself. A cell of another constructor is the same
+/// bytes at the call's type as at the receiver's (a tag, and a payload the call does not change), so it is handed on
+/// and not copied; the interpreter hands the same value on.
+fn emit_apply_or_same(
+    cx: &mut Cx,
+    cell: u32,
+    tag: i32,
+    s: Scalar,
+    c: &Callable,
+    wrap: &dyn Fn(&mut Cx, Ty) -> Result<Ty, CompileError>,
+) -> Result<Ty, CompileError> {
+    if s == Scalar::Unit {
+        return Err(CompileError::Unsupported("a function applied to a payload of Unit".into()));
+    }
+    emit_tag_is(cx, cell, tag);
+    cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+    let x = cx.alloc_local(s.to_ty())?;
+    emit_payload(cx, cell, s);
+    cx.emit(Instruction::LocalSet(x));
+    let made = inline_apply(c, x, s.to_ty(), cx)?;
+    let out = wrap(cx, made)?;
+    cx.emit(Instruction::Else);
+    cx.emit(Instruction::LocalGet(cell));
+    cx.emit(Instruction::End);
+    Ok(out)
+}
+
+/// The scalar a function's answer of type `t` is held as in a new cell (`map`'s `Some(f(x))`).
+fn mapped_scalar(t: Ty, method: &str) -> Result<Scalar, CompileError> {
+    ty_to_scalar(t).ok_or_else(|| CompileError::Unsupported(format!("`{method}` to a {t:?}")))
+}
+
+/// A method of an `Option[s]` whose cell pointer is on the stack (RW 2.50, D-V2-240). Compiled in the guest, with no
+/// import: a tag test, and the function of `map` and `and_then` inlined in the `Some` branch alone, so it runs at most
+/// once and only for `Some`, as the interpreter's does.
+fn compile_option_method(s: Scalar, method: &str, args: &[Expr], cx: &mut Cx) -> Result<Ty, CompileError> {
+    let opt = Ty::Option(s);
+    let some = ctor_tag(cx, opt, "Some")?;
+    let cell = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::LocalSet(cell));
+    match (method, args) {
+        ("is_some", []) => {
+            emit_tag_is(cx, cell, some);
+            Ok(Ty::I32)
+        }
+        ("is_none", []) => {
+            emit_tag_is(cx, cell, some);
+            cx.emit(Instruction::I32Eqz);
+            Ok(Ty::I32)
+        }
+        ("unwrap_or", [default]) => emit_payload_or(cx, cell, some, s, default),
+        ("map", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, some, s, &c, &|cx: &mut Cx, t| {
+                let made = Ty::Option(mapped_scalar(t, "map")?);
+                emit_wrap(cx, made, "Some", mapped_scalar(t, "map")?)?;
+                Ok(made)
+            })
+        }
+        ("and_then", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, some, s, &c, &|_, t| match t {
+                Ty::Option(_) => Ok(t),
+                other => Err(CompileError::Unsupported(format!("an `and_then` function that answers a {other:?}"))),
+            })
+        }
+        // `Some(x)` is `Ok(x)` and `None` is `Err(err)`; the error is computed first, whichever it is.
+        ("ok_or", [err]) => {
+            let et = compile_expr(err, cx)?;
+            let es = mapped_scalar(et, "ok_or")?;
+            let res = Ty::Result(s, es);
+            let e = match es {
+                Scalar::Unit => None,
+                _ => {
+                    let l = cx.alloc_local(et)?;
+                    cx.emit(Instruction::LocalSet(l));
+                    Some(l)
+                }
+            };
+            emit_tag_is(cx, cell, some);
+            cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+            emit_payload(cx, cell, s);
+            emit_wrap(cx, res, "Ok", s)?;
+            cx.emit(Instruction::Else);
+            if let Some(l) = e {
+                cx.emit(Instruction::LocalGet(l));
+            }
+            emit_wrap(cx, res, "Err", es)?;
+            cx.emit(Instruction::End);
+            Ok(res)
+        }
+        _ => Err(CompileError::Unsupported(format!("the Option method `.{method}`"))),
+    }
+}
+
+/// A method of a `Result[t, e]` whose cell pointer is on the stack (RW 2.50, D-V2-240), compiled as an `Option`'s are:
+/// `map` and `and_then` inline their function in the `Ok` branch alone, `map_err` in the `Err` branch alone.
+fn compile_result_method(t: Scalar, e: Scalar, method: &str, args: &[Expr], cx: &mut Cx) -> Result<Ty, CompileError> {
+    let res = Ty::Result(t, e);
+    let (ok, err) = (ctor_tag(cx, res, "Ok")?, ctor_tag(cx, res, "Err")?);
+    let cell = cx.alloc_local(Ty::I32)?;
+    cx.emit(Instruction::LocalSet(cell));
+    // `ok()` and `err()`: `Some` of the payload of the constructor asked for, `None` for the other.
+    let as_option = |cx: &mut Cx, tag: i32, s: Scalar| -> Result<Ty, CompileError> {
+        let opt = Ty::Option(s);
+        emit_tag_is(cx, cell, tag);
+        cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+        emit_payload(cx, cell, s);
+        emit_wrap(cx, opt, "Some", s)?;
+        cx.emit(Instruction::Else);
+        emit_wrap(cx, opt, "None", Scalar::Unit)?;
+        cx.emit(Instruction::End);
+        Ok(opt)
+    };
+    match (method, args) {
+        ("is_ok", []) => {
+            emit_tag_is(cx, cell, ok);
+            Ok(Ty::I32)
+        }
+        ("is_err", []) => {
+            emit_tag_is(cx, cell, err);
+            Ok(Ty::I32)
+        }
+        ("unwrap_or", [default]) => emit_payload_or(cx, cell, ok, t, default),
+        ("ok", []) => as_option(cx, ok, t),
+        ("err", []) => as_option(cx, err, e),
+        ("map", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, ok, t, &c, &|cx: &mut Cx, u| {
+                let made = Ty::Result(mapped_scalar(u, "map")?, e);
+                emit_wrap(cx, made, "Ok", mapped_scalar(u, "map")?)?;
+                Ok(made)
+            })
+        }
+        ("map_err", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, err, e, &c, &|cx: &mut Cx, u| {
+                let made = Ty::Result(t, mapped_scalar(u, "map_err")?);
+                emit_wrap(cx, made, "Err", mapped_scalar(u, "map_err")?)?;
+                Ok(made)
+            })
+        }
+        // The function's `Err` is this `Result`'s, as the checker holds it.
+        ("and_then", [f]) => {
+            let c = resolve_callable(f, cx)?;
+            emit_apply_or_same(cx, cell, ok, t, &c, &|_, u| match u {
+                Ty::Result(_, e2) if e2 == e => Ok(u),
+                other => Err(CompileError::Unsupported(format!("an `and_then` function that answers a {other:?}"))),
+            })
+        }
+        _ => Err(CompileError::Unsupported(format!("the Result method `.{method}`"))),
+    }
 }
 
 /// A method of a `List[s]` whose header pointer is on the stack.
@@ -5360,6 +6115,18 @@ fn compile_list_method(s: Scalar, method: &str, args: &[Expr], cx: &mut Cx) -> R
             emit_copy_slots(cx, out_data, None, data, None, n);
             emit_copy_slots(cx, out_data, Some(n), odata, None, m);
             cx.emit(Instruction::LocalGet(out));
+            Ok(Ty::List(s))
+        }
+        // RW 2.36: every `k`th element from the first, host-side over the slots (a slot is copied whole, whatever it
+        // holds); a step below 1 is the interpreter's DL0908, and a trap.
+        ("step_by", [k]) => {
+            if cx.imp.list_step_by == u32::MAX {
+                return Err(CompileError::Unsupported("`step_by` in a module compiled without `delulu:list.step_by`".into()));
+            }
+            if compile_expr(k, cx)? != Ty::I64 {
+                return Err(CompileError::Unsupported("`step_by` with a step that is not an Int".into()));
+            }
+            cx.emit(Instruction::Call(cx.imp.list_step_by));
             Ok(Ty::List(s))
         }
         // A new list of the elements from `lo` up to `hi`, clamped as the interpreter clamps: a bound below 0 is 0, one
@@ -5869,6 +6636,16 @@ fn compile_map_method(k: Scalar, v: Scalar, method: &str, args: &[Expr], cx: &mu
 /// `push` in the body neither extends the walk nor moves it (the interpreter iterates a snapshot). `break` leaves the
 /// walk; `continue` goes on to the next element.
 fn compile_for(var: &Ident, iter: &Expr, body: &Block, cx: &mut Cx) -> Result<Ty, CompileError> {
+    // RW 2.36: a range is counted, never built, as the interpreter's `for` counts it.
+    match iter {
+        Expr::Binary { op: op @ (BinOp::Range | BinOp::RangeInclusive), lhs, rhs, .. } => {
+            return compile_for_range(var, lhs, rhs, *op == BinOp::RangeInclusive, body, cx);
+        }
+        Expr::Call { args, .. } if is_range(iter) && cx.lookup_callable("range").is_none() && cx.lookup("range").is_none() => {
+            return compile_for_range(var, &args[0], &args[1], false, body, cx);
+        }
+        _ => {}
+    }
     let Ty::List(s) = compile_expr(iter, cx)? else {
         return Err(CompileError::Unsupported("`for` over a value that is not a List".into()));
     };
@@ -5920,6 +6697,54 @@ fn compile_for(var: &Ident, iter: &Expr, body: &Block, cx: &mut Cx) -> Result<Ty
     Ok(Ty::Unit)
 }
 
+/// RW 2.36: `for v in lo..hi` (or `lo..=hi`, or `range(lo, hi)`): the bounds read once, in order, then an `Int` counted from
+/// `lo` while it is below `hi` (at most `hi`, for `..=`), with no list made — the interpreter's loop, instruction for step.
+/// A closed range stops at `hi` before its step, so `..=` reaches `Int`'s largest value without overflowing. `continue`
+/// leaves the body's block to the step, `break` the loop's.
+fn compile_for_range(var: &Ident, lo: &Expr, hi: &Expr, inclusive: bool, body: &Block, cx: &mut Cx) -> Result<Ty, CompileError> {
+    compile_range_bounds(lo, hi, cx)?;
+    let (cur, end, x) = (cx.alloc_local(Ty::I64)?, cx.alloc_local(Ty::I64)?, cx.alloc_local(Ty::I64)?);
+    cx.emit(Instruction::LocalSet(end));
+    cx.emit(Instruction::LocalSet(cur));
+    cx.emit(Instruction::Block(BlockType::Empty));
+    let brk = cx.depth;
+    cx.emit(Instruction::Loop(BlockType::Empty));
+    let top = cx.depth;
+    cx.emit(Instruction::LocalGet(cur));
+    cx.emit(Instruction::LocalGet(end));
+    cx.emit(if inclusive { Instruction::I64GtS } else { Instruction::I64GeS });
+    cx.emit(Instruction::BrIf(cx.depth - brk));
+    cx.emit(Instruction::LocalGet(cur));
+    cx.emit(Instruction::LocalSet(x));
+    cx.emit(Instruction::Block(BlockType::Empty));
+    let cont = cx.depth;
+    cx.loops.push((brk, cont));
+    cx.scopes.push(HashMap::from([(var.name.clone(), (x, Ty::I64))]));
+    cx.callables.push(HashMap::new());
+    let body_ty = compile_block(body, cx);
+    cx.callables.pop();
+    cx.scopes.pop();
+    cx.loops.pop();
+    if body_ty? != Ty::Unit {
+        cx.emit(Instruction::Drop);
+    }
+    cx.emit(Instruction::End);
+    if inclusive {
+        cx.emit(Instruction::LocalGet(cur));
+        cx.emit(Instruction::LocalGet(end));
+        cx.emit(Instruction::I64Eq);
+        cx.emit(Instruction::BrIf(cx.depth - brk));
+    }
+    cx.emit(Instruction::LocalGet(cur));
+    cx.emit(Instruction::I64Const(1));
+    cx.emit(Instruction::I64Add);
+    cx.emit(Instruction::LocalSet(cur));
+    cx.emit(Instruction::Br(cx.depth - top));
+    cx.emit(Instruction::End);
+    cx.emit(Instruction::End);
+    Ok(Ty::Unit)
+}
+
 /// RW 3.31: the two sides of a binary operator, compiled; their types. In `==` and `!=`, a bare `None` takes the other
 /// side's `Option` type: the backend reads it from that side's code, where from the checker's type of the bare name alone
 /// it names no `Option` of a record (`checked_ty`), so `find(xs, id) == None` was DL1201 while `== Some(r)` compiled. A
@@ -5938,6 +6763,57 @@ fn compile_operands(op: BinOp, lhs: &Expr, rhs: &Expr, cx: &mut Cx) -> Result<(T
         return Ok((t, u));
     }
     Ok((compile_expr(lhs, cx)?, compile_expr(rhs, cx)?))
+}
+
+/// `str(arg)`: `arg` computed, then its text — the interpreter's `display`, on every type both engines hold. RW 2.37: an
+/// f-string's hole is this conversion too, so `f"{x}"` and `str(x)` compile, answer and refuse alike.
+fn compile_str_of(arg: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
+    let at = compile_expr(arg, cx)?;
+    match at {
+        Ty::I64 => {
+            cx.emit(Instruction::Call(cx.int_to_str_fn));
+            Ok(Ty::Str)
+        }
+        Ty::Str => Ok(Ty::Str), // str(<Str>) is the identity; the pointer is already on the stack
+        // Stage 4 phase 4g: `str(Float)` formats host-side (`float_to_str`) with the EXACT
+        // `Value::Float` display logic, so both engines print a foreign Float identically.
+        Ty::F64 if cx.imp.float_to_str != u32::MAX => {
+            cx.emit(Instruction::Call(cx.imp.float_to_str));
+            Ok(Ty::Str)
+        }
+        // Stage 4 phase 4g: `str(Bool)` selects the interned "true"/"false" literal (matches
+        // `Value::Bool.display()`). Every module interns them (RW 3.4).
+        Ty::I32 => {
+            let t = *cx
+                .str_off
+                .get("true")
+                .ok_or_else(|| CompileError::Unsupported("str(Bool) without its interned literals".into()))?
+                as i32;
+            let f = *cx
+                .str_off
+                .get("false")
+                .ok_or_else(|| CompileError::Unsupported("str(Bool) without its interned literals".into()))?
+                as i32;
+            cx.emit(Instruction::If(BlockType::Result(ValType::I32)));
+            cx.emit(Instruction::I32Const(t));
+            cx.emit(Instruction::Else);
+            cx.emit(Instruction::I32Const(f));
+            cx.emit(Instruction::End);
+            Ok(Ty::Str)
+        }
+        // A list, an option, a result, a sum or a record: rendered host-side by the interpreter's own
+        // `display`, over the value rebuilt by its type's descriptor.
+        t @ (Ty::List(_) | Ty::Map(..) | Ty::Option(_) | Ty::Result(..) | Ty::Enum(_) | Ty::Record(_))
+            if cx.imp.value_display != u32::MAX =>
+        {
+            cx.emit(Instruction::I32Const(desc_ptr(cx, t)?));
+            cx.emit(Instruction::Call(cx.imp.value_display));
+            Ok(Ty::Str)
+        }
+        _ => Err(CompileError::Unsupported(
+            "str() of this type (Int, Str, Float, Bool, lists, maps, options, results, sums and records compile)".into(),
+        )),
+    }
 }
 
 fn compile_binary(op: BinOp, lhs: &Expr, rhs: &Expr, cx: &mut Cx) -> Result<Ty, CompileError> {
@@ -5965,9 +6841,45 @@ fn compile_binary(op: BinOp, lhs: &Expr, rhs: &Expr, cx: &mut Cx) -> Result<Ty, 
         }
         return Ok(Ty::I32);
     }
+    // RW 2.36: `lo..hi` and `lo..=hi`, the list of the `Int`s between them.
+    if matches!(op, BinOp::Range | BinOp::RangeInclusive) {
+        compile_range_bounds(lhs, rhs, cx)?;
+        return compile_range_list(op == BinOp::RangeInclusive, cx);
+    }
+    // RW 2.37: one step of an f-string — the text so far, then the hole's text as `str` gives it, joined by `__concat`.
+    if op == BinOp::Interp {
+        if compile_expr(lhs, cx)? != Ty::Str {
+            return Err(CompileError::Unsupported("an f-string whose text is not a `Str`".into()));
+        }
+        compile_str_of(rhs, cx)?;
+        cx.emit(Instruction::Call(cx.concat_fn));
+        return Ok(Ty::Str);
+    }
     let (lt, rt) = compile_operands(op, lhs, rhs, cx)?;
     use BinOp::*;
     if lt == Ty::I64 && rt == Ty::I64 {
+        // RW 2.35: a shift's count is from 0 to 63, as the interpreter's `prim::shift` holds it. WebAssembly's `i64.shl`
+        // and `i64.shr_s` take a count modulo 64 (`1 << 64` would be `1`), so the count is checked first: one outside
+        // the 64 bits — read unsigned, so a negative one too — records the interpreter's DL0908 and traps.
+        if matches!(op, Shl | Shr) {
+            if cx.imp.shift_fault == u32::MAX {
+                return Err(CompileError::Unsupported("a shift in a module compiled without `delulu:math.shift_fault`".into()));
+            }
+            let n = cx.alloc_local(Ty::I64)?;
+            cx.emit(Instruction::LocalSet(n));
+            cx.emit(Instruction::LocalGet(n));
+            cx.emit(Instruction::I64Const(63));
+            cx.emit(Instruction::I64GtU);
+            cx.emit(Instruction::If(BlockType::Empty));
+            cx.emit(Instruction::LocalGet(n));
+            cx.emit(Instruction::I32Const(i32::from(op == Shl)));
+            cx.emit(Instruction::Call(cx.imp.shift_fault));
+            cx.emit(Instruction::Unreachable);
+            cx.emit(Instruction::End);
+            cx.emit(Instruction::LocalGet(n));
+            cx.emit(if op == Shl { Instruction::I64Shl } else { Instruction::I64ShrS });
+            return Ok(Ty::I64);
+        }
         // Checked arithmetic (parity with the interpreter, spec §3.3): +,-,*,% go through the
         // synthetic helpers that trap on overflow / INT_MIN%-1; / uses i64.div_s (already traps on
         // div-by-zero and INT_MIN/-1, matching `checked_div`). Comparisons emit directly.
@@ -5984,7 +6896,14 @@ fn compile_binary(op: BinOp, lhs: &Expr, rhs: &Expr, cx: &mut Cx) -> Result<Ty, 
             Ge => (Instruction::I64GeS, Ty::I32),
             Eq => (Instruction::I64Eq, Ty::I32),
             Ne => (Instruction::I64Ne, Ty::I32),
+            // RW 2.35: the three that cannot fault are WebAssembly's own instructions, on the same 64 bits.
+            BitAnd => (Instruction::I64And, Ty::I64),
+            BitOr => (Instruction::I64Or, Ty::I64),
+            BitXor => (Instruction::I64Xor, Ty::I64),
+            Shl | Shr => unreachable!("a shift is compiled above, with its count's check"),
             And | Or => unreachable!("`&&`/`||` are compiled above, before either operand"),
+            Range | RangeInclusive => unreachable!("a range is compiled above, before either operand"),
+            Interp => unreachable!("an f-string's step is compiled above, before either operand"),
         };
         cx.emit(ins);
         return Ok(ty);
@@ -6006,7 +6925,14 @@ fn compile_binary(op: BinOp, lhs: &Expr, rhs: &Expr, cx: &mut Cx) -> Result<Ty, 
             Ge => (Instruction::F64Ge, Ty::I32),
             Eq => (Instruction::F64Eq, Ty::I32),
             Ne => (Instruction::F64Ne, Ty::I32),
+            // RW 2.35: the checker refuses a bitwise operator on a `Float` (DL0401); a module that reaches here
+            // without it is refused, never compiled to something.
+            BitAnd | BitOr | BitXor | Shl | Shr => {
+                return Err(CompileError::Unsupported("a bitwise operator on a `Float`".into()));
+            }
             And | Or => unreachable!("`&&`/`||` are compiled above, before either operand"),
+            Range | RangeInclusive => unreachable!("a range is compiled above, before either operand"),
+            Interp => unreachable!("an f-string's step is compiled above, before either operand"),
         };
         cx.emit(ins);
         return Ok(ty);
@@ -6572,15 +7498,37 @@ struct MainWrapper {
     main: usize,
     /// Whether it takes `root`, the one argument the host passes.
     takes_root: bool,
-    /// How many values it returns: each is dropped, as the interpreter discards what `main` returns.
+    /// How many values it returns: each is dropped, as the interpreter discards what `main` returns — but for an `Err`.
     results: usize,
+    /// When it answers a `Result` (D-V2-241): `Err`'s tag, and the descriptor its error is shown by, 0 for one whose type
+    /// may not be shown.
+    err: Option<(i32, i32)>,
 }
 
 /// The wrapper the module needs, if any: none without a compiled `main`, or with one already in the host's shape
 /// (`fn main(root: Root)` returning `Unit`). A `main` that takes anything but `root: Root` is refused (DL1201): the host
 /// has nothing else to pass, and the interpreter would bind `root` to it.
-fn main_wrapper_plan(env: &EnumEnv, fns: &[&FnDecl]) -> Result<Option<MainWrapper>, CompileError> {
-    let Some(main) = fns.iter().position(|f| f.name.name == "main") else { return Ok(None) };
+fn main_wrapper_plan(
+    env: &EnumEnv,
+    fns: &[&FnDecl],
+    module: &Module,
+    descs: &RefCell<Descs>,
+) -> Result<Option<MainWrapper>, CompileError> {
+    let Some(main) = fns.iter().position(|f| f.name.name == "main") else {
+        // A `main` whose signature this backend cannot hold (it answers a type alias, say) was left out like any other such
+        // function, and a run then said *no exported function `main`* — after `build` had written a `.dwx` that could never
+        // run (WASM-MAIN-DROPPED-1). It is refused here, in words.
+        return match module.items.iter().find_map(|it| match it {
+            Item::Fn(f) if f.name.name == "main" => Some(f),
+            _ => None,
+        }) {
+            Some(f) => Err(CompileError::Unsupported(
+                "a `main` whose parameter or result type has no WASM form (a type alias is one: write the type itself)".into(),
+            )
+            .at(f.name.span)),
+            None => Ok(None),
+        };
+    };
     let f = fns[main];
     let takes_root = match f.params.as_slice() {
         [] => false,
@@ -6592,17 +7540,44 @@ fn main_wrapper_plan(env: &EnumEnv, fns: &[&FnDecl]) -> Result<Option<MainWrappe
             .at(f.name.span))
         }
     };
-    let results = ret_ty(env, f).map_or(0, |t| result_valtypes(t).len());
-    Ok((!takes_root || results > 0).then_some(MainWrapper { main, takes_root, results }))
+    let ret = ret_ty(env, f);
+    let results = ret.map_or(0, |t| result_valtypes(t).len());
+    let err = match ret {
+        Some(t @ Ty::Result(_, e)) => {
+            let tag = env.ctors_of(t).and_then(|cs| cs.iter().position(|(c, _)| c == "Err"));
+            let tag = tag.ok_or_else(|| CompileError::Unsupported("a `Result` without its `Err`".into()))? as i32;
+            // `Unit` for the `Ok` side, which is never read here and may be a type that has no descriptor.
+            let desc = match delulu_check::main_error_shown(module) {
+                Some(true) => desc_in(env, descs, Ty::Result(Scalar::Unit, e))?,
+                _ => 0,
+            };
+            Some((tag, desc))
+        }
+        _ => None,
+    };
+    Ok((!takes_root || results > 0).then_some(MainWrapper { main, takes_root, results, err }))
 }
 
-/// The wrapper's body: pass the root on when `main` takes it, call it, drop what it returns.
-fn main_wrapper_fn(w: &MainWrapper, callee: u32) -> Function {
-    let mut f = Function::new([]);
+/// The wrapper's body: pass the root on when `main` takes it, call it, tell the host of an `Err` (D-V2-241), drop what it
+/// returns.
+fn main_wrapper_fn(w: &MainWrapper, callee: u32, returned_err: u32) -> Function {
+    let mut f = Function::new(w.err.map(|_| (1, ValType::I32)));
     if w.takes_root {
         f.instruction(&Instruction::LocalGet(0));
     }
     f.instruction(&Instruction::Call(callee));
+    if let Some((tag, desc)) = w.err {
+        f.instruction(&Instruction::LocalTee(1)); // the cell; the wrapper's one parameter is the root, local 0
+        f.instruction(&Instruction::I32Load(u32_at()));
+        f.instruction(&Instruction::I32Const(tag));
+        f.instruction(&Instruction::I32Eq);
+        f.instruction(&Instruction::If(BlockType::Empty));
+        f.instruction(&Instruction::LocalGet(1));
+        f.instruction(&Instruction::I32Const(desc));
+        f.instruction(&Instruction::Call(returned_err));
+        f.instruction(&Instruction::End);
+        f.instruction(&Instruction::LocalGet(1));
+    }
     for _ in 0..w.results {
         f.instruction(&Instruction::Drop);
     }

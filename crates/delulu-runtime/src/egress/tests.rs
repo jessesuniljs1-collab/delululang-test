@@ -1513,3 +1513,72 @@ mod real_transport {
         assert!(addrs.iter().all(|a| a.to_canonical().is_loopback()), "{addrs:?}");
     }
 }
+
+/// REDIRECT-GUARD-1 (D-V2-255): the custody that allowed the first host is asked of each other one a redirect names, after the
+/// program's own allowlist and before anything is dialled. It was asked once, so a sealed host answered by way of another.
+#[test]
+fn a_redirect_to_a_host_the_custody_refuses_is_not_followed() {
+    use crate::custody::{Custody, CustodyDecision, CustodyDenial, Op};
+    type Asked = std::rc::Rc<RefCell<Vec<String>>>;
+    struct Seals(Asked);
+    impl Custody for Seals {
+        fn mode(&self) -> &'static str {
+            "daemon"
+        }
+        fn check(&mut self, op: Op, arg: Option<&str>) -> CustodyDecision {
+            assert_eq!(op, Op::Net);
+            self.0.borrow_mut().push(arg.unwrap_or("").to_string());
+            match arg {
+                Some("sealed.example.com") => CustodyDecision::Deny(CustodyDenial::new("DL1413", "sealed")),
+                _ => CustodyDecision::Allow,
+            }
+        }
+        fn expose(&mut self, _: &str, _: Option<&str>) -> Result<String, CustodyDenial> {
+            unreachable!()
+        }
+        fn refresh_epoch(&mut self) {}
+    }
+    let r = FakeResolver::with(&[("a.example.com", &[PUBLIC]), ("b.example.com", &[PUBLIC]), ("sealed.example.com", &[PUBLIC])]);
+    let allow = ["a.example.com", "b.example.com", "sealed.example.com"];
+    let fetch = |answers: Vec<Result<Fetched, Reason>>| {
+        let asked = Asked::default();
+        let custody: Box<dyn Custody> = Box::new(Seals(asked.clone()));
+        begin_fetch(Some(std::rc::Rc::new(RefCell::new(custody))));
+        let t = FakeTransport::answering(answers);
+        let (rec, body) = get_with(&policy(&allow, &[]), "https://a.example.com/", &r, &t);
+        fetch_refusal();
+        let sent = t.sent.borrow().len();
+        let asked = asked.borrow().clone();
+        (rec.outcome, body, sent, asked)
+    };
+    let (outcome, body, sent, asked) = fetch(vec![redirect(302, "https://sealed.example.com/keys"), ok("the keys")]);
+    assert_eq!((outcome, body, sent), (Err(Reason::Custody("DL1413")), None, 1), "nothing was sent to it");
+    assert_eq!(asked, ["sealed.example.com"]);
+    // One it allows is followed, asked once however many hops stay there; the same host is not asked again.
+    let on = vec![redirect(302, "/x"), redirect(302, "https://b.example.com/1"), redirect(302, "/2"), ok("done")];
+    let (_, body, _, asked) = fetch(on);
+    assert_eq!((body.as_deref(), asked), (Some("done"), vec!["b.example.com".to_string()]));
+    // And a host outside the allowlist is the program's own refusal: the custody is not asked.
+    let (outcome, _, _, asked) = fetch(vec![redirect(302, "https://evil.example.net/"), ok("never")]);
+    assert_eq!((outcome, asked), (Err(Reason::NotAllowlisted), vec![]));
+}
+
+/// SPECIAL-PATH-1 (D-V2-256): a special-use grant opens the methods and the path it names, not its host.
+#[test]
+fn a_special_use_grant_is_its_whole_entry() {
+    let r = FakeResolver::with(&[("internal.example.com", &["10.0.0.7"])]);
+    let get = |allow: &[&str], special: &[&str], url: &str| {
+        let t = FakeTransport::answering(vec![ok("private")]);
+        let (rec, _) = get_with(&policy(allow, special), url, &r, &t);
+        let sent = t.sent.borrow().len();
+        (rec.outcome.map(|_| ()).map_err(|e| e.code()), sent)
+    };
+    let (all, health) = ("internal.example.com", "internal.example.com/health");
+    assert_eq!(get(&[all, health], &[health], "https://internal.example.com/health"), (Ok(()), 1));
+    assert_eq!(get(&[all, health], &[health], "https://internal.example.com/admin"), (Err("special-use"), 0));
+    assert_eq!(get(&[all], &[all], "https://internal.example.com/admin"), (Ok(()), 1));
+    let t = FakeTransport::answering(vec![ok("private")]);
+    let wide = policy(&["internal.example.com:GET,POST"], &[all]);
+    let (rec, _) = request(&wide, "POST", "https://internal.example.com/x", &[], Some("b"), None, &r, &t);
+    assert_eq!((rec.outcome.unwrap_err().code(), t.sent.borrow().len()), ("special-use", 0));
+}

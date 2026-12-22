@@ -1507,7 +1507,8 @@ fn usage() -> &'static str {
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (PS-A-10: --mode and --sandbox-profile are REFUSED without --sandbox rather than\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 ignored, and a command line saying both --sandbox and --sandbox=off is refused in either order)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--report-out F]  (the runtime writes the run report there — sandbox level, mode, outcome —\n\
-     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 in every outcome; never on stdout, which the program could forge; refused inside a writable grant)\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 in every outcome; never on stdout, which the program could forge; refused inside a writable grant,\n\
+     \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 and before the run — exit 2, nothing ran — if it cannot be written; lost after the run, exit 1)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--engine wasm]  (run `main` on the WebAssembly backend instead of the interpreter)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--broker embedded|daemon] [--epoch-ms N]  (custody: daemon routes ops through the broker)\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--lease TOKEN]  (run under a delegated lease — the authority is the delegated node's)\n\
@@ -1576,7 +1577,7 @@ fn usage() -> &'static str {
      \x20 delulu audit     bundle [--out F] | reconcile <bundle> [--expect-start HASH]  [--dir DIR] [--json]\n\
      \x20 delulu audit     export --format ocsf [--since SEQ] [--out F] [--device-name NAME]  [--dir DIR] [--json]\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 (the chain as OCSF 1.8.0 events, each carrying its record) | verify --ocsf F [--expect-start HASH]\n\
-     \x20 delulu broker    start [--foreground] [--dangerously-bypass-guard] [--guard-policy F] [--require-anchored-roots ANCHOR] | status | stop | rotate-key\n\
+     \x20 delulu broker    start [--foreground] [--dangerously-bypass-guard] [--guard-policy F] [--require-anchored-roots ANCHOR [--holder-key FILE]] | status | stop | rotate-key\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 [--json]\n\
      \x20 delulu sandbox   status [--json]   (what this host can actually confine a guest with, from a real launch, and the\n\
      \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20 sandbox lifecycle records in this machine's audit chain — read-only, and it writes nothing)\n\
@@ -1715,7 +1716,7 @@ fn collect_delulu_files(p: &std::path::Path, out: &mut Vec<std::path::PathBuf>) 
 /// The two formatter laws, verified inline on EVERY run before any byte is written
 /// (spec §4): identity (fingerprint + comment sequence) and idempotence. A violation is
 /// DL1702 — compiler-bug class — and the file is NOT touched: fmt never corrupts code.
-fn fmt_laws_ok(src: &str, out: &str) -> Result<(), &'static str> {
+pub(crate) fn fmt_laws_ok(src: &str, out: &str) -> Result<(), &'static str> {
     use delulu_syntax::fmt::{ast_fingerprint, comment_sequence, format_source};
     let (m1, _) = delulu_syntax::parse_file(0, src);
     let (m2, d2) = delulu_syntax::parse_file(0, out);
@@ -1804,7 +1805,7 @@ fn cmd_fmt(args: &[String]) -> i32 {
                     print_diagnostics("fmt", &[d], &map, None, json);
                     return 2;
                 }
-                print!("{out}");
+                std::print!("{out}");
                 0
             }
         };
@@ -2012,27 +2013,15 @@ fn test_ceiling_excess(row: &TestCeiling, ceiling: &TestCeiling) -> Option<Strin
 }
 
 fn test_ceiling(dir: &std::path::Path) -> TestCeiling {
-    let mut ceiling = TestCeiling { effects: Vec::new(), fs_read: Vec::new(), from_flag: false, no_package: false };
-    let Ok(text) = std::fs::read_to_string(dir.join("delulu.toml")) else { return ceiling };
-    let mut in_section = false;
-    for raw in text.lines() {
-        let line = raw.trim();
-        if let Some(name) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            in_section = name.trim() == "test-authority";
-            continue;
-        }
-        if !in_section {
-            continue;
-        }
-        let _ = test_authority_line(line, &mut ceiling);
-    }
-    ceiling
+    let read = std::fs::read_to_string(dir.join("delulu.toml")).ok();
+    // A manifest that cannot be read, or that says something else than it means, permits a test nothing. A comment used to
+    // widen this ceiling: it was read line by line, and split at each comma (MANIFEST-READ-1).
+    let tests = read.and_then(|t| delulu_check::manifest::read_declared(&t).ok()).map(|d| d.tests).unwrap_or_default();
+    TestCeiling { effects: tests.effects, fs_read: tests.fs_read, from_flag: false, no_package: false }
 }
 
 /// One `[test-authority]` line — `effects = ["Write"]` or `fs.read = ["./fixtures"]` — applied to
-/// `ceiling`. The manifest and `delulu test --test-authority` (D-NE-17) both read rows through this
-/// one function, so the flag's syntax is the manifest's by construction. `Err` names what was not
-/// understood; the manifest keeps ignoring such lines as it always has, the flag refuses them.
+/// `ceiling`, for `delulu test --test-authority` (D-NE-17). `Err` names what was not understood.
 fn test_authority_line(line: &str, ceiling: &mut TestCeiling) -> Result<(), String> {
     let Some((k, v)) = line.split_once('=') else {
         return Err(format!("`{line}` is not `effects = [..]` or `fs.read = [..]`"));
@@ -2070,6 +2059,33 @@ fn package_test_ceiling(dir: &std::path::Path) -> TestCeiling {
     c
 }
 
+/// `ceiling` without the folders outside the package at `dir`. TEST-READ-1 (D-V2-252): a manifest is its author's word, and
+/// `fs.read = ["/"]` in a downloaded package let its tests read the machine's files into the log with no grant from whoever
+/// ran them, beside an `authority` that said *pure*. The person running them names such a folder, with `--test-authority`.
+fn own_reads_only(dir: &std::path::Path, mut ceiling: TestCeiling) -> TestCeiling {
+    let Ok(home) = std::fs::canonicalize(dir) else {
+        ceiling.fs_read.clear();
+        return ceiling;
+    };
+    ceiling.fs_read.retain(|p| {
+        // Judged as the grant will be read: its `..` taken off by their spelling first, then resolved. `nothere/../../..` could
+        // not be resolved as written, was left as harmless, and granted the root of the disk (D-V2-253). What cannot be told
+        // is not given.
+        let granted = delulu_runtime::prim::granted_root(p);
+        let own = delulu_runtime::prim::resolve_for_decision(&granted).is_some_and(|p| p.starts_with(&home));
+        if !own {
+            eprintln!(
+                "note: [test-authority] of `{}` asks to read `{}`, outside the package: its tests may not, unless you allow it \
+                 with --test-authority 'fs.read = [\"…\"]'",
+                delulu_diag::terminal_line(&dir.display().to_string()),
+                delulu_diag::terminal_line(p)
+            );
+        }
+        own
+    });
+    ceiling
+}
+
 /// The package whose `[test-authority]` ceiling governs `path`: the nearest directory at or above it
 /// holding a `delulu.toml`, found on the RESOLVED path — the same `canonicalize` the containment
 /// code trusts, so a link, a `..` spelling or another letter case cannot reach a file by a route
@@ -2099,6 +2115,69 @@ fn enclosing_test_ceiling(path: &std::path::Path, ceilings: &mut Vec<(std::path:
 /// Where a test is written: its file label, its `FileId` in the run's source map, its name span.
 type TestLocation = (String, delulu_diag::FileId, delulu_diag::Span);
 
+/// Whether an argument of `delulu test` that is not on disk was meant as a path (RW 6.51): it has a path separator,
+/// or a source file's extension, or is a directory's own name. Anything else is a filter on test names.
+fn names_a_path(arg: &str) -> bool {
+    let lower = arg.to_ascii_lowercase();
+    arg.contains('/')
+        || arg.contains('\\')
+        || lower.ends_with(".delulu")
+        || lower.ends_with(".solulu")
+        || arg == "."
+        || arg == ".."
+}
+
+/// One program `delulu test` was asked to run, after it was read and checked and before any test runs (RW 6.51):
+/// the filters are held against every program's tests first, so a filter that matches none stops the run whole.
+enum TestUnit {
+    /// It did not check. Its report and its diagnostics, kept in the order the programs were named.
+    Failed {
+        report: Json,
+        diags_json: Vec<Json>,
+    },
+    Ready(Box<ReadyTests>),
+}
+
+/// A checked program whose tests can run.
+struct ReadyTests {
+    map: SourceMap,
+    module: delulu_syntax::ast::Module,
+    ceiling: TestCeiling,
+    /// What its broker node is called under a test session.
+    holder: String,
+    /// A package runs flattened: where each of its ROOT package's tests is written — its name, file, id and span. A
+    /// dependency's tests are not this run's, are not in the list, and are skipped. `None` for a loose file, whose
+    /// every test is its own.
+    ///
+    /// One entry for each test of the flattened program, in its order: two tests may share a name (TEST-NAME-1).
+    written: Option<Vec<Option<TestLocation>>>,
+    label: String,
+    id: delulu_diag::FileId,
+}
+
+impl ReadyTests {
+    /// Where `t` is written, or `None` for a test that is not this run's to run.
+    fn locate(&self, at: usize, t: &delulu_syntax::ast::TestDecl) -> Option<TestLocation> {
+        match &self.written {
+            Some(written) => written.get(at).cloned().flatten(),
+            None => Some((self.label.clone(), self.id, t.name_span)),
+        }
+    }
+
+    /// The names of the tests this run would run from this program, before any filter.
+    fn test_names(&self) -> impl Iterator<Item = &str> {
+        tests_of(&self.module).enumerate().filter(|(at, t)| self.locate(*at, t).is_some()).map(|(_, t)| t.name.as_str())
+    }
+}
+
+/// A module's `test` blocks, in its order.
+fn tests_of(module: &delulu_syntax::ast::Module) -> impl Iterator<Item = &delulu_syntax::ast::TestDecl> {
+    module.items.iter().filter_map(|item| match item {
+        delulu_syntax::ast::Item::Test(t) => Some(t),
+        _ => None,
+    })
+}
+
 /// What one `delulu test` invocation accumulates across the programs it runs.
 struct TestRunState {
     json: bool,
@@ -2118,16 +2197,15 @@ fn run_module_tests(
     map: &SourceMap,
     module: &delulu_syntax::ast::Module,
     ceiling: &TestCeiling,
-    locate: &dyn Fn(&delulu_syntax::ast::TestDecl) -> Option<TestLocation>,
+    locate: &dyn Fn(usize, &delulu_syntax::ast::TestDecl) -> Option<TestLocation>,
 ) {
-    for item in &module.items {
-        let delulu_syntax::ast::Item::Test(t) = item else { continue };
+    for (at, t) in tests_of(module).enumerate() {
         if !st.patterns.is_empty() && !st.patterns.iter().any(|p| t.name.contains(p.as_str())) {
             continue;
         }
         // Where the test is WRITTEN — its own file and span, even when it runs inside a flattened
         // package — or `None` for a test that is not this run's to run (a dependency's).
-        let Some((file, id, name_span)) = locate(t) else { continue };
+        let Some((file, id, name_span)) = locate(at, t) else { continue };
         let declared: Vec<String> =
             t.row.iter().flat_map(|r| r.effects.iter()).filter_map(|p| p.segs.last().map(|s| s.name.clone())).collect();
 
@@ -2199,10 +2277,11 @@ fn run_module_tests(
         }
 
         let sink = delulu_runtime::TraceSink::new();
-        let interp = Interp::new(module).with_trace(sink.clone());
+        let row = std::sync::Arc::new(declared.iter().cloned().collect());
+        let interp = Interp::new(module).with_trace(sink.clone()).with_row(row);
         delulu_runtime::set_capture(true);
         let t0 = std::time::Instant::now();
-        let outcome = interp.run_test(&t.name, Value::Root(std::rc::Rc::new(g.build_root())));
+        let outcome = interp.run_test_body(&t.body, Value::Root(std::rc::Rc::new(g.build_root())));
         let ms = t0.elapsed().as_millis() as u64;
         let output = delulu_runtime::take_capture().unwrap_or_default();
 
@@ -2245,7 +2324,7 @@ fn run_module_tests(
                         ms
                     );
                     if !output.is_empty() {
-                        eprintln!("  captured output:\n{output}");
+                        eprintln!("  captured output:\n{}", delulu_diag::terminal_safe(&output));
                     }
                 }
             }
@@ -2301,23 +2380,29 @@ fn cmd_test(rest: &[String]) -> i32 {
                 };
                 seed_flag = Some(n);
             }
-            other if !other.starts_with("--") => {
-                let p = std::path::PathBuf::from(other);
-                if p.exists() {
-                    paths.push(p);
-                } else {
-                    patterns.push(other.to_string());
-                }
-            }
             // An unknown option is refused rather than dropped: a mistyped `--seed` or `--filter`
-            // used to run the whole suite unfiltered and report success.
+            // used to run the whole suite unfiltered and report success. One dash or two (RW 6.78, 3):
+            // `test -v` was read as a filter on test names, matched none, and exited 0.
             other if other.starts_with('-') => {
                 eprintln!("error: `test` does not know the option `{other}`");
                 eprintln!("  nothing was done — an option nobody understood is refused, never ignored");
                 eprintln!("note: `delulu test --help` lists what this command accepts");
                 return 2;
             }
-            _ => {}
+            other => {
+                let p = std::path::PathBuf::from(other);
+                if p.exists() {
+                    paths.push(p);
+                } else if names_a_path(other) {
+                    // RW 6.51: a path that is not there was read as a filter on test names, matched none, and the
+                    // run was green — `0 passed, 0 failed`, exit 0, for a mistyped file.
+                    eprintln!("error: `test` was given a path that does not exist: `{other}`");
+                    eprintln!("  nothing was run — a path that names nothing is refused, never read as a filter on test names");
+                    return 2;
+                } else {
+                    patterns.push(other.to_string());
+                }
+            }
         }
         i += 1;
     }
@@ -2425,10 +2510,157 @@ fn cmd_test(rest: &[String]) -> i32 {
     let governing = |ix: Option<usize>| -> TestCeiling {
         match (&flag_ceiling, ix) {
             (Some(fc), _) => fc.clone(),
-            (None, Some(i)) => ceilings[i].1.clone(),
+            (None, Some(i)) => own_reads_only(&ceilings[i].0, ceilings[i].1.clone()),
             (None, None) => pure.clone(),
         }
     };
+
+    // NE-08: the envelope said `{"file": …, "status": "check-failed"}` and the DL render went to
+    // **stderr**, so the machine channel named a failure and withheld its cause; a ceiling failure
+    // carried a message string with the code spliced into prose and no span, code field or repair.
+    // The diagnostics belong where the contract says diagnostics live, and under `--json` nothing
+    // human-rendered goes to stderr at all.
+    let mut st = TestRunState {
+        json,
+        patterns,
+        seed_base: seed_flag.unwrap_or(0xDE1),
+        reports: Vec::new(),
+        diags_json: Vec::new(),
+        failed: 0,
+        passed: 0,
+    };
+    let t_all = std::time::Instant::now();
+
+    // First every program is read and checked, and no test runs (RW 6.51): the filters are held against all of
+    // them below, before the first test and before the broker is asked for a session.
+    let mut units: Vec<TestUnit> = Vec::new();
+    for (dir, ws, governs) in packages {
+        let unit_ceiling = governing(governs);
+        let label = dir.display().to_string();
+        let mut diags: Vec<Diagnostic> = ws.diagnostics.clone();
+        if !ws.modules.is_empty() {
+            // A package's tests run its dependencies' code, so the supply-chain gate holds here as it does for `run`
+            // (RUN-PIN-1).
+            let program = delulu_check::deps::check_workspace(&ws);
+            diags.extend(program.diagnostics.iter().cloned());
+            diags.extend(delulu_check::deps::supply_chain_gate(&ws, &program));
+        }
+        if errors(&diags) > 0 {
+            let mut diags_json = Vec::new();
+            if st.json {
+                diags_json.extend(diagnostics_json(&diags, &ws.source_map));
+            } else {
+                print_diagnostics("test", &diags, &ws.source_map, None, false);
+            }
+            let report = json!({ "file": label, "status": "check-failed", "errors": errors(&diags) });
+            units.push(TestUnit::Failed { report, diags_json });
+            continue;
+        }
+        let Some(first) = ws.modules.iter().find(|m| m.pkg == ws.root) else { continue };
+        let entry = first.unit.name.clone();
+        // Where each of the ROOT package's tests is written. A dependency's tests are not this
+        // run's: they locate to nothing and are skipped.
+        let written: Vec<Option<TestLocation>> = ws
+            .modules
+            .iter()
+            .flat_map(|m| {
+                tests_of(&m.unit.module)
+                    .map(move |t| (m.pkg == ws.root).then(|| (m.unit.path.display().to_string(), m.unit.file, t.name_span)))
+            })
+            .collect();
+        let modules: Vec<delulu_syntax::ast::Module> = ws.modules.iter().map(|m| m.unit.module.clone()).collect();
+        let texts: Vec<_> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).zip(&modules).collect();
+        let flat_src = delulu_check::flatten_sources(&entry, &texts);
+        let module_count = ws.modules.len();
+        let mut map = ws.source_map;
+        let fid = map.add_file(format!("{label} (flattened for testing)"), flat_src.clone());
+        let flat = delulu_check::check_flattened(fid, &flat_src, &modules.iter().collect::<Vec<_>>());
+        if errors(&flat.diagnostics) > 0 {
+            // The workspace accepted the program; flattening collided (the D61 limit `run` states).
+            let mut diags_json = Vec::new();
+            if st.json {
+                diags_json.extend(diagnostics_json(&flat.diagnostics, &map));
+            } else {
+                print_diagnostics("test", &flat.diagnostics, &map, None, false);
+                eprintln!(
+                    "note: `{label}` checks clean as a {module_count}-module program, but two of its \
+                     modules declare the same top-level name, and testing it flattens them into one \
+                     scope (ruling D61) — rename one"
+                );
+            }
+            let report = json!({ "file": label, "status": "check-failed", "errors": errors(&flat.diagnostics) });
+            units.push(TestUnit::Failed { report, diags_json });
+            continue;
+        }
+        units.push(TestUnit::Ready(Box::new(ReadyTests {
+            map,
+            module: flat.module,
+            ceiling: unit_ceiling,
+            holder: format!("test-package {label}"),
+            written: Some(written),
+            label,
+            id: fid,
+        })));
+    }
+
+    for (f, pkg) in &files {
+        let (map, id, src) = match load(&f.display().to_string()) {
+            Ok(x) => x,
+            Err(c) => return c,
+        };
+        let checked = check_source(id, &src);
+        if errors(&checked.diagnostics) > 0 {
+            let mut diags_json = Vec::new();
+            if st.json {
+                diags_json.extend(diagnostics_json(&checked.diagnostics, &map));
+            } else {
+                print_diagnostics("test", &checked.diagnostics, &map, None, false);
+            }
+            let report = json!({
+                "file": f.display().to_string(), "status": "check-failed",
+                "errors": errors(&checked.diagnostics),
+            });
+            units.push(TestUnit::Failed { report, diags_json });
+            continue;
+        }
+        units.push(TestUnit::Ready(Box::new(ReadyTests {
+            map,
+            module: checked.module,
+            ceiling: governing(*pkg),
+            holder: format!("test-file {}", f.display()),
+            written: None,
+            label: f.display().to_string(),
+            id,
+        })));
+    }
+
+    // RW 6.51: **every filter names a test, or nothing is run.** A filter that matched no test was a green run —
+    // `0 passed, 0 failed`, exit 0, the same answer as a package with no tests — so a mistyped name read as success.
+    // Held here, before the first test: a run of the half that matched would be a run nobody asked for. A program
+    // that did not check cannot be searched for names; its own failure is that run's verdict, as before.
+    if !st.patterns.is_empty() && !units.iter().any(|u| matches!(u, TestUnit::Failed { .. })) {
+        let names: Vec<&str> = units
+            .iter()
+            .flat_map(|u| match u {
+                TestUnit::Ready(ready) => Some(ready.test_names()),
+                TestUnit::Failed { .. } => None,
+            })
+            .flatten()
+            .collect();
+        let unmatched: Vec<String> =
+            st.patterns.iter().filter(|p| !names.iter().any(|n| n.contains(p.as_str()))).map(|p| format!("`{p}`")).collect();
+        if !unmatched.is_empty() {
+            let (what, verb) = if unmatched.len() == 1 { ("a filter", "matches") } else { ("filters", "match") };
+            eprintln!("error: `test` was given {what} that {verb} no test: {}", unmatched.join(", "));
+            eprintln!(
+                "  nothing was run — {} test(s) were found, and none has {} in its name",
+                names.len(),
+                if unmatched.len() == 1 { "that" } else { "any of those" }
+            );
+            eprintln!("note: a filter selects the tests whose name contains it; with no filter every test under the paths runs");
+            return 2;
+        }
+    }
 
     // The broker session lane: reachable daemon ⇒ the whole run lives under a freshly
     // ISSUED `test-session` principal node (the broker tree starts empty; a test run is
@@ -2467,111 +2699,19 @@ fn cmd_test(rest: &[String]) -> i32 {
         })
     };
 
-    // NE-08: the envelope said `{"file": …, "status": "check-failed"}` and the DL render went to
-    // **stderr**, so the machine channel named a failure and withheld its cause; a ceiling failure
-    // carried a message string with the code spliced into prose and no span, code field or repair.
-    // The diagnostics belong where the contract says diagnostics live, and under `--json` nothing
-    // human-rendered goes to stderr at all.
-    let mut st = TestRunState {
-        json,
-        patterns,
-        seed_base: seed_flag.unwrap_or(0xDE1),
-        reports: Vec::new(),
-        diags_json: Vec::new(),
-        failed: 0,
-        passed: 0,
-    };
-    let t_all = std::time::Instant::now();
-
-    for (dir, ws, governs) in packages {
-        let unit_ceiling = governing(governs);
-        let label = dir.display().to_string();
-        let mut diags: Vec<Diagnostic> = ws.diagnostics.clone();
-        if !ws.modules.is_empty() {
-            // A package's tests run its dependencies' code, so the supply-chain gate holds here as it does for `run`
-            // (RUN-PIN-1).
-            let program = delulu_check::deps::check_workspace(&ws);
-            diags.extend(program.diagnostics.iter().cloned());
-            diags.extend(delulu_check::deps::supply_chain_gate(&ws, &program));
-        }
-        if errors(&diags) > 0 {
-            if st.json {
-                st.diags_json.extend(diagnostics_json(&diags, &ws.source_map));
-            } else {
-                print_diagnostics("test", &diags, &ws.source_map, None, false);
+    // Then the tests, program by program in the order they were named.
+    for unit in units {
+        match unit {
+            TestUnit::Failed { report, diags_json } => {
+                st.diags_json.extend(diags_json);
+                st.reports.push(report);
+                st.failed += 1;
             }
-            st.reports.push(json!({ "file": label, "status": "check-failed", "errors": errors(&diags) }));
-            st.failed += 1;
-            continue;
-        }
-        let Some(first) = ws.modules.iter().find(|m| m.pkg == ws.root) else { continue };
-        let entry = first.unit.name.clone();
-        // Where each of the ROOT package's tests is written. A dependency's tests are not this
-        // run's: they locate to nothing and are skipped.
-        let written: Vec<(String, String, delulu_diag::FileId, delulu_diag::Span)> = ws
-            .modules
-            .iter()
-            .filter(|m| m.pkg == ws.root)
-            .flat_map(|m| {
-                m.unit.module.items.iter().filter_map(move |it| match it {
-                    delulu_syntax::ast::Item::Test(t) => {
-                        Some((t.name.clone(), m.unit.path.display().to_string(), m.unit.file, t.name_span))
-                    }
-                    _ => None,
-                })
-            })
-            .collect();
-        let texts: Vec<&str> = ws.modules.iter().map(|m| ws.source_map.file(m.unit.file).src.as_str()).collect();
-        let flat_src = delulu_check::flatten_sources(&entry, &texts);
-        let module_count = ws.modules.len();
-        let mut map = ws.source_map;
-        let fid = map.add_file(format!("{label} (flattened for testing)"), flat_src.clone());
-        let flat = check_source(fid, &flat_src);
-        if errors(&flat.diagnostics) > 0 {
-            // The workspace accepted the program; flattening collided (the D61 limit `run` states).
-            if st.json {
-                st.diags_json.extend(diagnostics_json(&flat.diagnostics, &map));
-            } else {
-                print_diagnostics("test", &flat.diagnostics, &map, None, false);
-                eprintln!(
-                    "note: `{label}` checks clean as a {module_count}-module program, but two of its \
-                     modules declare the same top-level name, and testing it flattens them into one \
-                     scope (ruling D61) — rename one"
-                );
+            TestUnit::Ready(ready) => {
+                let _node = attenuate(&ready.ceiling, ready.holder.clone());
+                run_module_tests(&mut st, &ready.map, &ready.module, &ready.ceiling, &|at, t| ready.locate(at, t));
             }
-            st.reports.push(json!({ "file": label, "status": "check-failed", "errors": errors(&flat.diagnostics) }));
-            st.failed += 1;
-            continue;
         }
-        let _package_node = attenuate(&unit_ceiling, format!("test-package {label}"));
-        run_module_tests(&mut st, &map, &flat.module, &unit_ceiling, &|t| {
-            written.iter().find(|(n, ..)| *n == t.name).map(|(_, file, id, span)| (file.clone(), *id, *span))
-        });
-    }
-
-    for (f, pkg) in &files {
-        let (map, id, src) = match load(&f.display().to_string()) {
-            Ok(x) => x,
-            Err(c) => return c,
-        };
-        let checked = check_source(id, &src);
-        if errors(&checked.diagnostics) > 0 {
-            if st.json {
-                st.diags_json.extend(diagnostics_json(&checked.diagnostics, &map));
-            } else {
-                print_diagnostics("test", &checked.diagnostics, &map, None, false);
-            }
-            st.reports.push(json!({
-                "file": f.display().to_string(), "status": "check-failed",
-                "errors": errors(&checked.diagnostics),
-            }));
-            st.failed += 1;
-            continue;
-        }
-        let file_ceiling = governing(*pkg);
-        let _file_node = attenuate(&file_ceiling, format!("test-file {}", f.display()));
-        let label = f.display().to_string();
-        run_module_tests(&mut st, &map, &checked.module, &file_ceiling, &|t| Some((label.clone(), id, t.name_span)));
     }
     let TestRunState { reports, diags_json, failed, passed, .. } = st;
 
@@ -2971,7 +3111,7 @@ fn cmd_morph(rest: &[String]) -> i32 {
                     Err(diags) => return refuse_in_src(diags),
                 }
             };
-            print!("{out}");
+            std::print!("{out}");
             0
         }
         _ => {
@@ -3032,10 +3172,20 @@ pub(crate) fn guard_pattern_for_broker(class: &str, pattern: &str) -> String {
 /// (ESTOP-QUEUE-1): one that ACCEPTED the request and did not answer in time is running — told to start a broker, the
 /// operator of a busy daemon was sent after one that was never missing. Its `broker.log` names each answer that left
 /// late and what it waited for (RW 7.17).
+///
+/// RW 4.100 (D-V2-231): and two more that are not a missing broker. One that **turned the request away unread** every
+/// time it was asked is running and busy, and nothing was done. One that **accepted the connection and closed it
+/// without an answer** was running a moment ago, and what it did with the request is not known — it is not said to
+/// have done nothing. Neither is told to start a broker: 128 runs at once against one broker were (FABLE-039).
 pub(crate) fn broker_unreachable_advice(detail: &str) -> &'static str {
     if broker_accepted_and_was_silent(detail) {
         "it is running but did not answer in time: `broker.log` in its state directory names each late answer and what \
          it waited for"
+    } else if broker_turned_it_away(detail) {
+        "nothing was done, so ask again; `broker.log` in its state directory names each connection it turned away"
+    } else if broker_closed_without_answer(detail) {
+        "whether it acted on the request is not known: `delulu broker status` says whether it is still running, and \
+         `broker.log` in its state directory says why it dropped a connection"
     } else {
         "start it with `delulu broker start`"
     }
@@ -3045,6 +3195,24 @@ pub(crate) fn broker_unreachable_advice(detail: &str) -> &'static str {
 /// ([`crate::brokerd::request_timed`]'s words) — one that is running, not one that is missing.
 pub(crate) fn broker_accepted_and_was_silent(detail: &str) -> bool {
     detail.contains("accepted the request but did not answer within")
+}
+
+/// Whether [`broker_unreachable_detail`] found a broker that turned the request away unread at its bound for the
+/// caller's whole deadline ([`crate::brokerd::request_timed`]'s words; RW 4.100) — running, and busy.
+pub(crate) fn broker_turned_it_away(detail: &str) -> bool {
+    detail.contains("turned this request away unread")
+}
+
+/// Whether [`broker_unreachable_detail`] found a broker that took the connection and closed it with no answer on it
+/// ([`crate::brokerd::request_timed`]'s words; RW 4.100) — there was a broker; the request's outcome is unknown.
+pub(crate) fn broker_closed_without_answer(detail: &str) -> bool {
+    detail.contains("accepted the connection and closed it without an answer")
+}
+
+/// Whether what [`broker_unreachable_detail`] found is a broker that was THERE — late, busy, or gone without an
+/// answer — and so is never described as one that is not running.
+pub(crate) fn broker_was_there(detail: &str) -> bool {
+    broker_accepted_and_was_silent(detail) || broker_turned_it_away(detail) || broker_closed_without_answer(detail)
 }
 
 /// Why the broker could not be reached, in words — never the OS's raw error text. `grants inspect`
@@ -3240,6 +3408,34 @@ fn invocation() -> (String, bool) {
     INVOCATION.get().cloned().unwrap_or_default()
 }
 
+/// Make the folder `at`, under the package's folder `home`, and hold it there: `target` shipped as a link to somewhere else is not
+/// a place to build in (OUT-LINK-1).
+fn make_inside(home: &std::path::Path, at: &std::path::Path) -> std::io::Result<()> {
+    let home = std::fs::canonicalize(home)?;
+    // The nearest part of it that is there, before anything is made through it.
+    let there = at.ancestors().find_map(|p| std::fs::canonicalize(p).ok());
+    if !there.is_some_and(|p| p.starts_with(&home)) {
+        return Err(std::io::Error::other("a part of it is a link that leaves the package's folder"));
+    }
+    std::fs::create_dir_all(at)?;
+    if std::fs::canonicalize(at)?.starts_with(&home) {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("it is a link that leaves the package's folder"))
+    }
+}
+
+/// Write what a command makes. At a name of its own choosing, under the package's folder, a link is not followed: a package
+/// shipped `target/<name>/interface.json` as a link, and `build` wrote to the file it named (OUT-LINK-1, D-V2-253). A path the
+/// user typed is theirs, `/dev/stdout` too.
+pub(crate) fn write_out(path: &str, typed: bool, bytes: &[u8]) -> std::io::Result<()> {
+    if typed {
+        std::fs::write(path, bytes)
+    } else {
+        crate::run_cmd::write_nofollow(path, bytes)
+    }
+}
+
 /// `authority <file>.dwx`: report the artifact's own embedded `delulu:authority` manifest.
 ///
 /// This goes through the SAME `read_and_verify` the runner uses, so the report cannot describe an
@@ -3279,11 +3475,15 @@ fn authority_artifact(file: &str, opts: &Opts) -> i32 {
         print_success_envelope("authority", report);
         return 0;
     }
+    // Its builder wrote every string of it, and the code hash binds the code alone (FORGED-REPORT-1, D-V2-253).
+    let said = for_a_person(&artifact.authority);
+    let (effects, secrets) =
+        (said.get("effects").map(strs).unwrap_or_default(), said.get("secrets").map(strs).unwrap_or_default());
     println!("Authority of `{file}` — a COMPILED ARTIFACT's own embedded manifest, re-verified:");
     println!("  effects:      {}", if effects.is_empty() { "(none — provably pure)".to_string() } else { effects.join(", ") });
     println!("  secrets:      {}", if secrets.is_empty() { "(none)".to_string() } else { secrets.join(", ") });
     for key in ["fs_read", "fs_write", "net", "declassify"] {
-        let v = artifact.authority.get(key).map(strs).unwrap_or_default();
+        let v = said.get(key).map(strs).unwrap_or_default();
         if !v.is_empty() {
             println!("  {key:<13} {}", v.join(", "));
         }
@@ -3408,6 +3608,10 @@ pub(crate) fn print_success_envelope(command: &str, report: Json) {
 }
 
 pub(crate) fn print_diagnostics(command: &str, diags: &[Diagnostic], map: &SourceMap, authority: Option<Json>, json: bool) {
+    // RW 6.83: what refuses a `run` is kept for its report, at the one printer every route passes through.
+    if command == "run" && errors(diags) > 0 {
+        crate::run_cmd::note_refusal(diags, map);
+    }
     if json {
         // Machine channel: never colored (addendum §2.5 / criterion 8), never localized
         // (invariant 39 — the envelope API cannot even see a catalog).
@@ -3547,6 +3751,9 @@ fn cmd_authority(rest: &[String]) -> i32 {
         return code;
     }
     if let Some(code) = refuse_unknown_flags("authority", &opts) {
+        return code;
+    }
+    if let Some(code) = refuse_unknown_modes(&opts) {
         return code;
     }
     // P9-01: `--within` is documented for `authority`, so the shared parser hands it to every form of
@@ -3723,7 +3930,7 @@ fn source_authority_report(
     stamp_custody(&mut report, opts);
     stamp_foreign_isolation(&mut report, opts);
     stamp_isolation(&mut report, opts);
-    stamp_plugins(&mut report, &checked.module, file, map);
+    stamp_plugins(&mut report, &[&checked.module], map, |_| std::path::PathBuf::from(file));
     stamp_native_emission(&mut report, &checked.module);
     stamp_grants(&mut report, &[&checked.module]);
     stamp_secret_destinations(&mut report, &[&checked.module], map);
@@ -3776,10 +3983,25 @@ fn render_required_grants(report: &Json) -> String {
     out.push_str("Grants `");
     out.push_str(report["program"].as_str().unwrap_or("?"));
     out.push_str("` requires — what to type, not what it has been given:\n");
+    // Each is a string of the program's, offered to be pasted into a shell (PASTE-1).
+    let mut unsafe_to_paste = Vec::new();
     for g in &grants {
-        out.push_str("  --grant ");
-        out.push_str(g);
-        out.push('\n');
+        match delulu_diag::pasteable(g) {
+            Some(g) => {
+                out.push_str("  --grant ");
+                out.push_str(&g);
+                out.push('\n');
+            }
+            None => unsafe_to_paste.push(delulu_diag::terminal_line(g)),
+        }
+    }
+    if !unsafe_to_paste.is_empty() {
+        out.push_str("\nThe program also asks for what no shell takes as it is written. Not offered to paste; read it first:\n");
+        for g in &unsafe_to_paste {
+            out.push_str("  ");
+            out.push_str(g);
+            out.push('\n');
+        }
     }
     // An UPPERCASE placeholder is a shape to fill in, and saying so once is cheaper than a reader
     // pasting `fs.read=PATH` and watching it fail.
@@ -4472,16 +4694,28 @@ fn stamp_native_emission(report: &mut Json, module: &delulu_syntax::ast::Module)
     }
 }
 
-fn stamp_plugins(report: &mut Json, module: &delulu_syntax::ast::Module, src_path: &str, map: &SourceMap) {
+/// The plugins the modules load, each from the folder of the file that names it (`path_of` a source's name).
+fn stamp_plugins(
+    report: &mut Json,
+    modules: &[&delulu_syntax::ast::Module],
+    map: &SourceMap,
+    path_of: impl Fn(&str) -> std::path::PathBuf,
+) {
     let mut entries: Vec<Json> = Vec::new();
     let mut loads = Vec::new();
-    for item in &module.items {
-        if let Item::Fn(f) = item {
-            collect_plugin_loads(&f.body, &mut loads);
+    for item in modules.iter().flat_map(|m| &m.items) {
+        match item {
+            Item::Fn(f) => collect_plugin_loads(&f.body, &mut loads),
+            Item::Actor(a) => {
+                collect_plugin_loads(&a.ctor.body, &mut loads);
+                a.behaviors.iter().for_each(|b| collect_plugin_loads(&b.body, &mut loads));
+                a.fns.iter().for_each(|f| collect_plugin_loads(&f.body, &mut loads));
+            }
+            _ => {}
         }
     }
-    let base = std::path::Path::new(src_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
     for lc in &loads {
+        let base = path_of(map.name(lc.span.file)).parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let (line, _col) = map.position(lc.span.file, lc.span.start);
         let file_name = map.name(lc.span.file).to_string();
         let mut entry = json!({
@@ -4663,6 +4897,24 @@ fn grant_effects_of(e: &delulu_syntax::ast::Expr) -> Vec<String> {
     Vec::new()
 }
 
+/// RW 6.78 (1): the three options that label an authority report with the mode a run would have take the values
+/// `run` takes, and nothing else. `authority --isolation bogus` was exit 0 with `isolation: "bogus"` written into the
+/// report — a mistyped mode repeated back as a fact about the program — where `run --isolation bogus` is exit 2.
+/// Refused in `run`'s own words, before the program is read, for every form of the command.
+fn refuse_unknown_modes(opts: &Opts) -> Option<i32> {
+    let refusal = match (opts.broker.as_deref(), opts.isolation.as_deref(), opts.foreign_isolation.as_deref()) {
+        (Some(b), _, _) if !matches!(b, "embedded" | "daemon") => format!("unknown --broker mode `{b}` (embedded | daemon)"),
+        (_, Some(i), _) if !matches!(i, "none" | "process" | "microvm") => {
+            format!("unknown --isolation `{i}` (none | process | microvm)")
+        }
+        (_, _, Some(f)) if !matches!(f, "inproc" | "process") => format!("unknown --foreign-isolation `{f}` (inproc | process)"),
+        _ => return None,
+    };
+    eprintln!("error: {refusal}");
+    eprintln!("  nothing was done — a report labelled with a mode that does not exist would say what no run can have");
+    Some(2)
+}
+
 /// Stamp the custody label on an authority report (Stage 5, playbook 5j): `embedded` unless the
 /// caller passed `--broker daemon`. Additive JSON key; the human render prints it as a line.
 fn stamp_custody(report: &mut Json, opts: &Opts) {
@@ -4740,8 +4992,23 @@ pub(crate) fn strs(v: &Json) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
+/// `report`, every string in it safe to print on a line of its own. FORGED-REPORT-1 (D-V2-252): the scopes, secrets, paths and
+/// names in it are the program's own strings, and one with a cursor movement or a line break wrote the lines a person
+/// decides by. `--json` carries them exactly.
+pub(crate) fn for_a_person(report: &Json) -> Json {
+    match report {
+        Json::String(s) => Json::String(delulu_diag::terminal_line(s).into_owned()),
+        Json::Array(a) => a.iter().map(for_a_person).collect(),
+        Json::Object(o) => {
+            Json::Object(o.iter().map(|(k, v)| (delulu_diag::terminal_line(k).into_owned(), for_a_person(v))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
 fn render_authority(report: &Json) -> String {
     use std::fmt::Write as _;
+    let report = &for_a_person(report);
     let mut out = String::new();
     let name = report["program"].as_str().unwrap_or("?");
     let catalog = crate::locale::active_catalog();
@@ -5023,7 +5290,7 @@ fn build_wasm_package(dir: &str, opts: &Opts) -> i32 {
         .unwrap_or_else(|| checked.module.name.dotted());
     let target = std::path::Path::new(dir).join("target").join(&name);
     if opts.out.is_none() {
-        if let Err(e) = std::fs::create_dir_all(&target) {
+        if let Err(e) = make_inside(std::path::Path::new(dir), &target) {
             eprintln!("error: could not create `{}`: {e}", target.display());
             return 2;
         }
@@ -5079,7 +5346,7 @@ fn emit_dwx(
     let dwx = delulu_wasm::embed_authority(&wasm, &authority);
 
     let out_path = opts.out.clone().unwrap_or(default_out);
-    if let Err(e) = std::fs::write(&out_path, &dwx) {
+    if let Err(e) = write_out(&out_path, opts.out.is_some(), &dwx) {
         eprintln!("error: could not write `{out_path}`: {e}");
         return 2;
     }
@@ -5312,7 +5579,7 @@ fn cmd_plugin_build(rest: &[String]) -> i32 {
     );
 
     let out_path = opts.out.clone().unwrap_or_else(|| root.join(format!("{}.dpx", pm.name)).to_string_lossy().to_string());
-    if let Err(e) = std::fs::write(&out_path, &dpx) {
+    if let Err(e) = write_out(&out_path, opts.out.is_some(), &dpx) {
         eprintln!("error: could not write `{out_path}`: {e}");
         return 2;
     }
@@ -5345,7 +5612,7 @@ fn cmd_plugin_build(rest: &[String]) -> i32 {
 
 /// Read an ed25519 signing seed from a key file (phase 6h). Accepts a raw 32-byte seed or 64 hex
 /// characters (whitespace ignored) — nothing is generated here; the human supplies the key.
-fn read_ed25519_seed(path: &str) -> Result<[u8; 32], String> {
+pub(crate) fn read_ed25519_seed(path: &str) -> Result<[u8; 32], String> {
     let raw = std::fs::read(path).map_err(|e| format!("cannot read key file `{path}`: {e}"))?;
     if raw.len() == 32 {
         let mut s = [0u8; 32];
@@ -5453,6 +5720,8 @@ fn cmd_plugin_inspect(rest: &[String]) -> i32 {
             }),
         );
     } else {
+        let manifest = for_a_person(&dpx.manifest);
+        let get = |k: &str| manifest.get(k).cloned().unwrap_or(Json::Null);
         let name = get("name");
         let version = get("version");
         println!(
@@ -5462,7 +5731,7 @@ fn cmd_plugin_inspect(rest: &[String]) -> i32 {
             dpx.class,
             dpx.api
         );
-        if let Some(a) = dpx.manifest.get("authority") {
+        if let Some(a) = manifest.get("authority") {
             let effects: Vec<&str> = a
                 .get("effects")
                 .and_then(|v| v.as_array())
@@ -5475,13 +5744,13 @@ fn cmd_plugin_inspect(rest: &[String]) -> i32 {
                 .unwrap_or_default();
             println!("  authority ceiling: effects [{}]; requires [{}]", effects.join(", "), requires.join(", "));
         }
-        if let Some(exports) = dpx.manifest.get("exports").and_then(|v| v.as_object()) {
+        if let Some(exports) = manifest.get("exports").and_then(|v| v.as_object()) {
             println!("  exports:");
             for (k, v) in exports {
                 println!("    {k}: {}", v.as_str().unwrap_or("?"));
             }
         }
-        let hash8 = |v: Json| v.as_str().map(|s| s[..s.len().min(12)].to_string());
+        let hash8 = |v: Json| v.as_str().map(|s| s.chars().take(12).collect::<String>());
         println!("  sections:");
         println!("    delulu:plugin  present");
         if let Some(h) = hash8(get("dir_blake3")) {
@@ -5569,7 +5838,7 @@ fn build_workspace(dir: &str, opts: &Opts, command: &str, locked: bool) -> i32 {
     if git_blocked && !opts.json {
         eprintln!(
             "note: git dependency resolution is deferred to a later stage; cannot verify authority for: {}",
-            ws.git_deferred.join(", ")
+            delulu_diag::terminal_line(&ws.git_deferred.join(", "))
         );
     }
     // The advisory gate refusing (feed missing/unreadable under `--deny-advisories`) forces a
@@ -5779,14 +6048,14 @@ fn write_interfaces(ws: &Workspace, program: &Program) {
             "api_row_hash": api_row_hash(ws, idx),
         });
         let out_dir = pkg.dir.join("target").join(&pkg.name);
-        if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        if let Err(e) = make_inside(&pkg.dir, &out_dir) {
             eprintln!("warning: cannot create `{}`: {e}", out_dir.display());
             continue;
         }
         match serde_json::to_string_pretty(&doc) {
             Ok(text) => {
                 let out_file = out_dir.join("interface.json");
-                if let Err(e) = std::fs::write(&out_file, text) {
+                if let Err(e) = write_out(&out_file.to_string_lossy(), false, text.as_bytes()) {
                     eprintln!("warning: cannot write `{}`: {e}", out_file.display());
                 }
             }
@@ -5844,7 +6113,7 @@ fn cmd_lock(rest: &[String]) -> i32 {
             return 1;
         }
     }
-    if let Err(e) = std::fs::write(&lock_path, newlock.render()) {
+    if let Err(e) = write_out(&lock_path.to_string_lossy(), false, newlock.render().as_bytes()) {
         eprintln!("error: cannot write {}: {e}", lock_path.display());
         return 2;
     }
@@ -5906,8 +6175,8 @@ pub(crate) fn checked_package(dir: &str) -> Option<CheckedPackage> {
         let units: Vec<String> = pkg.modules.iter().map(|m| m.name.clone()).collect();
         (program, name, pkg.source_map, modules, units)
     };
-    let report = program_authority(&program, &name, &scopes_in_dir(path));
     let refs: Vec<&delulu_syntax::ast::Module> = modules.iter().collect();
+    let report = program_authority(&program, &name, &package_scopes(path, &refs, &map));
     let unit_refs: Vec<&str> = units.iter().map(String::as_str).collect();
     let mut walk = requested_scopes(&refs);
     let uses = package_use_sites(&program, &refs, &unit_refs);
@@ -6025,6 +6294,16 @@ fn emit_authority(
     0
 }
 
+/// The scopes a package's report is written from: its manifest's, and the foreign code its modules hold (AUTH-PKG-1,
+/// D-V2-247: a package's report said *none, no code outside the guarantee* whatever `foreign` block or Python it held,
+/// and `--within` answered from that).
+fn package_scopes(dir: &std::path::Path, modules: &[&delulu_syntax::ast::Module], map: &SourceMap) -> delulu_check::ScopeInfo {
+    let mut scopes = scopes_in_dir(dir);
+    let allowlist = python_allowlist_in_dir(dir);
+    scopes.foreign_calls = modules.iter().flat_map(|m| foreign_calls_json(m, map, &allowlist)).collect();
+    scopes
+}
+
 /// The authority report of a checked package, stamped in the one order `delulu authority DIR` stamps it.
 fn package_authority_report(
     program: &delulu_check::Program,
@@ -6034,11 +6313,13 @@ fn package_authority_report(
     (modules, units): (&[&delulu_syntax::ast::Module], &[&str]),
     opts: &Opts,
 ) -> Json {
-    let scopes = scopes_in_dir(std::path::Path::new(dir));
+    let scopes = package_scopes(std::path::Path::new(dir), modules, map);
     let mut report = program_authority(program, name, &scopes);
     stamp_custody(&mut report, opts);
     stamp_foreign_isolation(&mut report, opts);
     stamp_isolation(&mut report, opts);
+    stamp_plugins(&mut report, modules, map, |file| std::path::Path::new(dir).join(file));
+    modules.iter().for_each(|m| stamp_native_emission(&mut report, m));
     stamp_grants(&mut report, modules);
     stamp_secret_destinations(&mut report, modules, map);
     // P9-05 (c) for a package: each module's requests by its own node types — keyed by its unit, as the check keyed them
@@ -6180,6 +6461,11 @@ fn cmd_authority_diff(old_path: &str, new_arg: &str, opts: &Opts) -> i32 {
         // caller has always read them, and the five contract fields join them (NE-05).
         print_success_envelope("authority", report);
     } else {
+        // A lock is a file a package ships: its names and scopes are that package's strings.
+        let plain =
+            |m: &serde_json::Map<String, Json>| for_a_person(&Json::Object(m.clone())).as_object().cloned().unwrap_or_default();
+        let (added_effects, removed_effects) = (plain(&added_effects), plain(&removed_effects));
+        let (added_scopes, api_row_changes) = (plain(&added_scopes), plain(&api_row_changes));
         println!("Authority diff: {old_path} -> {new_arg}");
         if added_effects.is_empty() && removed_effects.is_empty() && added_scopes.is_empty() && api_row_changes.is_empty() {
             println!("  (no authority or public-API changes)");
@@ -6379,7 +6665,7 @@ fn cmd_why(rest: &[String]) -> i32 {
             }
             out.push_str(fname);
             if let Some((file, line)) = locations.get(key) {
-                out.push_str(&format!(" ({file}:{line})"));
+                out.push_str(&format!(" ({}:{line})", delulu_diag::terminal_line(file)));
             }
         }
         out.push_str(&format!(" — {effect_name}"));
@@ -6434,20 +6720,25 @@ fn cmd_why_plugin(effect_name: &str, path: &str, opts: &Opts) -> i32 {
             );
         } else if declares {
             // The spec §6 labeled edge, verbatim shape.
+            let name = delulu_diag::terminal_line(&name);
             println!("→ [contained plugin {name}] — {effect_name}");
             println!("  (opaque module: containment is module-granular; internals are not re-checkable)");
         } else {
+            let name = delulu_diag::terminal_line(&name);
             println!("contained plugin `{name}` does not declare `{effect_name}` (its authority ceiling omits it)");
         }
         return 0;
     }
 
-    // Verified: replay the DIR's own facts and follow the real chain to the primitive op.
+    // Verified: follow the real chain to the primitive op over the DIR's facts — **re-proved first**. RW 6.67: this
+    // decoded the DIR and reported from its stored facts as they stood, so an artifact whose stored facts had been
+    // rewritten was answered confidently and falsely, where `plugin verify` and a load refuse it (DL1504). The
+    // answer is now given only for facts the replay recomputed and found equal.
     let Some(dir_bytes) = dpx.dir.as_deref() else {
         eprintln!("error: verified plugin `{name}` carries no DIR");
         return 1;
     };
-    let dir = match delulu_check::dir_deserialize(dir_bytes) {
+    let dir = match delulu_check::dir_verify(dir_bytes) {
         Ok(d) => d,
         Err(e) => {
             print_diagnostics("why", &[Diagnostic::error(e.code(), e.message())], &map, None, opts.json);
@@ -6605,6 +6896,7 @@ fn synth_single_program(checked: &Checked) -> Program {
     Program {
         diagnostics: checked.diagnostics.clone(),
         facts,
+        given: checked.result.given.iter().map(|(n, g)| (format!("{}::{n}", checked.module.name.dotted()), g.clone())).collect(),
         fn_types,
         call_owner,
         entry_module,
@@ -9908,13 +10200,7 @@ struct PythonUsage {
 
 fn python_usage(module: &delulu_syntax::ast::Module) -> Option<PythonUsage> {
     let mut w = PyWalk { python_call: None, imports: Vec::new(), compute_call: None, devices: Vec::new(), kernels: Vec::new() };
-    for item in &module.items {
-        match item {
-            Item::Fn(f) => w.walk_block(&f.body),
-            Item::Const(c) => w.walk_expr(&c.value),
-            _ => {}
-        }
-    }
+    w.walk_module(module);
     w.python_call.map(|used_at| PythonUsage { used_at, imports_seen: w.imports })
 }
 
@@ -9928,13 +10214,7 @@ struct ComputeUsage {
 
 fn compute_usage(module: &delulu_syntax::ast::Module) -> Option<ComputeUsage> {
     let mut w = PyWalk { python_call: None, imports: Vec::new(), compute_call: None, devices: Vec::new(), kernels: Vec::new() };
-    for item in &module.items {
-        match item {
-            Item::Fn(f) => w.walk_block(&f.body),
-            Item::Const(c) => w.walk_expr(&c.value),
-            _ => {}
-        }
-    }
+    w.walk_module(module);
     w.compute_call.map(|used_at| ComputeUsage { used_at, devices: w.devices, kernels: w.kernels })
 }
 
@@ -9952,6 +10232,23 @@ struct PyWalk {
 }
 
 impl PyWalk {
+    /// Every body a run can reach: an actor's constructor, behaviours and functions among them (AUTH-ACTOR-1, D-V2-246:
+    /// they were passed over, so the modules, devices and kernels only an actor names were in no report).
+    fn walk_module(&mut self, module: &delulu_syntax::ast::Module) {
+        for item in &module.items {
+            match item {
+                Item::Fn(f) => self.walk_block(&f.body),
+                Item::Const(c) => self.walk_expr(&c.value),
+                Item::Actor(a) => {
+                    self.walk_block(&a.ctor.body);
+                    a.behaviors.iter().for_each(|b| self.walk_block(&b.body));
+                    a.fns.iter().for_each(|f| self.walk_block(&f.body));
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn walk_block(&mut self, b: &delulu_syntax::ast::Block) {
         for s in &b.stmts {
             self.walk_stmt(s);
@@ -10100,6 +10397,15 @@ fn audit_dir_from(state_dir: Option<std::ffi::OsString>, home: Option<std::ffi::
 /// `--json` is exact without it.
 fn render_audit_record(r: &delulu_broker::AuditRecord) -> String {
     use delulu_diag::terminal_line;
+    // A value with a space in it is in quotes, or the program's file name `a  actor=root` was a field of the line's (D-V2-256).
+    let field = |v: &str| {
+        let v = terminal_line(v);
+        if v.contains([' ', '"', '\t']) {
+            format!("\"{}\"", v.replace('"', "\\\""))
+        } else {
+            v.into_owned()
+        }
+    };
     let mut s = format!(
         "seq {:>5}  {}  {:<10} {:<5}",
         r.seq,
@@ -10108,14 +10414,20 @@ fn render_audit_record(r: &delulu_broker::AuditRecord) -> String {
         terminal_line(&r.decision)
     );
     if let Some(a) = &r.actor_node {
-        s.push_str(&format!("  actor={}", terminal_line(a)));
+        s.push_str(&format!("  actor={}", field(a)));
     }
     if let Some(t) = &r.target {
-        s.push_str(&format!("  target={}", terminal_line(t)));
+        s.push_str(&format!("  target={}", field(t)));
     }
     // P9-05, D-V2-169: the path a network use asked of its host — the program chose it, so it is escaped as the target is.
     if let Some(p) = r.authority.as_ref().and_then(|a| a.get("url_path")).and_then(|p| p.as_str()) {
-        s.push_str(&format!("  path={}", terminal_line(p)));
+        s.push_str(&format!("  path={}", field(p)));
+    }
+    // What was done, and why it was not: a DELETE printed as a GET did, and a write as a read.
+    for key in ["op", "method", "refused_by", "reason"] {
+        if let Some(v) = r.authority.as_ref().and_then(|a| a.get(key)).and_then(|v| v.as_str()) {
+            s.push_str(&format!("  {key}={}", field(v)));
+        }
     }
     s
 }
@@ -10793,11 +11105,11 @@ pub(crate) fn atlas_from_target(target: &str, gods: usize, json: bool) -> Result
             print_diagnostics("atlas", &diags, &ws.source_map, None, json);
             return Err(1);
         };
-        let scopes = scopes_in_dir(std::path::Path::new(target));
+        let atlas_modules: Vec<&delulu_syntax::ast::Module> = ws.modules.iter().map(|m| &m.unit.module).collect();
+        let scopes = package_scopes(std::path::Path::new(target), &atlas_modules, &ws.source_map);
         let mut authority = program_authority(&program, &root, &scopes);
         // NE-14: the Atlas dropped the requested scopes exactly as the authority report did. Same
         // walk, same labelling — a map that omits what the program asks for is not a map of it.
-        let atlas_modules: Vec<&delulu_syntax::ast::Module> = ws.modules.iter().map(|m| &m.unit.module).collect();
         stamp_grants(&mut authority, &atlas_modules);
         let modules: Vec<ModuleView> = ws
             .modules

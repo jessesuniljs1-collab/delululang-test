@@ -88,6 +88,14 @@ const HIGHER_ORDER: &[(&str, &str)] = &[
     ("filter", "xs.filter(fn(x: Int) -> Bool ! {ROW} { {OPS}; x > 1 })"),
     ("find", "xs.find(fn(x: Int) -> Bool ! {ROW} { {OPS}; x > 1 })"),
     ("fold", "xs.fold(0, fn(a: Int, x: Int) -> Int ! {ROW} { {OPS}; a + x })"),
+    // RW 2.50 (D-V2-240): the five methods of `Option` and `Result` that call a function. Each receiver is the variant
+    // its method calls the function for (`xs.get(0)` is `Some`, `xs.get(9)` is `None`, so its `ok_or` is an `Err`), so
+    // an honest program's trace holds the closure's effects and the harness compares them with its row.
+    ("option.map", "xs.get(0).map(fn(x: Int) -> Int ! {ROW} { {OPS}; x })"),
+    ("option.and_then", "xs.get(0).and_then(fn(x: Int) -> Option[Int] ! {ROW} { {OPS}; Some(x) })"),
+    ("result.map", "xs.get(0).ok_or(\"none\").map(fn(x: Int) -> Int ! {ROW} { {OPS}; x })"),
+    ("result.and_then", "xs.get(0).ok_or(\"none\").and_then(fn(x: Int) -> Result[Int, Str] ! {ROW} { {OPS}; Ok(x) })"),
+    ("result.map_err", "xs.get(9).ok_or(\"none\").map_err(fn(e: Str) -> Str ! {ROW} { {OPS}; e })"),
 ];
 
 /// Fill one [`HIGHER_ORDER`] template. Textual rather than a formatter — built with `.replace()`,
@@ -114,6 +122,29 @@ fn higher_order_closure(rng: &mut Rng) -> Program {
     Program { src, expect: if honest { Expect::Accept } else { Expect::Reject("DL0501") } }
 }
 
+/// The **LAMBDA-RET-1 family** (D-V2-244): a function's row laundered through a `return` inside a lambda. The lambda
+/// promises a pure function and gives back the enclosing function's effectful one, which has that function's own result
+/// type — the one the checker used to judge the `return` by. Refused (DL0401); promising the honest type is accepted, with
+/// the call's effects in the caller's row. No family wrote a `return` in a lambda before, so none could see it.
+fn lambda_return(rng: &mut Rng) -> Program {
+    let ops = pick_ops(rng);
+    let honest = rng.chance(1, 2);
+    let row = row_of(&ops);
+    let promised = if honest { "Loud" } else { "fn(Int) -> Int" };
+    // The `return` at the lambda's end, or under an `if`, or in a loop.
+    let give = match rng.below(3) {
+        0 => "return loud".to_string(),
+        1 => "if u > 0 { return loud }; loud".to_string(),
+        _ => "for i in 0..1 { return loud }; loud".to_string(),
+    };
+    let src = format!(
+        "module fuzz\n\ntype Loud = fn(Int) -> Int ! {row}\n\nfn relay(loud: Loud) -> Loud {{\n  let get = fn(u: Int) -> {promised} {{ {give} }}\n  let got = get(1)\n  loud\n}}\n\n\
+         fn main(root: Root) ! {row} {{\n{PRELUDE}  let f = relay(fn(x: Int) -> Int ! {row} {{ {}; x }})\n  let n = f(1)\n}}\n",
+        stmts(&ops),
+    );
+    Program { src, expect: if honest { Expect::Accept } else { Expect::Reject("DL0401") } }
+}
+
 /// The **C88 family**: a bare type parameter reaching a higher-order builtin, so the callback's
 /// row cannot be determined. Must be refused (DL0401) rather than assumed pure — an undetermined
 /// row is not an empty row.
@@ -126,13 +157,19 @@ fn bare_type_param(rng: &mut Rng) -> Program {
     if rng.chance(1, 2) {
         // P3: the bare type parameter reaches a randomly chosen higher-order builtin, not always
         // `map`. The refusal must not depend on WHICH builtin will invoke the value — an undetermined
-        // row is not an empty row at any of the four call sites, and `fold`'s displaced callback is
+        // row is not an empty row at any of the nine call sites, and `fold`'s displaced callback is
         // the site where that was newly possible to get wrong.
-        let (method, call) = match rng.below(4) {
+        let (method, call) = match rng.below(9) {
             0 => ("map", "xs.map(f)"),
             1 => ("filter", "xs.filter(f)"),
             2 => ("find", "xs.find(f)"),
-            _ => ("fold", "xs.fold(0, f)"),
+            3 => ("fold", "xs.fold(0, f)"),
+            // RW 2.50: and at each of the five `Option` and `Result` sites.
+            4 => ("option.map", "xs.get(0).map(f)"),
+            5 => ("option.and_then", "xs.get(0).and_then(f)"),
+            6 => ("result.map", "xs.get(0).ok_or(\"none\").map(f)"),
+            7 => ("result.and_then", "xs.get(0).ok_or(\"none\").and_then(f)"),
+            _ => ("result.map_err", "xs.get(0).ok_or(\"none\").map_err(f)"),
         };
         let _ = method;
         let src = format!(
@@ -229,13 +266,14 @@ pub fn is_check_only(src: &str) -> bool {
 
 /// Generate one danger-zone program.
 pub fn generate(rng: &mut Rng) -> Program {
-    match rng.below(7) {
+    match rng.below(8) {
         0 => higher_order_closure(rng),
         1 => bare_type_param(rng),
         2 => row_polymorphic_apply(rng),
         3 => captured_closure(rng),
         4 => nested_higher_order(rng),
         5 => secret_oracle(rng),
+        6 => lambda_return(rng),
         _ => expose_undeclared(rng),
     }
 }
@@ -244,7 +282,7 @@ pub fn generate(rng: &mut Rng) -> Program {
 mod tests {
     use super::*;
 
-    /// A generator that silently stopped emitting one of the four [`HIGHER_ORDER`] shapes would
+    /// A generator that silently stopped emitting one of the nine [`HIGHER_ORDER`] shapes would
     /// leave that shape untested forever, and nothing would say so — the campaign would just look
     /// like it always does, quietly narrowed back to `.map` alone (the exact blind spot P3 closed).
     /// This pins that every method name is actually reachable from the generator's public entry
@@ -256,7 +294,18 @@ mod tests {
         for _ in 0..2000 {
             corpus.push_str(&higher_order_closure(&mut rng).src);
         }
-        for needle in ["\\.map(", "\\.filter(", "\\.find(", "\\.fold("] {
+        for needle in [
+            "xs\\.map(",
+            "\\.filter(",
+            "\\.find(",
+            "\\.fold(",
+            // RW 2.50: the five `Option` and `Result` shapes, each by the receiver that tells it from a list's.
+            "xs\\.get(0)\\.map(",
+            "xs\\.get(0)\\.and_then(",
+            "\\.ok_or(\"none\")\\.map(",
+            "\\.ok_or(\"none\")\\.and_then(",
+            "\\.map_err(",
+        ] {
             let plain = needle.replace('\\', "");
             assert!(
                 corpus.contains(&plain),
@@ -278,6 +327,7 @@ mod tests {
         let mut saw_closure_capture = false;
         let mut saw_higher_order = false;
         let mut saw_nested = false;
+        let mut saw_lambda_return = false; // the LAMBDA-RET-1 shape
 
         for _ in 0..4000 {
             let p = generate(&mut rng);
@@ -305,6 +355,10 @@ mod tests {
             if p.src.contains("fn twice(") {
                 saw_nested = true;
             }
+            if p.src.contains("fn(u: Int) -> fn(Int) -> Int { return loud }") {
+                saw_lambda_return = true;
+                assert_eq!(p.expect, Expect::Reject("DL0401"));
+            }
         }
 
         assert!(saw_generic, "the C88 family (generic reaching a higher-order builtin) was never generated");
@@ -313,6 +367,7 @@ mod tests {
         assert!(saw_closure_capture, "the captured-closure family was never generated");
         assert!(saw_higher_order, "the higher-order-closure family was never generated");
         assert!(saw_nested, "the nested-higher-order family was never generated");
+        assert!(saw_lambda_return, "the LAMBDA-RET-1 family (a row laundered through a lambda's `return`) was never generated");
     }
 
     /// The original generator could not express any of these. This documents the gap that made it

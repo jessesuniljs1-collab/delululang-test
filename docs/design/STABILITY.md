@@ -57,8 +57,8 @@ particular:
   language, the CLI, and the machine schemas. **This is now enforced rather than asserted:** every
   crate but the CLI sets `publish = false`, so nothing can acquire a crates.io semver contract over
   internals this section disclaims, and §6 names the gate. The CLI is left publishable because it is
-  the only crate that could ever be a distributed artifact — **not** because it is distributed today.
-  Nothing here is: there is no crates.io entry, and the CLI's own path dependencies carry no version
+  the only crate that could ever be a distributed artifact. It is distributed as release archives, since 2.0.0, never as
+  a crate: there is no crates.io entry, and the CLI's own path dependencies carry no version
   numbers, so `cargo publish` would refuse it. The gate prevents an accident; it does not preserve an
   install path that exists.
 - **Isolation profile *strength* on a given platform.** The *label* is honest and stable (a profile

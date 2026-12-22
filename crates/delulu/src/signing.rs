@@ -274,7 +274,7 @@ pub fn cmd_sign(rest: &[String]) -> i32 {
         delulu_runtime::sign_detached(&seed, &data)
     };
     let sig_path = format!("{artifact}.sig");
-    if let Err(e) = std::fs::write(&sig_path, &sig) {
+    if let Err(e) = crate::cli::write_out(&sig_path, false, &sig) {
         eprintln!("error: cannot write {sig_path}: {e}");
         return 2;
     }
@@ -507,15 +507,24 @@ pub fn cmd_publish(rest: &[String], authority_of: impl Fn(&str) -> Option<Value>
             return 2;
         }
     };
-    let name = toml_scalar(&manifest, "name");
-    let version = toml_scalar(&manifest, "version");
-    let (Some(name), Some(version)) = (name, version) else {
+    let Some((name, version)) = delulu_check::Manifest::parse(&manifest, 0).0.map(|m| (m.name, m.version)) else {
         report_publish(&pkg, "DL1706", "manifest is missing `name` or `version`", json);
         return 1;
     };
 
     // The authority this build actually computes (the summary the index line will carry).
+    // PUBLISH-BLIND-1 (D-V2-250): `None` is a package that does not check. It read as one with no authority: "is publishable",
+    // with an index line that said it could do nothing.
     let this_authority = authority_of(&pkg);
+    if this_authority.is_none() {
+        report_publish(
+            &pkg,
+            "DL1706",
+            &format!("it does not check clean, so its authority cannot be computed — see `delulu check {pkg}`"),
+            json,
+        );
+        return 1;
+    }
     let effects = this_authority.as_ref().and_then(|a| a.get("effects").and_then(Value::as_array).cloned()).unwrap_or_default();
 
     // The prior index line for this package, if the index has one.
@@ -621,7 +630,7 @@ pub fn cmd_add(rest: &[String]) -> i32 {
             json!({ "name": pkg, "version": version, "authority": { "effects": effects }, "from": "index-line-only" }),
         );
     } else {
-        println!("add: {pkg} {version}");
+        println!("add: {pkg} {}", delulu_diag::terminal_line(version));
         println!(
             "  authority (from the index, no download): {}",
             if effects.is_empty() { "pure".to_string() } else { format!("effects {effects:?}") }
@@ -713,22 +722,12 @@ fn add_path_dependency(dir: &str, accept: bool, json: bool) -> i32 {
         return 1;
     }
 
-    let mut next = current.clone();
-    if !next.contains("[dependencies]") {
-        if !next.ends_with('\n') {
-            next.push('\n');
-        }
-        next.push_str("\n# What this package may reach, and what it is granted. The `authority` on\n");
-        next.push_str("# each line is a CEILING the dependency cannot exceed — `delulu check` refuses\n");
-        next.push_str("# with DL1001 when it tries, and `delulu authority --diff` treats a later\n");
-        next.push_str("# widening of one of these lines as the supply-chain event it is.\n");
-        next.push_str("[dependencies]\n");
-    }
-    if !next.ends_with('\n') {
-        next.push('\n');
-    }
-    next.push_str(&line);
-    next.push('\n');
+    let Some(next) = with_dependency(&current, &name, &line, &effects) else {
+        eprintln!("error: cannot add `{name}` to this `delulu.toml` — nothing was written");
+        eprintln!("note: write this under `[dependencies]` yourself:");
+        eprintln!("  {line}");
+        return 1;
+    };
     if let Err(e) = std::fs::write(here, &next) {
         eprintln!("error: cannot write `delulu.toml`: {e}");
         return 2;
@@ -757,24 +756,40 @@ fn add_path_dependency(dir: &str, accept: bool, json: bool) -> i32 {
     0
 }
 
-/// `[package] name` from a manifest, read line-wise like the rest of this toolchain's TOML.
+/// `[package] name` from a manifest.
 fn manifest_package_name(path: &std::path::Path) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let mut in_package = false;
-    for raw in text.lines() {
-        let t = raw.trim();
-        if let Some(section) = t.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-            in_package = section.trim() == "package";
-            continue;
+    delulu_check::manifest::read_declared(&std::fs::read_to_string(path).ok()?).ok()?.name
+}
+
+/// `manifest` with `line` added to its `[dependencies]`, wherever that table is, or `None` when the result does not read
+/// back as a manifest whose dependency `name` is pinned at exactly `effects`. (The line used to go to the end of the file:
+/// under another table, it declared nothing, and `add` said "pinned".)
+fn with_dependency(manifest: &str, name: &str, line: &str, effects: &[String]) -> Option<String> {
+    let mut lines: Vec<&str> = manifest.lines().collect();
+    match lines.iter().position(|l| l.trim_start().starts_with("[dependencies]")) {
+        Some(at) => {
+            let next = lines[at + 1..].iter().position(|l| l.trim_start().starts_with('[')).map_or(lines.len(), |n| at + 1 + n);
+            let last = lines[..next].iter().rposition(|l| !l.trim().is_empty()).unwrap_or(at);
+            lines.insert(last + 1, line);
         }
-        if in_package {
-            if let Some(v) = t.strip_prefix("name") {
-                let v = v.trim_start().strip_prefix('=')?.trim();
-                return Some(v.trim_matches('"').to_string());
+        None => {
+            if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                lines.push("");
             }
+            lines.extend([
+                "# What this package may reach, and what it is granted. The `authority` on",
+                "# each line is a CEILING the dependency cannot exceed — `delulu check` refuses",
+                "# with DL1001 when it tries, and `delulu authority --diff` treats a later",
+                "# widening of one of these lines as the supply-chain event it is.",
+                "[dependencies]",
+                line,
+            ]);
         }
     }
-    None
+    let next = lines.join("\n") + "\n";
+    let (read, wrong) = delulu_check::Manifest::parse(&next, 0);
+    let pin = read?.dependencies.into_iter().find(|d| d.name == name)?.pin?;
+    (wrong.is_empty() && pin.effects == effects).then_some(next)
 }
 
 /// One JSONL index line (spec §7): the authority summary rides WITH the version, so a
@@ -842,19 +857,6 @@ fn positional(rest: &[String]) -> Option<String> {
             continue;
         }
         return Some(a.clone());
-    }
-    None
-}
-
-/// A bare `key = "value"` scalar from a manifest's `[package]` region (first match wins).
-fn toml_scalar(manifest: &str, key: &str) -> Option<String> {
-    for line in manifest.lines() {
-        let line = line.trim();
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == key {
-                return Some(v.trim().trim_matches('"').to_string());
-            }
-        }
     }
     None
 }

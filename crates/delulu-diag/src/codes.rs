@@ -252,6 +252,7 @@ registry! {
     // it. The number is never reused; if a panic construct ever lands by RFC, it gets a new code.
     "DL0907" => "an internal invariant the checker should have guaranteed was violated (compiler-bug class)",
     "DL0908" => "an argument outside what the operation accepts",
+    "DL0909" => "`main` returned an error: the program says it failed",
 }
 
 pub fn is_registered(code: &str) -> bool {
@@ -815,7 +816,13 @@ pub fn code_explain(code: &str) -> Option<String> {
              meaning. Float literals must name a value `Float` (f64) can actually hold: `1.0e400` \
              would become `inf` and `1.0e-400` would become `0.0`, and a literal whose value is not \
              the value you wrote is refused on the same reasoning. Infinity is still reachable by \
-             computing it (`1.0 / 0.0`); what you cannot do is spell it as a finite number.",
+             computing it (`1.0 / 0.0`); what you cannot do is spell it as a finite number. An `Int` \
+             is written in decimal, hexadecimal (`0xFF`), octal (`0o755`) or binary (`0b1010`), its \
+             digits grouped by `_` if you like (`1_000_000`, `0b1111_0000`), and a digit its base \
+             lacks is refused by name (`0b102`, `0o8`). A literal is a value, never a bit pattern \
+             read as a negative number: `0xFFFF_FFFF_FFFF_FFFF` is past `Int`'s largest, so write a \
+             pattern with the top bit set as `1 << 63`, or as `~` of the bits it leaves clear (`~0` \
+             is every bit). (The `0b` and `0o` bases: RW 2.35, D-V2-226.)",
         "DL0105" => "A block comment opened with `/*` and the file ended before `*/`. Block \
              comments NEST, so an inner `/*` needs its own close — count them from the top of the \
              comment. Nesting is deliberate: it lets you comment out a region that already contains \
@@ -952,7 +959,10 @@ pub fn code_explain(code: &str) -> Option<String> {
         "DL0305" => "Module-level MUTABLE state is forbidden. A `let` constant is fine; a `var` is \
              not. Shared mutable module state is ambient authority in disguise — it lets two \
              functions communicate through a channel that appears in neither of their signatures, \
-             which is exactly what the effect system exists to make impossible.",
+             which is exactly what the effect system exists to make impossible. A constant that holds \
+             a function is held to the same: one that touches a capability, a secret or the root is \
+             refused, because the authority report reads functions, and so is one that may keep \
+             something from one call to the next.",
         "DL0306" => "This effect name is not one the language knows. The core effects are `Read`, \
              `Write`, `Net`, `Clock`, `Rand`, `Declassify`, and `ForeignCall`; a module may declare \
              more with `effect`. A row variable is written bare (`! e`), not in braces.",
@@ -1049,7 +1059,11 @@ pub fn code_explain(code: &str) -> Option<String> {
              than happening quietly.",
         "DL0603" => "`Secret.map` requires a PURE function. An effectful mapper could exfiltrate \
              the plaintext without ever calling `expose`, which would make the secret machinery \
-             decorative. The result stays `Secret`.",
+             decorative. The result stays `Secret`. The function may not write to anything outside \
+             itself either: a copy kept in a captured list is the plaintext, out. What it captures it \
+             may read, and a parameter passed on is written `val fn(Str) -> Str`. When it runs it \
+             works on copies, so nothing it writes outlives the call, and when it fails this code is \
+             all that is said, because its own words were made from the secret.",
         "DL0604" => "An opaque type has no string form and no serialization. This is not an \
              oversight: a secret that can be printed is a secret in every log file (audit rule \
              R-5). To reveal it deliberately, use `expose` and hold `Cap[Declassify]`.",
@@ -1087,7 +1101,8 @@ pub fn code_explain(code: &str) -> Option<String> {
         "DL0801" => "This reference was revoked and cannot be called through. Revocation is \
              immediate and final: a reloaded plugin gets a FRESH node, never the old one, so a \
              retained reference can never come back to life. The diagnostic carries the audit \
-             sequence that revoked it.",
+             sequence that revoked it. A function a plugin handed out is the plugin's too: it dies \
+             with it, and cannot be sent to an actor, where the plugin's node could not be asked.",
         "DL0802" => "A grant may never exceed the authority its grantor holds — at any depth of \
              delegation (audit rule R-7). Attenuation is monotone: derivation only ever narrows. \
              The repair is the intersection of what was asked for and what may be given.",
@@ -1115,14 +1130,38 @@ pub fn code_explain(code: &str) -> Option<String> {
              iteratively — the bound exists so that a runaway program fails in a way you can act \
              on.",
         "DL0907" => "The runtime reached a state the checker was supposed to have made impossible. This is a COMPILER BUG, not your code's fault — please report it with the program that produced it. The canonical case is a `match` that reached no arm: exhaustiveness is proved statically (DL0407), so a fallthrough at run time means the checker let something through. But this code covers the whole CLASS of checker-should-have-caught-it conditions, and it is raised for several others: an unbound name or an assignment to one, a field assignment on a non-record, an index assignment on a non-list, `?` applied to a non-Result, a call to an unknown function, an unknown test name, an actor turn with no actor address, and a foreign value reaching an actor boundary. Each is likewise a broken static guarantee rather than a program error. The message text always names the specific condition; this code names the class. (Campaign finding C14: this entry used to describe only the `match` case, so a reader who hit it for an unbound name was told something false about their own program.)",
-        "DL0908" => "An operation was given an argument it does not accept, so it could not run. Today \
-             one operation can fault this way: `r.int(lo, hi)` draws from `lo` up to but not \
+        "DL0908" => "An operation was given an argument it does not accept, so it could not run. These \
+             operations can fault this way. `a << n` and `a >> n` move an `Int`'s 64 bits by a count \
+             from 0 to 63: `1 << 64` names a bit the 64 do not have, and the count is never taken \
+             modulo 64 as the hardware takes it (where `1 << 64` would quietly be `1`), so hold a \
+             count from data in range first (`1 << (n & 63)`, or `if n < 64 { … }`). \
+             `s.repeat(n)`, `s.pad_left(w, fill)` and `s.pad_right(w, fill)` take a count of 0 or \
+             more and a fill of one character, and build a string of at most 268435456 bytes; \
+             `x.to_fixed(d)` takes 0 to 100 digits. `r.int(lo, hi)` draws from `lo` up to but not \
              including `hi`, so it needs `lo < hi`, and `r.int(5, 5)` or `r.int(6, 5)` names no \
-             value to draw. Write the bounds so the range holds at least one value: `r.int(1, 7)` \
-             rolls a die. This is a fault in the program's values, not an authority event: nothing \
-             outside the run was asked for, and every grant still holds. (Found 2026-10-24 by the \
-             agent test campaign, A15: it was reported as DL0904, a capability scope violation, \
-             which sent the reader looking for a path or host outside a grant. D-V2-190.)",
+             value to draw: write the bounds so the range holds at least one value (`r.int(1, 7)` \
+             rolls a die). `n.pow(e)` on an `Int` takes an exponent of 0 or more: `2.pow(-1)` is \
+             no `Int`, so write `2.0.pow(-1.0)` for a fraction. `x.clamp(lo, hi)`, on an `Int` or \
+             a `Float`, needs `lo <= hi` (and, for a `Float`, bounds that are numbers, not NaN): \
+             `5.clamp(3, 1)` names no value to clamp to. A range used as a list, `lo..hi`, `lo..=hi` or \
+             `range(lo, hi)`, holds at most 268435456 values (2^28), and `0..1000000000000` names more: \
+             iterate it with `for i in 0..n`, which counts without building a list and has no such limit. \
+             `xs.step_by(k)` keeps every `k`th element, so it needs `k` of 1 or more; to count down, \
+             `reverse()` first (`(0..10).reverse().step_by(2)`). This is a fault in the program's values, \
+             not an authority event: nothing outside the run was asked for, and every grant still \
+             holds. (Found 2026-10-24 by the agent test campaign, A15: it was reported as DL0904, \
+             a capability scope violation, which sent the reader looking for a path or host outside \
+             a grant. D-V2-190. `pow` and `clamp` joined it with the math methods, RW 2.38, \
+             D-V2-223; ranges and `step_by` with RW 2.36, D-V2-224; the string methods with RW 2.37, \
+             D-V2-225; the shifts with RW 2.35, D-V2-226.)",
+        "DL0909" => "`main` returned `Err`, so the run failed and exits 1. This is your program's own \
+             verdict, not a fault of the language: a `main` that answers `Result[T, E]` ends in \
+             `Ok` when its work is done and in `Err` when it is not, and `?` passes an `Err` up to \
+             it. The message shows the error as `str` does, unless its type can hold a secret or a \
+             capability, and then it says only that there was one. What the program did before \
+             it returned (what it printed and wrote) stands. To handle the failure instead, `match` \
+             on the `Result` before `main` returns it. Until 2.0.0 the error was dropped and the \
+             run exited 0. D-V2-241.",
 
         // ===== DL10xx — packages and provenance ============================
         "DL1001" => "A dependency's authority exceeds what the lockfile pinned for it. This is the \

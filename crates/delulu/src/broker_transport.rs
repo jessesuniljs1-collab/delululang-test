@@ -53,7 +53,8 @@ mod imp {
         CopySid, EqualSid, GetLengthSid, GetTokenInformation, TokenUser, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
     };
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FlushFileBuffers, ReadFile, WriteFile, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
+        CreateFileW, FlushFileBuffers, ReadFile, WriteFile, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
+        SECURITY_SQOS_PRESENT,
     };
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PeekNamedPipe, WaitNamedPipeW,
@@ -326,6 +327,13 @@ mod imp {
             Ok(())
         }
 
+        /// Whether the other end has taken everything this end wrote, so that closing loses nothing (RW 4.100):
+        /// a disconnect discards what is unread, and the daemon's thread that turns connections away asks this of
+        /// each one it has told, instead of waiting on them one at a time. A pipe that cannot be asked is done with.
+        pub fn reply_taken(&self) -> bool {
+            self.outbound().map(|(_, drained)| drained).unwrap_or(true)
+        }
+
         /// How much the outbound buffer can take now, and whether it is empty — the reader has taken
         /// everything written (the pipe's own accounting, `FilePipeLocalInformation`).
         fn outbound(&self) -> io::Result<(u32, bool)> {
@@ -470,7 +478,17 @@ mod imp {
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
         loop {
             let h = unsafe {
-                CreateFileW(name_w.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, ptr::null_mut(), OPEN_EXISTING, 0, ptr::null_mut())
+                // Whoever serves the pipe may learn who called, and may not act as them.
+                let as_name_only = SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
+                CreateFileW(
+                    name_w.as_ptr(),
+                    GENERIC_READ | GENERIC_WRITE,
+                    0,
+                    ptr::null_mut(),
+                    OPEN_EXISTING,
+                    as_name_only,
+                    ptr::null_mut(),
+                )
             };
             if h != INVALID_HANDLE_VALUE {
                 return Ok(Connection { handle: h, server: false, read_timeout: None, write_timeout: None });
@@ -594,6 +612,12 @@ mod imp {
         /// (`channel::Within`), because a peer that reads a little at a time lets each write progress.
         pub fn set_write_timeout(&mut self, dur: Option<std::time::Duration>) -> io::Result<()> {
             self.inner.set_write_timeout(dur)
+        }
+
+        /// Whether closing now loses nothing of what this end wrote (RW 4.100; see the Windows transport). On a
+        /// Unix socket it never does: what was written is the reader's to read after the writer has closed.
+        pub fn reply_taken(&self) -> bool {
+            true
         }
     }
 

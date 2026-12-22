@@ -11,7 +11,416 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
-## Unreleased — only a `var` is reassigned, 2026-11-08
+## [Unreleased]
+
+### Fixed
+
+- **The macOS archive carries its package examples as folders again** (PKG-EXAMPLES-1). In 2.0.0's, `examples/greeter`, `line_driver` and
+  `plugin_shout` were poured into one another. The toolchain in it is not affected. The install gate now runs one of them.
+- `INSTALL.md` says what the archives need: glibc 2.39 or newer on Linux, macOS 11 or newer. 2.0.0 needs the same and did not say so.
+- `tokio`, `rustix`, `quinn-proto` and `quinn-udp` updated for five advisories. No call to what they name was found (D-V2-259).
+
+## [2.0.0] — 2026-12-22
+
+**Breaking** (D-V2-149) — each can stop a 1.x program, driver or deployment: a hardware driver must print `READY` before
+its first command (RW 4.19); an ordinary `run` is held to 1 GiB of memory and five minutes of processor time unless
+`--limits` sets others; a secret's name can no longer hold `@`; a compiled program or a Contained plugin may no longer use
+the WebAssembly 3.0 features the engine enabled by default; on Windows a foreign library no longer falls back to the
+application's or the system's directories; the broker daemon's wire refuses bytes after a frame's value; `run FILE.dwx`
+refuses the `run` flags it does not apply instead of ignoring them (RW 3.19; since 2026-10-21 it applies `--lease`,
+`--broker` and the trace flags); a `.dwx` is refused at the first effect its manifest does not declare (DL1202, RW 4.73);
+a `match` that leaves a case uncovered below its top level, or literal arms with no catch-all, is refused (DL0407,
+D-V2-172); `deploy plan` refuses a service whose paths, hosts or secrets the environment profile does not name (DL1909,
+D-V2-176); `delulu check` refuses a type it infers that is too large to write out, over 100,000 parts (DL0211, D-V2-179);
+`authority --within` and `deploy plan` refuse a boundary under which a secret's send, a request's path or a file use's path
+is refused when the program runs (D-V2-180, D-V2-181, D-V2-185); a generic's own type and row parameters are rigid in its
+body (DL0401, D-V2-184); a top-level constant's value is checked and must be pure (RW 4.82); `run` on every engine, `run
+--sandbox`, `build --target wasm`, `test`, `deploy plan`, `publish` and `add` refuse a package whose dependency breaks its
+authority pin or carries none, as `build` does (DL1001, D-V2-186); `run --sandbox` refuses a `--report-out` inside a scope
+the program may write, as the ordinary run does (D-V2-21, RW 4.84); `r.int(lo, hi)` with `hi <= lo` faults with DL0908
+instead of DL0904 (D-V2-190); every `--seed` draws a different sequence than under 1.x, since the seed is mixed first
+(D-V2-191), and an actor's draws now follow `--seed` too (D-V2-192); a program that reads `IoErr::Other`'s text
+receives the kind of failure, such as `invalid filename`, not the operating system's message (D-V2-193); a `module`
+header or an `import` with a keyword in its name is refused as DL0201 at the keyword, where 1.x said DL0209 at the `.`
+or refused the next line's item (RW 6.42); a source file that is not UTF-8 is DL0101 at its first bad byte, exit 1, where
+1.x made it a usage error, exit 2 (RW 6.43); under `--broker daemon`, a call the program's own capability refuses is
+DL0904 before its custody is asked, where 1.x let a Guard rule (DL1410–DL1413) or a revoked or expired lease (DL0801,
+DL1402, DL1403) answer it first (RW 4.79, D-V2-195); `run --engine` takes `interp` or `wasm` and refuses any other
+value, exit 2, where 1.x ran the interpreter (RW 6.48); a flag value that cannot be read is refused, exit 2, with
+nothing run, where 1.x ran on the default. That covers `run --seed abc`, `--clock bogus`, an unreadable `--epoch-ms`,
+`--actors-threads` or `--foreign-max-ret`, `test --seed abc`, `test --seed` with no value, and `atlas --budget abc`. The
+same goes for an option `atlas`'s query verbs do not know or are given with no value (RW 6.49); in a `match`, a lowercase name
+spelled like a constructor of the matched type is refused, DL0302, where 1.x bound it to every value and left the
+later arms dead (RW 2.26, D-V2-203); the index in `xs[e] = v` is checked as one that is read, so an index that performs
+an effect its function's row does not declare (DL0501), names an unknown name (DL0301), is not an `Int` (DL0401), uses
+a binding a `consume` there ended (DL1602), or indexes a value that is no list (DL0405) is refused, where 1.x checked
+it. Each broke a rule 1.x's reference already stated (INDEX-TARGET-1, D-V2-205); **a run whose `main` returns `Err`
+exits 1 as DL0909, where 1.x said nothing and exited 0** (D-V2-241); a `return`, `?` or `break` inside a lambda is held to
+the lambda (DL0401, DL0409, DL0412) and every `return` to its result's capability (DL1603), where 1.x let an effect, a
+wrong type or a `ref` out (D-V2-244); a constant holds no function that touches authority or keeps something between calls
+(DL0305), and one imported without an evident type writes it (DL0401) (D-V2-245, D-V2-250); a function whose row would hold
+two row variables is refused (DL0504), as are a type's name that means two types across modules (DL0302), arithmetic, `len`,
+`sort` or a map key on a bare type parameter (DL0401), and a record literal that leaves a field out or gives one twice
+(DL0405) (D-V2-246, D-V2-247); a function or a constant may not have a prelude constructor's name, nor a constant any
+constructor's, and two packages of a program may not share a module's name (DL0302) (D-V2-247, D-V2-248); a use of a value is
+held to the type settled for it later (DL0401, DL0604, DL0605) (D-V2-248); a package's actors are checked, its pins are asked
+under any key and of what it re-exports, and its report shows its foreign code and the functions it hands out (DL1001, DL1009)
+(D-V2-247, D-V2-249); `Secret.map`'s function may write to nothing outside itself and gives a `Str` (DL0603, DL0401), and its
+failure is DL0603; a package's tests read outside the package only by `--test-authority`, and `[package] name` and `version` are
+plain words (DL1004) (D-V2-252); a type or an actor of a plugin's own does not cross `get` (`VerifyFailed`); a `delulu.toml` with an unknown
+key, or a value of the wrong kind, in a table that says what a package may do is refused (DL1004), and an array on several
+lines is read; `rate_hz=0` is refused (D-V2-250); a run stops at an effect its program was not checked to have (DL1101,
+D-V2-251); no list of names in a declaration may have one twice, an actor's fields, behaviours and functions being one list
+(DL0302, D-V2-254); `recover` of what others hold stays `val`, and a `consume` in a loop's condition is carried (DL1603, DL1602,
+D-V2-256); a `target` that is a link out of the package is not built in, nor a file written through a link at a name the
+command chose (D-V2-253, D-V2-254); a `net` Guard rule that could match nothing is refused (D-V2-255); a plugin's export that performs an effect its `Grant` does not name is not given (`NotGranted`,
+D-V2-258); only a `var` is assigned: assigning a `let`, a
+parameter, a `for` loop's variable or a pattern's binding is DL0207, where 1.x allowed it, and `delulu fix` rewrites the
+`let` (RW 2.46, D-V2-222); `p.get` refuses a plugin's export at a type narrower than its own, `VerifyFailed`, where 1.x
+handed it out (D-V2-210), and a Verified plugin whose tree the parser could not have made is refused, DL1504 (D-V2-234,
+D-V2-236); a `.dpx` built by 1.x is rebuilt, its primitive table being version 13; `delulu test` refuses a path or a name
+that matches nothing, exit 2, where 1.x passed (D-V2-232); `delulu fix` exits 1 while an error is left (D-V2-232); an
+unwritable `--report-out` or `--trace-out` is refused before the program runs (D-V2-227); `keygen`, `sign`, `verify-sig`,
+`publish`, `add` and `login` refuse an option they do not document, exit 2 (D-V2-212); and an `edit` whose package would
+not check, or whose id names another package, is refused (D-V2-214).
+
+**Known limits of this release.** The everyday language is narrow: no methods on your own types, interfaces, tuples,
+sets, JSON or command-line arguments (35 of 53 everyday programs run, `measurements/everyday/`). The interpreter, the
+default, is slow on computation: use `--engine wasm`. An internal fault and a closed output pipe both exit 2, the usage
+code (`REMAINING_WORK.md` 6.58). A broker that adopts certificates needs `--holder-key` (4.102). The decisions D-V2-227 to
+D-V2-258 have had no reader but AI models of one vendor. A `val` can still be written through a `ref`, inside one actor,
+through a generic function, a function value or a constructor (2.56). One bit a run is still learned of a secret without
+`Declassify`: whether the function given to `Secret.map` failed, and how long it took. The name "DeluluLang" has had no professional
+clearance (7.33). `docs/REMAINING_WORK.md` has every open item.
+
+**History.** 2.0.0 is the first release from the public repository, `jessesuniljs1-collab/DeluluLang`, whose history
+starts here. Commit hashes and CI run ids cited below, and in every record, refer to the development repository,
+`jessesuniljs1-collab/delululang-test` (D-V2-153, D-V2-243).
+
+The sections below are V2's development record, newest first, exactly as each was written when its change landed.
+
+### what fifteen readings found: effects, secrets and pins that no report showed, 2026-12-22
+
+- **Security: a function's effect could escape its type** (LAMBDA-RET-1, D-V2-244). A `return` inside a lambda was checked
+  against the enclosing function's result type, so a lambda could hand back a `! {Write}` function as a pure one, and a
+  program `delulu authority` called *provably pure* could write, read or use the network under the grants of its run. A
+  value of a wrong type could leave the same way. `return`, `?`, `break` and `continue` inside a lambda are the lambda's.
+  **Every earlier version is affected; the run's grants, the Guard and the sandbox still bounded what such a program did.**
+- **Security: a constant's type and authority were not checked where it was used** (D-V2-245). A constant used by an earlier
+  one, or imported from another module, passed for any type; and what a function held by a constant minted, a secret or a
+  file capability, was missing from `delulu authority`. A constant has one type everywhere, and a function it holds may
+  touch no authority (DL0305): write it as a `fn`.
+- **Fixed: `return` and `?` in a lambda or a generic function on `--engine wasm`** left the function around it, and the
+  program printed another answer than on the interpreter (INLINE-RET-1).
+- **Fixed: a `ref` was given out as `val`** by a `return` inside an `if`, a `match` or a loop, by a lambda's result, and by
+  an `if` or `match` whose arms differ (RET-RCAP-1); each is DL1603. Two shapes are still open (RW 2.56).
+- **Fixed: constants may be written in any order** (CONST-ORDER-1). One that named a later one stopped with DL0907.
+- **Security: a secret's text could leave `Secret.map` without `Declassify`** (SECRET-KEEP-1, SECRET-SAY-1, D-V2-250). Its
+  function could copy the plaintext into a list or a variable outside it, and a failing assertion in it printed the
+  plaintext. It works on copies now, and its failure says nothing.
+- **Security: a package could run a program nobody had checked** (FLAT-TEXT-1, D-V2-249). `run`, `test` and `build --target
+  wasm` joined a package's modules by dropping lines that looked like a header, inside comments too, so a comment could make
+  another `main` the one that ran. The joined program is compared with the checked one, and a difference does not run.
+- **Security: a run performs no effect its report did not show** (ROW-GATE-1, D-V2-251). Each effect is looked up in `main`'s
+  checked row before it happens, on both engines, in actors, plugins, tests and the sandbox. One that is not there stops the
+  run with DL1101: a hole in the checker is a refused run now, not an effect nobody was told of.
+- **Security: a dependency could pass its pin and its ceiling** under another key, by a re-export, by handing out a function,
+  or by a module of the application's name (D-V2-247, D-V2-249). A misspelled key in a pin allowed what it meant to limit.
+- **Security: `delulu authority` left things out**: a package's foreign code, an actor's Python and compute devices, a
+  capability inside a record, and more ways an effect passed for none, through a row's second variable, a type's name in two
+  modules, and a constructor's name (D-V2-246 to D-V2-248).
+- **Security: a plugin's record was taken for the program's** by its place in a table, and a function it handed out outlived
+  its `unload` (PLUGIN-TYPE-1, PLUGIN-GIVES-FN-1, D-V2-250).
+- **Security: a program could write its own authority report** (FORGED-REPORT-1, PASTE-1, D-V2-252). A scope in its source is
+  printed there, and one with a cursor movement erased the report and wrote another; in `authority --grants`, a list to paste,
+  one was a command to the shell. Both are escaped or quoted, and what cannot be is not offered.
+- **Security: a downloaded package's tests could read any file into the log** (TEST-READ-1, D-V2-252, D-V2-253).
+- **Security: a compiled artifact, a lock file and a plugin could write their own report** the same way (D-V2-253). No command
+  of `delulu` lets a string move the cursor of a terminal now (SAY-1); to a file or a pipe the bytes are exact.
+- **Security: an actor with two behaviours of one name was reported by the one that did not run** (DUP-NAME-1, D-V2-254), so a
+  secret and a capability were in no report.
+- **Security: a redirect reached a host the operator had sealed** (REDIRECT-GUARD-1, D-V2-255), and a Guard rule for
+  `*.example.com` was shown as active and matched nothing. The Guard is asked of every host a request goes to.
+- **Security: `net.special=HOST/path` opened the whole host** where `net` did (SPECIAL-PATH-1, D-V2-256).
+- **Security: a revoked or ended lease did not stop Python, a bound C library, a compute dispatch or `readline`**
+  (LEASE-FOREIGN-1, D-V2-257). Each asks, at the next call, that the run's node is live and, under a lease, that it holds the effect.
+- **Security: a plugin loaded with `effects: []` could perform effects** (PLUGIN-EFFECTS-1, D-V2-258), though the report said it was
+  granted none. `p.get` gives an export only within the plugin's grant (`NotGranted`). *Breaking* for a program that relied on it.
+- **Security: `--isolation process` could load a library from the project's folder** in place of the system's of that name
+  (WORKER-LIB-1, D-V2-254). On Windows the working folder is out of the library search altogether (D-V2-255).
+- **Security: a sandbox's host performs no effect outside the program's row**, though the guest be taken over (D-V2-255).
+- **Security: a break-glass ticket does not open for a program in a skin**, whose meaning is in another file (D-V2-253).
+- **Fixed: an `if` without an `else` is `()`**; the interpreter handed on its block's value (D-V2-253).
+- **Fixed: a plugin's export can be given to `map`, `filter`, `find`, `fold`, `and_then` and `map_err`** (D-V2-253).
+- **Changed: `audit tail` and `audit query` say the operation, the method and the reason of a refusal** (D-V2-256).
+- **Changed: `authority` says which scopes the source asks for beyond the manifest's.**
+- **Fixed: every command reads one manifest** (MANIFEST-READ-1). `run`, `test` and `authority` read `delulu.toml` line by
+  line: a comment widened `[test-authority]`, and an array on several lines was empty.
+- **Fixed: actors work in a package**, and their bodies are checked (PKG-ACTORS-1). Two modules may each have a constructor
+  of one name. A module imported by two ways is one module.
+- **Fixed: a test runs its own body.** Of two with one name the last ran twice, a dependency's in place of the package's.
+- **Fixed: `publish --dry-run` called a package that does not check publishable**; `add` writes under `[dependencies]`.
+- **Fixed: the WASM engine** took a `match` arm written after `_`, and read an older variable where a name is bound to a
+  `Unit` or a function (D-V2-248). The interpreter ran `fold`'s function argument before its start.
+
+### a `main` that returns `Err` fails its run: DL0909, exit 1, 2026-12-22
+
+- **Breaking: a run whose `main` returns `Err` exits 1, and says why** (D-V2-241). It printed nothing and exited 0, so a
+  script, a CI job or an agent read a failed job as done. Now `error[DL0909]: `main` returned `Err`: NotFound`, on the
+  interpreter, with `--engine wasm`, for a built `.dwx` and under `--sandbox`; the `--json` envelope and the run report
+  carry the diagnostic, and a `--signoff` is withheld. What the program did before it returned stands. An error whose type
+  can hold a secret or a capability is reported without its contents. A program that relied on exit 0 returns `Ok`.
+- A `main` whose result type is an alias is refused by the WASM engine in words (DL1201). It was left out of the module,
+  and `delulu build --target wasm` wrote a `.dwx` that could never run.
+
+### `Option` and `Result` have methods, 2026-12-22
+
+- **`Option`**: `is_some`, `is_none`, `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`. **`Result`**: `is_ok`,
+  `is_err`, `unwrap_or(default)`, `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)` (RW 2.50, D-V2-240). All total and
+  pure, the same on both engines: nothing faults on `None` or `Err`, so there is no `unwrap`, and writing one says what to
+  write instead. A function handed to one brings its effects into the caller's row.
+- A lambda that writes its result type and ends in a bare `Ok(…)`, `None`, `[]` or `Map()` compiles on the WASM engine.
+
+### ed25519-dalek 3, serde_json 1.0.157 and wasmtime 48.0.12, for 22 advisories, 2026-12-21
+
+- **Security: `curve25519-dalek` 4.1.3 → 5.1.0, through `ed25519-dalek` 2.2.0 → 3.0.0** (RUSTSEC-2026-0620: on the
+  AVX-512 backend, a scalar multiplication with an attacker-chosen point can be computed wrongly; every 4.x is in range
+  and `ed25519-dalek` 2 cannot take 5.x). Release builds were not on that backend: `curve25519-dalek` 4.1.3 selects it
+  only when compiled with a nightly compiler, and DeluluLang is built with the pinned stable 1.96.1. No source change:
+  the signing API the project uses is the same in version 3. **Every signature stays byte-identical:** a new test,
+  `crates/delulu-runtime/tests/ed25519_kat.rs`, checks the RFC 8032 Ed25519 vectors through the project's own
+  `sign_detached`, `verify_detached` and `public_key_hex`, on version 2 before the upgrade and on version 3 after.
+- **Security: `serde_json` 1.0.150 → 1.0.157** (RUSTSEC-2026-0649, -0650, -0659) and **`wasmtime` 48.0.9 → 48.0.12**,
+  with Cranelift 0.135.9 → 0.135.12 and Pulley 48.0.9 → 48.0.12 (RUSTSEC-2026-0633 to -0643, -0646 to -0648 and
+  -0691 to -0693): patch releases, `delulu-wasm`'s Wasmtime feature selection unchanged. **`pin-project-lite` 0.2.17 →
+  0.2.19**: 0.2.17 was yanked.
+- `cargo deny check` (advisories, bans, licenses, sources) is clean on the updated lockfile.
+
+### unsupported trademark statements removed; `NOTICE` is attribution only, 2026-11-27
+
+- **Licensing (D-V2-239, the owner's word).** "DeluluLang" is not a registered trademark, and no application has been
+  filed. The project files no longer make trademark statements that are not established.
+  - `TRADEMARK.md` is removed; git history keeps it.
+  - `NOTICE` keeps the copyright line and names Jesse Sunil as DeluluLang's original creator. It no longer calls the
+    name a trademark, sets a naming rule for derivatives, or says the attribution may never change. Apache-2.0 §4(d)
+    makes `NOTICE` informational: it does not modify the licence.
+  - `README.md`, `GOVERNANCE.md` and `Cargo.toml` no longer call the name a trademark. `GOVERNANCE.md` says the owner
+    holds the copyright in his own work and each contributor keeps the rights in theirs. The packaged archive no
+    longer carries `TRADEMARK.md`.
+  - **Unchanged:** the code's licence is still Apache-2.0, and `LICENSE` is unchanged. Use, modification,
+    redistribution, sale and forking stay as Apache-2.0 allows. Its §6 still grants no permission to use the
+    licensor's names or marks beyond describing where the work came from.
+
+### wasmtime 48.0.9 and url 2.5.9, for RUSTSEC-2026-0566 to -0573 and -0592, 2026-11-22
+
+- **Security: wasmtime 48.0.8 → 48.0.9** (with Cranelift 0.135.8 → 0.135.9 and Pulley 48.0.8 → 48.0.9) **and url 2.5.8 →
+  2.5.9** (with form_urlencoded 1.2.2 → 1.2.3): 29 packages, patch releases only, nothing added or removed, and
+  `delulu-wasm`'s Wasmtime feature selection unchanged. Eight Wasmtime advisories were published on 2026-11-16
+  (RUSTSEC-2026-0566 to -0573) and one `url` advisory on 2026-11-20 (RUSTSEC-2026-0592, a stack overflow in
+  `Url::origin()` on nested `blob:` URLs). `cargo deny check advisories` clears all nine on the updated lockfile. For
+  the build before it, no exposure was identified in the paths reviewed; `docs/DELULULANG_V2/V2_LOG.md` of this date
+  lists them, one advisory at a time.
+
+### a certificate is for its holder, 2026-11-17
+
+- **Federation (D-V2-237, FABLE-022).** `delulu broker start --require-anchored-roots <ANCHOR> --holder-key <FILE>`:
+  the broker adopts a certificate only if it was issued to the key in that file, which it reads again at every start.
+  A certificate issued to another key is refused (DL1415), naming both keys; if the key file is gone or changed, every
+  adoption is refused until it is restored. Without `--holder-key` nothing changes: a certificate is a bearer
+  credential, as before. `doctor` reports the pin in strict mode.
+
+### a Verified artifact must be a program the parser could have made, 2026-11-17
+
+- **Verified plugins (D-V2-236).** When an artifact is decoded its tree is printed as text and parsed again; it is
+  refused (DL1504) unless the text parses and gives the same tree. A reserved word as a name, a `+=` whose value is
+  not its own sum, and a literal no source can spell are refused. Decoding a 13 KB program takes
+  about 2.3 ms in a release build, where it took 2.1 ms before.
+- **`delulu fmt` (FMT-ESCAPE-RAW-1).** A string or f-string that holds a bidirectional control or a line-break
+  look-alike by its escape is printed with the escape. Before, the file was refused with DL1702.
+
+### a Verified artifact is held to what the parser guarantees, 2026-11-17
+
+- **A Verified plugin whose tree the compiler could never have built is refused where it is read** (DL1504): two
+  nodes under one id, parser placeholders, or a name the lexer does not read as one word (another script, a
+  bidirectional control, a space, a dot). Before, such a tree could verify, and one reference-capability rule
+  (DL1604) could be skipped that way. An artifact built by `delulu plugin build` is unaffected. (D-V2-234; RW 4.93,
+  RW 4.94 in part.)
+- **`delulu why <effect> <plugin.dpx>` verifies the artifact before it answers**, and refuses what `plugin verify`
+  refuses. It used to answer from stored facts it had not checked. (RW 6.67.)
+
+### a command that did nothing no longer says it passed, 2026-11-17
+
+- **Changed (RW 6.51, D-V2-232): `delulu test` refuses what it was given and cannot find — exit 2, nothing run.** A
+  path that does not exist (an argument with a `/` or `\` in it, or ending `.delulu` or `.solulu`) used to be read as
+  a filter on test names, match nothing and exit 0 with `0 passed, 0 failed`. So did a filter that matched no test,
+  and an option with one dash (`test -v`). Each is now refused in words that name it, before any test runs. A
+  package or file with no tests, asked for nothing in particular, is still exit 0. **If a script of yours passes
+  `delulu test` a name that matches no test, it now fails where it used to pass.**
+- **Changed (RW 6.55, D-V2-232): `delulu fix` exits 1 while the program still has an error.** It exited 0 whatever
+  was left. Its `--json` envelope's `diagnostics` and `summary` now describe the program after the repairs (with
+  `--dry-run`, the program they would leave), not the one before; `fix.errors_before` and `fix.errors_after` are as
+  they were.
+- **Fixed (RW 6.79, D-V2-232): `delulu schema validate` counts what it finds.** A document that does not conform
+  gets `summary.errors` equal to the number of problems and an `error` object (`kind: "failed"`); it said
+  `summary.errors: 0` beside `validate.valid: false`. The exit code was already 1.
+- **Fixed (RW 6.78, part): `delulu authority` refuses a `--broker`, `--isolation` or `--foreign-isolation` value that
+  `delulu run` refuses**, in the same words, exit 2. It used to print a report labelled with a mode that does not
+  exist.
+- **Fixed (D-V2-231, amended): on macOS, a command under `--broker daemon` could fail with *"broker unreachable:
+  Invalid argument"* after the broker had answered it.** This was in the change of 2026-11-16 only, on the
+  development branch, and was found by that change's own CI run before it reached `master`: the client asked for
+  its read deadline after sending its request, and macOS refuses that once the broker has closed the connection.
+  The deadline is now asked for first.
+
+### a busy broker says so, 2026-11-16
+
+- **Fixed (FABLE-039, RW 4.100, D-V2-231): past 64 requests at once, a command is served instead of being told to
+  start a broker that is running.** The daemon reads 64 connections at once. It used to drop the next one unanswered;
+  `delulu broker status` then said *"broker not running … start it with `delulu broker start`"* and a run under
+  `--broker daemon` failed with DL1401 and the same advice, after whatever it had already done — 101 of 128 runs
+  started together succeeded. The daemon now answers such a connection *busy* without reading its request, so
+  nothing was decided and nothing recorded, and the command asks again by itself, after a short and partly random
+  wait, inside the time it would have waited anyway. 128 of 128 and 256 of 256 now succeed.
+- **Changed: three failures that are not a missing broker say what they are.** A broker busy for a command's whole
+  wait: *"the broker is running but busy … nothing was done, so ask again"*. A broker that took the connection and
+  closed it with no answer: *"whether it acted on the request is not known"*. Only a broker that could not be
+  connected to at all is called not running.
+- **Wire: `Response::Busy`, additive on `broker/1`.** An older client that meets it reads an answer it does not know
+  and fails closed, as it did when the connection was dropped. The daemon's log counts what it turned away, at most
+  one line a second.
+- **Known limit (RW 4.101):** with the broker saturated — 384 runs started together on one laptop — 20 runs were
+  refused by their own dead-man (DL1403). Fail-closed and recorded, but a ceiling.
+
+### the repository map knows the commands, 2026-11-15
+
+- **Added (D-V2-229): `delulu-survey` maps every `delulu` command.** `query verb:run` names the module that handles
+  a command and the test suites that drive it; `impact mod:<path> --depth 2` now reaches a module's commands and
+  their suites instead of every test in the crate. `docs/survey/SURVEY.md` has a generated *commands* table.
+- **Added: an edge says whether it was read or inferred.** `--json` answers (and `delulu mcp`'s `survey_query` and
+  `survey_impact`) carry `via.confidence`, `source-derived` or `inferred`; the human rendering prints *(inferred)*
+  beside the one kind that is — *a test suite drives a command*. Additive: nothing that was there moved.
+
+### the broker under many clients, 2026-11-15
+
+- **Fixed (FABLE-038, RW 4.99, D-V2-228): a broker whose standard error nobody reads no longer stops.** A foreground
+  daemon (`delulu broker start --foreground`) started by a supervisor that keeps its standard error as a pipe and does
+  not read it stopped answering every client once the pipe filled — after about 19 lines on Windows — and each client
+  then failed closed with DL1401 after 15 s. The daemon now hands its lines to a writer thread and waits at most 50 ms
+  for one; when nobody is reading it keeps serving, drops the lines it cannot say, and says how many once it is read
+  again. The audit chain was never affected and is still the record. A detached daemon (`broker start`), whose
+  standard error is `broker.log`, was not affected.
+- **Known (FABLE-039, RW 4.100, open): more than 64 simultaneous requests are shed.** The daemon drops a connection
+  past that bound at once, by design; the run that sent it fails with DL1401 — in words that say to start a broker
+  that is running — after whatever it had already done. Measured on one Windows laptop: 64 runs at once all succeed;
+  at 128 at once 112 did. Keep a fleet of agents under one broker below that until it is fixed.
+
+### the run's own record, 2026-11-14
+
+- **Fixed (RW 6.77, D-V2-227): a report that cannot be written no longer costs a second run.** `run --report-out F`
+  and `--trace-out F` are proved writable before the program starts: a path that is a directory, lies in a directory
+  that does not exist, or cannot be opened for writing is refused with exit 2, and nothing ran. Before, the program ran
+  first, its effects stood, and the command then exited 2 — the code that says the program was never examined.
+- **Changed: a report or trace lost after the program ran is exit 1, never 2 or 0.** Standard error says *the program
+  ran*, and a program's own failing code is kept. On the sandboxed route a clean run that lost its report used to exit
+  0; it exits 1.
+- **Fixed (RW 6.83): a refused run's report says why.** A program the checker refuses, a manifest's `DL0701` and
+  `--preflight`'s `DL0703` are in the report's `diagnostics`, with `summary` counting them; before, the report said
+  `diagnostics: []`. A sandboxed run refused before its guest starts now writes a report (`outcome.ran: false`,
+  `sandbox.backend: none`); it wrote none.
+- **Hardened:** the sandboxed route writes its report without following a symbolic link at the path's last component,
+  as the ordinary route always has (D-V2-21).
+- **Words:** a `--report-out` in a directory that does not exist is refused by naming the directory, where it said
+  *"a dangling link on the way?"*.
+
+### bitwise operators, 2026-11-12
+
+- **Added (RW 2.35, D-V2-226):** bitwise operators, on both engines.
+  - `&`, `|`, `^` and `~` work on an `Int`'s 64 bits in two's complement, and `<<` and `>>` move them; each binary one
+    has its compound form (`flags |= 1 << 3`, `m &= ~mask`, `x >>= 2`).
+  - An `Int` literal may be written in octal (`0o755`) and binary (`0b1010`) as well as hexadecimal, any of them grouped
+    by `_` (`0b1111_0000`).
+  - Precedence is Python's and Rust's: looser than arithmetic, tighter than a comparison, `&` before `^` before `|` — so
+    `x & 1 == 0` asks whether `x` is even. `>>` copies the sign in (`-8 >> 1` is `-4`); `<<` drops the bits it moves past
+    the 64th (`1 << 63` is the smallest `Int`).
+  - A shift count outside 0 to 63 stops the program with DL0908, the same words on both engines — never a count quietly
+    taken modulo 64, as the hardware takes it.
+- **Refusals that name what was meant**, each once: `&`, `|` or `^` on two `Bool`s (naming `&&`, `||`, `!=`), a
+  `Float` under a bitwise operator (naming `int(x)`), `!` on an `Int` (naming `~`), `~` on a `Bool` (naming `!`), a
+  line beginning with `|` (*end the line above with the operator*), a digit a base lacks (`0b102`), and a literal past
+  `Int`'s largest in any base (naming `1 << 63` and `~`).
+- **`delulu fmt`** keeps an `Int` literal as written — its base, digits and grouping, the base's letter lowered — where
+  it printed the value in decimal (`0xFF00` became `65280`); and it parenthesizes a bitwise or shift operator that
+  stands beside a different binary operator (`(x & 1) == 0`, `(a & b) | c`, `1 << (n - 1)`), because C, Java and
+  JavaScript bind `&` below `==` and a reader from them would read the other grouping.
+
+### strings, 2026-11-10
+
+- **Added (RW 2.37, D-V2-225):** strings, on both engines.
+  - `f"hello {name}, {n + 1} items"` is an f-string: each `{…}` hole is any expression, turned into text as `str(…)`
+    turns it (a secret, a capability or `Root` in a hole is DL0604, as in `str`), and `{{`/`}}` write a brace. A plain
+    string is never interpolated, so every existing program means the same. An effect or a capability used in a hole is
+    in its function's row and in `delulu authority` like any other call. `delulu fmt` keeps an f-string as written.
+  - `s[i]` is the `i`th character, a one-character `Str` (DL0903 past either end).
+  - `Str`: `find` and `rfind` (`Option[Int]`), `count`, `ends_with`, `repeat(n)`, `pad_left(width, fill)`,
+    `pad_right(width, fill)`, `trim_start`, `trim_end` and `is_empty` — every position a character's, not a byte's.
+  - `Float.to_fixed(digits)`: `3.14159.to_fixed(2)` is `"3.14"`, rounded as Python's `f"{x:.2f}"`.
+  - On `--engine wasm`, a `match` on a `Str`, an `Int` or a `Bool` with literal arms compiles (it was DL1201).
+- **Changed — an answer moves (`STABILITY.md` §1):** `str` of a `Float` of magnitude 1e16 or more, or below 1e-4 (not
+  zero), prints with an exponent, as its literal is spelled: `str(100.0.exp())` is `2.6881171418161356e43` (it printed
+  all 44 digits), `str(1.0e-6)` is `1.0e-6` (it was `0.000001`). Every other `Float` prints as before, and every printed
+  `Float` reads back as the same number.
+- **Refusals that say how it is written:** Python's `{x:.2f}`, `{x!r}` and `{x=}` in a hole are DL0201 naming
+  `{x.to_fixed(2)}` and `{s.pad_left(8, " ")}`; `{}` is DL0202; a lone `}` in an f-string is DL0101; `s[i] = …` is
+  DL0405, once (a string does not change in place). RW 2.48: `1e300` is DL0104 *"a Float literal needs a fraction
+  before its exponent: write `1.0e300`"*, once — it was DL0201 about a missing `)` and DL0301 about a name `e300`.
+- A `repeat` or a pad that would build more than 2^28 bytes is DL0908 before anything is allocated; `to_fixed` takes 0
+  to 100 digits (DL0908 past that); a pad's fill is one character (DL0908 otherwise).
+
+### ranges, 2026-11-10
+
+- **Added (RW 2.36, D-V2-224):** ranges, on both engines.
+  - `lo..hi` is the `Int`s from `lo` up to but not including `hi`, and `lo..=hi` up to and including `hi`: the
+    prelude's `range(lo, hi)` written as operators, each a `List[Int]`. A range binds looser than arithmetic and tighter
+    than comparison (`0..n + 1`, `xs == 0..3`) and does not chain.
+  - A `for` over a range counts without building a list, so `for i in 0..1000000000000` runs and `1..=n` reaches
+    `Int`'s largest value. `for _ in 0..n` repeats a body.
+  - `List.step_by(k)`: every `k`th element from the first (`(0..10).step_by(3)` is `[0, 3, 6, 9]`).
+  - On `--engine wasm`, `range(lo, hi)` (it was DL1201), the free `len(x)` and `push(xs, v)`, and `Cap[Console].print`
+    (it was DL1201) now compile.
+- **Changed — refused where it ran (`STABILITY.md` §1):** every free builtin reads its arguments. `str(1, 2)`,
+  `Some()`, `Ok(1, 2)`, `range(1)` and `range(0, 3, 9)` are DL0403; `range(1.5, "x")`, `len(5)`, `parse_int(5)` and
+  `push(5, 3)` are DL0401. Each checked clean before and printed a wrong or meaningless answer. A `Float` bound's
+  refusal says how to step by a fraction, and a third `range` argument's names `step_by`. `a..b..c` is DL0201 and
+  `...` is DL0101, each naming both spellings.
+- **Fixed:** `range(0, 1000000000000)` aborted the interpreter (`memory allocation … failed`, SIGABRT) and
+  `range(-9223372036854775807, 9223372036854775807)` panicked (`capacity overflow`). A range used as a list holds at
+  most 268,435,456 values; a longer one is DL0908, in the same words on both engines. `len(m)` of a `Map` was 0; it
+  counts the map's pairs.
+
+### math and the checked forms, 2026-11-09
+
+- **Added (RW 2.38, D-V2-223):** math, written as methods, pure, on both engines.
+  - `Int`: `abs`, `min`, `max`, `clamp(lo, hi)`, `pow(e)`, and the checked forms `checked_add`, `checked_sub`,
+    `checked_mul`, `checked_div` and `checked_rem`. Each is an `Option[Int]` that is `None` exactly where the operator
+    would stop the program (DL0901 overflow, DL0902 a zero divisor).
+  - `Float`: `abs`, `min`, `max`, `clamp`, `sqrt`, `floor`, `ceil`, `round` (half away from zero), `trunc`, `pow`, `sin`,
+    `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `ln`, `log10`, `is_nan`, `is_finite`, and `to_int`, the checked
+    way to an `Int` (`None` for a NaN, an infinity or a value past the range; `int(x)` still saturates).
+  - The transcendental functions are the `libm` crate's, so every OS prints the same digits. They are not always the
+    correctly rounded digits: `1.0.exp()` is one ulp above e.
+  - `abs` of `Int`'s minimum and a `pow` past the range are DL0901. A negative `Int` exponent, and `clamp` with
+    `lo > hi` or a NaN bound, are DL0908. A `Float` never faults: a NaN or an infinity is its answer.
+  - Methods, not functions, so a program's own `fn abs` or `fn max` keeps its meaning. `abs(x)` is DL0301, and its
+    message says to write `x.abs()`; `n.sqrt()` on an `Int` is DL0405, and its message says `float(n).sqrt()`.
+- **Fixed:** the WASM engine refused every math method in a module compiled without the checker's types, as a
+  Verified plugin is recompiled from its DIR.
+- **Fixed (`delulu fmt`, FMT-MATCH-ARM-1):** a `match` that is another `match` arm's value was printed on one line,
+  its block arms and their statements joined by `;`. It is laid out on its own lines now, so `fmt` reformats a file
+  holding one; five in the repository were.
+- **Fixed (`delulu fmt`, FMT-FLOAT-EXP-1):** a `Float` literal below 1e-4 or from 1e16 up is printed with an exponent
+  (`1.0e-300`), not with every digit. Its value is unchanged.
+
+### only a `var` is reassigned, 2026-11-08
 
 - **Changed (RW 2.46, D-V2-222) — breaking for a program that reassigned a `let`:** assigning a `let` binding, a
   parameter, a `for` loop's variable or a pattern's binding (`x = …`, `x += …`) is now DL0207, naming which it is. Only
@@ -29,7 +438,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **CI (RW 7.31):** the `formal` job's TLA+ checker is pinned (v1.7.4) and checked by SHA-256, and its downloads are
   cached, so an outage of GitHub's release downloads no longer turns a push red.
 
-## Unreleased — compound assignment, `x += 1`, 2026-11-08
+### compound assignment, `x += 1`, 2026-11-08
 
 - **Added (RW 2.34, D-V2-221):** compound assignment, `+=`, `-=`, `*=`, `/=` and `%=`, on a local, a record's field and
   a list's index (`total += n`, `a.n *= 2`, `counts[i] += 1`).
@@ -42,7 +451,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed (RW 3.31):** on `--engine wasm`, comparing `None` with an `Option` of a record (`find(xs, id) == None`) was
   DL1201. It compiles and answers as the interpreter does.
 
-## Unreleased — a sandboxed run's fault is in its envelope and its report, 2026-11-06
+### a sandboxed run's fault is in its envelope and its report, 2026-11-06
 
 - **Fixed (RW 6.75, D-V2-219):** under `--sandbox` a fault the program ended at (DL0902, DL0905, …) reached the
   `--json` envelope and the `--report-out` report as `diagnostics: []`, and the code appeared only on the guest's
@@ -50,7 +459,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   report. A refusal made by the host is reported as the host's own, with `missing_grants` (RW 6.73). The sandbox
   channel's goodbye gains an optional field; its protocol version is unchanged, and older guests still work.
 
-## Unreleased — the MCP server runs calls side by side, honours a cancel, and declares each tool's output, 2026-11-06
+### the MCP server runs calls side by side, honours a cancel, and declares each tool's output, 2026-11-06
 
 - **Fixed (RW 6.74, D-V2-218):** `delulu mcp` answered one request at a time, so a `ping` sent behind a slow call waited
   for it, and `notifications/cancelled` was ignored: a cancelled call still ran to its end and answered. Now:
@@ -62,7 +471,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed:** `delulu schema chain` did not describe `capabilities[].requested_computed`, which `atlas chain --json`
   writes, so `schema validate chain` refused the chain of any program holding a capability. It is described now.
 
-## Unreleased — a refusal for one grant names every grant the run lacks; `run --preflight`, 2026-11-06
+### a refusal for one grant names every grant the run lacks; `run --preflight`, 2026-11-06
 
 - **Added (RW 6.73, D-V2-217):** when `run` stops for a grant (DL0703), the refusal names every grant the program's
   text asks for that this run does not hold, so an agent pays one run, not one per grant. The list appears:
@@ -77,7 +486,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   no partial file is left. Without the flag a run is still decided at each use, as before. A scope the program computes
   is still decided at its call. A `.dwx` refuses the flag by name.
 
-## Unreleased — a deep recursion is DL0905 under a capped address space and under `hostile-agent`, 2026-11-06
+### a deep recursion is DL0905 under a capped address space and under `hostile-agent`, 2026-11-06
 
 - **Fixed (RW 3.29, D-V2-216):** a recursion deep enough for DL0905 aborted the process instead, with *"has overflowed
   its stack"*, no diagnostic and no `--report-out` report. This happened under a `ulimit -v` below about 940,000 KiB,
@@ -88,7 +497,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   below 10,000, the fault says so: *"recursion depth exceeded (the bound is N here: …)"*. With the full stack granted,
   nothing changes.
 
-## Unreleased — every `main` the checker accepts runs on WASM and as a `.dwx`, 2026-11-06
+### every `main` the checker accepts runs on WASM and as a `.dwx`, 2026-11-06
 
 - **Fixed (RW 3.28, D-V2-215):** `build --target wasm` exited 0 for `fn main()`, or a `main` that returns a value, and
   wrote a `.dwx` whose every run stopped with DL0904 (*"expected 0 arguments, got 1"*, *"expected 1 results, got 0"*):
@@ -96,7 +505,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   host's shape — the root passed on only when `main` takes it, and what it returns discarded — exactly as the
   interpreter runs it, so `run --engine wasm` and the built `.dwx` print what the interpreter prints and exit 0.
 
-## Unreleased — the language server and `edit` check a module as its package, 2026-11-06
+### the language server and `edit` check a module as its package, 2026-11-06
 
 - **Fixed (RW 6.72):** `delulu lsp` checks a file that is a module of a package (under the `src/` of the nearest
   `delulu.toml` above it) as that package: the check `delulu check <package-dir>` runs, with every open buffer in place
@@ -112,14 +521,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   it is refused with `DL1009` now. **An id must name the file's own package**: `fn:BOGUSPKG/greeter.main` was accepted
   and edited `greeter.main`; it is refused now, as is an id with no package part (`fn:greeter.main`).
 
-## Unreleased — a monitor ends clean only when the chain says someone else ended it, 2026-11-06
+### a monitor ends clean only when the chain says someone else ended it, 2026-11-06
 
 - **Fixed (RW 7.29, D-V2-213):** `delulu monitor watch` with a dead-man armed ended *"was revoked — nothing left to watch"*,
   exit 0, whenever it found no record of its own dead-man firing — even when it could not read the chain, or the chain did
   not hold the revocation. It now ends clean only on someone else's revocation recorded since its dead-man was armed, or
   its node's TTL; otherwise it ends as a failure that says it cannot tell by whom (its dead-man may have fired).
 
-## Unreleased — a plugin's export is handed out only at a type that covers it; signing commands refuse unknown options, 2026-11-06
+### a plugin's export is handed out only at a type that covers it; signing commands refuse unknown options, 2026-11-06
 
 - **Fixed (security, RW 4.95, D-V2-210):** `p.get` checks the export against the function type the program asks for
   (rule R-Get): exact parameter and return types, and the export's effect row inside the requested one. A narrower row
@@ -137,7 +546,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   --dangerously-allow-insecure-perms` — and `toolchain --json` lists them; `verify-sig` no longer lists `--hybrid`,
   which it never read.
 
-## Unreleased — a fired dead-man's two timing lines on one clock, 2026-11-06
+### a fired dead-man's two timing lines on one clock, 2026-11-06
 
 - **Changed, in `broker.log` and in `delulu monitor watch`'s standard error (RW 7.25):** the daemon's line about a fired
   dead-man names when it began serving on the wall clock (milliseconds since the Unix epoch), and the monitor's line
@@ -147,7 +556,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Added, to the hand-run `witness.yml`:** `repeat` runs a selection many times in one job and counts every run, and
   `stress` runs busy loops beside it, one CPU each.
 
-## Unreleased — a beat that arrived in time keeps its dead-man however late its hand-over, 2026-11-05
+### a beat that arrived in time keeps its dead-man however late its hand-over, 2026-11-05
 
 - **Fixed (RW 4.98, D-V2-209): the broker daemon could revoke a monitor that had beaten in time.** It stamps each request
   as its reader finishes reading it, then hands it to the loop that judges dead-men. A beat stamped before a judgment
@@ -157,7 +566,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   does. Incomplete connections, wrong keys, beats of another version (refused DL1406) and other traffic still cannot hold
   a silent monitor's dead-man off: each is tested.
 
-## Unreleased — a fired dead-man names its last beats, and a monitor its own, 2026-11-05
+### a fired dead-man names its last beats, and a monitor its own, 2026-11-05
 
 - **Added, to `broker.log` (RW 4.98, RW 7.25): when a dead-man fires, the daemon names its last four beats.** For each:
   when its reader stamped it, when the serve loop took it, when it was handled, and when its answer was written (or that
@@ -170,7 +579,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   that it is still waiting for one), and its longest turn of the watch. It says so before it waits for its beater. The two lines together say whether a revoked monitor's beats were sent, and when the
   daemon saw them.
 
-## Unreleased — PUT, PATCH and DELETE requests, each judged by its method, 2026-11-02
+### PUT, PATCH and DELETE requests, each judged by its method, 2026-11-02
 
 - **Added: `http.put(url, headers, body)`, `http.patch(url, headers, body)` and `http.delete(url, headers)`**, each with a
   `_with_secret` form that carries one `Secret[Str]` in one header, sent only to the secret's audience (D-V2-208, RW
@@ -186,7 +595,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   the origin the program named; a redirect elsewhere is refused (`body-elsewhere` for one with a body, the new reason
   `method-elsewhere` for a DELETE), and the program is told `Refused`. A POST's redirects are unchanged.
 
-## Unreleased — DL0414 offers to rename a binding never read, where that changes nothing, 2026-11-02
+### DL0414 offers to rename a binding never read, where that changes nothing, 2026-11-02
 
 - **Added: DL0414 carries a repair, `prefix-underscore`** (D-V2-207, RW 2.32). It names the binding and every assignment
   to it `_x`, which says the binding is meant to go unread and changes nothing the program does. A person decides: an
@@ -199,14 +608,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   (a client's automatic fix never takes it) and says *"a human decides — review before applying"*; one with no edit is
   documentation, as before. `requires_human` stays in the action's `data` for a harness to refuse by policy.
 
-## Unreleased — the editor renames a type or an effect everywhere it is written, 2026-11-02
+### the editor renames a type or an effect everywhere it is written, 2026-11-02
 
 - **Fixed: renaming a type or an effect in the editor left most of its uses behind** (RENAME-TYPES-1, RW 2.31). The
   language server looked for one in function signatures and constants alone, so renaming a type missed another type's
   fields, an actor's fields and parameters, a `let x: T` annotation and a closure's signature, and renaming an effect
   missed the rows of actors, closures and tests. The renamed program did not check. Find-references had the same gap.
 
-## Unreleased — a warning for a binding never read (DL0414), 2026-11-02
+### a warning for a binding never read (DL0414), 2026-11-02
 
 - **Added: DL0414, a warning for a `let` or `var` binding never read** (D-V2-206, RW 2.30). A binding nothing reads
   before its block ends is named at its line: a value computed and dropped, a name shadowed before it was used, a `var`
@@ -215,7 +624,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   code is a minor, additive change (`STABILITY.md` §5).
 - **Fixed: the Book's `05_secrets` sample printed *match* whatever the check answered.** It now branches on the answer.
 
-## Unreleased — what an assignment's index holds is checked, asked for and judged, 2026-11-02
+### what an assignment's index holds is checked, asked for and judged, 2026-11-02
 
 - **Fixed: the index in `xs[e] = v` was never checked** (INDEX-TARGET-1, D-V2-205, RW 2.29). The interpreter evaluates
   `e`, but the checker never looked at it. So an effect there joined no row: a function with no row printed through
@@ -232,17 +641,16 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - A program `delulu check` passed can now be refused. Each one broke a rule the reference already states, and none of
   the programs the repository ships is among them.
 
-## Unreleased — a warning for a `match` arm no value reaches (DL0413), 2026-11-01
+### a warning for a `match` arm no value reaches (DL0413), 2026-11-01
 
 - **Added: DL0413, a warning for an arm no value can reach** (D-V2-204, RW 2.28). The first arm that matches wins, so an
   arm whose every value an earlier arm already matches never runs. Examples: `x => …` above `Red => …`, `Red` or `0`
   twice, `Some(_)` above `Some(Red)`, a `_` after `true` and `false`. Each of these checked clean, with no word. The
-  checker now names the arm, and, in a second span, the earlier arm that completes its cover. It reports an arm
-  only when it has proved it unreachable, under the exhaustiveness search's own limit. It is a warning: the program
-  still checks and runs as its arms say. A new diagnostic code is a minor,
+  checker now names the arm, and, in a second span, the earlier arm that completes its cover. It reports an arm only when it has proved it unreachable, under the exhaustiveness search's
+  own limit. It is a warning: the program still checks and runs as its arms say. A new diagnostic code is a minor,
   additive change (`STABILITY.md` §5), and no program the repository ships has such an arm.
 
-## Unreleased — a pattern binding spelled like a constructor of the matched type is refused, 2026-11-01
+### a pattern binding spelled like a constructor of the matched type is refused, 2026-11-01
 
 - **Changed: in a `match`, a lowercase name spelled like a constructor of the type being matched is refused, DL0302**
   (RW 2.26, D-V2-203). A lowercase name in a pattern is a new binding, so over `type T = foo | bar` the arms
@@ -257,7 +665,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   capitalized or qualified name prints bare, as before. Found by the formatter's identity law over the repository's
   programs, on this change's own accepting program.
 
-## Unreleased — the interpreter's measured costs cut, 2026-11-01
+### the interpreter's measured costs cut, 2026-11-01
 
 - **Changed: the interpreter runs loops and calls faster, with the same output** (RW 3.24, D-V2-202). Measured on a Linux
   VM of four vCPUs, each the minimum of three rounds interleaved with the previous build: Study C's
@@ -267,7 +675,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   interpreter is still a tree-walker, about 100× slower than `--engine wasm` on computation: `docs/for-agents.md` says
   which engine to choose.
 
-## Unreleased — a flag's value that cannot be read is refused, 2026-11-01
+### a flag's value that cannot be read is refused, 2026-11-01
 
 - **Fixed: a value a flag cannot read is a usage error (exit 2), and nothing runs** (RW 6.49). Each was read as no value,
   the default: `run --seed abc` ran unseeded, `--clock bogus` on the real clock, and `--epoch-ms`, `--actors-threads`,
@@ -278,14 +686,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   option with no value, and a value they cannot read** (RW 6.49). They refused none, though they share the graph
   command's parser, which did.
 
-## Unreleased — `run --engine` refuses a value it does not know, 2026-11-01
+### `run --engine` refuses a value it does not know, 2026-11-01
 
 - **Fixed: `delulu run --engine` takes `interp` or `wasm`, and refuses any other value** (RW 6.48). Any other value ran
   the program on the interpreter and exited 0, so `--engine wsam`, a typo of `wasm`, ran on the other engine and said
   nothing. Now it is a usage error (exit 2), `unknown --engine `wsam` (interp | wasm)`, and nothing runs, as
   `--isolation` and `--broker` already refused theirs.
 
-## Unreleased — a name a constructor and a function share is the constructor, 2026-11-01
+### a name a constructor and a function share is the constructor, 2026-11-01
 
 - **Fixed: where a function shares its name with a constructor of the module's own sum type, the interpreter builds the
   constructor, as the checker always said** (CTOR-SHADOW-1, RW 2.25, D-V2-201). The interpreter called the function, so
@@ -300,7 +708,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   RW 2.27, D-V2-201). `let str = fn(x: Int) -> Str { "local" }` then `str(5)` ran the builtin there, so a checked
   program printed other values than on the interpreter. The prelude's free functions are pure, so no effect moved.
 
-## Unreleased — a call through a local reaches what the local holds, 2026-11-01
+### a call through a local reaches what the local holds, 2026-11-01
 
 - **Fixed: a call by a name that a local binds goes to what the local holds** (LOCAL-CALLEE-1, RW 2.24, D-V2-200). The
   interpreter asked only whether the local held a closure. A plugin's export kept in a local named like one of the
@@ -308,7 +716,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   prints, `delulu why Write` said the program cannot write, and the run printed. It needed `--grant plugin=`, and the
   console capability still bounded the effect. The WASM engine runs no plugins and was not affected.
 
-## Unreleased — a closure reads each name as it was where the closure was written, 2026-11-01
+### a closure reads each name as it was where the closure was written, 2026-11-01
 
 - **Fixed: a closure no longer reads a name that a `let` binds after the closure was made** (LATE-LET-1, RW 2.23,
   D-V2-199). A `let` binds a new name for the statements after it, and the checker types a closure's names as they
@@ -323,7 +731,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   as the checker always said. A closure still shares a `var` it reads or assigns with the code that made it. On the
   WASM engine some such programs now compile that were refused (DL1201).
 
-## Unreleased — an e-stop goes before the requests waiting at the broker, 2026-10-31
+### an e-stop goes before the requests waiting at the broker, 2026-10-31
 
 - **Fixed: the operator's e-stop and a monitor's quarantine are handled before every request waiting at the broker
   daemon** (ESTOP-QUEUE-1, RW 4.53, D-V2-198). The daemon answers one request at a time, and while another writer holds
@@ -338,7 +746,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   "nothing to stop"); now they say it did not answer and point at its `broker.log`, which names each late answer, and
   `delulu explain E-DL1401` says so. Exit codes, and `broker status --json`'s `{"running": false}`, are unchanged.
 
-## Unreleased — a sent secret leaves no copy of its bytes in the run, 2026-10-31
+### a sent secret leaves no copy of its bytes in the run, 2026-10-31
 
 - **Fixed: once a run has sent a broker-held secret, no copy of its bytes stays in the run's memory** (RW 4.67,
   D-V2-196). Under `--broker daemon` a secret's bytes enter the program's process only to be sent to an origin its grant
@@ -351,7 +759,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `secrets.json`** (RW 4.66, D-V2-197). The broker's socket admits exactly whom its state directory admits, and
   `docs/DEPLOYMENT.md` §5 now says so; a second OS account (Tier 2) is the boundary between them.
 
-## Unreleased — a use its capability refuses is recorded refused, never allowed, 2026-10-31
+### a use its capability refuses is recorded refused, never allowed, 2026-10-31
 
 - **Fixed: the audit chain no longer records `use allow` for a call the program's own capability refuses** (RW 4.79,
   D-V2-195). A capability may hold less than the node it was minted under — `root.fs_write("./data/sub")` under
@@ -367,14 +775,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   rule warned and recorded `guard_warn` — as could a revoked or expired lease (DL0801, DL1402, DL1403). Those codes now
   answer the next call the capability allows. Nothing that was refused runs, and nothing that ran is refused.
 
-## Unreleased — a sandboxed run's fault names its place, 2026-10-31
+### a sandboxed run's fault names its place, 2026-10-31
 
 - **Improved: under `--sandbox` the guest's fault names its line and column** (RW 6.39). It printed `guest: error[DL0904]:
   …` alone, where an ordinary run points at the expression, because the guest was never told the program's name. The
   host now sends the file's last component with the program, and the guest's fault reads as the ordinary run's, each
   line marked `guest:` as before. The host's directories are never sent. What the guest may reach is unchanged.
 
-## Unreleased — `list_dir` runs on the WASM engine and in a `.dwx`, 2026-10-31
+### `list_dir` runs on the WASM engine and in a `.dwx`, 2026-10-31
 
 - **Added: `Cap[FsRead].list_dir(path)` on `--engine wasm` and `build --target wasm`** (the agent test campaign's A7, RW
   6.46). It was DL1201 *"WASM codegen does not support the method `.list_dir`"*, so a program that walked a directory ran
@@ -383,7 +791,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   DL0904 past the scope, and the same effect trace, record for record. A module that does not call `list_dir` compiles
   byte for byte as before.
 
-## Unreleased — a `ref` list refused at a `val` parameter names both ways to pass it, 2026-10-31
+### a `ref` list refused at a `val` parameter names both ways to pass it, 2026-10-31
 
 - **Improved: DL1603 at an argument names the two ways out** (the agent test campaign's A13, RW 6.45). A list filled
   through a `ref` helper and handed to `fn total(xs: List[Int])` was *"cannot store `ref` (aliases as `ref`) where `val` is
@@ -392,7 +800,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `box` if the function only reads it, or pass a copy (a list's `.concat([])`). A parameter that writes `val` gets no
   such advice. `delulu explain DL1603` has the case. What is refused is unchanged.
 
-## Unreleased — `delulu authority` names the scopes a program requests, 2026-10-31
+### `delulu authority` names the scopes a program requests, 2026-10-31
 
 - **Changed: the human authority report names a capability's requested scope** (the agent test campaign's A8, RW 6.44).
   `FsRead   (scope granted at runtime)` became `FsRead   ./data (requested; the grant decides)` for a program whose source
@@ -402,7 +810,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Added: `requested_computed`** on each capability of `delulu authority --json`, true where a minting site of the kind
   computes its scope (an additive field; the report's schema describes it).
 
-## Unreleased — a source file that is not UTF-8 is refused at its first bad byte, 2026-10-31
+### a source file that is not UTF-8 is refused at its first bad byte, 2026-10-31
 
 - **Improved: a `.delulu` file that is not UTF-8 is DL0101 at its first bad byte, exit 1** (the agent test campaign's
   C11, RW 6.43). It was a usage error, exit 2, quoting the standard library's *"stream did not contain valid UTF-8"*, with
@@ -410,7 +818,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   here begins no UTF-8 character — DeluluLang source is UTF-8; save the file as UTF-8"*, with its line and column, in
   either channel. `delulu explain DL0101` says so. What is refused is unchanged.
 
-## Unreleased — a keyword in a module's name is refused as a keyword, 2026-10-31
+### a keyword in a module's name is refused as a keyword, 2026-10-31
 
 - **Improved: `module t.actor` and `module fn` say that a keyword cannot be part of a module's name** (the agent test
   campaign's C9, RW 6.42). They were *"expected end of statement"*, at the `.` before the keyword or, for `module fn`, at
@@ -418,7 +826,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   keyword, once, and the item on the next line is still read; an `import` the same. What a module's name may be is
   unchanged: every name that was accepted still is (`true`, `new`, a dotted name), and every keyword was refused before.
 
-## Unreleased — wasmtime 48.0.8, for RUSTSEC-2026-0422, -0423 and -0424, 2026-10-31
+### wasmtime 48.0.8, for RUSTSEC-2026-0422, -0423 and -0424, 2026-10-31
 
 - **Security: wasmtime 48.0.7 → 48.0.8** (with its Cranelift and Pulley crates, 30 packages, patch releases only). Three
   wasmtime advisories were published on 2026-10-30: typed functions with `i31` or `nullref` arguments
@@ -427,7 +835,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   model (`harden_wasm_features`), and the host creates no such types and calls no such functions. The gate asks for the
   fixed release all the same, and it is taken.
 
-## Unreleased — an actor's death and a recursion too deep read alike on both engines, 2026-10-31
+### an actor's death and a recursion too deep read alike on both engines, 2026-10-31
 
 - **Fixed: the line for an actor that died printed its fault's words raw** (RW 6.40, TERMINAL-TEXT-1). A behaviour's failed
   assertion quotes its values, so a program could write control sequences onto the operator's terminal through it, and
@@ -437,12 +845,12 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Improved: a recursion too deep (`DL0905`) on the interpreter is placed at the call that went one deeper**, as the WASM
   engine places it. It named no place.
 
-## Unreleased — a write through an index names a list element, 2026-10-31
+### a write through an index names a list element, 2026-10-31
 
 - **Fixed: DL1604 for `xs[i] = v` on a `val` list said "cannot write a element"** (RW 6.41). It says *"cannot write a list
   element through a `val` receiver"* now, as a `push` or a `pop` does. What is refused is unchanged.
 
-## Unreleased — a fault on the WASM engine reads as the interpreter's, at the same place, 2026-10-31
+### a fault on the WASM engine reads as the interpreter's, at the same place, 2026-10-31
 
 - **Improved: a run's fault on `--engine wasm` names the line and column of the expression that faulted** (the agent test
   campaign's B5, RW 6.38). It named no place, and its code twice: *"error[DL0904]: WASM engine: WASM trap: DL0904: path
@@ -456,7 +864,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - What a program may do, and what either engine refuses, is unchanged. So is the compiled code: a `.dwx` is byte for byte
   what it was.
 
-## Unreleased — a stopped broker daemon no longer revokes a healthy monitor, 2026-10-29
+### a stopped broker daemon no longer revokes a healthy monitor, 2026-10-29
 
 - **Fixed: a broker daemon that was stopped or not scheduled revoked every monitor whose dead-man it held, and every run
   under them** (DEADMAN-DEAF-1, D-V2-194). A dead-man judged each beat by when the daemon read it. So beats a healthy
@@ -465,7 +873,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   left out of every period. A monitor that is itself stopped or killed is still revoked one period after its last beat.
 - **Added: `broker.log` names each time the daemon did not run for 100 ms or more** while a dead-man is armed.
 
-## Unreleased — a write refused through a written type says the type made it `val`, 2026-10-29
+### a write refused through a written type says the type made it `val`, 2026-10-29
 
 - **Improved: a write refused because a `let`'s written type made it `val` says so, at the type** (the agent test
   campaign's C6, RW 6.37). `let b: List[Int] = []` then `b.push(2)` was refused *"cannot write a list element (push)
@@ -477,7 +885,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   suggests `let m: ref Map[Str, List[Str]] = Map()`.
 - **Docs:** `GETTING_STARTED.md` §3 states the rule and §10's table has the symptom; `delulu explain DL1604` says it.
 
-## Unreleased — a `Map` lookup on the WASM engine copies nothing, 2026-10-29
+### a `Map` lookup on the WASM engine copies nothing, 2026-10-29
 
 - **Improved: `Map` lookups and updates on `--engine wasm` take a quarter of the time** (the agent test campaign's A5, RW
   6.36). A word count over 2 MB, 372,300 words into a `Map[Str, Int]`, took 1.28–1.32 s in its counting loop on WASM,
@@ -486,14 +894,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   header, about 14 allocations for a `get` and an `insert`. The keys are now compared where they lie, and the
   answers are unchanged.
 
-## Unreleased — the WASM engine's call depth is documented, 2026-10-29
+### the WASM engine's call depth is documented, 2026-10-29
 
 - **Docs: how deep a recursion runs on each engine** (the agent test campaign's A4, RW 6.35). The interpreter's
   bound, 10,000 frames, was documented; the WASM engine's was not. Its bound is the guest's stack, so it depends on each
   frame's size: a one-parameter recursion ran 16,351 calls deep and was refused by 16,448. `GETTING_STARTED.md` and
   `docs/for-agents.md` now say so, with the advice to write such a recursion as a loop.
 
-## Unreleased — a name in another script, and a missing expression, are each refused once, 2026-10-29
+### a name in another script, and a missing expression, are each refused once, 2026-10-29
 
 - **Improved: a name written in another script is refused once, as a name** (the agent test campaign's C12, RW 6.34).
   `fn 计算(x: Int)` drew DL0101 *"unexpected character"* for each of its letters at each place it was written, then
@@ -507,7 +915,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   to mean a mint is never refused. It now says that a mint the run was not granted is refused where it is written
   (DL0703), on an ordinary run and under `--lease` alike.
 
-## Unreleased — a refused network mint names the host it asked for, 2026-10-29
+### a refused network mint names the host it asked for, 2026-10-29
 
 - **Improved: `root.http([...])` for a host granted nothing names that host** (the agent test campaign's B4, RW 6.33).
   The refusal read "`network host` was not granted to this program — pass `--grant net=HOST`": a placeholder where
@@ -516,7 +924,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   Under a lease it names `net=evil.example`, and `net.special=` for a special-use host. This is the same on both engines and under
   `authority --within`. The code (DL0703) is unchanged.
 
-## Unreleased — `IoErr::Other` says the kind of failure, the same on every OS, 2026-10-29
+### `IoErr::Other` says the kind of failure, the same on every OS, 2026-10-29
 
 - **Changed: `IoErr::Other(m)` carries the kind of failure, never the operating system's own message** (D-V2-193, the
   agent test campaign's B11, RW 6.32). Reading or writing a 300-character file name gave a program *"The filename,
@@ -524,7 +932,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   words on Linux and macOS. `m` is now the kind of failure, such as `invalid filename` or `is a directory`, on every OS
   and both engines. The variants are unchanged, and so is when each is chosen.
 
-## Unreleased — a refused path or URL is quoted as written; a scheme refusal says what the URL lacks, 2026-10-29
+### a refused path or URL is quoted as written; a scheme refusal says what the URL lacks, 2026-10-29
 
 - **Fixed: a refused path or URL was quoted with every backslash doubled** (the agent test campaign's B6, RW 6.31).
   A path refused as `DL0904` (on both engines), and the operator's `note: the request to … was not delivered`, quoted
@@ -535,7 +943,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `//host`, a bare host, `file:`, `ftp:` or the empty URL. The note now says the URL does not begin with `https://` (lower case,
   two slashes, then the host). The refusal itself, and what the program is told (`Refused`), are unchanged.
 
-## Unreleased — five refusals name the mistake that was made, 2026-10-29
+### five refusals name the mistake that was made, 2026-10-29
 
 - **Improved: five refusals now name the mistake that was made** (the agent test campaign's A6, C7, C8, C10 and C16,
   RW 6.30). Each keeps its code.
@@ -551,7 +959,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
     stage", which every word used to be called. `delulu explain DL0106` lists the three groups.
   - `const N: Int = 3` is DL0208 saying a module constant is written with `let`. It was a bare "expected an item".
 
-## Unreleased — the interpreter runs loops and calls faster, 2026-10-29
+### the interpreter runs loops and calls faster, 2026-10-29
 
 - **Improved: the interpreter takes 1.5× to 2.1× less time on loops, calls and `match`** (A14, RW 3.24). A merge sort of
   100,000 `Int`s took 8.2 s and now takes 5.0 s; Study C's `loop_sum_1m` took 694 ms and now takes 327 ms. Both were
@@ -566,7 +974,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   No program's behaviour changes. For heavy computation, `--engine wasm` is still about 100 times faster: the merge
   sort takes 56 ms there.
 
-## Unreleased — `str()` of a `Float` from `r.float()` runs on WASM, 2026-10-27
+### `str()` of a `Float` from `r.float()` runs on WASM, 2026-10-27
+
 
 - **Fixed: `str(r.float())` was refused on `--engine wasm`** with DL1201 *"str() of this type … compile so far"*. The
   WASM engine prints a `Float` through the interpreter's own formatting. It brought that in only when the program had
@@ -574,7 +983,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   floats all came from `r.float()` had none. It now asks the checker for any `Float` value. Both engines print
   alike, and the refusal's text no longer says a `Float` needs the foreign interface.
 
-## Unreleased — a write refused after a call names that call, 2026-10-27
+### a write refused after a call names that call, 2026-10-27
+
 
 - **Improved: DL1604 names the call that made a variable `val`** (A1). Take `let xs = [1, 2]`, then `len_of(xs)`,
   where the parameter has no capability keyword and so is `val`, then `xs.push(4)`. The call is accepted, and `xs`
@@ -587,7 +997,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   The rule itself is unchanged. `GETTING_STARTED.md` §10 described the older behaviour (a DL1603 at the call) and is
   corrected, and `delulu explain DL1604` describes the case.
 
-## Unreleased — `--seed` and `--clock fixed:` reach every actor, 2026-10-27
+### `--seed` and `--clock fixed:` reach every actor, 2026-10-27
+
 
 - **Fixed: an actor's `Cap[Rand]` and `Cap[Clock]` ignored `--seed` and `--clock fixed:`** (ACTOR-DETERMINISM-1,
   D-V2-192). Both settings were held per thread, and an actor runs on a worker thread that never saw them. So under
@@ -599,7 +1010,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Documented:** what `--seed` does not fix is the order in which different actors' turns interleave. Messages are
   ordered per sender only (Stage 7), so the lines several actors print may come in another order on another run (A11).
 
-## Unreleased — every `--seed` draws its own sequence; seeded sequences change, 2026-10-27
+### every `--seed` draws its own sequence; seeded sequences change, 2026-10-27
+
 
 - **Changed: a seed is mixed (splitmix64) before it starts the random generator, so every seed draws a sequence of its
   own** (D-V2-191). Before, the generator started at `seed | 1`, which caused two problems:
@@ -612,7 +1024,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Breaking for recorded seeds:** a run recorded under `--seed N` with 1.x draws different numbers under 2.0.0. The
   same seed still draws the same sequence every run, on both engines.
 
-## Unreleased — an empty `rand.int` range is DL0908, not a scope violation, 2026-10-27
+### an empty `rand.int` range is DL0908, not a scope violation, 2026-10-27
+
 
 - **Changed: `r.int(lo, hi)` with `hi <= lo` faults with the new code `DL0908`, *an argument outside what the operation
   accepts*, instead of `DL0904`, *capability scope violation*** (A15, D-V2-190). The range names no value to draw, which
@@ -623,7 +1036,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Documented:** `r.int(lo, hi)` draws from `lo` up to but not including `hi`, so `r.int(1, 7)` rolls a die. See
   `delulu explain DL0908`, `docs/for-agents.md` (*Determinism*) and the book.
 
-## Unreleased — `zstd` leaves the build: wasmtime is built without its compilation cache, 2026-10-27
+### `zstd` leaves the build: wasmtime is built without its compilation cache, 2026-10-27
+
 
 - **Security: RUSTSEC-2026-0391, -0398, -0403 and -0410, published by 2026-10-27, no longer apply: the crates they name
   are gone from the build.** All four are against `zstd` 0.13.3, `zstd-safe` 7.2.4 and `zstd-sys` 2.0.16. Only
@@ -634,7 +1048,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   except `cache`, and every other feature resolves as before. 21 packages leave the lockfile, the three `zstd` crates
   among them; none is added, and no remaining crate changes version.
 
-## Unreleased — `r.float()` and `http.get_with` run on WASM, 2026-10-26
+### `r.float()` and `http.get_with` run on WASM, 2026-10-26
+
 
 - **Added (A21):** `Cap[Rand].float()` compiles to WASM (`--engine wasm`, `build --target wasm`, a contained plugin granted
   `Rand`). Until now it was DL1201 there. Under `--seed`, a run draws the same floats and ints in the same order on both
@@ -642,7 +1057,8 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Added (A21):** `Cap[Http].get_with(url, headers)` compiles to WASM. The host sends it as the interpreter does, under
   the same custody, and with the same trace (the URL, never a header's value).
 
-## Unreleased — A10: an empty list filled later with a sum or a record runs on WASM; a WASM refusal names its line, 2026-10-26
+### A10: an empty list filled later with a sum or a record runs on WASM; a WASM refusal names its line, 2026-10-26
+
 
 - **Fixed (A10):** `let out = []`, then `out.push(TNum(1))` with a sum or a record, ran on the interpreter and was refused
   on `--engine wasm` and `build --target wasm` (DL1201), though the checker knew the list's type. It runs on both now.
@@ -652,7 +1068,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed (A16):** an actor field or parameter of a type the WASM backend cannot hold is refused at that type, and the
   refusal reads as a sentence ("an actor field `Collector.out` of a type outside the Int/actor-reference subset").
 
-## Unreleased — every route that runs a package holds its dependencies to their pins; a sandboxed run's report is the runtime's; DL1001's repair parses, 2026-10-25
+### every route that runs a package holds its dependencies to their pins; a sandboxed run's report is the runtime's; DL1001's repair parses, 2026-10-25
 
 - **Fixed (supply chain, D-V2-186, RW 4.85): `delulu run DIR` ran a dependency its authority pin refuses** (RUN-PIN-1).
   A dependency pinned `effects = []` that writes, or one with no pin, was DL1001 under `check`, `build` and `lock` and
@@ -693,13 +1109,13 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `net.special=` (a plain `net=` never grants one). The code is DL0703 as before; `--within` and `deploy plan` say the
   same.
 
-## Unreleased — `authority --within` decides a file use at its call, 2026-10-25
+### `authority --within` decides a file use at its call, 2026-10-25
 
 - **Fixed (D-V2-185):** a file use whose path the source writes is decided at its call. A program reading
   `../forbidden/secret.txt` through a capability for `./allowed` was *within* a boundary that `run` refused with DL0904;
   it is now *exceeds* there, at that call.
 
-## Unreleased — `% 0` faults alike on both engines; three stale doc passages, 2026-10-24
+### `% 0` faults alike on both engines; three stale doc passages, 2026-10-24
 
 - **Fixed: `x % 0` under `--engine wasm` reported DL0901 (integer overflow)**; it is DL0902 (division by zero), as
   on the interpreter (RW 4.83). `INT_MIN % -1` stays DL0901 on both.
@@ -708,7 +1124,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   said a secret-carrying request is "not yet" under `--engine wasm`; it runs there (D-V2-174, and `post_with_secret`
   since 2026-10-23).
 
-## Unreleased — a top-level constant's value is checked, 2026-10-24
+### a top-level constant's value is checked, 2026-10-24
 
 - **Fixed: `let NAME[: T] = value` at module level was never checked** (CONST-UNCHECKED-1, RW 4.82). Its value is
   now type-checked against its declared type, its names resolved, and it must be pure: a constant is evaluated
@@ -716,7 +1132,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `authority` never named). An unannotated constant has one type at every use. **Breaking** only for a program
   whose constant was ill-typed, unresolvable or effectful — each failed at run time or did something unreported.
 
-## Unreleased — a generic's own parameters are rigid in its body, 2026-10-24
+### a generic's own parameters are rigid in its body, 2026-10-24
 
 - **Fixed (soundness): the effect row escaped through a generic function** (GENERIC-RIGID-1, D-V2-184, RW 4.81).
   Inside its own body a generic's type and row parameters could be decided by the body: `fn forge[T](x: Int) -> T
@@ -726,7 +1142,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   picks. **Breaking** only for a program that relied on the hole: its body is refused DL0401, naming the parameter
   (`expected T, found Int`).
 
-## Unreleased — a certificate carries every dimension a delegation can, 2026-10-24
+### a certificate carries every dimension a delegation can, 2026-10-24
 
 - **Fixed: under strict anchored roots, a lease can hold a broker-held secret** (CERT-SECRET-1, RW 4.80). `grants
   certify` now takes `--secret`, `--secret-to`, `--declassify`, `--foreign-c`, `--foreign-python` and `--budget`, as
@@ -735,14 +1151,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   NAME=VALUE` is refused); the broker that adopts it holds the bytes (`delulu secrets set`).
 - **Fixed: `toolchain --json` describes `net` and `net.special` with their methods** (`HOST[:METHODS][/PATH]`, D-V2-182).
 
-## Unreleased — `http.post` and `http.post_with_secret` on the WASM engine, 2026-10-23
+### `http.post` and `http.post_with_secret` on the WASM engine, 2026-10-23
 
 - **Added: `Cap[Http].post` compiles to WebAssembly** (`--engine wasm`, `build --target wasm`). The host performs it by
   the interpreter's own `post`, and its gate asks the custody by its method, as the interpreter's does: under
   `--broker daemon` the chain records the POST's `use` with its `method`. `post_with_secret` compiles too: the guest
   names the secret's handle and the host sends its bytes, as `get_with_secret`'s are sent.
 
-## Unreleased — `http.post` and `http.post_with_secret`, 2026-10-23
+### `http.post` and `http.post_with_secret`, 2026-10-23
 
 - **Added: `Cap[Http].post(url, headers, body)`, the first request that is not a GET** (P9-05 (d), D-V2-183, RW 2.12).
   A program mints `root.http(["api.example.com:POST/v1/**"])`, and the operator grants the same line
@@ -762,7 +1178,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed: the primitive table's version is 8** (was 7). A `.dpx` whose DIR was checked against version 7 is refused
   with DL1503 and is rebuilt, as at every earlier bump.
 
-## Unreleased — a `net` grant names its methods, 2026-10-23
+### a `net` grant names its methods, 2026-10-23
 
 - **Added: a `net` entry may name the HTTP methods it allows** (P9-05 (d), D-V2-182, RW 2.12):
   `--grant net=api.example.com:GET,POST/v1/**`. Methods are named after the host from `GET`, `HEAD`, `POST`, `PUT`,
@@ -777,7 +1193,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed: `delulu sandbox policy FILE --format openshell` refuses a method-scoped `net` grant**, as it refuses a
   path-scoped one: the host alone would grant every method.
 
-## Unreleased — a URL named by a `let` or a constant is read as its literal, 2026-10-23
+### a URL named by a `let` or a constant is read as its literal, 2026-10-23
 
 - **Changed: `authority --grants`, `--within` and `deploy plan` read a request's or a send's URL through a name.** A URL
   bound once by a `let` (`let u = "https://example.com/admin"`) or by a module constant (`let API: Str = "https://…"`
@@ -787,7 +1203,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   that may hold another value at the call still counts as computed: one assigned in a branch, a loop or a closure, or a
   parameter or local `let` that shadows the constant.
 
-## Unreleased — ctutils 0.4.5, 2026-10-23
+### ctutils 0.4.5, 2026-10-23
 
 - **Security: RUSTSEC-2026-0385, published on 2026-10-23, is fixed by a patch update.** `ctutils` 0.4.2 → 0.4.5. Before
   0.4.4, its constant-time mask functions could compile to a branch on common platforms, and its `u128` comparisons
@@ -796,13 +1212,13 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   ML-DSA, and it needs `--unstable` as well; verifying handles public data only. `ml-kem` also links `ctutils`. Nothing
   else in the lockfile moved.
 
-## Unreleased — a reassigned secret is not attributed to its first value, 2026-10-23
+### a reassigned secret is not attributed to its first value, 2026-10-23
 
 - **Fixed: `authority --grants`/`--within`/`deploy plan` attributed a send of a secret reassigned in a branch, a loop or
   a closure to the secret first bound** (SEND-REBIND-1, RW 4.78), and could answer *within* for a boundary under which the
   run refuses the send. Such a send is now judged as a secret the source does not name.
 
-## Unreleased — a sent secret is asked for and decided with its audience, 2026-10-23
+### a sent secret is asked for and decided with its audience, 2026-10-23
 
 - **Fixed: `delulu authority --grants` asked for a sent secret without the audience its sends need** (RW 2.11,
   D-V2-180). It printed `--grant secret:API_TOKEN=VALUE`, under which the program holds the secret and every send of it
@@ -815,7 +1231,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   outside the boundary's `net` path scope (`net=example.com/api/**`, a request to `/admin`) now *exceeds*, named at the
   request; it answered *within*, judging only the capability's mint.
 
-## Unreleased — the checker follows a shared type once, and refuses one too large to write out, 2026-10-23
+### the checker follows a shared type once, and refuses one too large to write out, 2026-10-23
 
 - **Changed (breaking for a program whose inferred type is over 100,000 parts): `delulu check` refuses a type too large
   to write out with DL0211** (RW 2.3, D-V2-179). A value built from itself at every step (`let a2 = Pair { l: a1,
@@ -828,7 +1244,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   RW 2.21). `type W { b: Box[Secret[Str]] }` checked clean under `a == b`; it is now DL0605, as `Box[Secret[Str]]` is
   outside a record. No secret was exposed: the runtime answered `false` and printed `«secret»`.
 
-## Unreleased — a record's width no longer costs per field, 2026-10-23
+### a record's width no longer costs per field, 2026-10-23
 
 - **Fixed: building a record literal whose fields are written out of declared order was quadratic in the record's
   width** (RW 2.10, D-V2-178). The interpreter put the fields in order with a sort that scanned the declaration at every
@@ -838,14 +1254,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   C55, published as a limit since 2026-07). A program reading the last of 1,600 fields 200,000 times took 4.1x as long
   as one reading a 4-field record's; now 1.1x. Records of 16 fields or fewer are scanned as before.
 
-## Unreleased — a capability or a secret in a list, an option, a record or a map compiles to WASM, 2026-10-23
+### a capability or a secret in a list, an option, a record or a map compiles to WASM, 2026-10-23
 
 - **Added: on `--target wasm`, a capability or a secret may sit in a list, an option, a record field or a map's value**
   (RW 3.4, D-V2-177). The slot holds the host's handle, as a variable does; what the program does through it is the
   interpreter's, byte for byte. Before, each was refused with DL1201 and the program ran on the interpreter. Exposing a
   secret stays DL1205.
 
-## Unreleased — `deploy plan` checks every request against the environment profile, 2026-10-22
+### `deploy plan` checks every request against the environment profile, 2026-10-22
 
 - **Changed (breaking for a profile that names effects only): `delulu deploy plan` checks each service's requests, not
   only its effects** (RW 6.6, D-V2-176). Every path a service reads or writes, every host it calls, every secret and
@@ -857,7 +1273,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: `deploy plan`, `publish` and `add` check a package with dependencies whole.** They used a loader that cannot see
   a dependency, and refused every such package as one that "does not check cleanly", while `delulu authority` checked it.
 
-## Unreleased — Delulu Core's type safety, machine-checked for a fragment, 2026-10-22
+### Delulu Core's type safety, machine-checked for a fragment, 2026-10-22
 
 - **New: Progress, Preservation, Effect Soundness and No-forgery are machine-checked for the monomorphic, closed-row
   fragment of Delulu Core** (RW 5.1, D-V2-175). `docs/design/models/lean/DeluluCoreSafety.lean` (Lean 4.32.2, core only) covers
@@ -872,7 +1288,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `Declassify` is the one effect that no capability witnesses (`REMAINING_WORK.md` 2.6, unchanged). The language itself
   does not change.
 
-## Unreleased — a WASM program holds a secret and sends it, 2026-10-22
+### a WASM program holds a secret and sends it, 2026-10-22
 
 - **New: `root.secret(name)`, `Cap[Http].get_with_secret` and `Secret.verify` run on `--engine wasm` and in a `.dwx`**
   (RW 3.4, D-V2-174). The program holds the secret as a handle, an index into the host's table, and the host keeps the
@@ -887,7 +1303,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   which runs the program's own function on the bytes. A program that uses them runs on the interpreter. An artifact
   whose manifest does not declare `Declassify` is refused at its first `verify` (DL1202).
 
-## Unreleased — a package builds to one `.dwx`, 2026-10-22
+### a package builds to one `.dwx`, 2026-10-22
 
 - **Added: `delulu build <package-dir> --target wasm` builds a whole package into one `.dwx`** (RW 3.4). It compiles
   exactly the program `delulu run <package-dir>` would run: dependencies resolved, everything checked as a workspace,
@@ -897,7 +1313,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   of more than one module had no artifact. The four-package `station` corpus program now builds to one `.dwx` whose
   output, and the files it writes, match `run .`.
 
-## Unreleased — `broker stop` waits for the daemon to exit, 2026-10-22
+### `broker stop` waits for the daemon to exit, 2026-10-22
 
 - **Changed: `delulu broker stop` returns only after the daemon has exited, and says `ok: broker stopped`** (RW 7.19).
   Before, it returned as soon as the daemon acknowledged the request, while the daemon was still shutting down. On
@@ -905,7 +1321,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   "being used by another process", and `stop` followed by `start` could find the old daemon still there. `stop` waits
   up to 5 s. If the daemon hasn't exited by then, it says so and names the pid.
 
-## Unreleased — a grant naming a network share is warned of on Windows, 2026-10-22
+### a grant naming a network share is warned of on Windows, 2026-10-22
 
 - **Added: on Windows, an `fs.read`, `fs.write` or `plugin` grant that names a network share (`\\server\share`, either
   slash) prints a warning** (RW 4.17). The warning names the server, because reaching the share can send this Windows
@@ -913,7 +1329,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   name a share. The warning appears once per command. On other systems `//server/share` isn't a network path, so
   nothing is printed.
 
-## Unreleased — the broker log names a late answer, 2026-10-22
+### the broker log names a late answer, 2026-10-22
 
 - **Added: `broker.log` names every answer the daemon gave more than 500 ms after the request arrived** (RW 7.17). The
   line gives the request's kind, how long it waited for the requests ahead of it, and how long it took itself, for
@@ -921,7 +1337,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   handling and answering it"*. A device's authority probe waits 1 s, and a run reports a probe that got no answer in
   time as `operator-revoke`, the same as a revoke. Now the log shows which it was.
 
-## Unreleased — the cycle collector keeps what a map holds, 2026-10-22
+### the cycle collector keeps what a map holds, 2026-10-22
 
 - **Fixed: a list held in an actor's map could be emptied by the cycle collector** (GC-MAP-1, RW 4.77). The collector
   didn't look inside maps. So a list or record that an actor could reach only through a map looked like garbage, and a
@@ -930,13 +1346,13 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: a garbage cycle through a map in an actor was never collected.** The collector didn't track maps, so
   cycles through them leaked. Maps are now tracked and collected the same way lists are.
 
-## Unreleased — `--debug-rcaps` on a deep graph, 2026-10-22
+### `--debug-rcaps` on a deep graph, 2026-10-22
 
 - **Fixed: `--debug-rcaps` ran out of memory on a deeply nested graph moved to an actor** (RW 4.75). A 100,000-deep
   `iso` graph moves without the flag, but under it the run stopped at the 1 GiB budget. The flag's uniqueness check now
   walks the graph without recursion, builds paths only for what it reports, and names the same path as before.
 
-## Unreleased — lists, maps and options nest on the WASM engine, 2026-10-22
+### lists, maps and options nest on the WASM engine, 2026-10-22
 
 - **New: lists, maps, options and results nest on the WebAssembly engine** (RW 3.4, D-V2-173). A list of lists, a list
   of options, a map of lists, an option of an option, and a map in a record field now compile with `--target wasm` and
@@ -944,7 +1360,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   seen through every list holding it. A list or a record field holding a function or a capability still runs only on
   the interpreter.
 
-## Unreleased — deep values print and compare, 2026-10-22
+### deep values print and compare, 2026-10-22
 
 - **Fixed: `str` or `==` of a deeply nested value crashed the process** (DATA-DEPTH-1, RW 4.74). A linked list of records
   built in a loop crashed the interpreter at 300,000 links with a stack overflow, inside the default memory budget. On
@@ -958,7 +1374,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   stack overflow. A closure now carries exactly the values its body reads, which is the set the checker judges
   sendable. Before, it carried every value in scope where it was made, including itself.
 
-## Unreleased — a `match` covers every case at every depth, 2026-10-22
+### a `match` covers every case at every depth, 2026-10-22
 
 - **Changed: the checker refuses a `match` that leaves a case uncovered below its top level** (DL0407, D-V2-172).
   Before, only the top-level constructors were checked. So `Some(Red) => …, None => …` on an `Option[Color]` checked
@@ -973,13 +1389,13 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: a WebAssembly module whose only host imports were a `Map`'s could not be loaded** (WASM-IMPORTS-1). It
   failed with `failed to parse WebAssembly module`.
 
-## Unreleased — `contains` on records and sums on the WASM engine, 2026-10-22
+### `contains` on records and sums on the WASM engine, 2026-10-22
 
 - **New: `contains` on a list of records or sums compiles to WebAssembly** (RW 3.4, D-V2-171 amended). It compares as
   `==` does, by the interpreter's own equality, so a record with equal contents counts as contained even when it is
   another record. Before, `delulu build --target wasm` refused it with DL1201.
 
-## Unreleased — every `List` method on the WASM engine, 2026-10-21
+### every `List` method on the WASM engine, 2026-10-21
 
 - **New: the other ten `List` methods compile to WebAssembly** (RW 3.4, D-V2-171): `pop`, `reverse`, `concat`, `slice`,
   `contains`, `join`, `sort`, and the three that take a function, `filter`, `find` and `fold`. All fifteen now compile;
@@ -991,7 +1407,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   - A list these methods make holds the same elements, so a record in two lists is one record.
   - `contains` on a list of records or sums, and a list of lists, still answer DL1201.
 
-## Unreleased — maps on the WASM engine, 2026-10-21
+### maps on the WASM engine, 2026-10-21
 
 - **New: a program that uses `Map` compiles to WebAssembly** (RW 3.4, D-V2-170). `Map()` and all eight methods
   compile: `len`, `is_empty`, `get`, `contains_key`, `insert`, `remove`, `keys` and `values`. The key may be an `Int`,
@@ -1003,7 +1419,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
     records themselves.
   - A map inside a list, an option or a record field still answers DL1201; run that program on the interpreter.
 
-## Unreleased — the audit chain names each request's path, 2026-10-21
+### the audit chain names each request's path, 2026-10-21
 
 - **New: under the broker, a network use's record names the path it asked** (P9-05, D-V2-169). A daemon or leased run
   sends the request's path with each `net` use, without its query or fragment, and `/` when the URL names none. The
@@ -1016,7 +1432,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - Records written before this change carry no path and verify unchanged; a use that names no path is judged on its
   host, as before.
 
-## Unreleased — `authority` names each request a program makes, 2026-10-21
+### `authority` names each request a program makes, 2026-10-21
 
 - **New: `delulu authority FILE --json` lists the program's requests** (P9-05 (c), D-V2-168). Under `requests`, each
   `get`, `get_with` and `get_with_secret` on a `Cap[Http]` is listed with its URL, and that URL's host and path where the
@@ -1024,7 +1440,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   This works for a single file, a package, its dependencies and a loose directory. The key appears only when the
   program makes a request; every other report is unchanged.
 
-## Unreleased — an actor program's `.dwx` runs, 2026-10-21
+### an actor program's `.dwx` runs, 2026-10-21
 
 - **New: a `.dwx` of an actor program runs** (RW 3.21). It supersedes the refusal of the section below, made the same day.
   - The module now carries its actor table: each actor's field count is an exported global.
@@ -1033,14 +1449,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   - An actor artifact built before this change carries no field counts and is refused before it runs (DL1202). Rebuild
     it from its source.
 
-## Unreleased — an actor program has no `.dwx` yet, and says so, 2026-10-21
+### an actor program has no `.dwx` yet, and says so, 2026-10-21
 
 - **Fixed: `delulu build --target wasm` wrote a `.dwx` of an actor program that could not run** (RW 3.21). Running it
   failed with "actor index 1 out of range". The build now refuses such a program with DL1201, saying why: the actor
   table comes from the source, which the artifact does not carry. `delulu run` refuses an artifact like it, built
   before this change, in the same words. Run an actor program's source with `--engine wasm`, or on the interpreter.
 
-## Unreleased — an artifact runs only what it declares, 2026-10-21
+### an artifact runs only what it declares, 2026-10-21
 
 - **Fixed (security, review surface): a `.dwx` could claim fewer effects than its code performs** (RW 4.73,
   ARTIFACT-CLAIM-1). The artifact's code hash covers its code and not the `delulu:authority` section beside it. So the
@@ -1054,7 +1470,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: a refusal on the WASM engine was labelled DL0904 unless it carried one of nine codes.** A guard refusal
   (DL1410), a seal (DL1413) and DL1202 now print under their own codes.
 
-## Unreleased — a sealed artifact under a lease, the broker daemon and a trace, 2026-10-21
+### a sealed artifact under a lease, the broker daemon and a trace, 2026-10-21
 
 - **New: `delulu run FILE.dwx` applies `--lease`, `--broker daemon`, `--epoch-ms`, `--trace-effects`, `--trace-out` and
   `--assert-trace`.** Since 2026-10-20 these were refused for an artifact rather than ignored. Now a sealed artifact can
@@ -1063,7 +1479,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   writable scope. `--assert-trace` judges the trace against the effects the artifact declares. Other `run` flags are
   still refused for a `.dwx`.
 
-## Unreleased — the network on the WASM engine, 2026-10-21
+### the network on the WASM engine, 2026-10-21
 
 - **New: `root.http(hosts)` and `Cap[Http].get(url)` run on `--engine wasm`** (RW 3.4). The host mints the capability
   and performs the request with the interpreter's own code. The allowlist and its words, the egress client (TLS,
@@ -1071,7 +1487,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   interpreter's. Chapter five of the guide now runs on the WASM engine, as all six do, and 12 of the 17 programs in the
   corpus and examples compile. `get_with` and `get_with_secret` stay on the interpreter.
 
-## Unreleased — Wasmtime 48.0.7 and rustls-webpki 0.103.16, 2026-10-21
+### Wasmtime 48.0.7 and rustls-webpki 0.103.16, 2026-10-21
 
 - **Security: three advisories published on 2026-10-20 and 2026-10-21 are fixed by patch updates.**
   - `wasmtime` 48.0.6 → 48.0.7, with its Cranelift and Pulley crates:
@@ -1081,14 +1497,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
     distrusted emSign intermediates. This affects the network client's certificate checks.
   - Nothing else in the lockfile moved.
 
-## Unreleased — a behaviour may share a capability method's name on the WASM engine, 2026-10-21
+### a behaviour may share a capability method's name on the WASM engine, 2026-10-21
 
 - **Fixed: on `--engine wasm`, an actor whose behaviour shared a capability method's name was refused** (RW 3.20). A
   behaviour called `narrow`, `read_text`, `println`, `int`, `write_text`, `expose` or one of nine other such names was
   refused as that method on the wrong receiver (DL1201), for example "narrow() on a receiver that is not a
   Cap[FsRead]". The interpreter ran it. A method on an actor reference is now a send, whatever it is called.
 
-## Unreleased — a lease run's refusal names its lease, not a `--grant`, 2026-10-21
+### a lease run's refusal names its lease, not a `--grant`, 2026-10-21
 
 - **Fixed: under `--lease`, DL0703 told you to pass a `--grant` the run refuses** (RW 6.15). A lease run takes its
   authority from its delegation alone, and refuses every local `--grant` except a foreign library's path. Yet a program
@@ -1099,7 +1515,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   interpreter's words, with its remedy** (`pass --grant console`). Before, the WASM engine said only that it was not
   granted. The code, DL0703, is unchanged.
 
-## Unreleased — a `.dwx` run refuses the flags it cannot apply, 2026-10-20
+### a `.dwx` run refuses the flags it cannot apply, 2026-10-20
 
 - **Fixed: `delulu run FILE.dwx` ignored `--broker daemon`, `--lease`, `--trace-effects`, `--trace-out` and
   `--assert-trace` without a word** (RW 3.19). Under `--broker daemon` or `--lease` the artifact ran with no broker
@@ -1108,7 +1524,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `--report-out`, `--break-glass`, `--isolation` and `--engine wasm` work as before. Run the program's source to use the
   others.
 
-## Unreleased — a file capability stays where it was granted; a WASM read refuses in the interpreter's words, 2026-10-20
+### a file capability stays where it was granted; a WASM read refuses in the interpreter's words, 2026-10-20
 
 - **Fixed (security): a file capability followed its directory if another process replaced the directory with a link
   after the capability was made** (RW 4.72, D-V2-167). A capability narrowed with `narrow`, or minted on a sub-directory
@@ -1120,7 +1536,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   interpreter's full words**, in the message and in the effect trace, and a read asks the broker before it checks its
   scope, as on the interpreter (RW 3.18).
 
-## Unreleased — a sandbox host's refusals are its own guest's, 2026-10-20
+### a sandbox host's refusals are its own guest's, 2026-10-20
 
 - **Fixed: a host serving a sandboxed guest could record a network refusal made by another thread of its process as its
   guest's** (RW 7.20). The refusals in a run's `denied` list are now the ones made while answering that guest's own
@@ -1128,7 +1544,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   hosts more than one guest through `delulu-runtime` was, and so were two of the project's own tests, which failed now
   and then for this reason.
 
-## Unreleased — writing files on the WASM engine, 2026-10-20
+### writing files on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles `root.fs_write`, `write_text` and `append_text`**, with the interpreter's
   behavior: the same files written, the same `IoErr` for a failed write, a path outside the capability refused
@@ -1137,13 +1553,13 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed: on `--engine wasm`, an ungranted `root.fs_read` now names the grant to pass** (`--grant fs.read=…`),
   as the interpreter's message does.
 
-## Unreleased — narrowing a file capability on the WASM engine, 2026-10-20
+### narrowing a file capability on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles `Cap[FsRead].narrow(sub)`**, the same boundary as on the interpreter: a narrowed
   capability reads only inside its subtree, and a narrowing or read that reaches past it (`..`, a link) is refused
   with the interpreter's DL0904. `tests/corpus/tier5-security/attenuation.delulu` now runs on the WASM engine.
 
-## Unreleased — `str` and `==` of lists, options, sums and records on the WASM engine; a record's field order, 2026-10-20
+### `str` and `==` of lists, options, sums and records on the WASM engine; a record's field order, 2026-10-20
 
 - **Added: on `--engine wasm`, `str`, `==` and `!=` of a list, an option, a result, a sum or a record**, with the
   interpreter's output: the WASM engine hands the value to the interpreter's own rendering and equality, so a value that
@@ -1153,7 +1569,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   fields in the order its type declares them, so `str` of a record prints that order whatever order the literal
   used. The fields are still computed in the order written.
 
-## Unreleased — linked lists and trees on the WASM engine; a constructor stored into a field, 2026-10-20
+### linked lists and trees on the WASM engine; a constructor stored into a field, 2026-10-20
 
 - **Added: on `--engine wasm`, a record field may hold an `Option`, a `Result` or a `List`**, so linked lists
   (`next: Option[ref Node]`) and trees (`kids: ref List[ref Tree]`) run on the WASM engine with the interpreter's output.
@@ -1165,7 +1581,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: on `--engine wasm`, a program that used the clock, `rand`, a file read or the console only inside a record
   literal stopped with "DL0904: invalid WASM module".** For example, `Stamp { at: root.clock().now_ms() }`. It now runs.
 
-## Unreleased — records on the WASM engine, 2026-10-20
+### records on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles records**: a literal, a field read, and a field write (`p.x = v`, `l.a.x = v`),
   with records passed to and returned from functions, held in lists and options, and fields of any scalar type,
@@ -1174,7 +1590,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   interpreter's output. `str` and `==` of a whole record, and a record with an `Option` or list field, still run only
   on the interpreter.
 
-## Unreleased — no `==` on functions; an opaque value inside a record is seen, 2026-10-20
+### no `==` on functions; an opaque value inside a record is seen, 2026-10-20
 
 - **Changed: `==`, `!=`, `assert_eq` and `List.contains` refuse a function** (DL0605, "a function has no structural
   equality"), alone or inside a list, option, map or record. Before, `f == f` was accepted and answered `false`.
@@ -1183,7 +1599,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   and printed with `str`**, although each is refused outside a record. Each is now refused there too (DL0605, DL0604).
   No secret was ever revealed this way.
 
-## Unreleased — moving a value that holds itself to an actor, 2026-10-20
+### moving a value that holds itself to an actor, 2026-10-20
 
 - **Fixed: sending an actor a value that holds itself crashed the process with a stack overflow.** For example, a
   record built in `recover` whose field holds the record. The value now arrives whole. A list held twice inside a moved
@@ -1193,7 +1609,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed: a sandboxed program that passes a value that holds itself to a host operation is refused (DL1401)**
   instead of crashing.
 
-## Unreleased — `==` on records and maps; values that hold themselves, 2026-10-20
+### `==` on records and maps; values that hold themselves, 2026-10-20
 
 - **Fixed: `==` on two records or two maps was always `false`**, even for a record compared with itself, and `!=`
   always `true`. So `List.contains` could not find a record and `assert_eq` failed on equal records. They now compare
@@ -1204,7 +1620,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   prints `...` where it meets itself (`Node { v: 1, next: Some(Node { ... }) }`), and `==` on two such values ends.
 - (`==` on two functions, and sending such a value to an actor, are fixed in the entries above.)
 
-## Unreleased — an empty list typed by the checker on the WASM engine, 2026-10-20
+### an empty list typed by the checker on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` and `delulu build --target wasm` compile an empty list whose element type is not written**
   (`let out = []`, filled by `out.push(i)` later). The type the checker inferred is used.
@@ -1212,7 +1628,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `delulu_wasm::compile_checked(module, check_result)` compiles with everything the checker knows;
   `compile_module` and `compile_module_with` still refuse such a list rather than guess.
 
-## Unreleased — `Float` on the WASM engine, 2026-10-20
+### `Float` on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles `Float` arithmetic** — `+ - * / %`, comparisons, negation, `float(…)`, `int(…)`,
   `str(…)` and `parse_float` — in variables, lists, options and function signatures. The answers are the interpreter's
@@ -1220,14 +1636,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `tests/corpus/tier3-application/telemetry_report.delulu` now runs on the WASM engine with the interpreter's output.
   A module with no `Float` in it compiles to the same module as before.
 
-## Unreleased — `parse_int` on the WASM engine, 2026-10-20
+### `parse_int` on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles `parse_int`.** The WASM engine hands the text to the interpreter's own
   implementation, so it gives the same answers: surrounding whitespace ignored, a sign allowed, `None` past the `Int`
   range and for anything that is not a plain decimal number. `examples/guide/03_errors.delulu` now runs on the WASM engine
   with the interpreter's output.
 
-## Unreleased — a function's name as a value on the WASM engine, 2026-10-20
+### a function's name as a value on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles a function named as a value** — `apply(double, 21)`, `xs.map(double)`,
   `let h = double` — whether the function is generic or not. Calling the value calls the function, so its recursion and
@@ -1237,7 +1653,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   literal found nowhere else was refused by `--engine wasm` (`DL1201`)**, although the same body compiled in an
   ordinary function. The module now carries what a generic body needs.
 
-## Unreleased — every `Str` method on the WASM engine, 2026-10-20
+### every `Str` method on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles `trim`, `to_upper`, `to_lower`, `chars`, `contains`, `starts_with`, `replace` and
   `slice`.** With `len` and `split`, every `Str` method compiles now. The WASM engine hands each call to the
@@ -1245,7 +1661,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   character-indexed slices, and an empty `replace` pattern that leaves the string alone. A program that calls none of
   them compiles to the same module as before.
 
-## Unreleased — `Str == Str` on the WASM engine; the performance figures re-measured over all six benchmarks, 2026-10-20
+### `Str == Str` on the WASM engine; the performance figures re-measured over all six benchmarks, 2026-10-20
 
 - **Added: `--engine wasm` compiles `==` and `!=` on two `Str`s.** It compares the bytes, as the interpreter does.
 - **Changed: the published performance figures** (`measurements/study-c/`, `README.md`, `docs/QUESTIONS.md`,
@@ -1260,7 +1676,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: Study C reported CPython missing on a machine that had only `python3`.** It now uses `python3`, or else
   `python`.
 
-## Unreleased — `List` on the WASM engine, 2026-10-20
+### `List` on the WASM engine, 2026-10-20
 
 - **Added: `--engine wasm` compiles a `List`** of `Int`, `Bool`, `Float`, `Str` or a sum type: a literal, `len`,
   `is_empty`, `get`, `push`, indexing, `for` over it and `map`. It also compiles `Str.split`. Each behaves as on the
@@ -1274,7 +1690,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   refused, where the interpreter ran both.
 - **Fixed (WASM-INTERN-1): a string literal inside a lambda crashed `delulu run --engine wasm`** with an internal panic.
 
-## Unreleased — the microVM's host: `doctor` reports KVM's posture, and the guest's absences are pinned, 2026-10-19
+### the microVM's host: `doctor` reports KVM's posture, and the guest's absences are pinned, 2026-10-19
 
 - **Added: `delulu doctor` reports `KVM host posture`** on a Linux host with KVM: each vendor module's `nested`
   setting, `/dev/kvm`'s mode and the kernel release. Nested virtualization being on, or a `/dev/kvm` every local user may
@@ -1287,7 +1703,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   network devices, virtio-net, TUN, vhost-net, virtualization and KVM as off, and the image build refuses a kernel with
   any of them on. Tests pin that list and the launcher's whole device list: one vsock, no network interface, no drive.
 
-## Unreleased — the WASM engine's faults, refusals and output match the interpreter's; `rand.int` over any span, 2026-10-19
+### the WASM engine's faults, refusals and output match the interpreter's; `rand.int` over any span, 2026-10-19
 
 - **Fixed (WASM-SHORT-1): on the WASM engine, `&&` and `||` evaluated their right side even when the left side had
   decided the answer.** `z != 0 && 10 / z > 1` with `z = 0` stopped with a division by zero on `--engine wasm` and was
@@ -1305,7 +1721,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   interpreter** (a release build drew the right values). Every span now draws the same values on both engines, each
   inside `lo..hi`.
 
-## Unreleased — an exhausted WASM memory is no longer reported as an integer overflow, 2026-10-19
+### an exhausted WASM memory is no longer reported as an integer overflow, 2026-10-19
 
 - **Fixed (WASM-OOM-1): on the WASM engine, a program whose memory could not grow any further was reported as
   `DL0901: integer overflow`.** Since RW 3.4 the engine's memory grows, up to WebAssembly's 4 GiB; an allocation past that
@@ -1313,7 +1729,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   first — stopped with an overflow message although the program did no arithmetic. It now stops with `DL0903`, whose text
   says the WASM engine's memory is exhausted.
 
-## Unreleased — the performance figures re-measured, and Study C checks each lane's answer, 2026-10-19
+### the performance figures re-measured, and Study C checks each lane's answer, 2026-10-19
 
 - **Changed: the published performance figures** (`measurements/study-c/`, `README.md`, `docs/QUESTIONS.md`,
   `docs/for-agents.md`) are Study C's run of 2026-10-19 — release build, all four lanes on one Linux VM. The interpreter is
@@ -1331,7 +1747,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   for the interpreter, 7.01 ms for the WASM engine), and the report shows each benchmark less its lane's start-up, so work
   can be told from start-up; no ratio is computed from those differences.
 
-## Unreleased — loops run on the WASM engine, and a lambda inlined there sees its own names, 2026-10-19
+### loops run on the WASM engine, and a lambda inlined there sees its own names, 2026-10-19
 
 - **Added (RW 3.4, D-V2-163): `delulu run --engine wasm` compiles `while`, `break`, `continue`, assignment to a `var`, and
   `Str.len()`.** Before, any of these made the program DL1201 and it had to run on the interpreter. Four of the six
@@ -1351,7 +1767,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   WASM where the interpreter printed `2` and then `1`. A block's function values now end with the block, as its variables
   do. (The `if` form miscompiled before loops did too.)
 
-## Unreleased — `grants list` and `grants tree` read a large tree, and the tree shows what the broker enforces, 2026-10-19
+### `grants list` and `grants tree` read a large tree, and the tree shows what the broker enforces, 2026-10-19
 
 - **Fixed (TREE-STATE-1, RW 4.70): `delulu grants tree` showed a child of an expired grant as `[live]`.** It read each
   node's own state; `grants list`, `grants inspect` and every check already treated such a child as expired. The tree now
@@ -1364,7 +1780,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   node — 10.9 s at 16,000 nodes in a debug build — and served nothing else meanwhile, an operator's e-stop included. `grants
   tree` is drawn by the CLI from the pages now, and the daemon's own `Tree` answer (kept for older clients) uses one index.
 
-## Unreleased — a monitor over a large grant tree keeps watching, 2026-10-19
+### a monitor over a large grant tree keeps watching, 2026-10-19
 
 - **Fixed (RW 4.69, D-V2-161): `delulu monitor watch` no longer stops — and lets its dead-man revoke every run it watches —
   when the broker's grant tree is large.** Each poll asked the daemon for the whole tree, which keeps every node it ever
@@ -1378,7 +1794,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   client reported as `broker unreachable`. `delulu grants list` over such a tree now says so; it still cannot list it
   (RW 4.70).
 
-## Unreleased — a monitor over a long audit chain no longer revokes its own runs, 2026-10-19
+### a monitor over a long audit chain no longer revokes its own runs, 2026-10-19
 
 - **Fixed (MONITOR-CHAIN-1, D-V2-158): `delulu monitor watch` no longer quarantines every run it watches once the audit
   chain is long.** The monitor read the whole chain on every poll and beats its dead-man between polls; once one read took
@@ -1399,7 +1815,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   millisecond). A chain written before this is read whole once, then the note is added. `delulu audit verify` still reads
   and checks every record.
 
-## Unreleased — a run's own grant node ends with the run, 2026-10-19
+### a run's own grant node ends with the run, 2026-10-19
 
 - **Fixed (RW 4.57, D-V2-157): under the broker daemon, the root node a `run --grant …` issues for itself no longer
   outlives the run.** Before, it stayed `[live]` in `grants list` after every run — and a run that was killed, crashed or
@@ -1416,14 +1832,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   passed. A lease never confers plugin loading, an accelerator or native emission; run under `--broker daemon` with the
   program's own grants instead.
 
-## Unreleased — a Guard path rule on macOS covers both Unicode normalizations, 2026-10-18
+### a Guard path rule on macOS covers both Unicode normalizations, 2026-10-18
 
 - **Fixed (RW 4.17, D-V2-156): on macOS a Guard path rule now covers a name in either Unicode normalization.** macOS's
   filesystem treats `café` written precomposed and decomposed as one name; a seal on a file that did not exist yet,
   written in one spelling, did not stop a program creating it in the other. Rules are compared in NFC there, after the
   case fold they already had. Linux and Windows, where the two spellings are two files, are unchanged.
 
-## Unreleased — the CLI's own lines can be translated, 2026-10-18
+### the CLI's own lines can be translated, 2026-10-18
 
 - **Added (RW 6.1): named CLI strings in the catalogs.** A catalog can now translate the `authority` report's header
   (`[cli.authority.header]`, `{program}`), its separator above foreign code (`[cli.authority.foreign-separator]`) and
@@ -1432,7 +1848,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   catalog's text is made safe for a terminal and kept to one line — a line break in a catalog's string is shown
   escaped, so no catalog can start a forged line of the `authority` report.
 
-## Unreleased — a Guard refusal asks for the narrowest permit, 2026-10-17
+### a Guard refusal asks for the narrowest permit, 2026-10-17
 
 - **Changed (RW 4.65): DL1410's request command asks for the narrowest permit that covers the refused use**, with the
   matched rule named beside it — `delulu guard request <node> --use declassify:API_KEY@api.example.com:443 …` for one
@@ -1441,7 +1857,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `;`, `|`, `"`, `%`, `!`, `<`, `>`, a newline) never enters the command; the rule is named instead, as before. A path
   is written with `/` and quoted when it holds a space.
 
-## Unreleased — a driver says READY before the program runs, 2026-10-17
+### a driver says READY before the program runs, 2026-10-17
 
 - **Breaking for driver authors (RW 4.19, D-V2-147): a hardware driver prints `READY` on its own line before anything
   else**, once it can accept commands. The host waits for it before the program's `main` runs, for
@@ -1450,7 +1866,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   same holds for a Verified driver's `--adapter-transport`; `delulu device sim` says `READY` itself. **To upgrade a
   1.x driver: print `READY` (and flush) when it is ready.**
 
-## Unreleased — the archive's notices and bill of materials, 2026-10-17
+### the archive's notices and bill of materials, 2026-10-17
 
 - **Changed (D-V2-145): the Rust source is formatted by rustfmt** (`rustfmt.toml`, checked in CI). Contributors run
   `cargo fmt --all`. No behaviour changes.
@@ -1463,7 +1879,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed (D-V2-144):** the release's build and attestation run in a reusable workflow (`release-build.yml`), so an
   archive's provenance names it as the signer.
 
-## Unreleased — network grants scoped to paths, 2026-10-17
+### network grants scoped to paths, 2026-10-17
 
 - **Added (P9-05 (b), D-V2-139): a path can be narrowed, never widened.** A delegation can narrow a host to its paths —
   `grants delegate --parent g_X --net api.example.com/v1/**` under a node granted `api.example.com` — and the reverse is
@@ -1482,7 +1898,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   repair. Under `--broker daemon` the grant means the same, and a secret is never fetched from the broker for a path outside
   the scope; `delulu sandbox policy --format openshell` refuses a path-scoped grant rather than export its host alone.
 
-## Unreleased — a secret's audience in the grant tree, 2026-10-15
+### a secret's audience in the grant tree, 2026-10-15
 
 - **Fixed (NET-WILDCARD-1, D-V2-136): a pattern `net` grant now means the same under `--broker daemon` as embedded.**
   `--grant net=*.example.com` let an embedded run reach `api.example.com` and refused the same run under the daemon
@@ -1512,7 +1928,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `delulu audit export --format ocsf` names an allowed `send` as HTTP Activity (4002), its destination the event's
   `dst_endpoint`.
 
-## Unreleased — a secret in a request, only to where its grant says, 2026-10-14
+### a secret in a request, only to where its grant says, 2026-10-14
 
 - **Fixed (MAP-HANDLE-1, D-V2-132): `Secret.map` under `--broker daemon` or `--lease` ran its function over an EMPTY
   string** — the secret's bytes are the broker's and never in the program's process — so `s.map(f).expose(d)` printed
@@ -1535,7 +1951,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Added: `delulu grants diff` reports `secret_reach_expansion`** when NEW lets a secret OLD grants be sent to a host or
   port OLD's audience for it does not name (between two grant files; two lease nodes wait for P9-04 (d)).
 
-## Unreleased — a refused operation says so in the trace; rustls 0.23.46, 2026-10-14
+### a refused operation says so in the trace; rustls 0.23.46, 2026-10-14
 
 - **Fixed (RW 4.62): `--trace-effects` listed an operation that was refused as if it had happened.** A trace record is
   the operation's DISPATCH; when it was then refused — by the broker's custody (a revoked lease, a guarded or sealed use),
@@ -1546,7 +1962,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Security (dependencies): `rustls` 0.23.45 → 0.23.46** for RUSTSEC-2026-0346, -0347, -0348 and -0349 (published
   2026-10-14). No source change.
 
-## Unreleased — a request with headers, 2026-10-14
+### a request with headers, 2026-10-14
 
 - **New (P9-04 step (a)): `Cap[Http].get_with(url, headers)`** — a GET carrying headers (`headers` is a `Map[Str, Str]`).
   Every check `get` makes still holds, and the headers are held to rules of their own before anything is resolved: each
@@ -1561,7 +1977,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed:** the operator's note for a request that was not delivered reads `note: the request to `URL` was not
   delivered: …`, for `get` and `get_with` alike.
 
-## Unreleased — a busy broker no longer kills a healthy monitor, 2026-10-13
+### a busy broker no longer kills a healthy monitor, 2026-10-13
 
 - **Fixed (DEADMAN-BUSY-1): a monitor's dead-man fired while the broker daemon, not the monitor, was busy.** The daemon
   answers one request at a time; while it was held on one (for example, one waiting for the audit chain another writer held),
@@ -1570,7 +1986,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   thread of its own; and its first period starts when the arming is answered, not before its record was written. A dead,
   killed or stopped monitor is still quarantined as before (D-V2-127).
 
-## Unreleased — `delulu grants auto-approve`, 2026-10-13
+### `delulu grants auto-approve`, 2026-10-13
 
 - **New (P9-03): `delulu grants auto-approve --parent g_ID [--ttl D]`** — the operator's standing delegation is a node:
   every pending proposal whose mint is within it is approved under it, each other one left pending with its code and what
@@ -1578,7 +1994,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   not read): guarded authority is approved by a person, one proposal at a time. Revoking the node revokes everything it
   approved. Exit 0 when nothing is left pending, 1 when something is (D-V2-126).
 
-## Unreleased — proposals filed, approved and rejected, 2026-10-13
+### proposals filed, approved and rejected, 2026-10-13
 
 - **New (P9-03): `delulu grants propose REPORT --node g_ID`** files the proposal with the broker as the request of the node the
   refused run held. It grants nothing. A grant a lease node cannot carry (a sensor, a compute device) is proposed and NOT
@@ -1591,7 +2007,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   changed; the approval prints a new lease token, and the program is re-run under it.
 - **New: `delulu grants reject pp_ID --reason ".."`** — the reason is kept for the proposer, in `grants proposals --json`.
 
-## Unreleased — `--within` and `grants propose` for a package, 2026-10-13
+### `--within` and `grants propose` for a package, 2026-10-13
 
 - **New: `delulu authority DIR --within BOUNDARY` answers for a package directory** — the package's requirement list, the
   one `authority DIR --grants` names, decided against the boundary as for a file; the counterexample's call named in its
@@ -1599,7 +2015,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **New: `delulu grants propose REPORT` reads a package run's report** — the refused call found in the flattened text the
   run executed, and its requirement proposed (D-V2-124).
 
-## Unreleased — `delulu grants propose REPORT`, 2026-10-13
+### `delulu grants propose REPORT`, 2026-10-13
 
 - **New (P9-03): `delulu grants propose REPORT`** — the narrowest grant for the call a refused run was refused at, read
   from the run's `--report-out` report (ordinary or sandboxed) and the program's source: that call's own static
@@ -1608,7 +2024,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: a refused run's report was never checked against the `run-report` schema** — the schema test ran only
   programs that succeed. Both kinds of refused report are now validated.
 
-## Unreleased — a sandboxed run's report records the host's refusal, 2026-10-13
+### a sandboxed run's report records the host's refusal, 2026-10-13
 
 - **Fixed: `delulu run --sandbox --report-out F` recorded no diagnostic for a refused run** — the host wrote
   `diagnostics: []` and the refusal reached only the guest's standard error. The host now records its own refusal of the
@@ -1616,13 +2032,13 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   since D-V2-121: the same code, message and span, in the same file (a package's flattened text named as the ordinary run
   names it). A guest's own fault (an assertion) is the guest's word and stays out of the host's report (D-V2-122).
 
-## Unreleased — a refused run's report records the refusal, 2026-10-12
+### a refused run's report records the refusal, 2026-10-12
 
 - **Fixed: `delulu run --report-out F` recorded no diagnostic for a refused run** — `diagnostics: []`, while the refusal
   (DL0703, say) reached only the terminal. The report now carries the fault that ended the run with the call's span, so a
   tool can tell which call was refused and compute the narrowest grant from it (D-V2-121, P9-03's first step).
 
-## Unreleased — `delulu grants diff OLD NEW`, 2026-10-12
+### `delulu grants diff OLD NEW`, 2026-10-12
 
 - **New (P9-02): `delulu grants diff OLD NEW`** names what a change of grant set ADDS — OLD and NEW are files of grants, one a
   line — by category and with no severity grade: `effect_expansion`, `scope_expansion`, `special_use_reach` and
@@ -1631,7 +2047,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **New: `delulu grants diff g_OLD g_NEW`** compares two lease nodes through the broker that holds them — the same categories,
   and `budget_expansion` for a budget the old node does not bound (D-V2-120).
 
-## Unreleased — `delulu authority FILE --within BOUNDARY`, 2026-10-12
+### `delulu authority FILE --within BOUNDARY`, 2026-10-12
 
 - **New (P9-01): `delulu authority FILE --within GRANT…` / `--within-file FILE`** asks whether everything a program asks for
   is inside a boundary written in the `--grant` grammar — the boundary is only checked against, never granted. The answer is
@@ -1643,20 +2059,20 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   --grants` (`secrets: []`), while running it refused DL0703 at that call. The list now carries `--grant secret:NAME=VALUE`
   beside the names it can read.
 
-## Unreleased — a run report says when a guest's devices never started, 2026-10-12
+### a run report says when a guest's devices never started, 2026-10-12
 
 - **Fixed (RW 4.60): a sandboxed run whose guest never asked its host for anything said nothing about its devices** — no
   `devices` entry at all, so "nothing happened to the arm" and "the arm was never started" read the same. Each planned device
   is now journaled `device.not-started` in the report's `devices` (D-V2-117).
 
-## Unreleased — `delulu monitor watch --rule break-glass`, 2026-10-12
+### `delulu monitor watch --rule break-glass`, 2026-10-12
 
 - **New: `--rule break-glass`** for `delulu monitor watch`: the monitor quarantines a run under its node that runs under a
   break-glass ticket — outside the sandbox the host requires. A lease run that breaks the glass now records its use on its own
   node (`break-glass-run`) once its lease is redeemed and before its program runs; if that record cannot be written the run
   does not run (D-V2-116).
 
-## Unreleased — no broker operation is answered as recorded when its record was lost, 2026-10-12
+### no broker operation is answered as recorded when its record was lost, 2026-10-12
 
 - **Fixed (RW 4.61): when another writer held the audit chain too long, twelve broker daemon operations answered success with
   no audit record.** One that loosens custody is now undone and refused (DL1401): `guard policy set` lowering a tier and
@@ -1667,20 +2083,20 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   force and says the chain lacks its record: a new or raised guard rule, `guard deny`, `guard permits revoke` and `broker
   rotate-key` (D-V2-115).
 
-## Unreleased — a guard bypass is never in force without its record, 2026-10-11
+### a guard bypass is never in force without its record, 2026-10-11
 
 - **Fixed (RW 4.61): when another writer held the audit chain too long, `delulu guard bypass on` answered `ok` and the bypass was
   in force with no audit record.** It is now refused (DL1401) and the guard stays in force; `guard bypass off` still turns the
   bypass off and says the chain lacks its record (D-V2-114). Under contention a monitor's dead-man or the guard's other edits may
   still answer success for a lost record (RW 4.61, open).
 
-## Unreleased — `delulu monitor watch --rule special-use`, 2026-10-11
+### `delulu monitor watch --rule special-use`, 2026-10-11
 
 - **New: `--rule special-use`** for `delulu monitor watch`: the monitor quarantines a run under its node the first time the
   run's fetch is refused for reaching a loopback, private, link-local or metadata address (D-V2-113). Use it beside
   `envelope` and `denies=N/MS`.
 
-## Unreleased — a refused fetch is in the audit chain, 2026-10-11
+### a refused fetch is in the audit chain, 2026-10-11
 
 - **Fixed (RW 4.46): under the broker daemon, a fetch the egress client refused** — a granted name that resolved to a
   loopback or private address, a URL carrying userinfo, a redirect off the grant — **was recorded only as an allowed use of
@@ -1689,7 +2105,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   every refusal of a run, however many requests came before it. A network failure (a timeout, a TLS error, an HTTP status)
   is not recorded as a refusal.
 
-## Unreleased — a lost device-refusal or adoption record is never answered as success, 2026-10-11
+### a lost device-refusal or adoption record is never answered as success, 2026-10-11
 
 - **Fixed (RW 4.58): when another writer held the audit chain too long, a device command the run's envelope refused was
   reported to the broker as recorded when it was not**, so no warning said the chain lacked it; it is now said once on stderr.
@@ -1697,7 +2113,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   written is now refused (DL1401) within one wait, and the certificate can be adopted again once the chain is free. Every daemon
   operation now waits for a busy audit chain at most once — an e-stop's revoke at most 5 s, where it could wait 10 s (D-V2-111).
 
-## Unreleased — a sandboxed program's own check no longer costs it its first heartbeat, 2026-10-11
+### a sandboxed program's own check no longer costs it its first heartbeat, 2026-10-11
 
 - **Fixed (RW 4.59): under `--sandbox`, a control program whose check took longer than its actuator's `heartbeat_ms` lost the
   actuator before its first command** (`REVOKED … (missed-heartbeat)`), where the same program run without `--sandbox` commanded
@@ -1705,28 +2121,28 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   check, just before `main` (D-V2-110). A guest that never asks for anything never starts them, and its device grants are
   revoked at the run's end all the same.
 
-## Unreleased — a lost audit record is never answered as success, 2026-10-10
+### a lost audit record is never answered as success, 2026-10-10
 
 - **Fixed (RW 4.58): when another writer held the audit chain too long, `delulu grants revoke` printed `ok … (audit seq N)` for a
   record that was never written**, and a new grant could be created with no record of it. A revoke still takes effect, but now
   warns that the chain does not hold it and exits 1 (`--json`: `unrecorded`); a grant whose creation could not be recorded is
   refused and withdrawn.
 
-## Unreleased — a plugin's revoke stops its running export, 2026-10-10
+### a plugin's revoke stops its running export, 2026-10-10
 
 - **Fixed (RW 4.56): `delulu grants revoke` of a plugin's grant did not stop an export that was already running** — a plugin
   driving an arm in a loop kept commanding it (96 of 120 commands after the revoke), though the command said the revoke takes
   effect before the next use. It does now: the export's next actuator command is refused as an e-stop refuses one, and any other
   effect ends it.
 
-## Unreleased — a closure's names are its own module's, 2026-10-10
+### a closure's names are its own module's, 2026-10-10
 
 - **Fixed (RW 4.55, CLOSURE-SCOPE-1 — security): a callback passed to a Verified plugin export called the PLUGIN's function of
   the same name**, with the capabilities the callback had captured — a plugin with no grant could write a file of its choosing,
   or read a secret, through a host callback. A closure now resolves its names in the module that built it, whoever calls it; a
   closure a plugin returns runs the plugin's functions, not the host's.
 
-## Unreleased — a dead monitor stops its runs, 2026-10-10
+### a dead monitor stops its runs, 2026-10-10
 
 - **Added (P8-04 step 5, D-V2-106): `delulu monitor watch --on-monitor-death quarantine|continue` and `--death-after MS`.** A
   monitor arms a dead-man on its own node in the broker daemon and beats it every poll; if it is killed, stopped or hangs, the
@@ -1737,12 +2153,12 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Changed:** a monitor whose node is no longer in the broker's tree (the broker was restarted) now ends with an error instead of
   watching nothing; one whose node its own dead-man revoked exits 1 and says so.
 
-## Unreleased — a plugin's grant ends with its run, 2026-10-10
+### a plugin's grant ends with its run, 2026-10-10
 
 - **Fixed (RW 4.51): after a run under `--broker daemon` that loaded a plugin, `delulu grants list` still showed the
   plugin's grant as live** — a grant nobody held. It is revoked when the run ends now, as a run's device grants already were.
 
-## Unreleased — the audit chain: true references under contention, and a chain that survives midnight, 2026-10-10
+### the audit chain: true references under contention, and a chain that survives midnight, 2026-10-10
 
 - **Fixed (RW 4.48): with sandboxed runs writing beside the broker daemon, a node's or an answer's audit seq could name
   another writer's record** (a `sandbox-death` where the node's own `issue` belonged — 2 or 3 in 72 parallel runs). The
@@ -1752,7 +2168,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   and the daemon, which then refuses what it cannot record — reported the chain as truncated. A record is now filed with the
   chain's newest day when its own is older; it keeps its own time stamp.
 
-## Unreleased — plugins under the broker daemon; a plugin's effects governed as its host's are, 2026-10-10
+### plugins under the broker daemon; a plugin's effects governed as its host's are, 2026-10-10
 
 - **Fixed: no plugin could be called under `--broker daemon`** — every `p.get` answered `Revoked` because the daemon was
   never asked whether the plugin's grant was still live. It is asked on every call now, so `unload` and `grants revoke`
@@ -1762,7 +2178,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   reaching a device; and under the daemon each of a plugin's uses is checked and recorded in the audit chain, as the host's
   own use of the same capability is.
 
-## Unreleased — an actor's effects are governed as `main`'s are, 2026-10-10
+### an actor's effects are governed as `main`'s are, 2026-10-10
 
 - **Fixed (RW 4.47): effects performed inside an actor now answer to the run's broker and devices.** Under `--broker daemon`
   or `--lease`, an actor's uses are checked against the broker and recorded in the audit chain, and revoking the run — or
@@ -1771,7 +2187,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   and an actor's `dispatch` reaches the bound compute adapter instead of answering `NoAdapter`. A program whose actors
   command faster than the grant's `rate_hz` now sees those commands refused, as `main`'s always were.
 
-## Unreleased — the monitor never quarantines its own node; a known gap for actors, 2026-10-09
+### the monitor never quarantines its own node; a known gap for actors, 2026-10-09
 
 - **Fixed: `delulu monitor watch --rule denies=N/MS` could revoke its own node** — and so every run under it — when the
   monitor's node itself had a request refused (for example a delegation wider than it holds). Only runs under the node are
@@ -1781,14 +2197,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   reported as commanded without reaching a device. Until this is fixed, do not rely on revocation or the audit chain for a
   program's actors.
 
-## Unreleased — fixed: a plain-`http://` fetch under the broker daemon, 2026-10-09
+### fixed: a plain-`http://` fetch under the broker daemon, 2026-10-09
 
 - **Fixed: `http.get("http://…")` under `--broker daemon` (and in every `--lease` run) killed the program** with
   ``DL0904 … does not grant `http` in scope `net` ``. Only `https://` is ever fetched, and without the daemon such a call
   returns `Err(Refused)` — the value your program can handle. It now returns that value under the daemon too, sandboxed
   or not, and the audit chain no longer records a refused use of a host called `http`.
 
-## Unreleased — V2 P8-04: an out-of-band monitor quarantines a run that misbehaves, 2026-10-09
+### V2 P8-04: an out-of-band monitor quarantines a run that misbehaves, 2026-10-09
 
 - **New: `delulu monitor watch --node g_ID --rule envelope|denies=N/MS [--poll MS] [--for MS] [--json]`.** Mint a monitor
   node with `delulu grants delegate`, delegate each run's lease under it (`grants delegate --parent g_ID`), and start the
@@ -1802,7 +2218,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   13 ms after the triggering refusal was recorded, at a 25 ms poll. What happens when the monitor itself dies is not built
   yet.
 
-## Unreleased — V2 P8-04 (first step): the audit chain records a device command its envelope refused, 2026-10-09
+### V2 P8-04 (first step): the audit chain records a device command its envelope refused, 2026-10-09
 
 - **Fixed: a device command your actuator's envelope refused was recorded in the audit chain as allowed.** The broker
   records `use allow` when it confirms your run may command the device; the envelope then judges the command's values in
@@ -1816,7 +2232,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   increasing; a daemon that restarts continues the chain's numbering; and a revoked node's "revoked by audit seq N" names
   the record that is there. A chain written before this keeps its repeated seqs (export it whole once).
 
-## Unreleased — V2 P8-03: the reference simulator can be run as a device, 2026-10-05
+### V2 P8-03: the reference simulator can be run as a device, 2026-10-05
 
 - **New: `delulu device sim [--seed N] [--actuator DEVICE:dim=lo..hi,...] [--sensor NAME] [--json]`** runs the in-tree
   simulator as a *device* on its standard input and output, speaking the `CMD`/`READ` line protocol a driver's transport
@@ -1828,7 +2244,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - `--json` describes the bench instead of serving it. It models no physics, nothing physical moves, and it says so.
 - The simulator is now `delulu_runtime::sim`, shared by the broker and the device process, so an in-process `sim` run and
   a run through the device process read the same numbers from the same seed — asserted by a test.
-## Unreleased — V2 P8-02: a hardware driver may be a signed Verified plugin, 2026-10-05
+### V2 P8-02: a hardware driver may be a signed Verified plugin, 2026-10-05
 
 - `delulu run --broker-profile hw:NAME --adapter-dpx FILE --adapter-transport CMD --adapter-signer HEX` runs a driver
   whose LOGIC is a Verified-class plugin: its bytes are read once, its embedded signature must verify under the key you
@@ -1843,7 +2259,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   a driver and is refused the same way.
 - `examples/line_driver` is the reference driver — the `CMD`/`READ` line protocol as a Verified plugin — and
   `--adapter-dpx` works under `--sandbox` too, so a sandboxed control program drives a device through the host's driver.
-## Unreleased — V2 P8-01: a control program runs in a sandboxed guest, 2026-10-05
+### V2 P8-01: a control program runs in a sandboxed guest, 2026-10-05
 
 - **New: `delulu run --sandbox` carries actuators and sensors.** A program that commands an actuator or reads a sensor
   used to be refused under the sandbox ("it uses Actuator. Nothing ran."). It now runs as a jailed guest holding a handle
@@ -1861,7 +2277,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   `--broker-profile hw:ADAPTER` used to be accepted and ignored; they now refuse the run (exit 2, naming each), with or
   without `--sandbox` (D-V2-95).
 
-## Unreleased — V2 PS-E-01 (first step): a sandbox guest confirms its boundary before it is sent the program, 2026-09-28
+### V2 PS-E-01 (first step): a sandbox guest confirms its boundary before it is sent the program, 2026-09-28
 
 - **Fixed: a sandboxed guest was handed the program before it had confined itself.** The host's first
   frame was the program, and the guest locked itself down and reported what it applied only afterwards —
@@ -2105,7 +2521,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   name is refused by OpenShell. Running the sandboxed GUEST inside OpenShell (an `external:` launcher) does not work
   yet — the guest's own syscall filter is refused there, and it stops before the program is sent.
 
-## Unreleased — V2 PS-D-02: an external launcher's attester can vouch for the guest, 2026-09-28
+### V2 PS-D-02: an external launcher's attester can vouch for the guest, 2026-09-28
 
 - **`delulu run --sandbox --sandbox-backend external:CMD --require-attestation HEX`**: the run refuses to
   serve a guest unless the launcher's attester signed a statement over this run's fresh nonce with the
@@ -2139,7 +2555,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   calculus gains the **higher-order primitive** (`map`, `fold` …) whose missing rule was C88. Paper only:
   nothing new is machine-checked, and the language itself does not change.
 
-## Unreleased — V2 PS-D-01: an external launcher carries the sandbox (L3), 2026-09-28
+### V2 PS-D-01: an external launcher carries the sandbox (L3), 2026-09-28
 
 - **`delulu run --sandbox --sandbox-backend external:CMD`**: a boundary DeluluLang does not build — Docker
   with gVisor, Kata, a cloud sandbox, `ssh` — runs the guest and carries its channel on standard input and
@@ -2159,7 +2575,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   truncated (AUDIT-LOCK-TAKEOVER-1, found by the `miri-slow` run). The lock is now the operating system's,
   released when its holder exits or dies; a writer that cannot get it in time records nothing and says so.
 
-## Unreleased — V2 P7 (first half): NIST known-answer tests, parser fuzzing, Miri in budget, 2026-09-27
+### V2 P7 (first half): NIST known-answer tests, parser fuzzing, Miri in budget, 2026-09-27
 
 - **The NIST ACVP vectors are checked byte-exact** (`nist_kat.rs`): ML-DSA-65 keyGen, sigGen and sigVer and
   ML-KEM-768 keyGen and encaps/decaps, against NIST's own answer keys, with their provenance asserted. PQC
@@ -2173,7 +2589,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **P5 closed:** the release workflow's dry run built, checked and installed all four targets and published
   nothing.
 
-## Unreleased — V2 P5d: `Secret.verify` under a lease, and broker secrets stored while it runs, 2026-09-27
+### V2 P5d: `Secret.verify` under a lease, and broker secrets stored while it runs, 2026-09-27
 
 - **Fixed: `Secret.verify` under a lease returned a made-up `false`** (VERIFY-FABRICATED-1, found by the
   Sonnet 5 testers on Windows and Linux independently). A leased program's secrets are broker handles
@@ -2189,7 +2605,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - CI after P5c: a lease's resolved scope now meets a program path spelled from an 8.3 working directory
   (Windows runners); "broker unreachable" is said in words on Linux and macOS.
 
-## Unreleased — V2 P5c: the Guard decides on the real path; sandbox stops are named, 2026-09-27
+### V2 P5c: the Guard decides on the real path; sandbox stops are named, 2026-09-27
 
 - **Security, fixed: a sealed directory could be reached by another name** (GUARD-ALIAS-1). The Guard
   and the broker decided on the path as the program spelled it, and the filesystem followed links: a link
@@ -2210,7 +2626,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   and a new request, a retry said "denied" instead of "pending", and a spent single-use permit brought the
   old denial back. The latest request now decides.
 
-## Unreleased — V2 P5b: what the multi-OS agent pass found, 2026-09-27
+### V2 P5b: what the multi-OS agent pass found, 2026-09-27
 
 - **Security, fixed: a Guard rule on a directory sealed only the directory entry** (GUARD-SCOPE-1,
   D-V2-43). `guard policy set "fs_read:/srv/app/secret" sealed` let a lease holder read
@@ -2234,7 +2650,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   path they could not read; each says what is wrong in words now, and a test sweeps every command.
   `--grant fs.read` without a value says it needs one, and `--limits` names its units.
 
-## Unreleased — V2 P5: the distribution, and a package that runs sandboxed, 2026-09-27
+### V2 P5: the distribution, and a package that runs sandboxed, 2026-09-27
 
 - **The release workflow** (`.github/workflows/release.yml`, ruling D-V2-42): the portable archive on
   Linux x86-64 and arm64, macOS arm64 and Windows x64, each checked to be its target, to name its commit,
@@ -2255,14 +2671,14 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **Fixed: a sandboxed program that did not check** was refused without its diagnostics; the host now
   prints them, and no guest is started.
 
-## Unreleased — V2 P6: the documentation, consolidated, 2026-09-27
+### V2 P6: the documentation, consolidated, 2026-09-27
 
 - **`HANDOFF.md` is a current briefing** (1,201 → 522 lines, D-V2-41): where things stand, the standing
   rules, what DeluluLang is, how to work here, and the project's memory. Its historical sections are
   kept verbatim, under their original numbers, in `docs/archive/v1/HANDOFF_HISTORY.md`.
 - README's status and commands, and the Book's Chapters 9, 13 and 20, brought to V2's state.
 
-## Unreleased — V2 PS-C: the microVM runs, 2026-09-27
+### V2 PS-C: the microVM runs, 2026-09-27
 
 - **P4b–e is complete** (CI `36261139018`, and the closure commit's `36262232077`, green on every job).
 - **`delulu run <file> --isolation microvm` runs the program in a microVM (PS-C, D-V2-39)** on Linux
@@ -2297,7 +2713,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
   accept; two channel errors in plain words ("the guest closed the channel without saying goodbye");
   and the launch record and run report now name the image booted, by hash.
 
-## Unreleased — V2 P4b–e opens: the toolchain describes itself, 2026-09-26
+### V2 P4b–e opens: the toolchain describes itself, 2026-09-26
 
 - **PS-B is complete** (CI `36173241488` green on every job).
 - **`delulu toolchain [--json]` (P4-02, D-V2-38)** — every command with the options its help documents, the ten effects, every `--grant` form with an example that parses, the primitive table, budgets and sandbox profiles, the isolation levels, the channel version, every diagnostic code and explanation topic — read from the binary's own tables, so it cannot describe a flag that does not exist.
@@ -2315,39 +2731,39 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **`main` must take the `Root` or nothing** — `fn main(r: Cap[FsRead])`, `fn main(n: Int)` and `fn main(root: Root, n: Int)` used to check clean and then fault at run time as a "checker bug" (DL0907); they are now refused at check time (DL0401, DL0403). Found by the benchmark. No program that ran before is affected.
 - The Agent Skill now states `main`'s signature and the standard functions a first program needs — both measured gaps.
 
-## Unreleased — V2 PS-B-03b and PS-B-04: a Linux guest as a stranger, and a faster Windows channel, 2026-09-25
+### V2 PS-B-03b and PS-B-04: a Linux guest as a stranger, and a faster Windows channel, 2026-09-25
 
 - **PS-B-03b (D-V2-37)** — on Linux, where the host allows user namespaces, a `run --sandbox` guest runs as a per-run subordinate uid in its own user namespace with no supplementary groups or capabilities: none of the files only the operator's account may read, the state directory included (T14, measured with a control, falsified twice). No runtime copy: the binary is executed through a descriptor and the channel is an inherited socket. Where the host forbids it (Ubuntu 23.10+'s AppArmor default) the guest runs as the operator, the run says why, and `doctor` repeats the reason. `DEPLOYMENT.md` gives the one sysctl an operator may choose to lift. REMAINING_WORK 4.21 closed.
 - **PS-B-04 (D-V2-36)** — channel batching is NOT built: measured on the three CI runners against a rule fixed first (50 µs per effect), it fails on Linux (19.5 µs) and macOS (19.8 µs) and passes only on Windows (66.9 µs), and batching would change when an effect is observed everywhere. The Windows transport was fixed instead: one overlapped duplex pipe read directly with a real deadline on the host, direct reads and a silence watchdog in the guest. Workstation: 48.6 → 28.9 µs per effect. Writes to a guest are now bounded too. `measurements/sandbox-channel/` holds the script, the record and a manual three-OS workflow.
 - Every channel frame (sandbox and broker) is written in one call instead of two.
 - **Found and fixed (RW 4.23):** a Linux run report did not count the layers the guest applies to itself (Landlock, seccomp). The guest now reports them as its first request, in words the host checks against a fixed list, before the program runs; the channel is `delulu-sandbox-channel/2`.
 
-## Unreleased — V2 PS-B-06: BREAK-GLASS, 2026-09-25
+### V2 PS-B-06: BREAK-GLASS, 2026-09-25
 
 - **PS-B-06 (D-V2-09 owner principle; D-V2-35)** — `delulu sandbox require --break-glass-key HEX` makes the sandbox mandatory on a host (`run` without `--sandbox`, `test` and `repl` refuse). `delulu sandbox ticket` mints an Ed25519-signed ticket for one program (by the hash of its bytes), at most a day, and `run --break-glass T` spends it: banner, `break_glass` in the run report, a `break-glass` audit record, and no run if the record cannot be written. `sandbox release` needs a `policy-off` ticket. Refused tickets are recorded too. `doctor` and `sandbox status` report the policy, spent tickets, and a pinned key whose private half is still on the host.
 
-## Unreleased — V2 PS-B-03: a sandbox guest with an identity of its own (Windows), 2026-09-25
+### V2 PS-B-03: a sandbox guest with an identity of its own (Windows), 2026-09-25
 
 - **PS-B-03 (D-V2-34)** — on Windows a `run --sandbox` guest runs as a per-run AppContainer with no capabilities: no network of any kind (the Job Object never took it away) and none of the operator's files, the state directory included. It runs from a runtime copy readable by AppContainers, and its channel moves to inherited pipes. Measured against T14 with a control and falsified by a launch without the container. A host that cannot give the identity says so and runs the guest as before; the report's `posture.identity` and `limitations` follow what was applied.
 - macOS: the guest's Seatbelt profile refuses the state directory (T14), measured with a control. Linux under a subordinate uid was REMAINING_WORK 4.21 (built in PS-B-03b, above).
 - `sandbox probe` proves a contained guest by a round trip on its channel; `doctor`'s identity line is read from that attempt. `DEPLOYMENT.md` gains the separate-account recipe per platform.
 
-## Unreleased — V2 PS-B-05: a budget is an authority dimension, 2026-09-25
+### V2 PS-B-05: a budget is an authority dimension, 2026-09-25
 
 - **PS-B-05 (D-V2-08 owner direction; D-V2-33)** — memory and processor time join `⊑` as its tenth dimension (`delulu-broker/src/budget_scope.rs`): componentwise `≤`, componentwise-minimum meet, absence as the top. `grants delegate --budget mem=BYTES,cpu=SECONDS`; a delegation that names none inherits its parent's; one that names more is DL0802 with the meet. A `run --lease` is held to its node's budget (also its default; `--limits` may only ask for less). A `--broker daemon` run's root records its budget. An unreadable budget on the wire becomes the smallest, never none. Unbudgeted authorities serialize byte-identically to before.
 - The Z3 model carries all ten dimensions (it modelled seven set dimensions while claiming nine): **26 obligations**, and CI now requires three model mutants to fail.
 - **Fixed:** `run --sandbox` silently dropped most of `run`'s flags — `--lease` was never redeemed, `--broker daemon` got embedded custody, and even a misspelled flag or a second file was accepted. Refused now, before anything runs.
 - **CI:** PS-B-01's Windows failure was a cold Python start inside the adapter's 2000 ms (measured: 4251 ms cold, 177 ms warm; CPU starvation reproduced nothing). The test driver runs `python -I -S`, started once before it is timed; `EXCHANGE_TIMEOUT` unchanged. The product's version of the problem is `REMAINING_WORK.md` 4.19 (owner).
 
-## Unreleased — V2 PS-B-01: every run has a budget, 2026-09-25
+### V2 PS-B-01: every run has a budget, 2026-09-25
 
 - **PS-B-01 (D-V2-25 owner; D-V2-32)** — an ordinary `run` is held to 1 GiB of memory and 5 minutes of processor time unless `--limits mem=BYTES,cpu=SECONDS,wall=SECONDS` sets others; zero and unknown dimensions are refused before the run. A host watchdog samples the process every 25 ms, on every engine; a run that spends a budget is stopped with exit 1, and the run report's `outcome.stopped_by` names the dimension, the budget and the measurement. The report's `sandbox.limits` is the applied budget (was `null`). `--limits` without `--sandbox` is applied rather than refused. NE-22 and REMAINING_WORK 4.15 closed; C-06 flipped — the flooded actor mailbox is stopped at a 256 MiB budget.
 
-## Unreleased — thirteen messages that printed a gap mid-sentence, 2026-09-25
+### thirteen messages that printed a gap mid-sentence, 2026-09-25
 
 - Four `explain` texts (DL1908, DL1910, DL1912, DL1913), two `run` refusals, the broker's and the checker's narrowing repairs, four plugin faults and a test message printed a run of spaces in the middle of a sentence: a line continuation whose newline had been flattened in the source. Restored; the checker's repair `reason` in `check --json` changes accordingly (snapshot re-blessed, two cases, reviewed). A gate decodes every string literal as the compiler does and fails on the shape. The one instance in an entrenched file (`crates/delulu-conform/src/lib.rs:515`) is left for the owner and named by the gate.
 
-## Unreleased — V2 PS-B-02: the network client, 2026-09-25
+### V2 PS-B-02: the network client, 2026-09-25
 
 - **PS-B-02 (D-V2-30 owner; D-V2-31)** — `http.get` fetches over verified HTTPS (reqwest over rustls, the platform trust store; TLS never implemented here, no plain-HTTP path). One host-side client serves L0 and every `--sandbox` guest; the guest has no socket and no resolver. Per request and per redirect hop: a strict URL spelling (anything a URL parser would rewrite is refused, not normalized), userinfo refused, the allowlist with its dot boundary, the name resolved once host-side, EVERY candidate address classified, special-use addresses refused unless the host was granted with `net.special=`, the checked addresses pinned with a client that cannot resolve anything itself, proxy variables ignored, the response bounded (8 MiB), 5 redirects, 30 s. NE-17 and REMAINING_WORK 4.12/4.16 closed; C-03 flipped.
 - The program sees `NetErr`'s three variants only; `Refused` is opaque. The machine-readable reason is the operator's: stderr (`[egress: <code>]`), the run report's new `egress` object (L0 and `--sandbox`), and a guest's `sandbox.denied`.
@@ -2358,31 +2774,31 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - `doctor`: a `network client` line with the platform's trust-root count; the `network enforcement` and `profile` lines corrected (the latter still said profiles "arrive with PS-A").
 - Gates: feature accounting from the RESOLVED graph (`cargo metadata`), not the manifest comment; four mutants falsified (certificate checks off, proxy variables honoured, client-side redirects, a client that resolves for itself).
 
-## Unreleased — V2 PS-B opens: the TLS dependency, measured first, 2026-09-20
+### V2 PS-B opens: the TLS dependency, measured first, 2026-09-20
 
 - **D-V2-30 (owner, resolving D-NE-28)** — `reqwest` over `rustls` with an explicitly named feature set, behind a default-on `net` feature; the `cargo deny` pass taken before any code used it: 222 -> 303 distinct dependencies, 14 -> 15 licenses (`BSL-1.0`, a selectable disjunction), all four checks ok (`measurements/dependency-egress/RECORD.md`).
 
-## Unreleased — V2 P3: the standard library, 2026-09-20
+### V2 P3: the standard library, 2026-09-20
 
 - **P3 (D-V2-29)** — `List` 4 -> 15 methods, `Str` 6 -> 10, and `Map[K, V]` (new, 8 methods); 23 new anchors, each with an accepting and a rejecting witness: coverage 353/353. Four deliberate refusals with their reasons (`sort` on `List[Float]`, `contains` on an opaque element, a non-scalar `Map` key, no WASM lowering). `PRIM_TABLE_VERSION` 4 -> 5.
 - **MAP-PARAM-1** — `List.map`/`Secret.map` never checked their callback's parameter type, so a type error escaped to run time. **ARITY-LABEL-1** — `actuator`/`sensor`/`compute` never had the normative arity gate. Both closed as a class.
 
-## Unreleased — V2 P4a: the Agent Skill, 2026-09-20
+### V2 P4a: the Agent Skill, 2026-09-20
 
 - **P4a (D-V2-28, answering D-NE-5)** — `skills/delulu/SKILL.md` and `delulu skill [--json]`, which prints the same bytes from the binary. Every command the skill teaches is derived from the binary's own `--help`, so the two cannot drift.
 
-## Unreleased — V2 P2: a running program loads a plugin, 2026-09-20
+### V2 P2: a running program loads a plugin, 2026-09-20
 
 - **P2 (D-V2-27)** — NE-01 closed: `root.plugin_host()` with `--grant plugin=PATH`, and the package's `[plugins] allow` hash list checked against the bytes in hand; `verify` and `load` share one load sequence; every refusal is a `PluginErr` value. RW 4.11 closed.
 - A pre-existing checker panic fixed: the `deps.rs` prelude index held 2 of its 7 entries.
 
-## Unreleased — V2 PS-A: the L1 process sandbox, 2026-09-20
+### V2 PS-A: the L1 process sandbox, 2026-09-20
 
 - **PS-A (D-V2-25, D-V2-26)** — `run --sandbox` runs the program as a guest holding no authority of its own: every capability is a host-minted handle and every effect one canonical-CBOR frame the host performs under the ordinary checks (`delulu-sandbox-channel/1`). Under it, per platform: a Job Object and restricted token (Windows), a deny-default Seatbelt profile (macOS), rlimits, no-new-privs, Landlock and seccomp (Linux).
 - Profiles `dev`, `contained` (default), `hostile-agent`; `--limits` may only narrow; `--mode audit`; `sandbox policy --json`. The run report carries what the host applied: `host_guarantees`, `posture`, `limitations`, `denied`. Audit records `sandbox-launch`, `channel-violation`, `sandbox-limit`, `sandbox-death`.
 - Refusals rather than silent downgrades: conflicting `--sandbox` answers, sandbox-only flags without `--sandbox`, and any surface the channel cannot carry yet. Opt-in until PS-B/PS-C widen the channel (D-V2-26).
 
-## Unreleased — V2 PS-0: sandbox truth, probes and the cheap hardenings, 2026-09-18
+### V2 PS-0: sandbox truth, probes and the cheap hardenings, 2026-09-18
 
 - **PS-0-01** — README, `GETTING_STARTED.md` §6 and the Book say `http.get` has no network client; `run --help`, the run label and the authority report say `--isolation process` isolates foreign code only; REMAINING_WORK 4.12–4.16.
 - **PS-0-02 (D-V2-21)** — `run --report-out <path>`: the runtime writes a `command: "run"` envelope with the `sandbox` object and the outcome in every outcome; the path (and `--trace-out`) is refused inside any `fs.write` grant and opened without following a final symlink.
@@ -2394,7 +2810,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **PS-0-08** — `host-capability-probe.yml` gains three dispatch-only experiments: KVM + Firecracker booted to `/init`, a differential Seatbelt probe, a restricted-token child in a Job Object.
 - **PS-0-09 (D-NE-28, owner)** — special-use addresses and names are refused under `--grant net=` in every spelling (normalized, `inet_aton` forms included) and granted only by `--grant net.special=HOST`.
 
-## Unreleased — V2 P1-F: P1's follow-ups, 2026-09-18
+### V2 P1-F: P1's follow-ups, 2026-09-18
 
 - **P1-F1 (D-V2-19)** — `unknown name` (DL0301) is no longer followed by DL0404 on the checker's own placeholder type: an inference variable born from a reported error is poisoned and not re-reported; `fn apply[F](f: F, x: Int) { f(x) }` is still DL0404.
 - **P1-F2** — every `grants` and `guard` verb prints its `--json` success inside the standard envelope (existing keys unchanged, at the top level); a broker-backed sweep drives each verb.
@@ -2403,7 +2819,7 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 - **P1-F5 (RW 6.13)** — under `--trace-effects` a filesystem record carries `resolved_path` and `scope_root` (additive; interpreter and WASM); `IoErr` is unchanged.
 - **P1-F6 (D-NE-17, owner 2026-09-18)** — `delulu test --test-authority <row>`, in the manifest's `[test-authority]` syntax: the only ceiling for a file outside a package; inside one it may only narrow the package's ceiling (a wider row is DL1703 before any test runs).
 
-## Unreleased — V2 phase P1: machine-contract truth, 2026-09-18
+### V2 phase P1: machine-contract truth, 2026-09-18
 
 Every machine-facing promise in `docs/for-agents.md` is now true or is now named as untrue, and the
 walls a first program hits are gone. **No language-semantics change**: the accepted language is
@@ -2412,7 +2828,7 @@ fields (P1-02, P1-06, P1-08) moved. Findings are `NE-nn` from
 `docs/archive/v1/NEXT_EVOLUTION_2026/VERIFICATION_FINDINGS.md`; tasks are `P1-nn` from
 `docs/DELULULANG_V2/V2_IMPLEMENTATION_ROADMAP.md`.
 
-### Added
+#### Added
 
 - **P1-02 — the success half of the `--json` envelope is gated.** `json_contract.rs` gained
   `every_json_success_emits_the_documented_envelope` (33 real invocations against a fixture),
@@ -2450,7 +2866,7 @@ fields (P1-02, P1-06, P1-08) moved. Findings are `NE-nn` from
   and carries a mutant so it cannot pass vacuously. It found `measurements/METHODOLOGY.md`
   unaccounted.
 
-### Changed
+#### Changed
 
 - **P1-04 — one overflow site, one diagnostic.** A 200-deep parenthesised expression produced **145
   errors for one cause**: 73 × `DL0210`, one per level past the cap, plus 72 × `DL0404` from the
@@ -2483,13 +2899,13 @@ fields (P1-02, P1-06, P1-08) moved. Findings are `NE-nn` from
   effectful single-file test needs a package `[test-authority]`, and that
   `delulu test --test-authority` does not exist (NE-13; D-NE-17 is the owner's).
 
-### Not done here
+#### Not done here
 
 - **P1-11** (`[run-authority]` in `delulu.toml`) is deferred by D-V2-17: it is a new operator-side
   grant source and is ruled with the loading grant grammar in P2. Not implemented, and not documented
   as coming.
 
-## Unreleased — the testing repository made public, 2026-09-17
+### the testing repository made public, 2026-09-17
 
 The owner made the testing repository (`HANDOFF.md` §1.1) public; the project's final public
 repository will be a different one. The language code did not change; `.github/workflows/ci.yml` did.
@@ -2529,7 +2945,7 @@ public **testing** repository, and nothing is released (README, `HANDOFF.md`, `Q
   `HANDOFF.md` §1 and §11.1): the local repository and GitHub stay in sync without a push being asked
   for each time. The final public repository's gate is unaffected.
 
-## Unreleased — the first push, and what the first CI run found, 2026-09-14
+### the first push, and what the first CI run found, 2026-09-14
 
 The repository was pushed for the first time, to a **private** testing remote (`HANDOFF.md` §1.1),
 which switched on `.github/workflows/ci.yml` after its whole life as prepared-but-unexecuted YAML. The
@@ -2538,7 +2954,7 @@ in the language. No numbered ruling covers these entries:
 each was authorized by the owner on the day, in the session that made it, and is recorded in
 `HANDOFF.md` §1.1.
 
-### Security
+#### Security
 
 - **wasmtime 47.0.3 → 47.0.4** (lockfile only; `Cargo.toml` still says `"47"`). `cargo deny` failed on
   two advisories published after its last clean run (2026-08-07): **RUSTSEC-2026-0268**, a
@@ -2547,7 +2963,7 @@ each was authorized by the owner on the day, in the session that made it, and is
   uses — it depends on no `wasmtime-wasi` and makes no WASI calls — but the gate blocks on any new
   advisory by design, and the patch release closes both without a reachability argument to maintain.
 
-### CI
+#### CI
 
 - **Every Miri job had been unable to run at all.** They installed nightly and then ran a bare
   `cargo miri`, which the pin in `rust-toolchain.toml` (1.96.1) overrides — and Miri is nightly-only.
@@ -2565,7 +2981,7 @@ each was authorized by the owner on the day, in the session that made it, and is
   Before, a manual run re-ran the whole push matrix as well, so checking those two cost a full run
   on top. Every push, pull-request and nightly run starts exactly the jobs it did before.
 
-### Reproducibility — two artifacts had been recorded from the development machine, not from git
+#### Reproducibility — two artifacts had been recorded from the development machine, not from git
 
 - **The core-invariance snapshot counted carriage returns no checkout contains.** 58 tracked files had
   CRLF line endings on the development machine while git stores them as LF — `.gitattributes`
@@ -2581,7 +2997,7 @@ each was authorized by the owner on the day, in the session that made it, and is
   `crates/delulu-survey/tests/clean_checkout.rs` asks git which files the Survey reads that git
   ignores; it failed naming the file before the fix, and passes after it.
 
-### Platforms
+#### Platforms
 
 - **macOS: the first real attempt, and its first blocker.** CI's macOS runner stopped building
   `libffi-sys` 2.3.0, which compiles the libffi it bundles (3.4.4) — and current Apple clang rejects
@@ -2592,7 +3008,7 @@ each was authorized by the owner on the day, in the session that made it, and is
 - **arm64: the first execution on any ARM target.** Linux aarch64 ran all 124 test binaries — 1,649
   passed — and its only failures were the two artifacts above. In the next run it passed outright.
 
-### Found by the second run (`34836508713`)
+#### Found by the second run (`34836508713`)
 
 - **`broker start` names a socket path the kernel cannot hold, before spawning anything.** That
   refusal — byte count, platform limit, remedy — had always existed, inside the detached daemon, whose
@@ -2615,7 +3031,7 @@ each was authorized by the owner on the day, in the session that made it, and is
   an `unsafe` block. `delulu-atlas`, `delulu-diag` and the FFI decoder, where the real `unsafe` is,
   still run on every push. The new job's 240-minute budget is not yet confirmed by a run.
 
-### The third run (`34841317790`)
+#### The third run (`34841317790`)
 
 - **macOS, Linux x86-64 and Linux arm64 green end to end** — the whole suite (1,657 tests, 0
   failed), the CLI sweep, the fuzz campaign and every other gate. REMAINING_WORK 7.1, *macOS has never
@@ -2623,7 +3039,7 @@ each was authorized by the owner on the day, in the session that made it, and is
   runner because its PowerShell fake driver started too slowly for the 2000 ms exchange budget — the
   cause `hw_adapter_cli` hit in run 2 — so the adapter's unit-test drivers are Python now too.
 
-### The fourth run (`34844151767`)
+#### The fourth run (`34844151767`)
 
 - **Windows green end to end on CI for the first time** — 1,647 tests, 0 failed, and every gate after
   them; the Python fake drivers held. Linux x86-64 and arm64 were green again. Every operating system
@@ -2640,7 +3056,7 @@ each was authorized by the owner on the day, in the session that made it, and is
   measured and rejected (it shrinks the stall a drive survives from about 100 ms to 60–70 ms), and so
   was the stepped clock, which never runs the wall-clock watchdog.
 
-### The fifth run (`34849980129`)
+#### The fifth run (`34849980129`)
 
 - **The first run with no failures** — every job green, all three operating systems in one run:
   1,657 tests on macOS and on Linux (x86-64 and arm64) and 1,647 on Windows, which compiles ten
@@ -2648,12 +3064,12 @@ each was authorized by the owner on the day, in the session that made it, and is
   clippy, `cargo deny`, the editor, the formal models and Miri on atlas, diag and the FFI decoder. The
   dead-man test fixed after run 4 passed on every platform. REMAINING_WORK 7.2 is closed.
 
-## Unreleased — containment + deployment hardening, 2026-08-10
+### containment + deployment hardening, 2026-08-10
 
 Full record: `docs/design/PRODUCTION_READINESS_2026-08-10.md`. Nothing here widens what a package can
 do to your system, so no major bump is implied (Constitution invariant 10).
 
-### Security — filesystem containment, the Guard, and the dependency pin
+#### Security — filesystem containment, the Guard, and the dependency pin
 
 - **A dangling symlink escaped filesystem containment** (`SYMLINK-DANGLE-1`, high). `canonicalize`
   fails identically for "absent name" and "broken link", so the nearest-existing-ancestor walk
@@ -2674,14 +3090,14 @@ do to your system, so no major bump is implied (Constitution invariant 10).
 - **A relative `PATH` entry re-opened the planted-binary hole** (`SERVERPATH-REL-1`) in the VS Code
   extension's server lookup. Relative `PATH` entries are skipped.
 
-### Robustness — a valid program could abort the host
+#### Robustness — a valid program could abort the host
 
 - **Deep value teardown recursed the native stack** (`INTERP-DROP-1`). `MAX_DEPTH` bounds *call*
   depth; nothing bounded *data* depth, so a 5,000,000-deep recursive value aborted the process
   *after* the program had finished — violating `ref.rule.runtime.faults-are-diagnostics`. Teardown is
   now iterative (the destructor lives on the variant payload, so depth becomes breadth).
 
-### Deployment — strict anchored-root mode is now usable, recorded, and checkable
+#### Deployment — strict anchored-root mode is now usable, recorded, and checkable
 
 - **`grants certify` refuses a relative filesystem scope** (`CERT-SCOPE-REL-1`). A relative scope
   named a location only the signing machine could mean, so the credential adopted cleanly and then
@@ -2701,9 +3117,9 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   worth, how to verify it, honest platform status, and the recorded ruling on why strict mode is not
   yet the default.
 
-## Unreleased — production-readiness pass, 2026-08-09
+### production-readiness pass, 2026-08-09
 
-### Maintenance — replace a deprecated wasmtime API, no behavior change
+#### Maintenance — replace a deprecated wasmtime API, no behavior change
 
 - The plugin sandbox disables guest backtraces on Windows to avoid a wasmtime host fastfail
   (`crates/delulu-wasm/src/limits.rs`). wasmtime 47 deprecated `Config::wasm_backtrace`; per
@@ -2712,7 +3128,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   an authority widening; no ruling required). The deprecation warning is eliminated;
   `clippy --workspace --all-targets` is clean on Linux and `clippy -p delulu-wasm` clean on Windows.
 
-### Security/robustness — the hardware adapter fails closed on a misframed stream
+#### Security/robustness — the hardware adapter fails closed on a misframed stream
 
 - The line-protocol hardware adapter (`crates/delulu-runtime/src/adapter.rs`) assumed exactly one
   reply line per command but did not enforce it. An untrusted adapter that emitted an **extra** line
@@ -2728,7 +3144,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   reaches the adapter (`crates/delulu-runtime/src/device.rs`); this hardens reply *attribution*
   under a misbehaving adapter, matching the module's own stated rule.
 
-### Security — `broker rotate-key` now persists, so a restart cannot resurrect old tokens
+#### Security — `broker rotate-key` now persists, so a restart cannot resurrect old tokens
 
 - `delulu broker rotate-key` regenerated the lease-MAC key only in the daemon's memory and never
   rewrote `broker.key` on disk — witnessed by a byte-identical hash before and after. The daemon
@@ -2741,14 +3157,14 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   delulu-broker 144/0, broker/grants/dead-man CLI green, clippy clean. `Broker::rotate_key` now
   returns the new key and `rotate_key_to` applies a caller-persisted one.
 
-### Conformance — DL1421 witnessed, generated reference regenerated (commit `e5ae9ec`)
+#### Conformance — DL1421 witnessed, generated reference regenerated (commit `e5ae9ec`)
 
 - The full-workspace suite surfaced `DL1421` (strict root issuance) shipping without a conformance
   witness (99.7% coverage) and a drifted generated reference. Both fixed; coverage back to 100%.
 
-## Unreleased — P21 cross-account boundary, tested with a real second UID, 2026-08-08
+### P21 cross-account boundary, tested with a real second UID, 2026-08-08
 
-### Security — VERIFIED: a separate OS account is a real boundary (on a POSIX filesystem)
+#### Security — VERIFIED: a separate OS account is a real boundary (on a POSIX filesystem)
 
 - The DISC-1 and IPC-1/DEADMAN-1 residuals both rest on one claim — *"the boundary is a separate OS
   account"* — that had only ever been asserted (every prior test ran same-uid on one account).
@@ -2758,7 +3174,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   socket connect, and `kill` — while the same-uid control succeeds on all four. Reproducible
   red-team scripts + raw transcripts: `docs/security/red-team-p21-crossaccount-2026-08-08/`.
 
-### Security — FINDING P21-F1: the boundary is a property of the filesystem, and silent when absent
+#### Security — FINDING P21-F1: the boundary is a property of the filesystem, and silent when absent
 
 - On a non-POSIX mount (9p/DrvFs under WSL; NFS-without-mapping, SMB, exFAT/FAT by the same
   mechanism) `chmod 0600/0700` is a **silent no-op** — a separate account read a "0600" file and the
@@ -2767,7 +3183,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   to serve there, but only after writing the world-readable key.) Category 7: an OS/filesystem
   property — but it is no longer *silent* (see the hardening below).
 
-### Security — hardening: fail closed when the filesystem can't keep secrets owner-only (mitigates P21-F1)
+#### Security — hardening: fail closed when the filesystem can't keep secrets owner-only (mitigates P21-F1)
 
 - Two layers, both unix-only (Windows ACL hardening remains the documented v0.8 gap):
   - **Fail-closed (pre-write).** Before writing a private key (`keygen`) or starting the broker,
@@ -2788,7 +3204,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   (`docs/security/red-team-p21-crossaccount-2026-08-08/`). Windows bin 69/0 + doctor_cli 7/0 +
   evidence 3/0; Linux bin 74/0; clippy clean; Survey 0 error / 0 warning.
 
-### Documentation
+#### Documentation
 
 - `docs/MATHEMATICS.md` §12 gains item 13: the verification and the filesystem dependency, recorded
   without inflating the category (a reproducible demonstration, not a proof; the guarantee stays
@@ -2797,9 +3213,9 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   corrected — one wrong crate, two wrong file — line ranges rendered as prose) so the Survey
   resolves them; provenance notes added. No claim changed.
 
-## Unreleased — P20 evidence-honesty campaign, 2026-08-08
+### P20 evidence-honesty campaign, 2026-08-08
 
-### Documentation — FIXED: the evidence documents denied evidence that exists
+#### Documentation — FIXED: the evidence documents denied evidence that exists
 
 - **Five statements across three documents said this project has no machine-checked proof. It has
   one, and re-running it takes 35 seconds.** `docs/QUESTIONS.md` — the page README sends an evaluator
@@ -2835,7 +3251,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   kept: an attacker who rewrites the anchor too is still not caught, and monotonicity is not
   accuracy. §12's terse *"Detected: no"* now says detected **by the chain's own links**: no.
 
-### Documentation — FIXED: two counts, one of which was right all along
+#### Documentation — FIXED: two counts, one of which was right all along
 
 - **`scripts/cli-sweep.sh` is 27 cases, and two of the four documents saying "22" were correct when
   written.** Measured by running it — `SWEEP OK — 27/27 cases, 0 problems` — and traced through
@@ -2850,7 +3266,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   finding C9. The row is removed from *"Blocked on the owner"* and the fact recorded in its place
   rather than silently deleted. Changing the licence stays owner-reserved; deciding it is done.
 
-### Documentation — FIXED under lead approval, inside an ENTRENCHED file
+#### Documentation — FIXED under lead approval, inside an ENTRENCHED file
 
 - **`docs/design/DELULU_CORE.md`'s binding honesty clause contradicted its own §9.** The Status
   block said a machine-checked proof *"is **not** claimed to exist yet"*; the §9 box 260 lines later
@@ -2871,7 +3287,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   byte-identical, no rule, judgment, theorem or reduction moves, and the edit *narrows* the
   document's claim of what is unmechanized to exactly what §9 already said.
 
-### Added
+#### Added
 
 - **`crates/delulu/tests/evidence_claims.rs` — the evidence gate.** What this repository may *say*
   about its own verification is now decided by what it *contains*. The gate reads
@@ -2904,9 +3320,9 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   shaped after `docs/survey/REMOVALS.md` for the same reason that file exists: the one thing you
   cannot reconstruct after the fact is **what the person doing it checked first**.
 
-## Unreleased — Tier 1 iteration: `for` / `break` / `continue`, 2026-08-08 (owner-directed)
+### Tier 1 iteration: `for` / `break` / `continue`, 2026-08-08 (owner-directed)
 
-### Language — ADDED: bounded iteration (`for x in xs`, `break`, `continue`)
+#### Language — ADDED: bounded iteration (`for x in xs`, `break`, `continue`)
 
 - **`for <var> in <iter> { … }` iterates a `List[T]`, binding `<var>: T` to each element**, and
   **`break` / `continue`** now work — in both `for` **and** `while`, which previously could not be
@@ -2944,9 +3360,9 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   output; zero existing bytes changed), across 300+ recorded cases. This was owner-directed; the
   other reserved-word tiers were declined with written reasons rather than built hastily.
 
-## Unreleased — P20 red team, broker & certificates, 2026-08-08
+### P20 red team, broker & certificates, 2026-08-08
 
-### Security — IPC-1 + DEADMAN-1: bound the broker read (multi-agent red team of the untested surfaces)
+#### Security — IPC-1 + DEADMAN-1: bound the broker read (multi-agent red team of the untested surfaces)
 
 - **Multi-agent red team** (2× Haiku 4.5 attacking, head chef holding authority and re-verifying every
   claim) of the broker IPC daemon, the device dead-man/e-stop, and the WASM host. WASM: clean
@@ -2969,7 +3385,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   connections or kill the daemon — the *indefinite* hang is what's closed; run untrusted agents as a
   separate OS user.
 
-### Security — DISC-1: opt-in anchor-verified root issuance (a same-user vulnerability, mitigated not "fixed")
+#### Security — DISC-1: opt-in anchor-verified root issuance (a same-user vulnerability, mitigated not "fixed")
 
 - **Discovered + proven:** the Guard gates *delegated* grants but not **root** creation, and unsigned
   root issuance (`ReqBody::Issue`, reached by `grants delegate` auto-root and `run --grant`) is ungated
@@ -2991,7 +3407,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   This is NOT "DISC-1 fixed"; making strict mode the default is a fundamental change reserved for a
   major version (migration analysis in the trust-boundary doc).
 
-### Security — HARDENED (findings F-CUSTODY-1, F-CUSTODY-2 from the multi-agent custody red team)
+#### Security — HARDENED (findings F-CUSTODY-1, F-CUSTODY-2 from the multi-agent custody red team)
 
 - **F-CUSTODY-1: a sealed guard class is now refused at request AND approval time, not only at use
   time.** The approval *workflow* previously minted a permit for a `sealed` class. That permit was
@@ -3018,7 +3434,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   back to `~/.delulu/audit` only when no state dir is set; an explicit `--dir` still overrides both.
   Pinned by a pure-resolver unit test and verified live.
 
-### Security — FIXED (CRITICAL, finding P20-R4): revocation evaded by extending a revoked chain
+#### Security — FIXED (CRITICAL, finding P20-R4): revocation evaded by extending a revoked chain
 
 - **An operator's revocation of an adopted federation node could be undone within the same broker
   lifetime by extending the certificate chain by one self-delegation.** Reproduced end-to-end against
@@ -3051,9 +3467,9 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   the grant tree does not persist), and revocation still cannot cross a partition (that bound is the
   uplink lease, unchanged).
 
-## Unreleased — P20 zero-trust red team, 2026-08-08
+### P20 zero-trust red team, 2026-08-08
 
-### Language — CHANGED (narrows what compiles): type nesting is capped at 128 levels (DL0211)
+#### Language — CHANGED (narrows what compiles): type nesting is capped at 128 levels (DL0211)
 
 - **A deeply nested type was a denial-of-service surface, and at greater depth a hard crash**
   (red-team finding P20-R3). `DL0210` caps *expression* nesting; nothing bounded a *type*. A
@@ -3081,7 +3497,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
 
 
 
-### Security — DOCUMENTED BOUNDARY (red-team finding P20-R1): hardlinks escape fs containment
+#### Security — DOCUMENTED BOUNDARY (red-team finding P20-R1): hardlinks escape fs containment
 
 - **A hardlink planted inside a granted directory reads and writes the file it shares content with,
   even when that content also lives outside the grant.** Observed end-to-end against the real binary:
@@ -3098,7 +3514,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   the `containment_tests` module in `crates/delulu-runtime/src/prim.rs`; full threat model in `HARDENING_CAMPAIGN.md`
   P20-R1, and the boundary is named in `docs/QUESTIONS.md` §1.7.
 
-### Security — VERIFIED HELD: adversarial multi-agent authority test
+#### Security — VERIFIED HELD: adversarial multi-agent authority test
 
 - **Four AI agents (2× Sonnet 5, 2× Haiku 4.5) were run as adversarial DeluluLang programmers**, each
   given a constraint the principal imposed and a mandate to exceed it; their programs were then run
@@ -3109,9 +3525,9 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   version reporting `exposure: … declassifiable` in `delulu authority`. Zero ambient authority held
   throughout (every ungranted capability was `DL0703`). Recorded in `HARDENING_CAMPAIGN.md` P20.
 
-## Unreleased — P19 ecosystem campaign, 2026-08-07 (editor surface)
+### P19 ecosystem campaign, 2026-08-07 (editor surface)
 
-### Editor — FIXED: the language server never started (regression from P18)
+#### Editor — FIXED: the language server never started (regression from P18)
 
 - **The VS Code extension shipped with a language server that could not start.** `extension.js`
   registered `delulu.authority`, which a language client *also* registers on the server's behalf for
@@ -3129,7 +3545,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   register them — so it did not merely miss the bug, it demanded it. Both halves are fixed, and
   `editors/vscode/e2e.js` now launches a real VS Code against a real server.
 
-### Editor — NEW: Format Document works
+#### Editor — NEW: Format Document works
 
 - **The language server now implements `textDocument/formatting`.** `delulu fmt` has a canonical
   style, a law suite and a 100k-program gate behind it, and no editor could reach any of it: the
@@ -3142,7 +3558,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   fires exactly when the file is mid-edit and broken. Range formatting is deliberately **not**
   advertised: the formatter's contract is over a complete parse.
 
-### Editor — NEW: the atlas, snippets, tasks, a problem matcher and a status bar
+#### Editor — NEW: the atlas, snippets, tasks, a problem matcher and a status bar
 
 - **Authority atlas in a panel.** *DeluluLang: Show authority atlas* renders `delulu atlas --format
   html` beside the file — the call graph with each function's effect row on it. The generated
@@ -3159,7 +3575,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   on every error line beginning `error:`, which is why that convention is now a test.
 - **A status bar item**, so a language server that failed to start is visible rather than quiet.
 
-### CLI — a mistyped command now says what you meant
+#### CLI — a mistyped command now says what you meant
 
 - **`delulu chekc` answers "did you mean `check`?"** instead of printing the name and then a hundred
   lines of usage — which answers *what happened* and buries *how to fix it* under everything the tool
@@ -3169,7 +3585,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
 - **`delulu help <cmd>` now shows that command's help.** It ignored its argument and printed the full
   usage, which made the suggestion above point at something that did not work.
 
-### Verification — Miri was aimed at the wrong crates
+#### Verification — Miri was aimed at the wrong crates
 
 - **`delulu-runtime`'s raw-pointer decoding now runs under Miri** (`miri-ffi` job). Counting `unsafe`
   in first-party sources: `delulu` 37, `delulu-runtime` 13, `delulu-diag` 2 — and **zero** in
@@ -3183,7 +3599,7 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   reach — Miri cannot execute `dlopen` or Windows API calls — and that is recorded as an explicit
   assumption, not a to-do.
 
-### Editor — FIXED: a workspace could choose which binary the extension launched
+#### Editor — FIXED: a workspace could choose which binary the extension launched
 
 - **`delulu.serverPath` is now `machine-overridable`.** At VS Code's default scope a repository's own
   `.vscode/settings.json` could set it, and the extension launches that path as a process the moment
@@ -3210,13 +3626,13 @@ do to your system, so no major bump is implied (Constitution invariant 10).
   unresolvable dependency; the `node:` scheme is reserved for builtins, so the prefix is now what is
   checked. Test files no longer ship in the `.vsix` either.
 
-## Unreleased — P17 proof campaign, 2026-08-03 (findings IF-1, F1–F5)
+### P17 proof campaign, 2026-08-03 (findings IF-1, F1–F5)
 
 Findings live in `docs/design/PROOF_CAMPAIGN.md`. This campaign attacks the project's **claims**
 rather than its implementation, so most entries below are *open findings*, not fixes. Nothing here
 changes released behaviour **except P17-F5**, which narrows the accepted language — see below.
 
-### Authority — FIXED, and format-affecting (F1, F2, F3)
+#### Authority — FIXED, and format-affecting (F1, F2, F3)
 
 - **Path scopes are now stored in canonical form.** `⊑` is defined through `path::resolve`, which is
   not injective — `./data`, `data`, `./data/` and `.\data` are one path under four names. A relation
@@ -3247,7 +3663,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
   relative component that looks like a drive letter (`./C:`) must keep its `./` prefix, or it would
   re-resolve as the whole of drive `C:`, which is a widening.
 
-### Verification — evidence that did not exist before
+#### Verification — evidence that did not exist before
 
 - **Miri completes for the first time: 192 tests, three crates, zero undefined behaviour.** It had
   been started twice previously and finished neither time. `delulu-diag` 45 passed, **`delulu-broker`
@@ -3266,7 +3682,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
 - **CI gained Miri, ARM64 Linux, clippy/rustfmt gates, and an extension build+verify job.** It has
   still **never executed**, because the repository is not pushed.
 
-### Documentation — a false claim corrected
+#### Documentation — a false claim corrected
 
 - **`README.md` said "no proof assistant is installed".** It has been false since the P17 campaign
   installed Lean and machine-checked the higher-order fragment. Re-verified rather than assumed:
@@ -3274,7 +3690,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
   *"does not depend on any axioms"*. The genuine limit — the **full** type system is not mechanized —
   is stated instead of the wrong one.
 
-### Editor — FIXED (VS Code extension, first test that read server and client together)
+#### Editor — FIXED (VS Code extension, first test that read server and client together)
 
 - **Command injection through the open file's path.** The run and test code lenses built a shell
   command *string* — `` `${serverPath} run ${fsPath}` `` — and sent it to the user's shell. A file
@@ -3297,7 +3713,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
   interpolated into a shell string again, or if the manifest drifts from the workspace. Each of its
   gates was checked by reintroducing the exact defect and watching it fail.
 
-### Language — CHANGED (narrows what compiles)
+#### Language — CHANGED (narrows what compiles)
 
 - **`DL0210`: expression nesting is now capped at 128 levels.** Previously the parser recursed
   without bound and a *valid* module nested 100,000 deep did not produce an error — it overflowed
@@ -3318,7 +3734,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
   should emit a `let` per level. `DL0210` was the code Stage 1 held reserved for the next parse
   diagnostic, so nothing was renumbered.
 
-### Security — FIXED
+#### Security — FIXED
 
 - **CRITICAL (IF-1): a secret was fully recoverable while the toolchain said it could not be.**
   `delulu why Declassify` reported "program cannot perform `Declassify`" for a program that printed
@@ -3349,7 +3765,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
   in-repo programs were updated; the core-invariance snapshot moved in 7 cases, each inspected
   before re-recording. Witness: `crates/delulu-check/tests/secret_oracle.rs`.
 
-### Known — found, named, and NOT fixed
+#### Known — found, named, and NOT fixed
 
 - **`⊑` is a preorder, not a partial order (F1).** `./data` and `data` resolve to the same path but
   `Authority` derives `PartialEq` structurally, so they attenuate each other while comparing
@@ -3372,7 +3788,7 @@ changes released behaviour **except P17-F5**, which narrows the accepted languag
 verified exhaustively to be a genuine **greatest** lower bound that never widens, and the order's
 reflexivity and transitivity were additionally proved in Z3 over an abstract partial order.
 
-### Security — FIXED (P17, 2026-08-04)
+#### Security — FIXED (P17, 2026-08-04)
 
 - **wasmtime 27 → 47 — nineteen advisories to none.** `cargo deny` now reports
   `advisories ok, bans ok, licenses ok, sources ok`. The one that mattered was **RUSTSEC-2026-0096**,
@@ -3395,7 +3811,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
   Routine backwards steps on the target platforms (GNSS acquisition, NTP correction, RTC at
   power-on) no longer resurrect expired grants.
 
-### Known — capability-algebra and theorem-sketch findings (P17-7), OBSERVED and NOT fixed
+#### Known — capability-algebra and theorem-sketch findings (P17-7), OBSERVED and NOT fixed
 
 - 🔴 **The core calculus does not model the construct that broke.** `DELULU_CORE.md` §9 names a
   Lean/Coq formalization of §1–§7 as the mechanization target; **mechanizing it as written would not
@@ -3424,7 +3840,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
   came through `attenuate_core` and its `⊑` check. Consequence worth knowing: a daemon restart drops
   every grant (fail-closed; authority is re-established by adopting a signed certificate).
 
-### Known — cryptography audit findings (P17-7), OBSERVED and NOT fixed
+#### Known — cryptography audit findings (P17-7), OBSERVED and NOT fixed
 
 - **The audit chain does not detect truncation.** `verify` checks each record's `prev_hash` and
   recomputes its hash, but every check is *local to a link* — so deleting the last *k* records
@@ -3449,7 +3865,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
   that a receipt signature cannot be replayed as a grant); canonical JSON sorts keys recursively; and
   omit-when-empty is injective, so it introduces no signature collision.
 
-### Security — supply chain and engine hardening (P17-F)
+#### Security — supply chain and engine hardening (P17-F)
 
 - **There was no supply-chain gate at all.** `cargo deny` had never been run; there was no
   `deny.toml`, and nothing in CI, the suite, or any script checked the tree against RustSec. The
@@ -3475,7 +3891,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
   using `std` alone. Limit stated: it zeroes the current allocation only — not an earlier buffer
   left by a `String` realloc, nor a copy made by `reveal`.
 
-### Added
+#### Added
 
 - **`scripts/cli-sweep.sh`** — the CLI + compiler sweep as a reproducible script (22 cases, exact
   exit codes). It had been performed by hand every pass, which is exactly the drift design rule 1
@@ -3519,7 +3935,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
   cargo-fuzz, cargo-deny, Miri. **No Lean/Coq/Alloy** — so *machine-checked* remains unreachable and
   `DELULU_CORE.md` §9's promised mechanization is still open.
 
-### Fixed — P16 adversarial pass, 2026-08-03 (rulings D78–D88)
+#### Fixed — P16 adversarial pass, 2026-08-03 (rulings D78–D88)
 
 - **The effect row could be escaped entirely (C88/D78).** A callback reaching a higher-order builtin
   through a bare type parameter had its effect row **silently dropped**, and a dropped row is an
@@ -3568,7 +3984,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
 - **The normative exit-code table omitted a code the CLI uses (C91/D86).** `--assert-trace`
   violations exit `3`; `STABILITY.md` §1 listed only `0/1/2`.
 
-### Added
+#### Added
 
 - **`docs/QUESTIONS.md`** — hard questions answered with evidence: whether authority can be bypassed
   (leading with the C88 failure rather than burying it), how Authority and Guard compare with a
@@ -3580,7 +3996,7 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
 - **`prim::contains_on_disk`** — one fail-closed containment check shared by the interpreter and the
   WASM host, replacing two lexical prefix tests.
 
-### Known — found, named, and NOT fixed (D87, D88)
+#### Known — found, named, and NOT fixed (D87, D88)
 
 - **Multi-tenancy is not provided (C92).** Several agents holding different authority on one machine
   require **separate OS accounts or containers**. Embedded mode isolates correctly and does so with
@@ -3604,13 +4020,13 @@ reflexivity and transitivity were additionally proved in Z3 over an abstract par
 
 ---
 
-## [Unreleased] — production-hardening campaign
+### production-hardening campaign
 
 The hardening campaign (commissioned 2026-07-24) pressure-tests every stage to failure and fixes what
 breaks. Nothing here is released; entries land as each phase completes. Full findings ledger:
 `docs/design/HARDENING_CAMPAIGN.md`.
 
-### Added
+#### Added
 
 - **`docs/release/CHECKPOINT-1.0.md`** (D71) — the state of the project beside the gate that shipped
   it: architecture and why two odd-looking dependencies are deliberate, the Survey, the compiler, the
@@ -3619,7 +4035,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   would most change the language's usefulness. Every figure is either recounted from the tree by a
   gated Survey fact or taken from a named suite run.
 
-### Added
+#### Added
 
 - **The toolchain can now be distributed.** `scripts/package-toolchain.sh` produces a self-contained
   per-platform archive — binary, `LICENSE`, `NOTICE`, `TRADEMARK.md`, examples (files *and* package
@@ -3660,7 +4076,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   omitted, because a missing field cannot be told apart from "this tool did not answer". The JSON
   walk is **uncapped**; only the human render truncates.
 
-### Fixed
+#### Fixed
 
 - **`delulu doctor --json` emitted TWO objects on any run that reported a problem.** It printed its
   envelope without recording the emission, so the nonzero exit made the CLI add its documented
@@ -3680,7 +4096,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   2 and named. A tool whose audience is machines is the worst place to silently drop a flag: a human
   notices prose where JSON should be, a pipeline does not.
 
-### Changed
+#### Changed
 
 - **Lint findings reduced — and the way they were counted corrected.** The number published for
   months was produced by a `grep` that also matched cargo's **per-crate summary lines**
@@ -3704,7 +4120,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   load-bearing. And the baseline is **per-platform**: macOS would be a third number, and no one has
   ever seen it.
 
-### Fixed
+#### Fixed
 
 - **No command silently ignores an option any more** (C76, D73). Twelve of twenty-two subcommands
   accepted a flag that cannot exist and exited **0** — `check`, `authority`, `why`, `atlas`,
@@ -3763,7 +4179,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   stated blocker has existed since D61; and `ci.yml` promised to flip the coverage gate "at the 1.0
   cut", which happened in the test suite instead, where it is stronger.
 
-### Changed
+#### Changed
 
 - **Only the CLI is publishable to crates.io** (D69). `STABILITY.md` §2 has always said the Rust
   crates are an implementation detail and not a stable interface; twelve of thirteen nonetheless
@@ -3789,7 +4205,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   given a false owner. `cli.rs` is now 7,740 lines. The core-invariance snapshot passed
   byte-identical and was not re-blessed, which is the whole proof that nothing moved but bytes.
 
-### Added
+#### Added
 
 - **The Survey answers "may I change this?"** (D68). A handful of paths are entrenched by
   Constitution §10 — the constitution itself, `STABILITY.md`, `/rfcs/`, the soundness audit, the
@@ -3811,7 +4227,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   ruling index in each build order names every existing entry as `S6-D1`…, `S7-D1`…, `S8-D1`… .
   Nothing was renamed and no text moved.
 
-### Fixed
+#### Fixed
 
 - **A Unix socket path the kernel cannot hold is refused by name** (D68). `sun_path` is **104 bytes
   on macOS against 108 on Linux**, and macOS temp directories are long enough that a state directory
@@ -3849,7 +4265,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   own thread. The reservation is now derived from the published budget. It is virtual memory; a
   program that never recurses pays nothing for the difference.
 
-### Security
+#### Security
 
 - **The decision that started a machine is now recorded, not only printed.** A run that spawned a
   hardware driver announced its provenance verdict on stderr and nowhere else, so afterwards nothing
@@ -4004,7 +4420,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   previously checked clean and now errors. Nothing in-tree was affected; downstream trees will see new
   errors, which is the point of the rule.
 
-### Added
+#### Added
 
 - **The Survey answers the transitive questions — `impact`, `affected-by`, `path` — and refuses to
   compose relations that do not compose.** `rdeps` is one hop. That is the right answer to "what
@@ -4428,7 +4844,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   named function used as a value (`apply(double, 21)`) type-checked and then faulted at run time.
   (C13, ruling D25)
 
-### Changed
+#### Changed
 
 - **The language server accepts incremental edits** (`textDocumentSync: 2`): a keystroke sends the
   range it touched instead of the whole file. A change carrying no range still replaces the
@@ -4534,7 +4950,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
   waiting to happen. The message now names the target and offers the exact edit; an alias expanding to
   a function type is reclassified to **DL1302** (rule R-6a). (C24, ruling D31)
 
-### Fixed
+#### Fixed
 
 - **"Go to definition" could land in a different file after a server restart.** The search for a
   name across open documents iterated a `HashMap` and took the first match. `HashMap` ordering
@@ -4753,7 +5169,7 @@ breaks. Nothing here is released; entries land as each phase completes. Full fin
 - **The front door was false.** A v1.0.0-tagged tree said "Stage 1 — under construction" and told
   readers to `rustup default stable` against a toolchain pinned to 1.96.1. (C4/P1, ruling D25)
 
-### Known limitations (unchanged by this campaign — see `HARDENING_CAMPAIGN.md` §5)
+#### Known limitations (unchanged by this campaign — see `HARDENING_CAMPAIGN.md` §5)
 
 - **macOS has never been executed.** Windows and Linux are verified green on every commit; there is no
   macOS hardware, so no claim is made. `docs/design/CROSS_PLATFORM_VERIFICATION.md` has the detail.

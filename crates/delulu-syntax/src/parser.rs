@@ -1528,7 +1528,16 @@ impl Parser {
                 // body, and a struct literal there would swallow it.
                 let start = self.span();
                 self.bump();
-                let var = self.expect_decl_name();
+                // RW 2.36's programs: `for _ in 0..n` repeats a body `n` times, the idiom Python and Rust share. `_` was
+                // refused here ("expected a name") as `let _` was before C61; it is bound as `let _` binds it, the
+                // ordinary name `_`, which no expression can name (a bare `_` lexes as `Underscore`).
+                let var = if self.at(&TokenKind::Underscore) {
+                    let span = self.span();
+                    self.bump();
+                    Ident { name: "_".into(), span }
+                } else {
+                    self.expect_decl_name()
+                };
                 self.expect(TokenKind::KwIn);
                 let iter = self.parse_expr_no_struct();
                 let body = self.parse_block();
@@ -1590,6 +1599,12 @@ impl Parser {
             TokenKind::StarEq => BinOp::Mul,
             TokenKind::SlashEq => BinOp::Div,
             TokenKind::PercentEq => BinOp::Rem,
+            // RW 2.35: the bitwise operators' compound forms, by the same rewrite.
+            TokenKind::AmpEq => BinOp::BitAnd,
+            TokenKind::PipeEq => BinOp::BitOr,
+            TokenKind::CaretEq => BinOp::BitXor,
+            TokenKind::ShlEq => BinOp::Shl,
+            TokenKind::ShrEq => BinOp::Shr,
             _ => return None,
         })
     }
@@ -1702,6 +1717,21 @@ impl Parser {
             }
             let span = lhs.span().to(rhs.span());
             lhs = Expr::Binary { op, lhs: Box::new(lhs), rhs: Box::new(rhs), id: self.node_id(), span };
+            // RW 2.36: a range has one start and one end. `a..b..c` would otherwise read as `(a..b)..c`, a list
+            // given as a bound, and be refused a second time for its type, far from what was written: the extra
+            // `..c` is refused here and read past, so the mistake is said once.
+            while matches!(op, BinOp::Range | BinOp::RangeInclusive)
+                && matches!(self.peek(), TokenKind::DotDot | TokenKind::DotDotEq)
+            {
+                self.error(
+                    "DL0201",
+                    "a range has one `..`: `a..b..c` is not a range — write the one you mean, `a..c`",
+                    self.span(),
+                    "a second range operator",
+                );
+                self.bump();
+                let _ = self.parse_bin(prec + 1, allow_struct);
+            }
         }
         lhs
     }
@@ -1716,11 +1746,26 @@ impl Parser {
             TokenKind::Le => (BinOp::Le, 4, true),
             TokenKind::Gt => (BinOp::Gt, 4, true),
             TokenKind::Ge => (BinOp::Ge, 4, true),
-            TokenKind::Plus => (BinOp::Add, 5, false),
-            TokenKind::Minus => (BinOp::Sub, 5, false),
-            TokenKind::Star => (BinOp::Mul, 6, false),
-            TokenKind::Slash => (BinOp::Div, 6, false),
-            TokenKind::Percent => (BinOp::Rem, 6, false),
+            // RW 2.36: a range binds looser than arithmetic and tighter than comparison (Swift's and Kotlin's
+            // level), so `0..n + 1` is `0..(n + 1)` and `xs == 0..3` compares two lists. It does not chain
+            // (`parse_bin`).
+            TokenKind::DotDot => (BinOp::Range, 5, false),
+            TokenKind::DotDotEq => (BinOp::RangeInclusive, 5, false),
+            // RW 2.35: the bitwise operators sit between a range and arithmetic, each tighter than the one before, in
+            // Rust's and Python's order: `|`, then `^`, then `&`, then the shifts. So all of them bind tighter than a
+            // comparison — `x & 1 == 0` is `(x & 1) == 0`, never C's `x & (1 == 0)` — and looser than arithmetic —
+            // `1 << n - 1` is `1 << (n - 1)` — and a range's bound may be one: `0..1 << n`. `|` is the token a sum
+            // type's variants use; no expression was ever followed by one.
+            TokenKind::Pipe => (BinOp::BitOr, 6, false),
+            TokenKind::Caret => (BinOp::BitXor, 7, false),
+            TokenKind::Amp => (BinOp::BitAnd, 8, false),
+            TokenKind::Shl => (BinOp::Shl, 9, false),
+            TokenKind::Shr => (BinOp::Shr, 9, false),
+            TokenKind::Plus => (BinOp::Add, 10, false),
+            TokenKind::Minus => (BinOp::Sub, 10, false),
+            TokenKind::Star => (BinOp::Mul, 11, false),
+            TokenKind::Slash => (BinOp::Div, 11, false),
+            TokenKind::Percent => (BinOp::Rem, 11, false),
             _ => return None,
         })
     }
@@ -1832,6 +1877,13 @@ impl Parser {
                 let operand = self.parse_unary(allow_struct);
                 let span = start.to(operand.span());
                 Expr::Unary { op: UnOp::Neg, operand: Box::new(operand), id: self.node_id(), span }
+            }
+            // RW 2.35: `~n`, an `Int`'s bits flipped, at the level of `-n` and `!b`.
+            TokenKind::Tilde => {
+                self.bump();
+                let operand = self.parse_unary(allow_struct);
+                let span = start.to(operand.span());
+                Expr::Unary { op: UnOp::BitNot, operand: Box::new(operand), id: self.node_id(), span }
             }
             TokenKind::Bang => {
                 self.bump();
@@ -2005,6 +2057,154 @@ impl Parser {
         args
     }
 
+    /// RW 2.37: an f-string, `f"text {expr} text"`, at its `FStrStart`. Its parts are its text runs and its holes in
+    /// order; a hole that is itself a plain string literal is text, and adjacent text joins, so one f-string has one
+    /// shape. With no hole left it is the `Str` literal it spells. Otherwise it is `BinOp::Interp` folded from the left
+    /// over a head literal (empty when the f-string begins with a hole): `f"a{x}b"` is `Interp(Interp("a", x), "b")`.
+    /// A hole holds one expression; Python's `{x:.2f}`, `{x!r}` and `{x=}` are refused with the method that does it.
+    fn parse_fstring(&mut self) -> Expr {
+        let start = self.span();
+        self.bump(); // FStrStart
+        enum Part {
+            Text(String, Span),
+            Hole(Box<Expr>),
+        }
+        let mut parts: Vec<Part> = Vec::new();
+        let mut end = start;
+        loop {
+            match self.peek().clone() {
+                TokenKind::FStrText(t) => {
+                    let sp = self.span();
+                    self.bump();
+                    parts.push(Part::Text(t, sp));
+                }
+                TokenKind::FStrHoleOpen => {
+                    let open = self.span();
+                    self.bump();
+                    if matches!(self.peek(), TokenKind::FStrHoleClose) {
+                        let close = self.span();
+                        self.bump();
+                        self.error(
+                            "DL0202",
+                            "an empty `{}` in an f-string: put an expression between the braces, or write `{{}}` for \
+                             the braces themselves",
+                            open.to(close),
+                            "nothing to interpolate",
+                        );
+                        continue;
+                    }
+                    let e = self.parse_expr();
+                    match self.peek().clone() {
+                        TokenKind::FStrHoleClose => {
+                            self.bump();
+                            self.panicking = false;
+                        }
+                        k @ (TokenKind::Colon | TokenKind::Bang | TokenKind::Eq) => {
+                            let what = match k {
+                                TokenKind::Colon => "a format spec (`:…`)",
+                                TokenKind::Bang => "a conversion (`!…`)",
+                                _ => "a self-documenting `=`",
+                            };
+                            self.error(
+                                "DL0201",
+                                format!(
+                                    "an f-string's hole holds one expression, not {what}: call a method in the hole \
+                                     instead — `{{x.to_fixed(2)}}` for decimals, `{{s.pad_left(8, \" \")}}` for a width"
+                                ),
+                                self.span(),
+                                "the hole ends at its expression",
+                            );
+                            self.skip_fstr_hole();
+                        }
+                        _ => {
+                            self.expect(TokenKind::FStrHoleClose);
+                            self.skip_fstr_hole();
+                        }
+                    }
+                    parts.push(Part::Hole(Box::new(e)));
+                }
+                TokenKind::FStrEnd => {
+                    end = self.span();
+                    self.bump();
+                    break;
+                }
+                // The lexer closes every f-string it opens; this is a hole's tokens run past their `}` by a parse error.
+                _ => {
+                    self.skip_fstr_hole();
+                    if matches!(self.peek(), TokenKind::FStrEnd) {
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        let whole = start.to(end);
+        // One shape for one f-string: a hole that is a plain string literal is text, and adjacent texts join.
+        let mut merged: Vec<Part> = Vec::new();
+        for part in parts {
+            let part = match part {
+                Part::Hole(e) => match *e {
+                    Expr::Lit { kind: LitKind::Str(t), span, .. } => Part::Text(t, span),
+                    e => Part::Hole(Box::new(e)),
+                },
+                other => other,
+            };
+            match (merged.last_mut(), part) {
+                (Some(Part::Text(acc, acc_span)), Part::Text(t, sp)) => {
+                    acc.push_str(&t);
+                    *acc_span = acc_span.to(sp);
+                }
+                (_, part) => merged.push(part),
+            }
+        }
+        if !merged.iter().any(|p| matches!(p, Part::Hole(_))) {
+            let text = match merged.into_iter().next() {
+                Some(Part::Text(t, _)) => t,
+                _ => String::new(),
+            };
+            return Expr::Lit { kind: LitKind::Str(text), id: self.node_id(), span: whole };
+        }
+        let mut rest = merged.into_iter().peekable();
+        let head = match rest.peek() {
+            Some(Part::Text(..)) => match rest.next() {
+                Some(Part::Text(t, sp)) => Expr::Lit { kind: LitKind::Str(t), id: self.node_id(), span: sp },
+                _ => unreachable!("peeked a text part"),
+            },
+            // The f-string begins with a hole: its head is the empty text before it, where it would stand.
+            _ => {
+                let at = Span::new(start.file, start.end, start.end);
+                Expr::Lit { kind: LitKind::Str(String::new()), id: self.node_id(), span: at }
+            }
+        };
+        let mut acc = head;
+        let mut parts_left = rest.collect::<Vec<_>>().into_iter().peekable();
+        while let Some(part) = parts_left.next() {
+            let rhs = match part {
+                Part::Text(t, sp) => Expr::Lit { kind: LitKind::Str(t), id: self.node_id(), span: sp },
+                Part::Hole(e) => *e,
+            };
+            let span = if parts_left.peek().is_none() { whole } else { start.to(rhs.span()) };
+            acc = Expr::Binary { op: BinOp::Interp, lhs: Box::new(acc), rhs: Box::new(rhs), id: self.node_id(), span };
+        }
+        acc
+    }
+
+    /// Read past the rest of an f-string hole after a parse error in it, to its `}` (consumed) or to the f-string's end.
+    fn skip_fstr_hole(&mut self) {
+        loop {
+            match self.peek() {
+                TokenKind::FStrHoleClose => {
+                    self.bump();
+                    return;
+                }
+                TokenKind::FStrEnd | TokenKind::Eof => return,
+                _ => {
+                    self.bump();
+                }
+            }
+        }
+    }
+
     fn parse_primary(&mut self, allow_struct: bool) -> Expr {
         let start = self.span();
         match self.peek().clone() {
@@ -2020,6 +2220,7 @@ impl Parser {
                 self.bump();
                 Expr::Lit { kind: LitKind::Str(s), id: self.node_id(), span: start }
             }
+            TokenKind::FStrStart => self.parse_fstring(),
             TokenKind::KwTrue => {
                 self.bump();
                 Expr::Lit { kind: LitKind::Bool(true), id: self.node_id(), span: start }
@@ -2110,12 +2311,32 @@ impl Parser {
                 }
             }
             other => {
-                self.error(
-                    "DL0202",
-                    format!("expected an expression, found {}", other.describe()),
-                    start,
-                    "expected an expression",
-                );
+                // A statement that begins with a binary operator is the second line of an expression broken BEFORE
+                // its operator (`READ` on one line, `| WRITE` on the next — the usual way to stack flags). A newline
+                // ended the statement before it (§2.2; RW 2.49), so say what to write, not only what was found.
+                let continues = self.binop().is_some()
+                    && self.pos > 0
+                    && matches!(self.tokens[self.pos - 1].kind, TokenKind::Term)
+                    && self.tokens[self.pos - 1].span.start == self.tokens[self.pos - 1].span.end;
+                if continues {
+                    self.error(
+                        "DL0202",
+                        format!(
+                            "expected an expression, found {op} — a line break ended the expression before it: end the \
+                             line above with {op}, and the next line continues it",
+                            op = other.describe()
+                        ),
+                        start,
+                        "a line cannot begin with a binary operator",
+                    );
+                } else {
+                    self.error(
+                        "DL0202",
+                        format!("expected an expression, found {}", other.describe()),
+                        start,
+                        "expected an expression",
+                    );
+                }
                 // Produce a placeholder so callers keep making progress.
                 self.placeholder(start)
             }
@@ -3205,5 +3426,468 @@ mod compound_assignment_tests {
         assert!(!plain.contains("compound"), "{plain}");
         let short = serde_json::to_string(&body("x += 1")[0]).unwrap();
         assert!(short.contains(r#""compound":"Add""#), "{short}");
+    }
+}
+
+/// RW 2.36: the range operators, `lo..hi` and `lo..=hi` — a binary operator below arithmetic and above comparison, which
+/// does not chain.
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+
+    fn parse_src(src: &str) -> (Module, Vec<Diagnostic>) {
+        let (tokens, ldiags) = crate::lexer::lex(0, src);
+        assert!(ldiags.is_empty(), "lex: {ldiags:?}");
+        parse(0, tokens)
+    }
+
+    /// The value of `let v = <src>` in a function that must parse clean.
+    fn value(src: &str) -> Expr {
+        let (m, d) = parse_src(&format!("module m\nfn f() -> Int {{\nlet v = {src}\n0\n}}\n"));
+        assert!(!d.iter().any(|d| d.is_error()), "{src}: {d:?}");
+        let Item::Fn(f) = &m.items[0] else { panic!("expected a fn") };
+        let Stmt::Let { value, .. } = &f.body.stmts[0] else { panic!("{:?}", f.body.stmts[0]) };
+        value.clone()
+    }
+
+    fn errors(src: &str) -> Vec<Diagnostic> {
+        let (_, d) = parse_src(&format!("module m\nfn f() -> Int {{\nlet v = {src}\n0\n}}\n"));
+        d.into_iter().filter(|d| d.is_error()).collect()
+    }
+
+    fn top(e: &Expr) -> Option<BinOp> {
+        match e {
+            Expr::Binary { op, .. } => Some(*op),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn each_range_operator_is_a_binary_operator() {
+        for (src, op) in [("0..3", BinOp::Range), ("0..=3", BinOp::RangeInclusive), ("a..b", BinOp::Range)] {
+            let e = value(src);
+            let Expr::Binary { op: got, lhs, rhs, .. } = &e else { panic!("{src}: {e:?}") };
+            assert_eq!(*got, op, "{src}");
+            assert!(!matches!(&**lhs, Expr::Binary { .. }) && !matches!(&**rhs, Expr::Binary { .. }), "{src}: {e:?}");
+        }
+    }
+
+    /// Looser than arithmetic: `0..n + 1` is `0..(n + 1)`, `a * 2..b - 1` is `(a * 2)..(b - 1)`, `-3..3` is `(-3)..3`.
+    /// Tighter than comparison and logic: `xs == 0..3` is `xs == (0..3)`, and `a..b == c..d` compares two ranges.
+    #[test]
+    fn a_range_binds_below_arithmetic_and_above_comparison() {
+        let e = value("0..n + 1");
+        let Expr::Binary { op: BinOp::Range, rhs, .. } = &e else { panic!("{e:?}") };
+        assert_eq!(top(rhs), Some(BinOp::Add));
+        let e = value("a * 2..=b - 1");
+        let Expr::Binary { op: BinOp::RangeInclusive, lhs, rhs, .. } = &e else { panic!("{e:?}") };
+        assert_eq!((top(lhs), top(rhs)), (Some(BinOp::Mul), Some(BinOp::Sub)));
+        let e = value("-3..3");
+        let Expr::Binary { op: BinOp::Range, lhs, .. } = &e else { panic!("{e:?}") };
+        assert!(matches!(&**lhs, Expr::Unary { op: UnOp::Neg, .. }), "{lhs:?}");
+        for (src, outer) in [("xs == 0..3", BinOp::Eq), ("a..b == c..d", BinOp::Eq), ("0..3 != xs || t", BinOp::Or)] {
+            assert_eq!(top(&value(src)), Some(outer), "{src}");
+        }
+        let e = value("xs == 0..3");
+        let Expr::Binary { rhs, .. } = &e else { panic!() };
+        assert_eq!(top(rhs), Some(BinOp::Range));
+    }
+
+    /// A range is an operand of a method call only in parentheses (postfix binds tighter), and a `for` header reads
+    /// `0..n {` with `n` a name, not a record literal.
+    #[test]
+    fn a_range_in_parentheses_takes_a_method_and_a_for_reads_its_header() {
+        let e = value("(0..3).reverse()");
+        let Expr::Method { recv, name, .. } = &e else { panic!("{e:?}") };
+        assert_eq!(name.name, "reverse");
+        assert_eq!(top(recv), Some(BinOp::Range));
+        let e = value("0..xs.len()");
+        let Expr::Binary { op: BinOp::Range, rhs, .. } = &e else { panic!("{e:?}") };
+        assert!(matches!(&**rhs, Expr::Method { .. }), "{rhs:?}");
+        let (m, d) = parse_src("module m\nfn f(n: Int) -> Int {\nfor i in 0..n {\nprintln(str(i))\n}\n0\n}\n");
+        assert!(!d.iter().any(|d| d.is_error()), "{d:?}");
+        let Item::Fn(f) = &m.items[0] else { panic!() };
+        let Stmt::For { iter, .. } = &f.body.stmts[0] else { panic!("{:?}", f.body.stmts[0]) };
+        assert_eq!(top(iter), Some(BinOp::Range));
+    }
+
+    /// `for _ in 0..n` repeats its body: `_` is the loop's write-only name, as it is `let _`'s.
+    #[test]
+    fn a_for_may_discard_its_variable() {
+        let (m, d) = parse_src("module m\nfn f(n: Int) -> Int {\nfor _ in 0..n {\nprintln(\"x\")\n}\n0\n}\n");
+        assert!(!d.iter().any(|d| d.is_error()), "{d:?}");
+        let Item::Fn(f) = &m.items[0] else { panic!() };
+        let Stmt::For { var, .. } = &f.body.stmts[0] else { panic!("{:?}", f.body.stmts[0]) };
+        assert_eq!(var.name, "_");
+    }
+
+    /// `a..b..c` is refused where it is written, naming the one range it could have meant; one range is clean.
+    #[test]
+    fn a_range_does_not_chain() {
+        for src in ["0..3..5", "0..=3..5", "0..3..=5"] {
+            let e = errors(src);
+            assert!(e.iter().any(|d| d.code == "DL0201" && d.message.contains("a range has one `..`")), "{src}: {e:?}");
+        }
+        assert!(errors("(0..3).concat(3..5)").is_empty());
+    }
+}
+
+/// RW 2.35 (D-V2-226): the bitwise operators — `|`, `^`, `&`, the shifts and `~` — four levels between a range and
+/// arithmetic, each left-associative, and their compound assignments.
+#[cfg(test)]
+mod bitwise_tests {
+    use super::*;
+
+    fn parse_src(src: &str) -> (Module, Vec<Diagnostic>) {
+        let (tokens, ldiags) = crate::lexer::lex(0, src);
+        assert!(ldiags.is_empty(), "lex: {ldiags:?}");
+        parse(0, tokens)
+    }
+
+    fn body(stmts: &str) -> Vec<Stmt> {
+        let (m, d) = parse_src(&format!("module m\nfn f() -> Int {{\n{stmts}\n0\n}}\n"));
+        assert!(!d.iter().any(|d| d.is_error()), "{stmts}: {d:?}");
+        let Item::Fn(f) = &m.items[0] else { panic!("expected a fn") };
+        f.body.stmts.clone()
+    }
+
+    fn errors(stmts: &str) -> Vec<Diagnostic> {
+        let (_, d) = parse_src(&format!("module m\nfn f() -> Int {{\n{stmts}\n0\n}}\n"));
+        d.into_iter().filter(|d| d.is_error()).collect()
+    }
+
+    /// An expression's shape, every operator's operands in parentheses, so a test names the tree and not a guess at it.
+    fn shape(e: &Expr) -> String {
+        match e {
+            Expr::Var { path, .. } => path.dotted(),
+            Expr::Lit { kind: LitKind::Int(v), .. } => v.to_string(),
+            Expr::Unary { op, operand, .. } => {
+                let o = match op {
+                    UnOp::Neg => "-",
+                    UnOp::Not => "!",
+                    UnOp::BitNot => "~",
+                };
+                format!("({o}{})", shape(operand))
+            }
+            Expr::Binary { op, lhs, rhs, .. } => {
+                let o = match op {
+                    BinOp::Add => "+",
+                    BinOp::Sub => "-",
+                    BinOp::Mul => "*",
+                    BinOp::Div => "/",
+                    BinOp::Rem => "%",
+                    BinOp::Eq => "==",
+                    BinOp::Ne => "!=",
+                    BinOp::Lt => "<",
+                    BinOp::Le => "<=",
+                    BinOp::Gt => ">",
+                    BinOp::Ge => ">=",
+                    BinOp::And => "&&",
+                    BinOp::Or => "||",
+                    BinOp::Range => "..",
+                    BinOp::RangeInclusive => "..=",
+                    BinOp::Interp => "f",
+                    BinOp::BitAnd => "&",
+                    BinOp::BitOr => "|",
+                    BinOp::BitXor => "^",
+                    BinOp::Shl => "<<",
+                    BinOp::Shr => ">>",
+                };
+                format!("({} {o} {})", shape(lhs), shape(rhs))
+            }
+            Expr::Method { recv, name, .. } => format!("{}.{}()", shape(recv), name.name),
+            other => panic!("shape: {other:?}"),
+        }
+    }
+
+    fn value_shape(src: &str) -> String {
+        let stmts = body(&format!("let v = {src}"));
+        let Stmt::Let { value, .. } = &stmts[0] else { panic!("{:?}", stmts[0]) };
+        shape(value)
+    }
+
+    /// Each operator is its own node, and each associates to the left: `a << b << c` shifts `a` twice.
+    #[test]
+    fn each_operator_is_its_own_node_and_left_associative() {
+        for op in ["&", "|", "^", "<<", ">>"] {
+            assert_eq!(value_shape(&format!("a {op} b")), format!("(a {op} b)"), "{op}");
+            assert_eq!(value_shape(&format!("a {op} b {op} c")), format!("((a {op} b) {op} c)"), "{op}");
+        }
+        assert_eq!(value_shape("a << b >> c"), "((a << b) >> c)", "the shifts share a level");
+        assert_eq!(value_shape("a >> b << c"), "((a >> b) << c)");
+        assert_eq!(value_shape("~a"), "(~a)");
+        assert_eq!(value_shape("~~a"), "(~(~a))");
+        assert_eq!(value_shape("-~a"), "(-(~a))");
+        assert_eq!(value_shape("~-a"), "(~(-a))");
+    }
+
+    /// The ladder, loosest first: `||`, `&&`, `==`, `<`, a range, `|`, `^`, `&`, a shift, `+`, `*`, a prefix operator, a
+    /// method. Written once in each order, so neither a table read upside down nor one level merged into its
+    /// neighbour gives both trees.
+    #[test]
+    fn the_levels_sit_between_a_range_and_arithmetic() {
+        assert_eq!(value_shape("a | b ^ c & d << e + f * g"), "(a | (b ^ (c & (d << (e + (f * g))))))");
+        assert_eq!(value_shape("a * b + c << d & e ^ f | g"), "((((((a * b) + c) << d) & e) ^ f) | g)");
+        // Each pair of neighbours, both ways round.
+        for (src, want) in [
+            ("a | b ^ c", "(a | (b ^ c))"),
+            ("a ^ b | c", "((a ^ b) | c)"),
+            ("a ^ b & c", "(a ^ (b & c))"),
+            ("a & b ^ c", "((a & b) ^ c)"),
+            ("a & b << c", "(a & (b << c))"),
+            ("a << b & c", "((a << b) & c)"),
+            ("a << b + c", "(a << (b + c))"),
+            ("a + b << c", "((a + b) << c)"),
+            ("a >> b - c", "(a >> (b - c))"),
+            // Tighter than every comparison (Python's and Rust's reading, never C's), `&&` and `||`.
+            ("x & 1 == 0", "((x & 1) == 0)"),
+            ("0 != x & m", "(0 != (x & m))"),
+            ("a < b | c", "(a < (b | c))"),
+            ("a | b >= c", "((a | b) >= c)"),
+            ("p && a ^ b == c", "(p && ((a ^ b) == c))"),
+            ("a | b || c & d == e", "((a | b) || ((c & d) == e))"),
+            // Looser than arithmetic and tighter than a range: a range's bound may be a shift or a mask.
+            ("1 << n - 1", "(1 << (n - 1))"),
+            ("0..1 << n", "(0 .. (1 << n))"),
+            ("a & 7..=b | 1", "((a & 7) ..= (b | 1))"),
+            // A prefix operator and a method bind tighter than all of them.
+            ("~a & b", "((~a) & b)"),
+            ("a & ~b", "(a & (~b))"),
+            ("-a << 2", "((-a) << 2)"),
+            ("~a.abs()", "(~a.abs())"),
+            ("a | b.abs()", "(a | b.abs())"),
+        ] {
+            assert_eq!(value_shape(src), want, "{src}");
+        }
+        // Parentheses still decide.
+        assert_eq!(value_shape("(a | b) & c"), "((a | b) & c)");
+        assert_eq!(value_shape("a << (b & c)"), "(a << (b & c))");
+    }
+
+    /// Each compound form is RW 2.34's rewrite with its own operator: the target read on the left, the whole right
+    /// side the right operand.
+    #[test]
+    fn each_compound_form_rewrites_into_its_assignment() {
+        for (op, bin, sym) in [
+            ("&=", BinOp::BitAnd, "&"),
+            ("|=", BinOp::BitOr, "|"),
+            ("^=", BinOp::BitXor, "^"),
+            ("<<=", BinOp::Shl, "<<"),
+            (">>=", BinOp::Shr, ">>"),
+        ] {
+            let stmts = body(&format!("x {op} a | b"));
+            let Stmt::Assign { target: LValue::Var(t), value, compound, .. } = &stmts[0] else {
+                panic!("{op}: expected an assignment, got {:?}", stmts[0])
+            };
+            assert_eq!(t.name, "x");
+            assert_eq!(*compound, Some(bin), "{op}");
+            assert_eq!(shape(value), format!("(x {sym} (a | b))"), "{op}: the right side is whole");
+        }
+        // A field and an index are targets too, and a target holding a call is refused as every compound form's is.
+        let stmts = body("p.flags |= 1 << 3\nxs[i] ^= m");
+        assert!(matches!(&stmts[0], Stmt::Assign { target: LValue::Field(..), compound: Some(BinOp::BitOr), .. }));
+        assert!(matches!(&stmts[1], Stmt::Assign { target: LValue::Index(..), compound: Some(BinOp::BitXor), .. }));
+        let e = errors("xs[next()] |= 1");
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(e[0].code == "DL0207" && e[0].message.contains("(`|=`)") && e[0].message.contains("bind the index first"));
+    }
+
+    /// A line that ends with an operator continues; a line that begins with one does not (§2.2, RW 2.49), and its
+    /// refusal says to end the line above with the operator. A `|` that begins a line is the usual way other languages
+    /// stack flags, so this is the first thing a writer of masks meets.
+    #[test]
+    fn a_line_beginning_with_an_operator_is_refused_with_the_way_to_write_it() {
+        assert_eq!(body("let v = a |\n    b |\n    c").len(), 2, "one `let` and the trailing `0`");
+        for op in ["|", "&", "^", "<<", ">>", "+", "*", "==", "&&"] {
+            let e = errors(&format!("let v = a\n    {op} b"));
+            assert!(!e.is_empty(), "{op}");
+            assert_eq!(e[0].code, "DL0202", "{op}: {e:?}");
+            assert!(
+                e[0].message.contains(&format!("found `{op}` — a line break ended the expression before it"))
+                    && e[0].message.contains(&format!("end the line above with `{op}`")),
+                "{op}: {}",
+                e[0].message
+            );
+        }
+        // The controls: an operator after an explicit `;`, or first in an argument, is not a continuation and keeps the
+        // plain words.
+        for src in ["let v = a; | b", "let v = h(| b)"] {
+            let e = errors(src);
+            assert!(e.iter().any(|d| d.code == "DL0202"), "{src}: {e:?}");
+            assert!(!e.iter().any(|d| d.message.contains("a line break ended")), "{src}: {e:?}");
+        }
+    }
+
+    /// `|` is still what separates a sum type's variants and what precedes a row's tail; neither is an expression.
+    #[test]
+    fn a_pipe_in_a_type_or_a_row_is_not_the_operator() {
+        let (m, d) = parse_src(
+            "module m\ntype Shape = Circle(Int) | Square(Int) | Dot\nfn f[e](g: fn() -> Int ! {Read | e}) -> Int ! {Read | e} {\n    g() | 1\n}\n",
+        );
+        assert!(!d.iter().any(|d| d.is_error()), "{d:?}");
+        let Item::Type(t) = &m.items[0] else { panic!("{:?}", m.items[0]) };
+        let TypeDeclKind::Sum(variants) = &t.kind else { panic!("{:?}", t.kind) };
+        assert_eq!(variants.len(), 3);
+        let Item::Fn(f) = &m.items[1] else { panic!() };
+        let Stmt::Expr(e) = &f.body.stmts[0] else { panic!("{:?}", f.body.stmts[0]) };
+        assert!(matches!(e, Expr::Binary { op: BinOp::BitOr, .. }), "{e:?}");
+    }
+
+    /// DIR's bytes: an operator that existed serializes as before, and each new one names itself.
+    #[test]
+    fn the_new_operators_serialize_by_name() {
+        let old = serde_json::to_string(&body("x + 1")[0]).unwrap();
+        assert!(old.contains(r#""op":"Add""#), "{old}");
+        for (src, name) in
+            [("a & b", "BitAnd"), ("a | b", "BitOr"), ("a ^ b", "BitXor"), ("a << b", "Shl"), ("a >> b", "Shr"), ("~a", "BitNot")]
+        {
+            let s = serde_json::to_string(&body(src)[0]).unwrap();
+            assert!(s.contains(&format!(r#""op":"{name}""#)), "{src}: {s}");
+        }
+    }
+}
+
+/// RW 2.37 (D-V2-225): f-strings — one shape for one f-string, and the refusals that teach the spelling.
+#[cfg(test)]
+mod fstring_tests {
+    use super::*;
+
+    fn parse_src(src: &str) -> (Module, Vec<Diagnostic>) {
+        let (tokens, mut ldiags) = crate::lexer::lex(0, src);
+        let (m, d) = parse(0, tokens);
+        ldiags.extend(d);
+        (m, ldiags)
+    }
+
+    /// The value of `let v = <src>` in a function that must parse clean.
+    fn value(src: &str) -> Expr {
+        let (m, d) = parse_src(&format!("module m\nfn f() -> Int {{\nlet v = {src}\n0\n}}\n"));
+        assert!(!d.iter().any(|d| d.is_error()), "{src}: {d:?}");
+        let Item::Fn(f) = &m.items[0] else { panic!("expected a fn") };
+        let Stmt::Let { value, .. } = &f.body.stmts[0] else { panic!("{:?}", f.body.stmts[0]) };
+        value.clone()
+    }
+
+    fn errors(src: &str) -> Vec<Diagnostic> {
+        let (_, d) = parse_src(&format!("module m\nfn f() -> Int {{\nlet v = {src}\n0\n}}\n"));
+        d.into_iter().filter(|d| d.is_error()).collect()
+    }
+
+    /// The chain's head and operands, the head first: each a literal's text or `{…}` for any other operand.
+    fn parts(e: &Expr) -> Vec<String> {
+        let show = |e: &Expr| match e {
+            Expr::Lit { kind: LitKind::Str(s), .. } => format!("'{s}'"),
+            Expr::Var { path, .. } => format!("{{{}}}", path.dotted()),
+            Expr::Binary { op: BinOp::Interp, .. } => "{f-string}".to_string(),
+            other => format!("{{{:?}}}", std::mem::discriminant(other)),
+        };
+        let mut out = Vec::new();
+        let mut at = e;
+        while let Expr::Binary { op: BinOp::Interp, lhs, rhs, .. } = at {
+            out.push(show(rhs));
+            at = lhs;
+        }
+        out.push(show(at));
+        out.reverse();
+        out
+    }
+
+    #[test]
+    fn an_fstring_is_interp_folded_from_the_left_over_a_head_literal() {
+        assert_eq!(parts(&value(r#"f"a{x}b""#)), ["'a'", "{x}", "'b'"]);
+        // A hole first: the head is the empty text before it.
+        assert_eq!(parts(&value(r#"f"{x} and {y}""#)), ["''", "{x}", "' and '", "{y}"]);
+        assert_eq!(parts(&value(r#"f"{x}""#)), ["''", "{x}"]);
+        // Two holes side by side: no text between them.
+        assert_eq!(parts(&value(r#"f"{x}{y}""#)), ["''", "{x}", "{y}"]);
+    }
+
+    /// A hole that is a plain string literal is text, and adjacent texts join — so the formatter, which prints a literal
+    /// operand as text, gives back an f-string that parses to the same tree.
+    #[test]
+    fn one_fstring_has_one_shape() {
+        assert_eq!(parts(&value(r#"f"a{"b"}c{x}""#)), ["'abc'", "{x}"]);
+        assert_eq!(parts(&value(r#"f"{"lit"}{x}{"t"}""#)), ["'lit'", "{x}", "'t'"]);
+        // `{{` and `}}` are a brace each; escapes read as a string literal's do.
+        assert_eq!(parts(&value(r#"f"{{a}}\n\"{x}\u{e9}""#)), ["'{a}\n\"'", "{x}", "'é'"]);
+        // With no hole left, it is the `Str` literal it spells.
+        for (src, text) in [(r#"f"plain""#, "plain"), (r#"f"""#, ""), (r#"f"{"only"}""#, "only"), (r#"f"{{}}""#, "{}")] {
+            let e = value(src);
+            let Expr::Lit { kind: LitKind::Str(s), .. } = &e else { panic!("{src}: {e:?}") };
+            assert_eq!(s, text, "{src}");
+        }
+    }
+
+    /// An f-string with no hole is its literal over the WHOLE of its source, `f"` to the closing quote — so a refusal of
+    /// it, the Atlas and the language server point at all of it, not at its text run alone.
+    #[test]
+    fn an_fstring_without_a_hole_spans_all_of_its_source() {
+        for (src, text) in [(r#"f"plain""#, "plain"), (r#"f"{"only"}""#, "only"), (r#"f"a{{b""#, "a{b")] {
+            let whole = format!("module m\nfn f() -> Int {{\nlet v = {src}\n0\n}}\n");
+            let e = value(src);
+            let Expr::Lit { kind: LitKind::Str(s), span, .. } = &e else { panic!("{src}: {e:?}") };
+            assert_eq!(s, text, "{src}");
+            assert_eq!(&whole[span.start as usize..span.end as usize], src, "{src}: the span is the whole f-string");
+        }
+    }
+
+    /// A hole is lexed as code: strings, records, calls, blocks and other f-strings nest, each brace counted.
+    #[test]
+    fn a_hole_holds_any_expression() {
+        for src in [
+            r#"f"{m.get("k")}""#,
+            r#"f"{P { x: 1 }.x}""#,
+            r#"f"{if b { 1 } else { 2 }}""#,
+            r#"f"{match o { Some(v) => v, None => 0 }}""#,
+            r#"f"{xs.map(fn(i: Int) -> Int { i * 2 })}""#,
+            r#"f"{f"in {n}"} out""#,
+            r#"f"{(1..3)}""#,
+            r#"f"{ x }""#,
+        ] {
+            let e = value(src);
+            assert!(matches!(e, Expr::Binary { op: BinOp::Interp, .. }), "{src}: {e:?}");
+        }
+        let e = value(r#"f"{f"in {n}"} out""#);
+        assert_eq!(parts(&e), ["''", "{f-string}", "' out'"]);
+    }
+
+    /// Python's format spec, conversion and `=` are refused once, naming the method that does each, never guessed at.
+    #[test]
+    fn a_python_spec_in_a_hole_is_refused_with_the_method() {
+        for (src, what) in [
+            (r#"f"{x:.2f}""#, "a format spec"),
+            (r#"f"{x!r}""#, "a conversion"),
+            (r#"f"{x=}""#, "a self-documenting `=`"),
+            (r#"f"{s:>8}""#, "a format spec"),
+        ] {
+            let d = errors(src);
+            assert_eq!(d.len(), 1, "{src}: {d:?}");
+            assert_eq!(d[0].code, "DL0201", "{src}");
+            assert!(d[0].message.contains(what) && d[0].message.contains("to_fixed"), "{src}: {}", d[0].message);
+        }
+    }
+
+    #[test]
+    fn the_malformed_fstrings_are_each_refused_once() {
+        for (src, code) in [
+            (r#"f"a{}b""#, "DL0202"),
+            (r#"f"a}b""#, "DL0101"),
+            (r#"f"a{1 +}b""#, "DL0202"),
+            ("f\"abc", "DL0102"),
+            ("f\"a{x", "DL0102"),
+        ] {
+            let d = errors(src);
+            assert!(!d.is_empty() && d[0].code == code, "{src}: {d:?}");
+            assert_eq!(d.len(), 1, "{src}: one refusal, no cascade: {d:?}");
+        }
+    }
+
+    /// `f"` begins an f-string only at a token's start: an identifier that ends in `f` is read whole.
+    #[test]
+    fn only_an_f_at_a_tokens_start_opens_an_fstring() {
+        let d = errors(r#"buf"x""#);
+        assert!(!d.is_empty(), "`buf\"x\"` is a name then a string, never an f-string: {d:?}");
+        let (tokens, _) = crate::lexer::lex(0, r#"buf"x" f "y""#);
+        assert!(!tokens.iter().any(|t| matches!(t.kind, TokenKind::FStrStart)), "{tokens:?}");
     }
 }

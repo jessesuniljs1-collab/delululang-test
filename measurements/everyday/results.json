@@ -1,0 +1,846 @@
+[
+ {
+  "id": "arith",
+  "cat": "basics",
+  "want": "variables and arithmetic",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "9 5 14 3 1",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "9 5 14 3 1",
+   "err": ""
+  }
+ },
+ {
+  "id": "if_else",
+  "cat": "basics",
+  "want": "if / else if / else",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "negzeropos",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "negzeropos",
+   "err": ""
+  }
+ },
+ {
+  "id": "while",
+  "cat": "basics",
+  "want": "while with break and continue",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "16",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "16",
+   "err": ""
+  }
+ },
+ {
+  "id": "for_list",
+  "cat": "basics",
+  "want": "for over a list",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "8",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "8",
+   "err": ""
+  }
+ },
+ {
+  "id": "for_range",
+  "cat": "basics",
+  "want": "for over a range",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "10 6",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "10 6",
+   "err": ""
+  }
+ },
+ {
+  "id": "recursion",
+  "cat": "basics",
+  "want": "functions and recursion",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "6765",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "6765",
+   "err": ""
+  }
+ },
+ {
+  "id": "compound",
+  "cat": "basics",
+  "want": "compound assignment",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "7",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "7",
+   "err": ""
+  }
+ },
+ {
+  "id": "concat",
+  "cat": "strings",
+  "want": "string concatenation and str()",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "n=42 f=1.5 b=true",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "n=42 f=1.5 b=true",
+   "err": ""
+  }
+ },
+ {
+  "id": "fstring",
+  "cat": "strings",
+  "want": "string interpolation",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "hi Ada, 3",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "hi Ada, 3",
+   "err": ""
+  }
+ },
+ {
+  "id": "str_index",
+  "cat": "strings",
+  "want": "indexing a string",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "e5",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "e5",
+   "err": ""
+  }
+ },
+ {
+  "id": "str_ops",
+  "cat": "strings",
+  "want": "split, trim, upper, replace",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "3 A,B,C a;b;c",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "3 A,B,C a;b;c",
+   "err": ""
+  }
+ },
+ {
+  "id": "str_find",
+  "cat": "strings",
+  "want": "find a substring",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "2",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "2",
+   "err": ""
+  }
+ },
+ {
+  "id": "str_fmt",
+  "cat": "strings",
+  "want": "join, padding, fixed decimals",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "a-b 007 3.14",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "a-b 007 3.14",
+   "err": ""
+  }
+ },
+ {
+  "id": "parse_int",
+  "cat": "strings",
+  "want": "parse an int from text",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "43",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "43",
+   "err": ""
+  }
+ },
+ {
+  "id": "int_math",
+  "cat": "numbers",
+  "want": "abs, min, max, pow",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "5 9 3 81",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "5 9 3 81",
+   "err": ""
+  }
+ },
+ {
+  "id": "float_math",
+  "cat": "numbers",
+  "want": "sqrt, pow, round",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "1.0 8.0",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "1.0 8.0",
+   "err": ""
+  }
+ },
+ {
+  "id": "bitwise",
+  "cat": "numbers",
+  "want": "bitwise operators",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "8 13 10 16 3",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "8 13 10 16 3",
+   "err": ""
+  }
+ },
+ {
+  "id": "record",
+  "cat": "types",
+  "want": "a struct with fields, updated",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "12",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "12",
+   "err": ""
+  }
+ },
+ {
+  "id": "enum_match",
+  "cat": "types",
+  "want": "an enum / sum type with match",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "7 -3",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "7 -3",
+   "err": ""
+  }
+ },
+ {
+  "id": "option",
+  "cat": "errors",
+  "want": "an optional value, matched",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "none",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "none",
+   "err": ""
+  }
+ },
+ {
+  "id": "result_q",
+  "cat": "errors",
+  "want": "errors as values with ?",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "2 odd",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "2 odd",
+   "err": ""
+  }
+ },
+ {
+  "id": "lambdas",
+  "cat": "collections",
+  "want": "map / filter / fold with lambdas",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "25",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "25",
+   "err": ""
+  }
+ },
+ {
+  "id": "sort",
+  "cat": "collections",
+  "want": "sort a list",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "1,2,3",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "1,2,3",
+   "err": ""
+  }
+ },
+ {
+  "id": "map",
+  "cat": "collections",
+  "want": "a hash map: insert, get, keys",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "2 a,b",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "2 a,b",
+   "err": ""
+  }
+ },
+ {
+  "id": "generics",
+  "cat": "types",
+  "want": "a generic function",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "5 a",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "5 a",
+   "err": ""
+  }
+ },
+ {
+  "id": "closure",
+  "cat": "collections",
+  "want": "a closure capturing a variable",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "7",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "7",
+   "err": ""
+  }
+ },
+ {
+  "id": "records_list",
+  "cat": "types",
+  "want": "a list of records",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "7",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "7",
+   "err": ""
+  }
+ },
+ {
+  "id": "const",
+  "cat": "basics",
+  "want": "a named constant",
+  "check_exit": 1,
+  "check_errors": 2,
+  "first_error": "DL0208: a module constant is written with `let`, not `const`: `let N: Int = 3`"
+ },
+ {
+  "id": "file_io",
+  "cat": "io",
+  "want": "write a file, read it back",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "hi",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "hi",
+   "err": ""
+  }
+ },
+ {
+  "id": "stdin",
+  "cat": "io",
+  "want": "read a line from standard input",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "got abc",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 1,
+   "ok": false,
+   "out": "",
+   "err": "error[DL1201]: WASM codegen does not support the method `.readline` — omit `--engine wasm` to run it on the interpreter\n  --> main.delulu:4:11\n   |\n 4 |     match out.readline() {\n   |           ^^^^^"
+  }
+ },
+ {
+  "id": "clock",
+  "cat": "io",
+  "want": "read the clock",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "ok",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "ok",
+   "err": ""
+  }
+ },
+ {
+  "id": "random",
+  "cat": "io",
+  "want": "a random number",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "ok",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "ok",
+   "err": ""
+  }
+ },
+ {
+  "id": "let_mut",
+  "cat": "basics",
+  "want": "let mut (Rust spelling; DeluluLang says var)",
+  "check_exit": 1,
+  "check_errors": 6,
+  "first_error": "DL0201: expected `=`, found identifier `x`"
+ },
+ {
+  "id": "method_call",
+  "cat": "missing?",
+  "want": "call a function as a method on your own type (p.norm2())",
+  "check_exit": 1,
+  "check_errors": 1,
+  "first_error": "DL0405: type `Point` has no method `norm2`"
+ },
+ {
+  "id": "impl_block",
+  "cat": "missing?",
+  "want": "methods declared on a type (impl / class)",
+  "check_exit": 1,
+  "check_errors": 9,
+  "first_error": "DL0208: expected an item (`fn`, `type`, `effect`, `actor`, `let`, or `pub`)"
+ },
+ {
+  "id": "interface",
+  "cat": "missing?",
+  "want": "an interface / trait",
+  "check_exit": 1,
+  "check_errors": 5,
+  "first_error": "DL0208: expected an item (`fn`, `type`, `effect`, `actor`, `let`, or `pub`)"
+ },
+ {
+  "id": "tuple",
+  "cat": "missing?",
+  "want": "a tuple",
+  "check_exit": 1,
+  "check_errors": 1,
+  "first_error": "DL0201: expected `)`, found `,`"
+ },
+ {
+  "id": "set",
+  "cat": "missing?",
+  "want": "a set",
+  "check_exit": 1,
+  "check_errors": 3,
+  "first_error": "DL0301: unknown name `Set`"
+ },
+ {
+  "id": "sort_by",
+  "cat": "missing?",
+  "want": "sort by a key",
+  "check_exit": 1,
+  "check_errors": 2,
+  "first_error": "DL0405: type `List[Str]` has no method `sort_by`"
+ },
+ {
+  "id": "comprehension",
+  "cat": "missing?",
+  "want": "a list comprehension",
+  "check_exit": 1,
+  "check_errors": 2,
+  "first_error": "DL0201: expected `]`, found `for`"
+ },
+ {
+  "id": "opt_methods",
+  "cat": "missing?",
+  "want": "Option methods (unwrap_or, is_some)",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "0",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "0",
+   "err": ""
+  }
+ },
+ {
+  "id": "res_methods",
+  "cat": "missing?",
+  "want": "Result methods (map, is_ok)",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "true",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "true",
+   "err": ""
+  }
+ },
+ {
+  "id": "args",
+  "cat": "missing?",
+  "want": "command-line arguments",
+  "check_exit": 1,
+  "check_errors": 2,
+  "first_error": "DL0405: type `Root` has no method `args`"
+ },
+ {
+  "id": "env",
+  "cat": "missing?",
+  "want": "an environment variable",
+  "check_exit": 1,
+  "check_errors": 4,
+  "first_error": "DL0405: type `Root` has no method `env`"
+ },
+ {
+  "id": "exit_code",
+  "cat": "missing?",
+  "want": "set the process exit code",
+  "check_exit": 1,
+  "check_errors": 1,
+  "first_error": "DL0405: type `Root` has no method `exit`"
+ },
+ {
+  "id": "sleep",
+  "cat": "missing?",
+  "want": "sleep",
+  "check_exit": 1,
+  "check_errors": 1,
+  "first_error": "DL0405: type `Cap[Clock]` has no method `sleep_ms`"
+ },
+ {
+  "id": "json",
+  "cat": "missing?",
+  "want": "parse JSON",
+  "check_exit": 1,
+  "check_errors": 5,
+  "first_error": "DL0301: unknown name `parse_json`"
+ },
+ {
+  "id": "chr_ord",
+  "cat": "missing?",
+  "want": "a character from its code, and back",
+  "check_exit": 1,
+  "check_errors": 2,
+  "first_error": "DL0301: unknown name `chr`"
+ },
+ {
+  "id": "try_catch",
+  "cat": "missing?",
+  "want": "exceptions (try / catch)",
+  "check_exit": 1,
+  "check_errors": 3,
+  "first_error": "DL0209: expected end of statement"
+ },
+ {
+  "id": "write_in_list",
+  "cat": "missing?",
+  "want": "update a record held in a list",
+  "check_exit": 1,
+  "check_errors": 1,
+  "first_error": "DL1604: cannot write a field through a `val` receiver — writes require `iso`, `trn`, or `ref`"
+ },
+ {
+  "id": "op_continuation",
+  "cat": "missing?",
+  "want": "an expression continued on the next line by an operator",
+  "check_exit": 1,
+  "check_errors": 2,
+  "first_error": "DL0201: expected `)`, found end of statement"
+ },
+ {
+  "id": "string_builder",
+  "cat": "strings",
+  "want": "build a string in a loop",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 0,
+   "ok": true,
+   "out": "012",
+   "err": ""
+  },
+  "wasm": {
+   "exit": 0,
+   "ok": true,
+   "out": "012",
+   "err": ""
+  }
+ },
+ {
+  "id": "main_err",
+  "cat": "errors",
+  "want": "main returns an error (exit code should be non-zero)",
+  "check_exit": 0,
+  "check_errors": 0,
+  "first_error": "",
+  "interp": {
+   "exit": 1,
+   "ok": true,
+   "out": "start",
+   "err": "error[DL0909]: `main` returned `Err`: boom\n  explain: delulu explain E-DL0909"
+  },
+  "wasm": {
+   "exit": 1,
+   "ok": true,
+   "out": "start",
+   "err": "error[DL0909]: `main` returned `Err`: boom\n  explain: delulu explain E-DL0909"
+  }
+ }
+]

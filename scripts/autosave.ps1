@@ -14,7 +14,7 @@
      origin is refused (after the launch, that is the whole development history).
   2. Snapshots UNCOMMITTED work - tracked edits and the new files git does not ignore - of every worktree onto a
      branch of its own: the repository's own checkout onto `autosave/laptop`, a linked worktree onto
-     `autosave/laptop-<its folder's name>` (`D:\nelan\dl-launch`, where the release branch is merged, onto
+     `autosave/laptop-<its folder's name>` (until the 2.0.0 launch, `D:\nelan\dl-launch` onto
      `autosave/laptop-dl-launch`; owner, 2026-10-22: "also snapshot the dl-launch worktree") - without touching
      HEAD, the index or the working tree (a private index, write-tree, commit-tree). Each snapshot's parents are
      the previous snapshot and HEAD, so the branch only ever fast-forwards. A snapshot is NOT a verified commit:
@@ -127,7 +127,7 @@ foreach ($b in (Git-Quiet for-each-ref '--format=%(refname:short)' refs/heads)) 
 
 # 2. Uncommitted work, in every worktree: a snapshot through a private index, so HEAD, the index and the tree are
 # untouched. Until 2026-10-22 only the repository's own checkout was read, so what a session left uncommitted in a
-# linked worktree (`D:\nelan\dl-launch`, where `launch/2.0.0` is merged) waited on this disk alone.
+# linked worktree (`D:\nelan\dl-launch`, gone since the 2.0.0 launch) waited on this disk alone.
 function Snapshot([string]$Dir, [string]$To, [string]$IndexName) {
     $script:Here = $Dir
     $where = if ($Dir -eq $Repo) { '' } else { " in $Dir" }

@@ -326,6 +326,10 @@ over for that one request only when the grant tree names the destination for the
 > Campaign finding **IF-1**: a program did exactly that while `delulu why Declassify` reported
 > *"program cannot perform `Declassify`"*.
 >
+> Until 2.0.0 there was a shorter way still: a pure closure may write to a list it captured, and the list was the plaintext,
+> outside. The closure works on **copies** of what it captured now, so nothing it writes outlives the call, and if it fails
+> nothing it says is shown (D-V2-250). Capture what it reads; keep nothing in it.
+>
 > The repair is that `verify` now carries `Declassify` too, so such a program is refused unless it
 > declares the effect. **That buys visibility, not impossibility.** A program that declares
 > `!{Declassify}` may still run the oracle — and `authority` will tell you before you run it. Treat
@@ -516,7 +520,8 @@ any other way.
 Inside that fragment the contract is **byte-identical** observable behaviour, and it is checked two
 ways: a curated parity set, and a generative fuzzer that runs **2,000** random console programs on
 both engines and compares their output exactly. Outside the fragment, a program does not miscompile —
-it is refused as **DL1201** and falls back to the interpreter, and that boundary is itself tested.
+it is refused as **DL1201** before anything runs (leave out `--engine wasm` to use the interpreter), and that
+boundary is itself tested.
 Fail-closed at the edge is the property that makes a partial backend safe to have.
 
 **What "fragment" means concretely.** Measured, not estimated. What compiles today is roughly:
@@ -1516,7 +1521,7 @@ structural key's canonical form is a design nobody has made.
 
 Map iteration is ascending by key, and `keys()` and `values()` agree with it, which makes map output
 reproducible across runs, platforms and allocators — the property that lets a test compare it at
-all. None of the fifteen lower to WebAssembly: the backend has no `List` in its type lattice and
+all. *(At P3; most of them compile since 2026-10-21, RW 3.4.)* None of the fifteen lowered to WebAssembly: the backend had no `List` in its type lattice and
 never did, so `xs.len()` has always answered `DL1201` there, and P3 changed nothing about that
 except to write it down.
 
@@ -1539,9 +1544,9 @@ holding no authority, in a jailed process on all three systems and in its own ke
 on Linux (this chapter's list above called the microVM launch "not built"; V2 built it); budgets on
 every run, as an authority dimension a delegation can only narrow; a real network client; plugins
 loaded at run time; the standard library; the agent surfaces of Chapter 13; a release workflow (its
-dry run builds and installs four targets and publishes nothing — you still build from source); and an
+first release, 2.0.0, is archives for four targets, each checksummed, attested and installed as a gate); and an
 external launcher (`--sandbox-backend external:CMD`, level 3, whose wall is reported as unmeasured).
-In progress: the verification-depth work and the attestation seam; owner-gated: the autonomy work. `V2_PHASE_STATUS.md` is the one-page answer to "where is it now".
+`V2_PHASE_STATUS.md` is the one-page answer to "where is it now".
 
 ### What actually remains
 
@@ -1553,9 +1558,9 @@ Ordered by what would most change the language's usefulness, not by ease:
 3. **Mechanize Delulu Core.** The soundness argument is design-level and test-enforced; a
    machine-checked core is what would make the strongest claims safe to state without hedging.
 4. **Widen the WASM backend** past its measured fragment, or retire the parity claim to match it.
-5. **Decide distribution.** Nothing is released anywhere — the source has sat in a public *testing*
-   repository since 2026-09-17, which is not a release — and that is a decision nobody has made
-   rather than an obstacle anyone has hit.
+5. **Widen distribution.** 2.0.0 is released as archives with checksums and build attestations on
+   the project's Releases page; there is no registry or package-manager entry, and a signed
+   Verified-class package channel is still to be decided.
 6. **A signed Verified-class hardware adapter**, which is what the specification describes and what a
    real deployment would require.
 
@@ -1575,7 +1580,7 @@ registered in it.
 Beyond v1.0, the language changes only through a public **RFC process**, with entrenchment analysis
 required for anything touching the constitution's core or its honesty limits. The stability contract
 is real: from 1.0, the grammar, the typing/effect/authority rules, the diagnostic codes, and the JSON
-schemas are add-only. Code you write against v1.0 keeps working.
+schemas are add-only. 2.0 made the breaking changes its CHANGELOG lists.
 
 The destination is a language where — whether you are a human building your first tool or an AI
 orchestrating a thousand agents across physical and digital systems — the question *"what can this

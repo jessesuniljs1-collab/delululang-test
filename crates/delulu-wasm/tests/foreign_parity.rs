@@ -309,3 +309,38 @@ fn python_programs_are_dl1201_on_the_wasm_backend() {
         Ok(_) => panic!("a python-using program must not compile to WASM in phase 4g"),
     }
 }
+
+/// ROW-GATE-1: binding a library is no effect in the checker's row, so a program that binds one and calls nothing in it runs,
+/// held to the row it was checked to have; a call outside that row does not happen (D-V2-252).
+#[test]
+fn a_bound_library_is_no_effect_and_its_call_is_one() {
+    for (call, effects, row, want) in [
+        ("c.println(\"bound\")", "Write", &["Write"][..], Ok("bound")),
+        ("c.println(m.dl_hello())", "ForeignCall, Write", &["Write"][..], Err("would perform `ForeignCall`")),
+    ] {
+        let src = format!(
+            "module m\nforeign \"c\" lib fixture {{ fn dl_hello() -> Str }}\n{GET}\
+             fn main(root: Root) ! {{{effects}}} {{ let c = root.console()\n\
+             match get(root) {{ Ok({}) => {call}, Err(_) => c.println(\"bind failed\") }} }}\n",
+            if want.is_ok() { "_" } else { "m" }
+        );
+        let checked = check_source(0, &src);
+        assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+        let wasm = compile_module_with(&checked.module, &checked.result.foreign_binds).expect("compiles");
+        let cfg = HostConfig {
+            console: true,
+            foreign_load: true,
+            foreign_grants: HashMap::from([("fixture".to_string(), fixture_path().to_string())]),
+            foreign_sigs: foreign_sigs(&checked.module),
+            foreign_max_ret: MAX,
+            declared_effects: Some(row.iter().map(|e| e.to_string()).collect()),
+            row_checked_here: true,
+            ..HostConfig::default()
+        };
+        match (run_main(&wasm, &cfg), want) {
+            (Ok(out), Ok(want)) => assert_eq!(out.trim(), want),
+            (Err(e), Err(want)) => assert!(e.message().contains("DL1101") && e.message().contains(want), "{}", e.message()),
+            (got, want) => panic!("{want:?}: {:?}", got.map_err(|e| e.message().to_string())),
+        }
+    }
+}

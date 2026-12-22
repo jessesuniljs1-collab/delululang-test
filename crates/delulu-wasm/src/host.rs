@@ -276,6 +276,8 @@ struct HostState {
     secrets: SecretGrants,
     /// ARTIFACT-CLAIM-1: a `.dwx`'s declared effects, the ceiling `custody_allows` enforces (`HostConfig::declared_effects`).
     declared_effects: Option<std::collections::BTreeSet<String>>,
+    /// Whether `declared_effects` is what the checker found of a program compiled here, not an artifact's claim (ROW-GATE-1).
+    row_checked_here: bool,
     /// `Some(ms)` fixes `Cap[Clock].now_ms()` for deterministic replay (spec §6.2); `None` = wall clock.
     fixed_clock_ms: Option<i64>,
     /// The xorshift64 PRNG state for `Cap[Rand]` — seeded identically to the interpreter's so seeded
@@ -290,6 +292,10 @@ struct HostState {
     refused: Option<String>,
     /// Where the guest was when `refused` was recorded (B5): its frames, as [`WasmError::Trap`] carries them.
     refused_at: Vec<(u32, u32)>,
+    /// DL0909 (D-V2-241): the words for the `Err` that `main` returned, told by its wrapper (`delulu:main.returned_err`).
+    /// Kept apart from `refused` because the run is not over: an actor program still drains to quiescence first, as on
+    /// the interpreter.
+    main_error: Option<String>,
     // ----- Stage 4 phase 4g: C FFI + effect tracing --------------------------------------------
     /// Whether `root.foreign_load()` may mint a `Cap[ForeignLoad]` (i.e. some `foreign.c` lib or
     /// `foreign.python` pattern is granted — mirrors the interpreter's `RootVal.foreign_load`).
@@ -346,6 +352,10 @@ impl HostState {
         if declared.contains(effect) {
             return true;
         }
+        if self.row_checked_here {
+            self.refused = Some(format!("DL1101: {}", delulu_runtime::interp::outside_the_row(effect, declared)));
+            return false;
+        }
         self.refused = Some(format!(
             "DL1202: the artifact performed `{effect}`, an effect its `delulu:authority` manifest does not declare (it \
              declares {}) — its manifest is not this code's, so nothing it did not declare runs",
@@ -371,7 +381,11 @@ impl HostState {
         // ARTIFACT-CLAIM-1: an artifact's declared effects are a ceiling its code cannot pass — asked first, of every effect
         // the host performs, by the rule the grant tree applies (`Op::required_effect`). Its code hash binds only the code,
         // so the manifest is its builder's word; enforced, the review surface that reads it is true of what can run.
-        if let Some(effect) = op.required_effect() {
+        //
+        // Binding a library is no effect in the checker's row, on either engine; calling it is, and `foreign_call` asks. A
+        // program that binds one and calls nothing in it is honest (ROW-GATE-1); an artifact is held as it was.
+        let bound_only = self.row_checked_here && op == CustodyOp::ForeignBind;
+        if let Some(effect) = op.required_effect().filter(|_| !bound_only) {
             if !self.declared_allows(effect.name()) {
                 return false;
             }
@@ -647,7 +661,7 @@ fn send_plain(
             caller.data_mut().push_refusal_trace("Net", method, "Http", file, start, end);
             return 0;
         }
-        delulu_runtime::egress::begin_fetch();
+        delulu_runtime::egress::begin_fetch(caller.data().custody.clone());
     }
     let capv = delulu_runtime::value::CapVal {
         kind: delulu_check::ResourceKind::Http,
@@ -755,7 +769,7 @@ fn send_with_secret(
             caller.data_mut().push_refusal_trace("Net", method, "Http", file, start, end);
             return 0;
         }
-        delulu_runtime::egress::begin_fetch();
+        delulu_runtime::egress::begin_fetch(caller.data().custody.clone());
     }
     let capv = delulu_runtime::value::CapVal {
         kind: delulu_check::ResourceKind::Http,
@@ -845,6 +859,76 @@ fn guest_alloc(caller: &mut Caller<'_, HostState>, n: i32) -> Result<i32, ()> {
     }
     g.set(&mut *caller, Val::I32(end as u32 as i32)).map_err(|_| ())?;
     Ok(base)
+}
+
+/// `Cap[Console].println(s)` (`method` "println") or `print(s)` (`method` "print", no line's end): the string read from the
+/// guest's memory, its `Write` trace recorded at dispatch, the custody asked, then the output — as the interpreter's
+/// `emit_console` writes it.
+fn console_write(caller: &mut Caller<'_, HostState>, (cap, ptr): (i32, i32), (file, start, end): (i32, i32, i32), method: &str) {
+    let newline = method == "println";
+    if caller.data().refused.is_some() {
+        return; // a prior refusal stands as the root cause; don't clobber it with a use-site error
+    }
+    let ok = caller.data().caps.get(cap as usize).map(|c| matches!(c, CapKind::Console)).unwrap_or(false);
+    if !ok {
+        caller.refuse(format!("DL0904: handle {cap} is not a granted Console capability"));
+        return;
+    }
+    let Some(mem) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
+        caller.refuse("guest exports no `memory`".into());
+        return;
+    };
+    let s = {
+        let data = mem.data(&caller);
+        // A wasm pointer is an UNSIGNED 32-bit offset; interpret it that way and use checked
+        // arithmetic so a hostile `ptr` (e.g. -1 / near u32::MAX) can never overflow `usize`
+        // and panic the host — a host panic inside a wasm callback would abort the process.
+        let p = ptr as u32 as usize;
+        let header_end = match p.checked_add(4) {
+            Some(e) if e <= data.len() => e,
+            _ => {
+                caller.refuse(format!("DL0903: string header at {p} is out of bounds (memory is {} bytes)", data.len()));
+                return;
+            }
+        };
+        let len = u32::from_le_bytes([data[p], data[p + 1], data[p + 2], data[p + 3]]) as usize;
+        let body_end = match header_end.checked_add(len) {
+            Some(e) if e <= data.len() => e,
+            _ => {
+                caller.refuse(format!(
+                    "DL0903: string of {len} bytes at {header_end} runs past the end of memory ({} bytes)",
+                    data.len()
+                ));
+                return;
+            }
+        };
+        String::from_utf8_lossy(&data[header_end..body_end]).to_string()
+    };
+    // Record the Write `TraceRecord` (detail = the printed string, matching the interpreter's
+    // `trace_detail`) at DISPATCH — before the custody decides, as the interpreter records it (RW 4.64:
+    // reading the guest's string performs nothing, so the order costs nothing and the traces agree).
+    caller.data_mut().push_trace("Write", method, "Console", Some(s.clone()), file, start, end);
+    // Custody gate (Stage 5 phase 5f, epoch class). A denial is recorded, never an Err (trap 5) — and
+    // followed in the trace by its refusal (D-V2-129).
+    if !caller.custody_allows(CustodyOp::Console, None) {
+        caller.data_mut().push_refusal_trace("Write", method, "Console", file, start, end);
+        return;
+    }
+    if caller.data().stream_console {
+        if newline {
+            println!("{s}");
+        } else {
+            use std::io::Write as _;
+            print!("{s}");
+            let _ = std::io::stdout().flush();
+        }
+        return;
+    }
+    let out = &mut caller.data_mut().output;
+    out.push_str(&s);
+    if newline {
+        out.push('\n');
+    }
 }
 
 /// What an access outside the guest's memory, or a memory that could not grow, is reported as (WASM-OOM-1).
@@ -1110,7 +1194,30 @@ fn link_list_host(linker: &mut Linker<HostState>) -> Result<(), WasmError> {
             },
         )
         .map_err(instantiate)?;
+    // RW 2.36: `List.step_by(k)` — a step below 1 is the interpreter's DL0908 in its words, then a trap.
+    linker
+        .func_wrap(
+            "delulu:list",
+            "step_by",
+            move |mut caller: Caller<'_, HostState>, list: i32, k: i64| -> wasmtime::Result<i32> {
+                if k < 1 {
+                    let m = format!("DL0908: {}", delulu_runtime::prim::step_by_fault(k));
+                    caller.refuse_first(|| m.clone());
+                    return Err(wasmtime::Error::msg(m));
+                }
+                step_by_list(&mut caller, list, k as u64).ok_or_else(|| fault(&mut caller))
+            },
+        )
+        .map_err(instantiate)?;
     Ok(())
+}
+
+/// `List.step_by(k)` (RW 2.36): a new list of every `k`th slot from the first, each copied whole — `k >= 1`.
+fn step_by_list(caller: &mut Caller<'_, HostState>, list: i32, k: u64) -> Option<i32> {
+    let (n, data) = list_header(caller, list)?;
+    let slots = guest_read(caller, data, (n as usize).checked_mul(8)?)?;
+    let out: Vec<u8> = slots.chunks_exact(8).step_by(usize::try_from(k).unwrap_or(usize::MAX)).flatten().copied().collect();
+    write_slot_list(caller, (out.len() / 8) as u32, &out)
 }
 
 /// The `delulu:map` interface (RW 3.4): a `Map` lives in the guest's memory, its values the guest's own, and the host
@@ -1362,64 +1469,18 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
             "delulu:cap",
             "console_println",
             |mut caller: Caller<'_, HostState>, cap: i32, ptr: i32, file: i32, start: i32, end: i32| {
-                if caller.data().refused.is_some() {
-                    return; // a prior refusal stands as the root cause; don't clobber it with a use-site error
-                }
-                let ok = caller.data().caps.get(cap as usize).map(|c| matches!(c, CapKind::Console)).unwrap_or(false);
-                if !ok {
-                    caller.refuse(format!("DL0904: handle {cap} is not a granted Console capability"));
-                    return;
-                }
-                let Some(mem) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
-                    caller.refuse("guest exports no `memory`".into());
-                    return;
-                };
-                let s = {
-                    let data = mem.data(&caller);
-                    // A wasm pointer is an UNSIGNED 32-bit offset; interpret it that way and use checked
-                    // arithmetic so a hostile `ptr` (e.g. -1 / near u32::MAX) can never overflow `usize`
-                    // and panic the host — a host panic inside a wasm callback would abort the process.
-                    let p = ptr as u32 as usize;
-                    let header_end = match p.checked_add(4) {
-                        Some(e) if e <= data.len() => e,
-                        _ => {
-                            caller.refuse(format!(
-                                "DL0903: string header at {p} is out of bounds (memory is {} bytes)",
-                                data.len()
-                            ));
-                            return;
-                        }
-                    };
-                    let len = u32::from_le_bytes([data[p], data[p + 1], data[p + 2], data[p + 3]]) as usize;
-                    let body_end = match header_end.checked_add(len) {
-                        Some(e) if e <= data.len() => e,
-                        _ => {
-                            caller.refuse(format!(
-                                "DL0903: string of {len} bytes at {header_end} runs past the end of memory ({} bytes)",
-                                data.len()
-                            ));
-                            return;
-                        }
-                    };
-                    String::from_utf8_lossy(&data[header_end..body_end]).to_string()
-                };
-                // Record the Write `TraceRecord` (detail = the printed string, matching the interpreter's
-                // `trace_detail`) at DISPATCH — before the custody decides, as the interpreter records it (RW 4.64:
-                // reading the guest's string performs nothing, so the order costs nothing and the traces agree).
-                caller.data_mut().push_trace("Write", "println", "Console", Some(s.clone()), file, start, end);
-                // Custody gate (Stage 5 phase 5f, epoch class). A denial is recorded, never an Err (trap 5) — and
-                // followed in the trace by its refusal (D-V2-129).
-                if !caller.custody_allows(CustodyOp::Console, None) {
-                    caller.data_mut().push_refusal_trace("Write", "println", "Console", file, start, end);
-                    return;
-                }
-                if caller.data().stream_console {
-                    println!("{s}");
-                    return;
-                }
-                let out = &mut caller.data_mut().output;
-                out.push_str(&s);
-                out.push('\n');
+                console_write(&mut caller, (cap, ptr), (file, start, end), "println")
+            },
+        )
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // RW 2.36's programs: `Cap[Console].print(s)`, `println` without the line's end — the same trace, custody and
+    // refusals. It was DL1201 on `--engine wasm`.
+    linker
+        .func_wrap(
+            "delulu:cap",
+            "console_print",
+            |mut caller: Caller<'_, HostState>, cap: i32, ptr: i32, file: i32, start: i32, end: i32| {
+                console_write(&mut caller, (cap, ptr), (file, start, end), "print")
             },
         )
         .map_err(|e| WasmError::Instantiate(e.to_string()))?;
@@ -1823,7 +1884,7 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                         caller.data_mut().push_refusal_trace("Net", "get", "Http", file, start, end);
                         return 0;
                     }
-                    delulu_runtime::egress::begin_fetch();
+                    delulu_runtime::egress::begin_fetch(caller.data().custody.clone());
                 }
                 let capv = delulu_runtime::value::CapVal {
                     kind: delulu_check::ResourceKind::Http,
@@ -2430,6 +2491,17 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                 // exactly as the interpreter's `trace_foreign` does.
                 let detail = format!("{}.{}", handle.name, method);
                 caller.data_mut().push_trace("ForeignCall", &method, &handle.name, Some(detail), file, start, end);
+                if !caller.declared_allows("ForeignCall") {
+                    caller.data_mut().push_refusal_trace("ForeignCall", &method, &handle.name, file, start, end);
+                    return 0;
+                }
+                // LEASE-FOREIGN-1: the bind asked the custody once; each call asks that the run's node still stands.
+                let held = caller.data().custody.clone().map(|c| c.borrow_mut().check_held(delulu_check::Effect::ForeignCall));
+                if let Some(CustodyDecision::Deny(d)) = held {
+                    caller.data_mut().push_refusal_trace("ForeignCall", &method, &handle.name, file, start, end);
+                    caller.refuse(format!("{}: {}", d.code, d.message));
+                    return 0;
+                }
                 let Some(args) = read_fvals(&mut caller, args_ptr, argc) else {
                     caller.refuse("DL0903: foreign args buffer is out of bounds".into());
                     return 0;
@@ -2490,6 +2562,19 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
             caller.refuse_first(|| format!("DL0903: index {index} out of bounds (len {len})"));
         })
         .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // RW 2.36: how many `Int`s a range used as a list holds, by the interpreter's own count — or, for one longer than a
+    // list holds, its DL0908 in the interpreter's words, recorded, and -1: the guest then traps.
+    linker
+        .func_wrap("delulu:list", "range_len", |mut caller: Caller<'_, HostState>, lo: i64, hi: i64, inclusive: i32| -> i64 {
+            match delulu_runtime::prim::range_len(lo, hi, inclusive != 0) {
+                Ok(n) => n as i64,
+                Err(m) => {
+                    caller.refuse_first(|| format!("DL0908: {m}"));
+                    -1
+                }
+            }
+        })
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
     // A `match` testing inside a constructor that no arm matched (`codegen.rs`'s `compile_match_ordered`): the guest calls
     // this and then traps, and the run reports the interpreter's own fault (`interp.rs`'s `eval_match`), word for word.
     linker
@@ -2512,27 +2597,42 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
         .func_wrap(
             "delulu:str",
             "str_method",
-            |mut caller: Caller<'_, HostState>, s: i32, method: i32, a: i32, b: i32, lo: i64, hi: i64| -> i32 {
+            |mut caller: Caller<'_, HostState>, s: i32, method: i32, a: i32, b: i32, lo: i64, hi: i64| -> wasmtime::Result<i32> {
                 if caller.data().refused.is_some() {
-                    return 0;
+                    return Ok(0);
                 }
-                let Some((name, strs, ints)) = crate::codegen::str_method_arity(method) else {
+                let Some((name, kinds)) = crate::codegen::str_method_arity(method) else {
                     caller.refuse(format!("DL0907: no `Str` method numbered {method}"));
-                    return 0;
+                    return Ok(0);
                 };
                 let recv = read_guest_str(&mut caller, s);
-                let given: Option<Vec<String>> = [a, b].into_iter().take(strs).map(|p| read_guest_str(&mut caller, p)).collect();
-                let (Some(recv), Some(given)) = (recv, given) else {
+                // RW 2.37: each argument from its own slot, in the method's order — `Str`s from `a` then `b`, `Int`s from
+                // `lo` then `hi` (`pad_left(width, fill)` takes an `Int` first).
+                let (mut strs, mut ints) = ([a, b].into_iter(), [lo, hi].into_iter());
+                let mut args: Vec<Value> = Vec::new();
+                let mut outside = recv.is_none();
+                for is_str in kinds {
+                    if is_str {
+                        match strs.next().and_then(|p| read_guest_str(&mut caller, p)) {
+                            Some(t) => args.push(Value::str(t)),
+                            None => outside = true,
+                        }
+                    } else {
+                        args.push(Value::Int(ints.next().unwrap_or(0)));
+                    }
+                }
+                let (Some(recv), false) = (recv, outside) else {
                     caller.refuse(format!("DL0903: a string given to `{name}` lies outside the guest's memory"));
-                    return 0;
+                    return Ok(0);
                 };
-                let mut args: Vec<Value> = given.into_iter().map(Value::str).collect();
-                args.extend([lo, hi].into_iter().take(ints).map(Value::Int));
                 let answer = match delulu_runtime::prim::call_str_method(&recv, name, &args, delulu_diag::Span::new(0, 0, 0)) {
                     Ok(v) => v,
+                    // RW 2.37: a fault (`s[i]` past the end, `repeat` of a negative count) is recorded in the interpreter's
+                    // words and traps, so the guest never goes on past it — as the math methods' faults do.
                     Err(fault) => {
-                        caller.refuse(format!("{}: {}", fault.code, fault.message));
-                        return 0;
+                        let why = format!("{}: {}", fault.code, fault.message);
+                        caller.refuse_first(|| why.clone());
+                        return Err(wasmtime::Error::msg(why));
                     }
                 };
                 let parts: Option<Vec<String>> = match &answer {
@@ -2547,20 +2647,99 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                     _ => None,
                 };
                 let written = match (answer, parts) {
-                    (Value::Bool(yes), _) => return i32::from(yes),
+                    (Value::Bool(yes), _) => return Ok(i32::from(yes)),
                     (Value::Str(t), _) => write_str_cell(&mut caller, &t),
                     (Value::List(_), Some(parts)) => write_str_list(&mut caller, &parts),
                     _ => {
                         caller.refuse(format!("DL0907: `{name}` answered a value the WASM engine does not hold"));
-                        return 0;
+                        return Ok(0);
                     }
                 };
-                written.unwrap_or_else(|()| {
+                Ok(written.unwrap_or_else(|()| {
                     caller.refuse(MEMORY_EXHAUSTED.into());
                     0
-                })
+                }))
             },
         )
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // RW 2.37: `Str.find`, `rfind` and `count` (`codegen.rs`'s `STR_FIND_METHODS`), by the interpreter's own
+    // `call_str_method`: a flag and an `Int` — `find`'s `Some(place)` as 1 and the place, its `None` as 0, and `count`'s
+    // answer with the flag 1. The guest builds the `Option[Int]`.
+    linker
+        .func_wrap(
+            "delulu:str",
+            "str_find",
+            |mut caller: Caller<'_, HostState>, s: i32, method: i32, sub: i32| -> wasmtime::Result<(i32, i64)> {
+                let Some(name) = usize::try_from(method).ok().and_then(|i| crate::codegen::STR_FIND_METHODS.get(i)) else {
+                    caller.refuse(format!("DL0907: no `Str` method numbered {method}"));
+                    return Ok((0, 0));
+                };
+                let (Some(recv), Some(sub)) = (read_guest_str(&mut caller, s), read_guest_str(&mut caller, sub)) else {
+                    caller.refuse(format!("DL0903: a string given to `{name}` lies outside the guest's memory"));
+                    return Ok((0, 0));
+                };
+                match delulu_runtime::prim::call_str_method(&recv, name, &[Value::str(sub)], delulu_diag::Span::new(0, 0, 0)) {
+                    Ok(Value::Int(n)) => Ok((1, n)),
+                    Ok(Value::Variant { name: c, fields }) if &*c == "Some" => match fields.first() {
+                        Some(Value::Int(n)) => Ok((1, *n)),
+                        _ => Ok(unheld(&mut caller, name, &Value::Unit, (0, 0))),
+                    },
+                    Ok(Value::Variant { name: c, .. }) if &*c == "None" => Ok((0, 0)),
+                    Ok(other) => Ok(unheld(&mut caller, name, &other, (0, 0))),
+                    Err(fault) => {
+                        let why = format!("{}: {}", fault.code, fault.message);
+                        caller.refuse_first(|| why.clone());
+                        Err(wasmtime::Error::msg(why))
+                    }
+                }
+            },
+        )
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // RW 2.37: `Float.to_fixed(digits)` by the interpreter's own `float_to_fixed`; its DL0908 (digits outside 0 to 100)
+    // is recorded and traps.
+    linker
+        .func_wrap(
+            "delulu:math",
+            "float_to_fixed",
+            |mut caller: Caller<'_, HostState>, x: f64, digits: i64| -> wasmtime::Result<i32> {
+                match delulu_runtime::prim::float_to_fixed(x, digits, delulu_diag::Span::new(0, 0, 0)) {
+                    Ok(text) => Ok(write_str_cell(&mut caller, &text).unwrap_or_else(|()| {
+                        caller.refuse(MEMORY_EXHAUSTED.into());
+                        0
+                    })),
+                    Err(fault) => {
+                        let why = format!("{}: {}", fault.code, fault.message);
+                        caller.refuse_first(|| why.clone());
+                        Err(wasmtime::Error::msg(why))
+                    }
+                }
+            },
+        )
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // RW 2.35: a shift whose count is outside 0 to 63. The guest calls this and then traps, and the run reports what is
+    // recorded here — the interpreter's own DL0908 (`prim::shift_count_fault`), word for word.
+    linker
+        .func_wrap("delulu:math", "shift_fault", |mut caller: Caller<'_, HostState>, count: i64, left: i32| {
+            caller.refuse_first(|| format!("DL0908: {}", delulu_runtime::prim::shift_count_fault(left != 0, count)));
+        })
+        .map_err(|e| WasmError::Instantiate(e.to_string()))?;
+    // D-V2-241: `main` returned `Err`. Its wrapper passes the cell and the descriptor of `Result[Unit, E]` (an `Err`'s
+    // payload stands where any constructor's does), or 0 for an error whose type may not be shown. The words are the
+    // interpreter's own (`prim::main_error_words`).
+    linker
+        .func_wrap("delulu:main", "returned_err", |mut caller: Caller<'_, HostState>, cell: i32, desc: i32| {
+            let words = if desc == 0 {
+                delulu_runtime::prim::main_error_words(None)
+            } else {
+                match reify_values(&mut caller, desc, &[cell]).as_deref() {
+                    Some([Value::Variant { fields, .. }]) => {
+                        delulu_runtime::prim::main_error_words(Some(fields.first().unwrap_or(&Value::Unit)))
+                    }
+                    _ => return, // `reify_values` recorded why the cell could not be read, and that ends the run
+                }
+            };
+            caller.data_mut().main_error = Some(words);
+        })
         .map_err(|e| WasmError::Instantiate(e.to_string()))?;
     // ----- RW 2.38 (D-V2-223): the `delulu:math` host interface (pure: neither traced nor gated) ---------------------
     // An `Int` or `Float` method (`codegen.rs`'s `INT_METHODS` and `FLOAT_METHODS`) run by the interpreter's own
@@ -2606,10 +2785,9 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                 let span = delulu_diag::Span::new(0, 0, 0);
                 match delulu_runtime::prim::call_float_method(x, name, &[Value::Float(a), Value::Float(b)], span) {
                     Ok(Value::Float(v)) => Ok(v),
-                    Ok(other) => Err(math_fault(
-                        &mut caller,
-                        format!("DL0907: `{name}` answered {} — not a `Float`", other.display()),
-                    )),
+                    Ok(other) => {
+                        Err(math_fault(&mut caller, format!("DL0907: `{name}` answered {} — not a `Float`", other.display())))
+                    }
                     Err(fault) => Err(math_fault(&mut caller, format!("{}: {}", fault.code, fault.message))),
                 }
             },
@@ -2685,6 +2863,9 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
                 if caller.data().refused.is_some() {
                     return -1;
                 }
+                if !caller.declared_allows("Async") {
+                    return -1;
+                }
                 let nactors = caller.data().actor_rt.table.actors.len();
                 if actor_idx < 0 || actor_idx as usize >= nactors {
                     caller.refuse(format!("actor index {actor_idx} out of range"));
@@ -2704,6 +2885,9 @@ fn build_linker(engine: &Engine) -> Result<Linker<HostState>, WasmError> {
             "actor_send",
             |mut caller: Caller<'_, HostState>, slot: i64, behavior_idx: i32, args_ptr: i32, argc: i32| {
                 if caller.data().refused.is_some() {
+                    return;
+                }
+                if !caller.declared_allows("Async") {
                     return;
                 }
                 let slot = slot as u64;
@@ -2807,6 +2991,11 @@ fn refusal(state: &HostState) -> Option<WasmError> {
     state.refused.clone().map(|why| WasmError::Trap(why, state.refused_at.clone()))
 }
 
+/// The `Err` that `main` returned, as the run's end (DL0909, D-V2-241): asked after every refusal, which happened first.
+fn main_error(state: &HostState) -> Option<WasmError> {
+    state.main_error.as_ref().map(|why| WasmError::Trap(format!("DL0909: {why}"), Vec::new()))
+}
+
 /// A backtrace's frames, innermost first: each wasm function's index and the offset in its body of the instruction it is
 /// at. A frame that called on is read at its call (wasmtime looks a caller's return address up one byte back).
 fn guest_frames(bt: &WasmBacktrace) -> Vec<(u32, u32)> {
@@ -2877,8 +3066,8 @@ fn finish(mut store: Store<HostState>, func: wasmtime::Func, params: &[Val]) -> 
     let mut results: [Val; 0] = [];
     func.call(&mut store, params, &mut results).map_err(|e| trap_or_refusal(&store, &e))?;
     let state = store.into_data();
-    if let Some(refused) = refusal(&state) {
-        return Err(refused);
+    if let Some(ended) = refusal(&state).or_else(|| main_error(&state)) {
+        return Err(ended);
     }
     Ok(state.output)
 }
@@ -2900,12 +3089,14 @@ pub fn run_console_fn(wasm: &[u8], name: &str, cap_handles: &[usize]) -> Result<
         net_special: Vec::new(),
         secrets: SecretGrants::default(),
         declared_effects: None,
+        row_checked_here: false,
         fixed_clock_ms: None,
         rng: seed_rng(None),
         output: String::new(),
         stream_console: false,
         refused: None,
         refused_at: Vec::new(),
+        main_error: None,
         foreign_load_granted: false,
         foreign_grants: HashMap::new(),
         foreign_sigs: HashMap::new(),
@@ -2944,12 +3135,14 @@ fn main_host_state(cfg: &HostConfig, actor_rt: ActorRuntime) -> HostState {
         net_special: cfg.net_special.clone(),
         secrets: cfg.secrets.clone(),
         declared_effects: cfg.declared_effects.clone(),
+        row_checked_here: cfg.row_checked_here,
         fixed_clock_ms: cfg.fixed_clock_ms,
         rng: seed_rng(cfg.rand_seed),
         output: String::new(),
         stream_console: cfg.stream_console,
         refused: None,
         refused_at: Vec::new(),
+        main_error: None,
         foreign_load_granted: cfg.foreign_load,
         foreign_grants: cfg.foreign_grants.clone(),
         foreign_sigs: cfg.foreign_sigs.clone(),
@@ -2986,6 +3179,8 @@ pub struct HostConfig {
     /// ARTIFACT-CLAIM-1: for a `.dwx` run, the effects its manifest declares — a ceiling: an effect outside it is refused
     /// (DL1202) before the custody is asked. `None` for a program compiled here, whose row the checker computed.
     pub declared_effects: Option<std::collections::BTreeSet<String>>,
+    /// `declared_effects` is the checker's own row of a program compiled here, and a refusal says so (ROW-GATE-1).
+    pub row_checked_here: bool,
     /// `Some(ms)` fixes `Cap[Clock].now_ms()` for deterministic replay (spec §6.2); `None` = wall clock.
     pub fixed_clock_ms: Option<i64>,
     /// `Some(seed)` seeds `Cap[Rand]` deterministically (spec §6.2); `None` = a nondeterministic seed.
@@ -3076,8 +3271,8 @@ fn run_actors_in(mut store: Store<HostState>, instance: Instance) -> Result<(Str
     // empty AND no turn is running — trivially true single-threaded once the queue drains).
     drain_actors(&mut store, &instance)?;
     let data = store.into_data();
-    if let Some(refused) = refusal(&data) {
-        return Err(refused);
+    if let Some(ended) = refusal(&data).or_else(|| main_error(&data)) {
+        return Err(ended);
     }
     Ok((data.output, data.actor_rt.report()))
 }

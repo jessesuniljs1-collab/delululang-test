@@ -74,3 +74,74 @@ fn honest_constants_still_check() {
          fn count() -> Int { NAMES.len() }\n",
     );
 }
+
+/// CONST-TYPE-1 (D-V2-245): a constant has one type, whatever the order. A use in an EARLIER constant's value had a type of
+/// its own that nothing compared with the real one, so a `! {Write}` function was taken for a pure one and a program
+/// `delulu authority` called pure wrote to the console.
+#[test]
+fn a_later_constant_has_its_own_type_in_an_earlier_one() {
+    refused_with(
+        "module m\n\
+         let RUN = fn(c: Cap[Console]) -> Unit { let f: fn(Cap[Console]) -> Unit = LATE\n f(c) }\n\
+         let LATE = fn(c: Cap[Console]) -> Unit ! {Write} { c.println(\"x\") }\n",
+        "DL0401",
+        "",
+    );
+    refused_with("module m\nlet G = fn() -> Int { L }\nlet L = \"s\"\n", "DL0401", "");
+    clean("module m\nlet A: Int = B + 1\nlet B = 2\nlet G = fn() -> Int { A + C }\nlet C = A * 2\n");
+    // A later one whose spelling does not say its type: the function it calls does.
+    let made = |ty: &str| {
+        format!(
+            "module m\nlet A: {ty} = B\nlet G = fn() -> {ty} {{ B }}\nlet B = twice(2)\nfn twice(x: Int) -> Int {{ x + x }}\n"
+        )
+    };
+    clean(&made("Int"));
+    refused_with(&made("Str"), "DL0401", "a constant's value must match how an earlier constant uses it");
+}
+
+/// CONST-FACTS-1 (D-V2-245): a function a constant holds touches no authority. The report walks from `main` through
+/// functions, so what such a one minted was in no report and on no grant line.
+#[test]
+fn a_function_a_constant_holds_touches_no_authority() {
+    for (value, words) in [
+        ("fn(r: Root) -> Secret[Str] { r.secret(\"API_KEY\") }", "the secret `API_KEY`"),
+        ("fn(r: Root) -> Cap[FsWrite] { r.fs_write(\"out\") }", "the capability `FsWrite`"),
+        ("fn(c: Cap[Console]) -> Unit ! {Write} { c.println(\"x\") }", "the capability `Console`"),
+        // By a function's name, through one it calls, and from inside a list.
+        ("mint", "the capability `FsWrite`, through `mint`"),
+        ("fn(r: Root) -> Int { let _ = relay(r)\n 1 }", "through `mint`"),
+        ("[fn(r: Root) -> Cap[FsWrite] { r.fs_write(\"out\") }]", "the capability `FsWrite`"),
+    ] {
+        let src = format!(
+            "module m\nfn mint(r: Root) -> Cap[FsWrite] {{ r.fs_write(\"out\") }}\nfn relay(r: Root) -> Cap[FsWrite] {{ mint(r) }}\nlet K = {value}\n"
+        );
+        refused_with(&src, "DL0305", words);
+    }
+    clean("module m\nfn twice(x: Int) -> Int { x + x }\nlet Q = fn(x: Int) -> Int { twice(twice(x)) }\nlet T = twice\nlet N = twice(4)\n");
+}
+
+#[test]
+fn a_constant_value_returns_from_nothing() {
+    refused_with("module m\nlet N: Int = if true { return } else { 1 }\n", "DL0401", "no function to `return` from");
+    clean("module m\nlet N = [1, 5].filter(fn(x: Int) -> Bool { return x > 1 })\n");
+}
+
+/// A constant's lambda is held to the write rule as a function's body is; it was never walked.
+#[test]
+fn a_constants_lambda_writes_through_no_val() {
+    refused_with("module m\nlet POKE = fn(xs: val List[Int]) -> Unit { push(xs, 9) }\n", "DL1604", "");
+}
+
+/// What a constant's spelling says of its type is what another module takes it to be, so it must be its type: a function
+/// that calls an effectful parameter and writes no row reads as pure there.
+#[test]
+fn a_function_constant_with_an_effect_writes_its_row() {
+    let src = |row: &str| format!("module m\nlet APPLY = fn(f: fn() -> Unit ! {{Write}}) -> Unit{row} {{ f() }}\n");
+    refused_with(&src(""), "DL0401", "an effectful function writes its row");
+    clean(&src(" ! {Write}"));
+    refused_with(
+        &format!("{}fn main(root: Root) {{ APPLY(fn() {{ root.console().println(\"x\") }}) }}\n", src(" ! {Write}")),
+        "DL0501",
+        "function `main` performs effect `Write`",
+    );
+}

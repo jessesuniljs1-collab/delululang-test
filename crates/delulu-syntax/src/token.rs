@@ -9,6 +9,18 @@ pub enum TokenKind {
     Int(i64),
     Float(f64),
     Str(String),
+    /// RW 2.37: an f-string, `f"…{expr}…"`, lexed as `FStrStart`, then its text (`FStrText`) and holes
+    /// (`FStrHoleOpen`, the hole's own tokens, `FStrHoleClose`) in order, then `FStrEnd`. The parser builds it into
+    /// `BinOp::Interp` over the hole's expressions, so every walk of an expression sees them.
+    FStrStart,
+    /// RW 2.37: a run of an f-string's text, its escapes and `{{`/`}}` already read.
+    FStrText(String),
+    /// RW 2.37: the `{` that opens an f-string's hole.
+    FStrHoleOpen,
+    /// RW 2.37: the `}` that closes an f-string's hole.
+    FStrHoleClose,
+    /// RW 2.37: the `"` that ends an f-string.
+    FStrEnd,
 
     // Keywords (active in Stage 1)
     KwFn,
@@ -52,12 +64,16 @@ pub enum TokenKind {
     RBracket,
     Comma,
     Dot,
+    /// RW 2.36: `lo..hi`, the half-open range (`lo` up to but not including `hi`).
+    DotDot,
+    /// RW 2.36: `lo..=hi`, the closed range (`lo` up to and including `hi`).
+    DotDotEq,
     Colon,
     Arrow,    // ->
     FatArrow, // =>
     Bang,     // !   (effect-row marker in types; logical not in expressions)
     Question, // ?   (Result propagation)
-    Pipe,     // |   (sum variants; row-variable tail)
+    Pipe,     // |   (sum variants; row-variable tail; RW 2.35: the bitwise OR of two `Int`s)
     Underscore,
     At, // @   (attributes; reserved token, no attribute grammar in Stage 1)
     Eq, // =
@@ -81,6 +97,23 @@ pub enum TokenKind {
     PercentEq,
     AndAnd,
     OrOr,
+    /// RW 2.35: `&`, the bitwise AND of two `Int`s. (`&&` is the logical one.)
+    Amp,
+    /// RW 2.35: `^`, the bitwise exclusive OR of two `Int`s. A power is `n.pow(e)`.
+    Caret,
+    /// RW 2.35: `~`, every bit of an `Int` flipped (`~n` is `-n - 1`). `!` is the `Bool` one.
+    Tilde,
+    /// RW 2.35: `<<`, an `Int`'s bits moved left by a count from 0 to 63.
+    Shl,
+    /// RW 2.35: `>>`, an `Int`'s bits moved right by a count from 0 to 63, its sign kept.
+    Shr,
+    /// RW 2.35: `&=`, `|=`, `^=`, `<<=`, `>>=` — the bitwise operators' compound assignments (RW 2.34's rewrite). The
+    /// bitwise OR itself is `Pipe`, the token a sum type's variants already use.
+    AmpEq,
+    PipeEq,
+    CaretEq,
+    ShlEq,
+    ShrEq,
 
     /// Statement terminator: an explicit `;` or one inserted at a newline (§2.2).
     Term,
@@ -97,6 +130,7 @@ impl TokenKind {
                 | TokenKind::Int(_)
                 | TokenKind::Float(_)
                 | TokenKind::Str(_)
+                | TokenKind::FStrEnd
                 | TokenKind::KwTrue
                 | TokenKind::KwFalse
                 | TokenKind::KwReturn
@@ -152,6 +186,11 @@ impl TokenKind {
             TokenKind::Int(v) => format!("integer `{v}`"),
             TokenKind::Float(v) => format!("float `{v}`"),
             TokenKind::Str(_) => "string literal".to_string(),
+            TokenKind::FStrStart => "an f-string".to_string(),
+            TokenKind::FStrText(_) => "an f-string's text".to_string(),
+            TokenKind::FStrHoleOpen => "`{` (an f-string's hole)".to_string(),
+            TokenKind::FStrHoleClose => "`}` (the end of an f-string's hole)".to_string(),
+            TokenKind::FStrEnd => "the end of an f-string".to_string(),
             TokenKind::KwFn => "`fn`".into(),
             TokenKind::KwLet => "`let`".into(),
             TokenKind::KwVar => "`var`".into(),
@@ -183,6 +222,8 @@ impl TokenKind {
             TokenKind::RBracket => "`]`".into(),
             TokenKind::Comma => "`,`".into(),
             TokenKind::Dot => "`.`".into(),
+            TokenKind::DotDot => "`..`".into(),
+            TokenKind::DotDotEq => "`..=`".into(),
             TokenKind::Colon => "`:`".into(),
             TokenKind::Arrow => "`->`".into(),
             TokenKind::FatArrow => "`=>`".into(),
@@ -210,6 +251,16 @@ impl TokenKind {
             TokenKind::PercentEq => "`%=`".into(),
             TokenKind::AndAnd => "`&&`".into(),
             TokenKind::OrOr => "`||`".into(),
+            TokenKind::Amp => "`&`".into(),
+            TokenKind::Caret => "`^`".into(),
+            TokenKind::Tilde => "`~`".into(),
+            TokenKind::Shl => "`<<`".into(),
+            TokenKind::Shr => "`>>`".into(),
+            TokenKind::AmpEq => "`&=`".into(),
+            TokenKind::PipeEq => "`|=`".into(),
+            TokenKind::CaretEq => "`^=`".into(),
+            TokenKind::ShlEq => "`<<=`".into(),
+            TokenKind::ShrEq => "`>>=`".into(),
             TokenKind::Term => "end of statement".into(),
             TokenKind::Eof => "end of file".into(),
         }
@@ -307,6 +358,11 @@ pub fn token_index() -> Vec<TokenInfo> {
         ("Int", TokenKind::Int(0)),
         ("Float", TokenKind::Float(0.0)),
         ("Str", TokenKind::Str(String::new())),
+        ("FStrStart", TokenKind::FStrStart),
+        ("FStrText", TokenKind::FStrText(String::new())),
+        ("FStrHoleOpen", TokenKind::FStrHoleOpen),
+        ("FStrHoleClose", TokenKind::FStrHoleClose),
+        ("FStrEnd", TokenKind::FStrEnd),
         ("KwFn", TokenKind::KwFn),
         ("KwLet", TokenKind::KwLet),
         ("KwVar", TokenKind::KwVar),
@@ -338,6 +394,8 @@ pub fn token_index() -> Vec<TokenInfo> {
         ("RBracket", TokenKind::RBracket),
         ("Comma", TokenKind::Comma),
         ("Dot", TokenKind::Dot),
+        ("DotDot", TokenKind::DotDot),
+        ("DotDotEq", TokenKind::DotDotEq),
         ("Colon", TokenKind::Colon),
         ("Arrow", TokenKind::Arrow),
         ("FatArrow", TokenKind::FatArrow),
@@ -365,6 +423,16 @@ pub fn token_index() -> Vec<TokenInfo> {
         ("PercentEq", TokenKind::PercentEq),
         ("AndAnd", TokenKind::AndAnd),
         ("OrOr", TokenKind::OrOr),
+        ("Amp", TokenKind::Amp),
+        ("Caret", TokenKind::Caret),
+        ("Tilde", TokenKind::Tilde),
+        ("Shl", TokenKind::Shl),
+        ("Shr", TokenKind::Shr),
+        ("AmpEq", TokenKind::AmpEq),
+        ("PipeEq", TokenKind::PipeEq),
+        ("CaretEq", TokenKind::CaretEq),
+        ("ShlEq", TokenKind::ShlEq),
+        ("ShrEq", TokenKind::ShrEq),
         ("Term", TokenKind::Term),
         ("Eof", TokenKind::Eof),
     ];
@@ -388,6 +456,8 @@ fn punctuation_lexeme(kind: &TokenKind) -> Option<&'static str> {
         TokenKind::RBracket => "]",
         TokenKind::Comma => ",",
         TokenKind::Dot => ".",
+        TokenKind::DotDot => "..",
+        TokenKind::DotDotEq => "..=",
         TokenKind::Colon => ":",
         TokenKind::Arrow => "->",
         TokenKind::FatArrow => "=>",
@@ -408,6 +478,10 @@ fn punctuation_lexeme(kind: &TokenKind) -> Option<&'static str> {
         TokenKind::Star => "*",
         TokenKind::Slash => "/",
         TokenKind::Percent => "%",
+        TokenKind::FStrStart => "f\"",
+        TokenKind::FStrHoleOpen => "{",
+        TokenKind::FStrHoleClose => "}",
+        TokenKind::FStrEnd => "\"",
         TokenKind::PlusEq => "+=",
         TokenKind::MinusEq => "-=",
         TokenKind::StarEq => "*=",
@@ -415,6 +489,16 @@ fn punctuation_lexeme(kind: &TokenKind) -> Option<&'static str> {
         TokenKind::PercentEq => "%=",
         TokenKind::AndAnd => "&&",
         TokenKind::OrOr => "||",
+        TokenKind::Amp => "&",
+        TokenKind::Caret => "^",
+        TokenKind::Tilde => "~",
+        TokenKind::Shl => "<<",
+        TokenKind::Shr => ">>",
+        TokenKind::AmpEq => "&=",
+        TokenKind::PipeEq => "|=",
+        TokenKind::CaretEq => "^=",
+        TokenKind::ShlEq => "<<=",
+        TokenKind::ShrEq => ">>=",
         _ => return None,
     })
 }

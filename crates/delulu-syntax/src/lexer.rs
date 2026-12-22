@@ -57,6 +57,13 @@ const BIDI_CONTROLS: &[(char, &str)] = &[
 ///
 /// **CR is not here**, because `\r\n` is an ordinary Windows line ending; a *lone* CR is refused
 /// separately below, where the pair can be told from the stray.
+/// Every character this lexer refuses raw anywhere in source, with its name: [`BIDI_CONTROLS`] and
+/// [`LINE_BREAK_LOOKALIKES`]. A string holds one only by its `\u{…}` escape, so whatever prints a string as source
+/// text — the formatter — writes the escape for exactly these, and asks here which they are.
+pub fn refused_raw_characters() -> impl Iterator<Item = (char, &'static str)> {
+    BIDI_CONTROLS.iter().chain(LINE_BREAK_LOOKALIKES.iter()).copied()
+}
+
 const LINE_BREAK_LOOKALIKES: &[(char, &str)] = &[
     ('\u{000B}', "LINE TABULATION (vertical tab)"),
     ('\u{000C}', "FORM FEED"),
@@ -68,6 +75,24 @@ const LINE_BREAK_LOOKALIKES: &[(char, &str)] = &[
 pub fn lex(file: FileId, src: &str) -> (Vec<Token>, Vec<Diagnostic>) {
     let (tokens, diags, _comments) = Lexer::new(file, src).run();
     (tokens, diags)
+}
+
+/// Whether this lexer reads `text` as exactly one word — a name, a keyword's own spelling, or `_` — and nothing else.
+///
+/// The lexer itself answers, so that a tree which did not come from text (a Verified artifact's, decoded in
+/// `delulu_check::dir`) is held to the rules for a name that text is held to, whatever they become, and to no second
+/// copy of them (RW 4.94): ASCII only, no bidirectional control, no space, no dot, never empty.
+///
+/// **Which word may stand where is not answered here.** A keyword is a member name after a `.` and is refused as a
+/// declared name; that is the parser's rule (`expect_decl_name`, `expect_member_name`).
+pub fn is_one_word(text: &str) -> bool {
+    let (tokens, diags) = lex(0, text);
+    diags.is_empty()
+        && tokens.first().is_some_and(|t| {
+            t.span.start == 0
+                && t.span.end as usize == text.len()
+                && (matches!(t.kind, TokenKind::Ident(_) | TokenKind::Underscore) || t.kind.keyword_lexeme().is_some())
+        })
 }
 
 /// Lex with the comment side channel (Stage 8, phase 8d): identical tokens and
@@ -363,6 +388,13 @@ impl<'a> Lexer<'a> {
 
     fn scan_token(&mut self) {
         let start = self.pos;
+        // RW 2.37: `f"` begins an f-string, before any morph's alias is tried — a compact morph spells `fn` as `f`, and
+        // `fn "…"` is never a program, so no morphed program changes meaning. An identifier ending in `f` (`buf"x"`) is
+        // read whole by `ident` and never reaches here.
+        if self.src[start..].starts_with("f\"") {
+            self.fstring(start);
+            return;
+        }
         // A surface morph's alias becomes the keyword token it stands for. Checked here, at the one
         // point the lexer decides what token begins — and therefore AFTER trivia, so an alias
         // appearing inside a comment or a string literal is never seen by this at all. That is what
@@ -387,6 +419,32 @@ impl<'a> Lexer<'a> {
             ';' => self.push(TokenKind::Term, start),
             '@' => self.push(TokenKind::At, start),
             '?' => self.push(TokenKind::Question, start),
+            // RW 2.36: `..` and `..=` are the range operators. A number's `.` was decided in `number` (a float only
+            // when a digit follows), so `0..3` reaches here as `0`, then `..`.
+            '.' if self.peek() == Some('.') => {
+                self.bump();
+                match self.peek() {
+                    Some('=') => {
+                        self.bump();
+                        self.push(TokenKind::DotDotEq, start);
+                    }
+                    // `...` is a range in other languages, and they disagree about whether it holds its end (Ruby's
+                    // does not, Swift's does). Refused, with both of DeluluLang's spellings, rather than guessed.
+                    Some('.') => {
+                        self.bump();
+                        self.diags.push(
+                            Diagnostic::error(
+                                "DL0101",
+                                "unexpected `...` — a range is `lo..hi` (up to `hi`, not including it) or `lo..=hi` \
+                                 (up to and including `hi`)",
+                            )
+                            .with_bare_span(self.span_from(start)),
+                        );
+                        self.push(TokenKind::DotDot, start);
+                    }
+                    _ => self.push(TokenKind::DotDot, start),
+                }
+            }
             '.' => self.push(TokenKind::Dot, start),
             // RW 2.34: an operator followed at once by `=` is its compound assignment.
             '+' => self.op_or_compound(TokenKind::Plus, TokenKind::PlusEq, start),
@@ -423,31 +481,39 @@ impl<'a> Lexer<'a> {
                     self.push(TokenKind::Bang, start);
                 }
             }
-            '<' => {
-                if self.peek() == Some('=') {
+            // RW 2.35: `<<` and `>>` are the shifts, each one token, and `<<=` and `>>=` their compound assignments.
+            // Type arguments are written in `[`…`]`, so two `<` or two `>` in a row never closed or opened anything,
+            // and no program that parsed held either.
+            '<' => match self.peek() {
+                Some('=') => {
                     self.bump();
                     self.push(TokenKind::Le, start);
-                } else {
-                    self.push(TokenKind::Lt, start);
                 }
-            }
-            '>' => {
-                if self.peek() == Some('=') {
+                Some('<') => {
+                    self.bump();
+                    self.op_or_compound(TokenKind::Shl, TokenKind::ShlEq, start);
+                }
+                _ => self.push(TokenKind::Lt, start),
+            },
+            '>' => match self.peek() {
+                Some('=') => {
                     self.bump();
                     self.push(TokenKind::Ge, start);
-                } else {
-                    self.push(TokenKind::Gt, start);
                 }
-            }
+                Some('>') => {
+                    self.bump();
+                    self.op_or_compound(TokenKind::Shr, TokenKind::ShrEq, start);
+                }
+                _ => self.push(TokenKind::Gt, start),
+            },
+            // RW 2.35: a lone `&` is the bitwise AND (it was DL0101, *"did you mean `&&`?"*; the checker now says so
+            // where a `Bool` meets it), and `&=`, `|=` and `^=` the compound assignments.
             '&' => {
                 if self.peek() == Some('&') {
                     self.bump();
                     self.push(TokenKind::AndAnd, start);
                 } else {
-                    self.diags.push(
-                        Diagnostic::error("DL0101", "unexpected character `&` (did you mean `&&`?)")
-                            .with_bare_span(self.span_from(start)),
-                    );
+                    self.op_or_compound(TokenKind::Amp, TokenKind::AmpEq, start);
                 }
             }
             '|' => {
@@ -455,9 +521,11 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     self.push(TokenKind::OrOr, start);
                 } else {
-                    self.push(TokenKind::Pipe, start);
+                    self.op_or_compound(TokenKind::Pipe, TokenKind::PipeEq, start);
                 }
             }
+            '^' => self.op_or_compound(TokenKind::Caret, TokenKind::CaretEq, start),
+            '~' => self.push(TokenKind::Tilde, start),
             '"' => self.string(start),
             c if c.is_ascii_digit() => self.number(start),
             c if c.is_ascii_alphabetic() || c == '_' => self.ident(start),
@@ -501,12 +569,20 @@ impl<'a> Lexer<'a> {
     }
 
     fn number(&mut self, start: usize) {
-        // Hex: 0x[0-9a-fA-F_]+
-        if self.src[start..].starts_with("0x") || self.src[start..].starts_with("0X") {
-            self.bump(); // 'x'
+        // `0x`, `0o`, `0b`: an `Int` written in hexadecimal, octal or binary (RW 2.35 added the last two: a mask is
+        // read off its bits). The whole word is one literal — its digits, with `_` between them where the writer
+        // groups them — so a digit the base does not have is said once, as that, and never read as a second token.
+        let radix = match self.src.as_bytes()[start..] {
+            [b'0', b'x' | b'X', ..] => Some((16, "hex", "a hexadecimal")),
+            [b'0', b'o' | b'O', ..] => Some((8, "octal", "an octal")),
+            [b'0', b'b' | b'B', ..] => Some((2, "binary", "a binary")),
+            _ => None,
+        };
+        if let Some((radix, short, long)) = radix {
+            self.bump(); // the base's letter
             let digits_start = self.pos;
             while let Some(c) = self.peek() {
-                if c.is_ascii_hexdigit() || c == '_' {
+                if c.is_ascii_alphanumeric() || c == '_' {
                     self.bump();
                 } else {
                     break;
@@ -515,16 +591,35 @@ impl<'a> Lexer<'a> {
             let digits: String = self.src[digits_start..self.pos].chars().filter(|&c| c != '_').collect();
             if digits.is_empty() {
                 self.diags.push(
-                    Diagnostic::error("DL0104", "hex literal needs at least one digit").with_bare_span(self.span_from(start)),
+                    Diagnostic::error("DL0104", format!("{short} literal needs at least one digit"))
+                        .with_bare_span(self.span_from(start)),
                 );
                 self.push(TokenKind::Int(0), start);
                 return;
             }
-            match i64::from_str_radix(&digits, 16) {
+            if let Some(bad) = digits.chars().find(|c| !c.is_digit(radix)) {
+                self.diags.push(
+                    Diagnostic::error(
+                        "DL0104",
+                        format!("`{bad}` is not {long} digit, in the literal `{}`", &self.src[start..self.pos]),
+                    )
+                    .with_bare_span(self.span_from(start)),
+                );
+                self.push(TokenKind::Int(0), start);
+                return;
+            }
+            match i64::from_str_radix(&digits, radix) {
                 Ok(v) => self.push(TokenKind::Int(v), start),
                 Err(_) => {
+                    // A literal is an `Int`'s VALUE, in any base: one past `Int`'s largest is refused, never read as a
+                    // negative number. A pattern with the top bit set is written with the operators that make it.
                     self.diags.push(
-                        Diagnostic::error("DL0104", "integer literal overflows Int (i64)").with_bare_span(self.span_from(start)),
+                        Diagnostic::error(
+                            "DL0104",
+                            "integer literal overflows Int (i64): the largest is 0x7FFF_FFFF_FFFF_FFFF — for a bit pattern \
+                             with the top bit set, write `1 << 63`, or `~` of the bits it leaves clear (`~0` is every bit)",
+                        )
+                        .with_bare_span(self.span_from(start)),
                     );
                     self.push(TokenKind::Int(0), start);
                 }
@@ -575,6 +670,33 @@ impl<'a> Lexer<'a> {
             }
         }
 
+        // RW 2.48: `1e300` was the `Int` `1` and then the name `e300`, so the program was told about a missing `)` or an
+        // unknown name and never about the spelling. A Float literal's exponent follows a fraction (§2.1); an `Int`
+        // followed at once by an exponent is one malformed literal, refused once, with the spelling it needs. Its token
+        // is the `Float` that spelling means, so nothing after it cascades.
+        if !is_float && self.exponent_follows() {
+            let mant_end = self.pos;
+            self.bump(); // 'e' or 'E'
+            if matches!(self.peek(), Some('+') | Some('-')) {
+                self.bump();
+            }
+            while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                self.bump();
+            }
+            let mant: String = self.src[start..mant_end].chars().filter(|&c| c != '_').collect();
+            let exp = &self.src[mant_end + 1..self.pos];
+            let spelled = format!("{mant}.0e{exp}");
+            self.diags.push(
+                Diagnostic::error("DL0104", format!("a Float literal needs a fraction before its exponent: write `{spelled}`"))
+                    .with_bare_span(self.span_from(start)),
+            );
+            let value = match crate::num::float_from_text(&spelled) {
+                crate::num::FloatText::Value(v) => v,
+                _ => 0.0,
+            };
+            self.push(TokenKind::Float(value), start);
+            return;
+        }
         let text: String = self.src[start..self.pos].chars().filter(|&c| c != '_').collect();
         if is_float {
             // The rule is shared with the runtime's `parse_float` (see `crate::num`): a literal in
@@ -637,65 +759,193 @@ impl<'a> Lexer<'a> {
                     self.push(TokenKind::Str(value), start);
                     return;
                 }
-                Some('\\') => {
-                    let esc_start = self.pos;
-                    self.bump();
-                    match self.bump() {
-                        Some('n') => value.push('\n'),
-                        Some('t') => value.push('\t'),
-                        Some('r') => value.push('\r'),
-                        Some('\\') => value.push('\\'),
-                        Some('"') => value.push('"'),
-                        Some('0') => value.push('\0'),
-                        Some('u') => {
-                            if self.peek() == Some('{') {
-                                self.bump();
-                                let hex_start = self.pos;
-                                while self.peek().is_some_and(|c| c.is_ascii_hexdigit()) {
-                                    self.bump();
-                                }
-                                let hex = &self.src[hex_start..self.pos];
-                                let closed = self.peek() == Some('}');
-                                if closed {
-                                    self.bump();
-                                }
-                                let ok = closed
-                                    && !hex.is_empty()
-                                    && hex.len() <= 6
-                                    && u32::from_str_radix(hex, 16)
-                                        .ok()
-                                        .and_then(char::from_u32)
-                                        .map(|c| {
-                                            value.push(c);
-                                        })
-                                        .is_some();
-                                if !ok {
-                                    self.diags.push(
-                                        Diagnostic::error("DL0103", "invalid unicode escape (expected \\u{1-6 hex digits})")
-                                            .with_bare_span(self.span_from(esc_start)),
-                                    );
-                                }
-                            } else {
-                                self.diags.push(
-                                    Diagnostic::error("DL0103", "invalid escape: `\\u` needs `{…}`")
-                                        .with_bare_span(self.span_from(esc_start)),
-                                );
-                            }
-                        }
-                        other => {
-                            let shown = other.map(|c| c.to_string()).unwrap_or_default();
-                            self.diags.push(
-                                Diagnostic::error("DL0103", format!("invalid escape sequence `\\{shown}`"))
-                                    .with_bare_span(self.span_from(esc_start)),
-                            );
-                        }
-                    }
-                }
+                Some('\\') => self.escape(&mut value),
                 Some(_) => {
                     let c = self.bump().unwrap();
                     value.push(c);
                 }
             }
+        }
+    }
+
+    /// The escape that a backslash begins in a string or an f-string's text; the backslash is at the cursor.
+    fn escape(&mut self, value: &mut String) {
+        let esc_start = self.pos;
+        self.bump();
+        match self.bump() {
+            Some('n') => value.push('\n'),
+            Some('t') => value.push('\t'),
+            Some('r') => value.push('\r'),
+            Some('\\') => value.push('\\'),
+            Some('"') => value.push('"'),
+            Some('0') => value.push('\0'),
+            Some('u') => {
+                if self.peek() == Some('{') {
+                    self.bump();
+                    let hex_start = self.pos;
+                    while self.peek().is_some_and(|c| c.is_ascii_hexdigit()) {
+                        self.bump();
+                    }
+                    let hex = &self.src[hex_start..self.pos];
+                    let closed = self.peek() == Some('}');
+                    if closed {
+                        self.bump();
+                    }
+                    let ok = closed
+                        && !hex.is_empty()
+                        && hex.len() <= 6
+                        && u32::from_str_radix(hex, 16)
+                            .ok()
+                            .and_then(char::from_u32)
+                            .map(|c| {
+                                value.push(c);
+                            })
+                            .is_some();
+                    if !ok {
+                        self.diags.push(
+                            Diagnostic::error("DL0103", "invalid unicode escape (expected \\u{1-6 hex digits})")
+                                .with_bare_span(self.span_from(esc_start)),
+                        );
+                    }
+                } else {
+                    self.diags.push(
+                        Diagnostic::error("DL0103", "invalid escape: `\\u` needs `{…}`")
+                            .with_bare_span(self.span_from(esc_start)),
+                    );
+                }
+            }
+            other => {
+                let shown = other.map(|c| c.to_string()).unwrap_or_default();
+                self.diags.push(
+                    Diagnostic::error("DL0103", format!("invalid escape sequence `\\{shown}`"))
+                        .with_bare_span(self.span_from(esc_start)),
+                );
+            }
+        }
+    }
+
+    /// RW 2.37: an f-string, `f"text {expr} text"`. The text reads as a string literal's does, its escapes and all, with
+    /// `{{` and `}}` for a brace; each `{` opens a hole whose tokens are lexed in place, as code, until the `}` that closes
+    /// it at depth zero — so a hole may hold strings, calls, records and nested f-strings, and every token keeps its own
+    /// span. An f-string ends on its line, as a string literal does (DL0102); a hole cannot cross a line either.
+    fn fstring(&mut self, start: usize) {
+        self.bump(); // 'f'
+        self.bump(); // '"'
+        self.push(TokenKind::FStrStart, start);
+        let mut text = String::new();
+        let mut text_start = self.pos;
+        loop {
+            match self.peek() {
+                None | Some('\n') => {
+                    self.diags.push(
+                        Diagnostic::error("DL0102", "unterminated f-string")
+                            .with_span(self.span_from(start), "f-string opened here"),
+                    );
+                    self.flush_fstr_text(&mut text, text_start);
+                    self.push(TokenKind::FStrEnd, self.pos);
+                    return;
+                }
+                Some('"') => {
+                    self.flush_fstr_text(&mut text, text_start);
+                    let at = self.pos;
+                    self.bump();
+                    self.push(TokenKind::FStrEnd, at);
+                    return;
+                }
+                Some('\\') => self.escape(&mut text),
+                Some('{') if self.peek2() == Some('{') => {
+                    self.bump();
+                    self.bump();
+                    text.push('{');
+                }
+                Some('}') if self.peek2() == Some('}') => {
+                    self.bump();
+                    self.bump();
+                    text.push('}');
+                }
+                Some('}') => {
+                    let at = self.pos;
+                    self.bump();
+                    self.diags.push(
+                        Diagnostic::error("DL0101", "a single `}` in an f-string's text: write `}}` for a brace")
+                            .with_bare_span(self.span_from(at)),
+                    );
+                    text.push('}');
+                }
+                Some('{') => {
+                    self.flush_fstr_text(&mut text, text_start);
+                    let at = self.pos;
+                    self.bump();
+                    self.push(TokenKind::FStrHoleOpen, at);
+                    if !self.fstring_hole() {
+                        // The line ended inside the hole: it is closed where the line ends, so the parser reads a whole
+                        // hole and the f-string's own DL0102 is the one error it causes.
+                        self.push(TokenKind::FStrHoleClose, self.pos);
+                        continue;
+                    }
+                    text_start = self.pos;
+                }
+                Some(_) => {
+                    let c = self.bump().unwrap();
+                    text.push(c);
+                }
+            }
+        }
+    }
+
+    /// Push the f-string text read since `from`, if there is any, and start the next run empty.
+    fn flush_fstr_text(&mut self, text: &mut String, from: usize) {
+        if !text.is_empty() {
+            let span = Span::new(self.file, from as u32, self.pos as u32);
+            self.tokens.push(Token { kind: TokenKind::FStrText(std::mem::take(text)), span });
+        }
+    }
+
+    /// The tokens of one f-string hole, lexed as code, then its closing `}` as `FStrHoleClose`. `false` when the line
+    /// ends first (the caller reports the unterminated f-string).
+    fn fstring_hole(&mut self) -> bool {
+        let mut depth = 0u32;
+        loop {
+            while matches!(self.peek(), Some(' ') | Some('\t') | Some('\r')) {
+                self.bump();
+            }
+            match self.peek() {
+                None | Some('\n') => return false,
+                Some('}') if depth == 0 => {
+                    let at = self.pos;
+                    self.bump();
+                    self.push(TokenKind::FStrHoleClose, at);
+                    return true;
+                }
+                _ => {
+                    let before = self.tokens.len();
+                    let at = self.pos;
+                    self.scan_token();
+                    match self.tokens.get(before).map(|t| &t.kind) {
+                        Some(TokenKind::LBrace) => depth += 1,
+                        Some(TokenKind::RBrace) => depth = depth.saturating_sub(1),
+                        _ => {}
+                    }
+                    if self.pos == at {
+                        // Nothing was read (cannot happen: `scan_token` always takes a character); never loop on it.
+                        self.bump();
+                    }
+                }
+            }
+        }
+    }
+
+    /// RW 2.48: is the cursor on an exponent — `e` or `E`, an optional sign, then a digit?
+    fn exponent_follows(&self) -> bool {
+        let rest = &self.src[self.pos..];
+        let mut it = rest.chars();
+        if !matches!(it.next(), Some('e') | Some('E')) {
+            return false;
+        }
+        match it.next() {
+            Some(c) if c.is_ascii_digit() => true,
+            Some('+') | Some('-') => it.next().is_some_and(|c| c.is_ascii_digit()),
+            _ => false,
         }
     }
 }
@@ -1016,5 +1266,257 @@ mod tests {
         assert_eq!(kinds("a->b")[..3], [ident("a"), TokenKind::Arrow, ident("b")]);
         assert_eq!(kinds("a==b")[..3], [ident("a"), TokenKind::EqEq, ident("b")]);
         assert_eq!(kinds("a //= b\nc")[..3], [ident("a"), TokenKind::Term, ident("c")], "`//=` begins a comment");
+    }
+
+    /// RW 2.36: `..` and `..=` are one token each, and a number before them stays an `Int` — a float needs a digit after
+    /// its `.` — so `0..3` is `0`, `..`, `3`, and `1.5..2` is a `Float` then `..`. `...` is refused with both spellings.
+    #[test]
+    fn range_operators_lex_as_one_token() {
+        assert_eq!(kinds("0..3")[..3], [TokenKind::Int(0), TokenKind::DotDot, TokenKind::Int(3)]);
+        assert_eq!(kinds("0..=3")[..3], [TokenKind::Int(0), TokenKind::DotDotEq, TokenKind::Int(3)]);
+        assert_eq!(kinds("a..b")[..3], [ident("a"), TokenKind::DotDot, ident("b")]);
+        assert_eq!(kinds("1.5..2")[..3], [TokenKind::Float(1.5), TokenKind::DotDot, TokenKind::Int(2)]);
+        assert_eq!(kinds("0..-1")[..4], [TokenKind::Int(0), TokenKind::DotDot, TokenKind::Minus, TokenKind::Int(1)]);
+        assert_eq!(kinds("x.len()")[..2], [ident("x"), TokenKind::Dot], "one `.` is still a member access");
+        assert_eq!(kinds("3.abs()")[..2], [TokenKind::Int(3), TokenKind::Dot]);
+        let (_, d) = lex(0, "0...3");
+        assert!(
+            d.iter().any(|d| d.code == "DL0101" && d.message.contains("`lo..hi`") && d.message.contains("`lo..=hi`")),
+            "{d:?}"
+        );
+        // A range at a line's end continues onto the next line; one at a line's start does not begin a statement.
+        assert_eq!(kinds("0..\n3")[..3], [TokenKind::Int(0), TokenKind::DotDot, TokenKind::Int(3)]);
+    }
+
+    /// RW 2.35: `&`, `|`, `^`, `~`, `<<` and `>>` are one token each, and so is each compound form. The tokens that
+    /// begin with the same character keep their meaning: `&&`, `||`, `<=`, `>=`, `<`, `>`, `->`.
+    #[test]
+    fn bitwise_operators_lex_as_one_token_each() {
+        for (src, op) in [
+            ("a&b", TokenKind::Amp),
+            ("a|b", TokenKind::Pipe),
+            ("a^b", TokenKind::Caret),
+            ("a<<b", TokenKind::Shl),
+            ("a>>b", TokenKind::Shr),
+            ("a&=b", TokenKind::AmpEq),
+            ("a|=b", TokenKind::PipeEq),
+            ("a^=b", TokenKind::CaretEq),
+            ("a<<=b", TokenKind::ShlEq),
+            ("a>>=b", TokenKind::ShrEq),
+            ("a&&b", TokenKind::AndAnd),
+            ("a||b", TokenKind::OrOr),
+            ("a<=b", TokenKind::Le),
+            ("a>=b", TokenKind::Ge),
+            ("a<b", TokenKind::Lt),
+            ("a>b", TokenKind::Gt),
+            ("a->b", TokenKind::Arrow),
+        ] {
+            assert_eq!(kinds(src)[..3], [ident("a"), op, ident("b")], "{src}");
+        }
+        assert_eq!(kinds("~a")[..2], [TokenKind::Tilde, ident("a")]);
+        assert_eq!(kinds("~-a")[..3], [TokenKind::Tilde, TokenKind::Minus, ident("a")]);
+        // Apart, they are two tokens, as before: a space is not nothing.
+        assert_eq!(kinds("a < < b")[..4], [ident("a"), TokenKind::Lt, TokenKind::Lt, ident("b")]);
+        assert_eq!(kinds("a > = b")[..4], [ident("a"), TokenKind::Gt, TokenKind::Eq, ident("b")]);
+        assert_eq!(kinds("a << = b")[..4], [ident("a"), TokenKind::Shl, TokenKind::Eq, ident("b")]);
+        // The longest token wins, left to right: `>>>` is `>>` then `>`, `&&&` is `&&` then `&`, `>>==` is `>>=` then `=`.
+        assert_eq!(kinds("a>>>b")[..4], [ident("a"), TokenKind::Shr, TokenKind::Gt, ident("b")]);
+        assert_eq!(kinds("a&&&b")[..4], [ident("a"), TokenKind::AndAnd, TokenKind::Amp, ident("b")]);
+        assert_eq!(kinds("a>>==b")[..4], [ident("a"), TokenKind::ShrEq, TokenKind::Eq, ident("b")]);
+        assert_eq!(kinds("a|||b")[..4], [ident("a"), TokenKind::OrOr, TokenKind::Pipe, ident("b")]);
+        // An operator at a line's end continues the expression onto the next line (§2.2): none of them ends a statement.
+        for op in ["&", "|", "^", "<<", ">>", "&=", "|=", "^=", "<<=", ">>="] {
+            let k = kinds(&format!("a {op}\nb"));
+            assert_eq!(k.len(), 5, "`{op}` at a line's end must not end the statement: {k:?}");
+            assert_eq!(k[2], ident("b"), "{op}");
+        }
+    }
+
+    /// RW 2.35: `0b` and `0o` literals beside `0x`, each one token whose value is the `Int` its digits spell, with `_`
+    /// between digits where the writer groups them. A digit the base does not have is one refusal naming it, and the
+    /// literal is read whole (nothing after it is read as a second token); a literal past `Int`'s largest is refused
+    /// in any base, never read as a negative number.
+    #[test]
+    fn binary_and_octal_literals_beside_hex() {
+        for (src, v) in [
+            ("0b0", 0),
+            ("0b101", 5),
+            ("0B11", 3),
+            ("0b1111_0000", 240),
+            ("0o17", 15),
+            ("0O7", 7),
+            ("0o7_7_7", 511),
+            ("0xff", 255),
+            ("0XAB", 171),
+            ("0xdead_BEEF", 0xdead_beef),
+            ("0x7FFF_FFFF_FFFF_FFFF", i64::MAX),
+            ("0b111111111111111111111111111111111111111111111111111111111111111", i64::MAX),
+            ("0o777777777777777777777", i64::MAX),
+        ] {
+            assert_eq!(kinds(src)[0], TokenKind::Int(v), "{src}");
+            assert_eq!(kinds(src).len(), 3, "{src} is one token");
+        }
+        // A method on a literal, and a range of two, still read as before: the literal ends at the `.`.
+        assert_eq!(kinds("0b11.abs()")[..3], [TokenKind::Int(3), TokenKind::Dot, ident("abs")]);
+        assert_eq!(kinds("0x0..0x10")[..3], [TokenKind::Int(0), TokenKind::DotDot, TokenKind::Int(16)]);
+        for (src, want) in [
+            ("0b102", "`2` is not a binary digit, in the literal `0b102`"),
+            ("0o18", "`8` is not an octal digit, in the literal `0o18`"),
+            ("0xFG", "`G` is not a hexadecimal digit, in the literal `0xFG`"),
+            ("0b1e3", "`e` is not a binary digit"),
+            ("0b", "binary literal needs at least one digit"),
+            ("0o_", "octal literal needs at least one digit"),
+            ("0x", "hex literal needs at least one digit"),
+            ("0x8000_0000_0000_0000", "overflows Int (i64)"),
+            ("0xFFFF_FFFF_FFFF_FFFF", "write `1 << 63`"),
+            ("0b1000000000000000000000000000000000000000000000000000000000000000", "overflows Int (i64)"),
+            ("0o1000000000000000000000", "overflows Int (i64)"),
+        ] {
+            let (tokens, d) = lex(0, src);
+            assert_eq!(d.len(), 1, "{src}: one refusal, {d:?}");
+            assert_eq!(d[0].code, "DL0104", "{src}");
+            assert!(d[0].message.contains(want), "{src}: {}", d[0].message);
+            let k: Vec<_> = tokens.into_iter().map(|t| t.kind).collect();
+            assert_eq!(k, [TokenKind::Int(0), TokenKind::Term, TokenKind::Eof], "{src}: the literal is read whole");
+        }
+        // `0` followed by any other letter is what it was: an `Int` and then a name.
+        let (tokens, _) = lex(0, "0z1");
+        assert_eq!(tokens[0].kind, TokenKind::Int(0));
+        assert_eq!(tokens[1].kind, ident("z1"));
+    }
+}
+
+/// RW 2.37 (D-V2-225) and RW 2.48: the f-string's tokens, and a Float literal's exponent without a fraction.
+#[cfg(test)]
+mod fstring_lex_tests {
+    use super::*;
+
+    fn kinds(src: &str) -> Vec<TokenKind> {
+        let (tokens, diags) = lex(0, src);
+        assert!(diags.is_empty(), "{src}: {diags:?}");
+        tokens.into_iter().map(|t| t.kind).filter(|k| !matches!(k, TokenKind::Eof | TokenKind::Term)).collect()
+    }
+
+    #[test]
+    fn an_fstring_lexes_as_its_text_and_holes_in_order() {
+        use TokenKind::*;
+        assert_eq!(
+            kinds(r#"f"a{x}b""#),
+            [FStrStart, FStrText("a".into()), FStrHoleOpen, Ident("x".into()), FStrHoleClose, FStrText("b".into()), FStrEnd]
+        );
+        // A record's braces inside a hole are counted; the hole closes at depth zero.
+        assert_eq!(
+            kinds(r#"f"{P { x: 1 }}""#),
+            [
+                FStrStart,
+                FStrHoleOpen,
+                Ident("P".into()),
+                LBrace,
+                Ident("x".into()),
+                Colon,
+                Int(1),
+                RBrace,
+                FStrHoleClose,
+                FStrEnd
+            ]
+        );
+        // A string in a hole, and an f-string in that.
+        assert_eq!(
+            kinds(r#"f"{g("}")}{f"{n}"}""#),
+            [
+                FStrStart,
+                FStrHoleOpen,
+                Ident("g".into()),
+                LParen,
+                Str("}".into()),
+                RParen,
+                FStrHoleClose,
+                FStrHoleOpen,
+                FStrStart,
+                FStrHoleOpen,
+                Ident("n".into()),
+                FStrHoleClose,
+                FStrEnd,
+                FStrHoleClose,
+                FStrEnd
+            ]
+        );
+    }
+
+    /// Each token keeps its own place in the source, so a hole's refusal points into the hole.
+    #[test]
+    fn a_holes_tokens_keep_their_spans() {
+        let src = r#"f"ab{xy}c""#;
+        let (tokens, _) = lex(0, src);
+        let x = tokens.iter().find(|t| t.kind == TokenKind::Ident("xy".into())).expect("the hole's name");
+        assert_eq!(&src[x.span.start as usize..x.span.end as usize], "xy");
+        let text = tokens.iter().find(|t| t.kind == TokenKind::FStrText("c".into())).expect("the last text");
+        assert_eq!(&src[text.span.start as usize..text.span.end as usize], "c");
+    }
+
+    /// A newline ends a statement after an f-string, as after a string literal.
+    #[test]
+    fn a_newline_after_an_fstring_ends_the_statement() {
+        let (tokens, _) = lex(0, "f\"a\"\nx");
+        let ks: Vec<_> = tokens.into_iter().map(|t| t.kind).collect();
+        assert_eq!(ks[..4], [TokenKind::FStrStart, TokenKind::FStrText("a".into()), TokenKind::FStrEnd, TokenKind::Term]);
+    }
+
+    #[test]
+    fn a_float_exponent_without_a_fraction_names_its_spelling() {
+        for (src, spelled, value) in
+            [("1e300", "1.0e300", 1e300), ("2E-5", "2.0e-5", 2e-5), ("1_000e3", "1000.0e3", 1e6), ("7e+2", "7.0e+2", 700.0)]
+        {
+            let (tokens, diags) = lex(0, src);
+            assert_eq!(diags.len(), 1, "{src}: once, no cascade: {diags:?}");
+            assert_eq!(diags[0].code, "DL0104", "{src}");
+            assert!(diags[0].message.contains(&format!("`{spelled}`")), "{src}: {}", diags[0].message);
+            assert_eq!(tokens[0].kind, TokenKind::Float(value), "{src}: the token is the Float the spelling means");
+        }
+        // Not an exponent: a name after a number stays a name (`e` with no digit), and a method call stays one.
+        assert!(matches!(lex(0, "1.e").0[0].kind, TokenKind::Int(1)));
+        assert!(lex(0, "2.exp()").1.is_empty());
+    }
+}
+
+/// RW 4.94: [`is_one_word`], the lexer's answer for a name that did not come from text.
+#[cfg(test)]
+mod one_word_tests {
+    use super::*;
+
+    #[test]
+    fn one_word_is_a_name_a_keyword_or_an_underscore_and_nothing_else() {
+        // RW 4.94: the answer a decoded tree's names are held to (`delulu_check::dir`). A keyword is a word — it is a
+        // member name after a `.` — and where a word may stand is the parser's rule, not this one.
+        for word in ["x", "fib", "_", "_x", "x_1", "Int", "import", "consume", "recover", "fn", "self", "a1b2"] {
+            assert!(is_one_word(word), "{word:?} is one word");
+        }
+        for not in [
+            "",
+            " ",
+            "x ",
+            " x",
+            "x y",
+            "x\n",
+            "x\t",
+            "1x",
+            "x.y",
+            "x-y",
+            "x//",
+            "x/*c*/",
+            "\"x\"",
+            "<error>",
+            "é",
+            "naïve",
+            "x\u{202E}",
+            "\u{202E}x",
+            "x\u{200B}y",
+            "x\0",
+            "x;",
+            "(",
+            "42",
+        ] {
+            assert!(!is_one_word(not), "{not:?} is not one word");
+        }
     }
 }

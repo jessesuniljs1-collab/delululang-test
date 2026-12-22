@@ -378,7 +378,8 @@ Yes, and they are enumerated rather than implied:
 
 - **The bit `verify` returns is one you CHOOSE, and it used to be invisible — fixed 2026-08-03.**
   The "one bit by design" above assumed the bit answers a comparison you did not control. It does
-  not. `Secret.map` hands its closure the **plaintext** and gates only on *purity* (DL0603) — and
+  not. `Secret.map` hands its closure the **plaintext** and gated only on *purity* (DL0603; since 2.0.0 it also keeps nothing,
+  D-V2-250) — and
   purity is not confidentiality — so a pure closure computes **any predicate you like** and encodes
   the answer into the returned secret; `k.verify(k.map(fn(x) { g }))` then tests the secret against
   an arbitrary `g`. Iterated, that recovers the whole plaintext. Until this fix, none of it emitted
@@ -701,16 +702,13 @@ Repeated here so no reader has to assemble it from the rest:
 10. **Foreign calls are outside the proof.** Enumerated, not eliminated.
 11. **Side channels are out of scope.**
 12. **Post-quantum options are unvalidated** and gated behind `--unstable`.
-13. **Nothing is released.** No registry, no download page, no release binary — you build from source
-    or produce your own archive. (The source is on GitHub, in a repository that has been *public*
-    since 2026-09-17 — for cross-OS CI and editing from the cloud. It is a testing repository, not
-    distribution; the project's final public repository will be a different one.)
-14. **Open robustness defects**: exponential type inference on a small class of programs, and
-    quadratic checking in nesting depth. Both are unbounded — no fuel, no `--max-type-size`, no
-    timeout. (The third defect this item used to name — an unbounded parser recursion that crashed
-    outside the exit-code contract — was **closed** in 2026-08-04/09; all four recursive-descent
-    nesting classes are now capped at 128 levels, `DL0210`–`DL0213`. It is listed here as fixed
-    rather than deleted, because this list is what a reader checks against.)
+13. **Released as archives only.** 2.0.0 is on the Releases page of `jessesuniljs1-collab/DeluluLang`
+    for four targets, with checksums and build attestations; there is no registry or package-manager
+    entry (`INSTALL.md` §3 says why `cargo install delulu` is not offered). 1.0.0 was tagged and never
+    distributed (D-V2-155).
+14. **Robustness limits, bounded now:** an inferred type past 100,000 parts is refused (`DL0211`), and nesting past 128
+    levels is too (`DL0210` to `DL0213`), so neither can hang or crash the checker. Checking is still quadratic in nesting
+    depth inside that cap (`REMAINING_WORK.md` 2.4).
 15. **Type inference is order-dependent and has no principal types** — swapping two parameters can
     decide whether a program compiles. Fail-closed, so no authority escapes, but undocumented until
     now.
@@ -728,6 +726,6 @@ Repeated here so no reader has to assemble it from the rest:
 | The 18-item authority and 14-surface Guard audit | [`docs/design/AUTHORITY_GUARD_CAPSTONE.md`](design/AUTHORITY_GUARD_CAPSTONE.md) |
 | Trust assumptions and honesty clauses | [`docs/design/CONSTITUTION.md`](design/CONSTITUTION.md) §5.14, §9 |
 | What is promised to stay put | [`docs/design/STABILITY.md`](design/STABILITY.md) |
-| Ten known limitations in one page | [`docs/release/CHECKPOINT-1.0.md`](release/CHECKPOINT-1.0.md) |
+| Ten known limitations in one page, as of 1.0 | [`docs/release/CHECKPOINT-1.0.md`](release/CHECKPOINT-1.0.md) |
 | Performance, measured and unflattering | [`measurements/study-c/REPORT.md`](../measurements/study-c/REPORT.md) |
 | Reporting a vulnerability | [`SECURITY.md`](../SECURITY.md) |

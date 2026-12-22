@@ -548,7 +548,10 @@ pub fn host_matches(host: &str, pat: &str) -> bool {
 /// engines told it to pass the flag the run refuses (found by on-demand routine run 5). Both engines word it here.
 pub fn grant_remedy(lease: Option<&str>, grant: &str) -> String {
     match lease {
-        None => format!("pass `--grant {grant}`"),
+        None => match delulu_diag::pasteable(grant) {
+            Some(grant) => format!("pass `--grant {grant}`"),
+            None => "grant it with `--grant`, written by hand: no shell takes this one as it is".to_string(),
+        },
         Some(node) => format!(
             "the lease this run redeemed (node `{node}`) does not carry `{grant}`, and a `--lease` run takes its authority \
              from its delegation alone (a local `--grant` is refused)"
@@ -1058,8 +1061,116 @@ pub fn call_str_method(s: &str, method: &str, args: &[Value], span: Span) -> Res
         // DEFINED as `split("")`, and `chars_agrees_with_split_on_the_empty_separator` pins it, so
         // the second spelling of one operation cannot drift from the first.
         "chars" => call_str_method(s, "split", &[Value::str(String::new())], span),
+        // RW 2.37 (D-V2-225): the rest of an everyday string's table. Every position is a CHARACTER's (a Unicode scalar
+        // value's), as `len`, `slice` and `s[i]` count — never a byte offset.
+        "ends_with" => Ok(Value::Bool(s.ends_with(&str_arg(args, 0, span)?))),
+        "is_empty" => Ok(Value::Bool(s.is_empty())),
+        "trim_start" => Ok(Value::str(s.trim_start().to_string())),
+        "trim_end" => Ok(Value::str(s.trim_end().to_string())),
+        // The first (`find`) or last (`rfind`) place `sub` begins, as Python's `find` and `rfind` answer — `None` where
+        // it does not occur. The empty `sub` occurs everywhere: at 0 for `find`, at `len` for `rfind`.
+        "find" | "rfind" => {
+            let sub = str_arg(args, 0, span)?;
+            let at = if method == "find" { s.find(&sub) } else { s.rfind(&sub) };
+            Ok(match at {
+                Some(byte) => Value::variant("Some", vec![Value::Int(s[..byte].chars().count() as i64)]),
+                None => Value::variant("None", vec![]),
+            })
+        }
+        // How many times `sub` occurs, without overlapping, as Python's `count`: the empty `sub` occurs `len + 1` times.
+        "count" => {
+            let sub = str_arg(args, 0, span)?;
+            Ok(Value::Int(if sub.is_empty() { s.chars().count() as i64 + 1 } else { s.matches(&sub).count() as i64 }))
+        }
+        "repeat" => {
+            let n = int_arg(args, 0, span)?;
+            if n < 0 {
+                return Err(Fault::at("DL0908", format!("`repeat` takes a count of 0 or more, and this is {n}"), span));
+            }
+            let bytes = (s.len() as u128) * (n as u128);
+            let mut out = new_str_of(bytes, "repeat", span)?;
+            for _ in 0..n {
+                out.push_str(s);
+            }
+            Ok(Value::str(out))
+        }
+        // `pad_left(width, fill)` puts copies of the one-character `fill` on the left until the text is `width`
+        // characters (it right-aligns, as JavaScript's `padStart`); `pad_right` on the right. A text already that wide
+        // is unchanged.
+        "pad_left" | "pad_right" => {
+            let width = int_arg(args, 0, span)?;
+            let fill = str_arg(args, 1, span)?;
+            let mut fills = fill.chars();
+            let (Some(f), None) = (fills.next(), fills.next()) else {
+                return Err(Fault::at(
+                    "DL0908",
+                    format!("`{method}` pads with one character, and its fill `{fill}` has {}", fill.chars().count()),
+                    span,
+                ));
+            };
+            let have = s.chars().count() as i128;
+            let add = (i128::from(width) - have).max(0) as u128;
+            let mut out = new_str_of(s.len() as u128 + add * f.len_utf8() as u128, method, span)?;
+            if method == "pad_right" {
+                out.push_str(s);
+            }
+            for _ in 0..add {
+                out.push(f);
+            }
+            if method == "pad_left" {
+                out.push_str(s);
+            }
+            Ok(Value::str(out))
+        }
+        // `s[i]`, the indexing the checker types as `Str`: no program can spell this name as a method.
+        "[]" => str_index(s, int_arg(args, 0, span)?, span),
         _ => Err(Fault::at("DL0907", format!("unknown Str method `{method}`"), span)),
     }
+}
+
+/// RW 2.37: the most bytes a string `repeat` or a pad builds may hold, on both engines — 2^28, 256 MiB, as a range's
+/// list holds 2^28 values. Past it the call is DL0908 before anything is allocated, never an abort: `"ab".repeat(10^12)`
+/// would ask for 2 TB.
+pub const STR_BUILD_MAX: u128 = 1 << 28;
+
+/// An empty string with room for `bytes`, or DL0908 — past [`STR_BUILD_MAX`], or memory the process could not have.
+fn new_str_of(bytes: u128, method: &str, span: Span) -> Result<String, Fault> {
+    let too_big = || {
+        Fault::at(
+            "DL0908",
+            format!("`{method}` would build a string of {bytes} bytes, more than one holds ({STR_BUILD_MAX})"),
+            span,
+        )
+    };
+    if bytes > STR_BUILD_MAX {
+        return Err(too_big());
+    }
+    let mut out = String::new();
+    out.try_reserve_exact(bytes as usize).map_err(|_| too_big())?;
+    Ok(out)
+}
+
+/// RW 2.37: `s[i]`, the character at `i` as a one-character `Str` — a Unicode scalar value, counted as `len` and `slice`
+/// count — or DL0903 past either end, in the words a list's index uses.
+pub fn str_index(s: &str, n: i64, span: Span) -> Result<Value, Fault> {
+    let at = usize::try_from(n).ok().and_then(|i| s.chars().nth(i));
+    match at {
+        Some(c) => Ok(Value::str(c.to_string())),
+        None => Err(Fault::at("DL0903", format!("index {n} out of bounds (len {})", s.chars().count()), span)),
+    }
+}
+
+/// RW 2.37: `x.to_fixed(digits)`, `x` written with exactly `digits` digits after the point, rounded to the nearest
+/// (a tie to even, on `x`'s exact binary value — Python's `f"{x:.2f}"` and JavaScript's `toFixed` print the same digits).
+/// A NaN and the infinities print as `str` prints them. `digits` runs 0 to 100, JavaScript's own range; past it, DL0908.
+pub fn float_to_fixed(x: f64, digits: i64, span: Span) -> Result<String, Fault> {
+    if !(0..=100).contains(&digits) {
+        return Err(Fault::at("DL0908", format!("`to_fixed` takes 0 to 100 digits, and this is {digits}"), span));
+    }
+    if !x.is_finite() {
+        return Ok(Value::Float(x).display());
+    }
+    Ok(format!("{x:.prec$}", prec = digits as usize))
 }
 
 /// The `Int` methods (RW 2.38, D-V2-223): pure, no effect row, on both engines — the WASM engine runs this same function
@@ -1174,7 +1285,28 @@ pub fn call_float_method(x: f64, method: &str, args: &[Value], span: Span) -> Re
         "log10" => f(libm::log10(x)),
         "is_nan" => Ok(Value::Bool(x.is_nan())),
         "is_finite" => Ok(Value::Bool(x.is_finite())),
+        // The checked conversion: the builtin `int(x)` saturates (a NaN is 0, an infinity `Int`'s limit) and keeps that
+        // meaning; `to_int` asks first, `None` where no `Int` is the truncated value.
+        "to_int" => Ok(match float_to_int(x) {
+            Some(n) => Value::variant("Some", vec![Value::Int(n)]),
+            None => Value::variant("None", vec![]),
+        }),
+        // RW 2.37: the number formatting a report needs, `3.14159.to_fixed(2)` is `"3.14"`.
+        "to_fixed" => Ok(Value::str(float_to_fixed(x, int_arg(args, 0, span)?, span)?)),
         _ => Err(Fault::at("DL0907", format!("unknown Float method `{method}`"), span)),
+    }
+}
+
+/// `x` truncated toward zero, when that is an `Int`: `None` for a NaN, an infinity, and every value at or past
+/// 2^63 in magnitude except -2^63 itself, which is `Int`'s minimum. Both bounds are exact in binary64, so the two
+/// comparisons the range makes (`-2^63 <= x && x < 2^63`) decide it without rounding (a NaN fails both). The WASM engine
+/// compiles the same two comparisons (`codegen.rs`, `compile_float_to_int`).
+pub fn float_to_int(x: f64) -> Option<i64> {
+    const TWO_63: f64 = 9_223_372_036_854_775_808.0;
+    if (-TWO_63..TWO_63).contains(&x) {
+        Some(x as i64)
+    } else {
+        None
     }
 }
 
@@ -1203,6 +1335,31 @@ fn float_max(a: f64, b: f64) -> f64 {
 enum SortKey {
     Int(i64),
     Str(String),
+}
+
+/// The first-order methods of `Option` and `Result` (RW 2.50, D-V2-240): the receiver is the variant `variant` with
+/// the payload `fields`. Every one is total: none faults on `None` or `Err`. The three that call a function (`map`,
+/// `and_then`, `map_err`) are the interpreter's own, beside `List.map`, because they call back into evaluation.
+///
+/// A receiver is told apart by its constructor's name, which is all a value carries: the checker gives these methods
+/// to `Option` and `Result` alone, so a variant of another type never reaches here from a checked program, and one
+/// that does is refused as any unknown method is.
+pub fn call_variant_method(variant: &str, fields: &[Value], method: &str, args: &[Value], span: Span) -> Result<Value, Fault> {
+    let payload = || fields.first().cloned().unwrap_or(Value::Unit);
+    let arg = |what: &str| {
+        args.first().cloned().ok_or_else(|| Fault::at("DL0907", format!("`{method}` needs {what} (checker bug)"), span))
+    };
+    match (variant, method) {
+        ("Some", "is_some") | ("None", "is_none") | ("Ok", "is_ok") | ("Err", "is_err") => Ok(Value::Bool(true)),
+        ("None", "is_some") | ("Some", "is_none") | ("Err", "is_ok") | ("Ok", "is_err") => Ok(Value::Bool(false)),
+        ("Some" | "Ok", "unwrap_or") => Ok(payload()),
+        ("None" | "Err", "unwrap_or") => arg("a default"),
+        ("Some", "ok_or") => Ok(Value::ok(payload())),
+        ("None", "ok_or") => Ok(Value::err(arg("an error")?)),
+        ("Ok", "ok") | ("Err", "err") => Ok(Value::variant("Some", vec![payload()])),
+        ("Err", "ok") | ("Ok", "err") => Ok(Value::variant("None", vec![])),
+        _ => Err(Fault::at("DL0907", format!("type has no method `{method}` on a `{variant}`"), span)),
+    }
 }
 
 pub fn call_list_method(
@@ -1255,6 +1412,15 @@ pub fn call_list_method(
             let lo = lo.min(items.len());
             let hi = hi.min(items.len()).max(lo);
             Ok(Value::List(Rc::new(std::cell::RefCell::new(items[lo..hi].to_vec()))))
+        }
+        // RW 2.36: every `k`th element from the first; a step below 1 names no list (DL0908).
+        "step_by" => {
+            let k = int_arg(args, 0, span)?;
+            if k < 1 {
+                return Err(Fault::at("DL0908", step_by_fault(k), span));
+            }
+            let out: Vec<Value> = list.borrow().iter().step_by(usize::try_from(k).unwrap_or(usize::MAX)).cloned().collect();
+            Ok(Value::List(Rc::new(std::cell::RefCell::new(out))))
         }
         // `Value::eq`, the same comparison `==` performs. The checker has already refused an opaque
         // element type with DL0605, which is what keeps `contains` and `==` from disagreeing.
@@ -1367,7 +1533,9 @@ pub fn call_builtin(name: &str, args: &[Value], span: Span) -> Option<Result<Val
         "len" => Ok(match args.first() {
             Some(Value::Str(s)) => Value::Int(s.chars().count() as i64),
             Some(Value::List(l)) => Value::Int(l.borrow().len() as i64),
-            _ => Value::Int(0),
+            // RW 2.36: a `Map`'s pairs — it answered 0 for every map, the checker letting `len(m)` through.
+            Some(Value::Map(m)) => Value::Int(m.borrow().len() as i64),
+            _ => return Some(Err(Fault::at("DL0907", "len expects a Str, a List or a Map", span))),
         }),
         "int" => Ok(match args.first() {
             Some(Value::Float(f)) => Value::Int(*f as i64),
@@ -1398,12 +1566,11 @@ pub fn call_builtin(name: &str, args: &[Value], span: Span) -> Option<Result<Val
             },
             _ => Value::variant("None", vec![]),
         }),
-        "range" => {
-            let lo = args.first().and_then(as_int).unwrap_or(0);
-            let hi = args.get(1).and_then(as_int).unwrap_or(0);
-            let items: Vec<Value> = (lo..hi).map(Value::Int).collect();
-            Ok(Value::List(Rc::new(std::cell::RefCell::new(items))))
-        }
+        // RW 2.36: `range(lo, hi)` is `lo..hi` (the checker holds it to two `Int`s), built by the one bounded builder.
+        "range" => match (args.first(), args.get(1)) {
+            (Some(Value::Int(lo)), Some(Value::Int(hi))) => range_list(*lo, *hi, false, span),
+            _ => Err(Fault::at("DL0907", "range expects (Int, Int)", span)),
+        },
         "push" => {
             if let (Some(Value::List(l)), Some(v)) = (args.first(), args.get(1)) {
                 l.borrow_mut().push(v.clone());
@@ -1468,6 +1635,78 @@ pub(crate) fn str_arg(args: &[Value], i: usize, span: Span) -> Result<String, Fa
         _ => Err(Fault::at("DL0907", format!("expected a Str argument at position {i}"), span)),
     }
 }
+/// RW 2.36: the most values a range built as a list holds, on both engines: 2^28, a list of 2 GiB in the WASM engine's
+/// memory (WebAssembly's is at most 4 GiB). A longer range is DL0908 before anything is allocated — iterated by `for`,
+/// a range builds no list and has no such limit. Without it, `range(0, 1000000000000)` aborted the interpreter
+/// (`memory allocation of 40000000000000 bytes failed`, SIGABRT) and `range(-9223372036854775807, 9223372036854775807)`
+/// panicked (`capacity overflow`): a process ended without a code.
+pub const RANGE_LIST_MAX: u64 = 1 << 28;
+
+/// RW 2.36: how many `Int`s `lo..hi` (`inclusive`: `lo..=hi`) names, or the DL0908 text — the same on both engines —
+/// for one longer than a list holds. Counted in `i128`, so no pair of bounds overflows.
+pub fn range_len(lo: i64, hi: i64, inclusive: bool) -> Result<u64, String> {
+    let n = i128::from(hi) - i128::from(lo) + i128::from(inclusive);
+    let n = n.max(0) as u128;
+    if n > u128::from(RANGE_LIST_MAX) {
+        let op = if inclusive { "..=" } else { ".." };
+        return Err(format!(
+            "`{lo}{op}{hi}` names {n} values, more than a list holds ({RANGE_LIST_MAX}) — iterate it with `for`, which \
+             builds no list"
+        ));
+    }
+    Ok(n as u64)
+}
+
+/// RW 2.36: the list `lo..hi` (or `lo..=hi`) stands for, or DL0908 — for a range longer than a list holds, or one whose
+/// memory the process could not have (a capped address space). Never an abort.
+pub fn range_list(lo: i64, hi: i64, inclusive: bool, span: Span) -> Result<Value, Fault> {
+    let n = range_len(lo, hi, inclusive).map_err(|m| Fault::at("DL0908", m, span))?;
+    let mut items: Vec<Value> = Vec::new();
+    if items.try_reserve_exact(n as usize).is_err() {
+        let op = if inclusive { "..=" } else { ".." };
+        return Err(Fault::at(
+            "DL0908",
+            format!("`{lo}{op}{hi}` names {n} values, and memory for them could not be had — iterate it with `for`, which builds no list"),
+            span,
+        ));
+    }
+    // `n` values from `lo`: the last is `lo + n - 1`, which is `hi - 1` or `hi` and so never overflows.
+    items.extend((0..n as i64).map(|k| Value::Int(lo + k)));
+    Ok(Value::List(Rc::new(std::cell::RefCell::new(items))))
+}
+
+/// RW 2.36: the text of `step_by`'s DL0908, the one both engines report for a step below 1.
+pub fn step_by_fault(k: i64) -> String {
+    format!("`step_by(k)` keeps every `k`th element, so it needs a step of 1 or more; it was given {k} — to count down, `reverse()` first")
+}
+
+/// RW 2.35: `a << n` (`left`) or `a >> n` — an `Int`'s 64 bits moved `n` places — or the DL0908 text, the same on both
+/// engines, for a count outside 0 to 63. A left shift brings zeros in on the right and drops the bits moved past the
+/// 64th: it moves bits and is not a checked multiplication, so `1 << 63` is `Int`'s smallest value, not a fault. A
+/// right shift copies the sign bit in on the left (arithmetic: `-8 >> 1` is `-4`, and `-1 >> 63` is `-1`). A count
+/// the 64 bits do not have is a fault, never a count taken modulo 64 (`1 << 64` is not `1`).
+pub fn shift(left: bool, a: i64, n: i64) -> Result<i64, String> {
+    if !(0..=63).contains(&n) {
+        return Err(shift_count_fault(left, n));
+    }
+    Ok(if left { a.wrapping_shl(n as u32) } else { a.wrapping_shr(n as u32) })
+}
+
+/// RW 2.35: the text of a shift's DL0908, the one both engines report for a count outside 0 to 63.
+pub fn shift_count_fault(left: bool, n: i64) -> String {
+    let op = if left { "<<" } else { ">>" };
+    format!("`{op}` moves an `Int`'s 64 bits by a count from 0 to 63; it was given a count of {n}")
+}
+
+/// The text of DL0909 (D-V2-241), the one both engines report when `main` returns `Err(error)`: the error as `str` gives
+/// it, or — `None`, for an error whose type can hold a value `str` refuses — that there was one and why it is not shown.
+pub fn main_error_words(error: Option<&Value>) -> String {
+    match error {
+        Some(e) => format!("`main` returned `Err`: {}", e.display()),
+        None => "`main` returned `Err`; its error is not shown, because its type can hold a secret or a capability".to_string(),
+    }
+}
+
 /// The text of `rand.int`'s DL0908, the one both engines report for a range with no value in it (A15, D-V2-190).
 pub fn rand_int_range_fault(lo: i64, hi: i64) -> String {
     format!("rand.int(lo, hi) draws from lo up to but not including hi, so it needs lo < hi; it was given lo = {lo}, hi = {hi}")
@@ -1485,13 +1724,6 @@ fn list_str_arg(args: &[Value], i: usize, span: Span) -> Result<Vec<String>, Fau
         _ => Err(Fault::at("DL0907", "expected a List[Str] argument", span)),
     }
 }
-fn as_int(v: &Value) -> Option<i64> {
-    match v {
-        Value::Int(n) => Some(*n),
-        _ => None,
-    }
-}
-
 fn io_err(variant: &str) -> Value {
     Value::variant(variant, if variant == "Other" { vec![Value::str("error")] } else { vec![] })
 }
@@ -2320,5 +2552,265 @@ mod remedy_tests {
             );
             assert!(!leased.contains("pass `--grant"), "a lease run is never told to pass a `--grant` (`{method}`): {leased}");
         }
+    }
+}
+
+/// RW 2.38 (D-V2-223): the math methods' laws, at the edges where a hand-written answer goes wrong. The WASM engine runs
+/// these same functions host-side, so these laws hold on both engines; `math_parity.rs` checks the two agree.
+/// RW 2.36: the bounded range builder and `step_by`, which both engines' answers and faults come from.
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+
+    fn ints(v: &Value) -> Vec<i64> {
+        let Value::List(l) = v else { panic!("a list: {v:?}") };
+        l.borrow().iter().map(|x| if let Value::Int(n) = x { *n } else { panic!("an Int: {x:?}") }).collect()
+    }
+
+    #[test]
+    fn a_range_holds_exactly_its_values_and_never_overflows_counting_them() {
+        let sp = Span::new(0, 0, 1);
+        assert_eq!(ints(&range_list(0, 3, false, sp).unwrap()), [0, 1, 2]);
+        assert_eq!(ints(&range_list(0, 3, true, sp).unwrap()), [0, 1, 2, 3]);
+        assert_eq!(ints(&range_list(3, 3, false, sp).unwrap()), Vec::<i64>::new());
+        assert_eq!(ints(&range_list(3, 3, true, sp).unwrap()), [3]);
+        assert_eq!(ints(&range_list(5, 2, true, sp).unwrap()), Vec::<i64>::new());
+        assert_eq!(ints(&range_list(i64::MAX - 1, i64::MAX, true, sp).unwrap()), [i64::MAX - 1, i64::MAX]);
+        assert_eq!(ints(&range_list(i64::MIN, i64::MIN + 1, false, sp).unwrap()), [i64::MIN]);
+        // The count of every extreme pair, in `i128`: none overflows, and each past the bound is refused by its length.
+        assert_eq!(
+            range_len(i64::MIN, i64::MAX, false).unwrap_err().split(" values").next().unwrap().rsplit(' ').next(),
+            Some("18446744073709551615")
+        );
+        assert!(range_len(i64::MIN, i64::MAX, true).unwrap_err().contains("names 18446744073709551616 values"));
+        assert!(range_len(i64::MAX, i64::MIN, true).is_ok_and(|n| n == 0));
+        // The bound itself: exactly `RANGE_LIST_MAX` values are a list; one more is DL0908's words.
+        assert_eq!(range_len(0, RANGE_LIST_MAX as i64, false), Ok(RANGE_LIST_MAX));
+        assert_eq!(range_len(1, RANGE_LIST_MAX as i64, true), Ok(RANGE_LIST_MAX));
+        let e = range_len(0, RANGE_LIST_MAX as i64, true).unwrap_err();
+        assert!(e.contains("`0..=268435456` names 268435457 values, more than a list holds (268435456)"), "{e}");
+        let f = range_list(0, RANGE_LIST_MAX as i64 + 1, false, sp).unwrap_err();
+        assert_eq!(f.code, "DL0908");
+    }
+
+    #[test]
+    fn step_by_keeps_every_kth_element_from_the_first_and_refuses_a_step_below_one() {
+        let sp = Span::new(0, 0, 1);
+        let list = |n: i64| Rc::new(std::cell::RefCell::new((0..n).map(Value::Int).collect::<Vec<_>>()));
+        let step = |n: i64, k: i64| call_list_method(&list(n), "step_by", &[Value::Int(k)], sp);
+        assert_eq!(ints(&step(10, 3).unwrap()), [0, 3, 6, 9]);
+        assert_eq!(ints(&step(10, 1).unwrap()), (0..10).collect::<Vec<_>>());
+        assert_eq!(ints(&step(3, i64::MAX).unwrap()), [0]);
+        assert_eq!(ints(&step(0, 2).unwrap()), Vec::<i64>::new());
+        for k in [0, -1, i64::MIN] {
+            let f = step(5, k).unwrap_err();
+            assert_eq!(f.code, "DL0908");
+            assert!(f.message.contains(&format!("it was given {k}")), "{}", f.message);
+        }
+    }
+}
+
+#[cfg(test)]
+mod math_tests {
+    use super::*;
+
+    fn sp() -> Span {
+        Span::new(0, 0, 0)
+    }
+
+    fn int(n: i64, m: &str, args: &[i64]) -> Result<Value, Fault> {
+        let args: Vec<Value> = args.iter().map(|a| Value::Int(*a)).collect();
+        call_int_method(n, m, &args, sp())
+    }
+
+    fn float(x: f64, m: &str, args: &[f64]) -> f64 {
+        let args: Vec<Value> = args.iter().map(|a| Value::Float(*a)).collect();
+        match call_float_method(x, m, &args, sp()) {
+            Ok(Value::Float(y)) => y,
+            other => panic!("`{x}.{m}({args:?})` answered {other:?}"),
+        }
+    }
+
+    fn some(v: &Value) -> Option<i64> {
+        match v {
+            Value::Variant { name, fields } if &**name == "Some" => match fields.first() {
+                Some(Value::Int(n)) => Some(*n),
+                _ => panic!("a `Some` of no `Int`: {v:?}"),
+            },
+            Value::Variant { name, .. } if &**name == "None" => None,
+            other => panic!("not an `Option[Int]`: {other:?}"),
+        }
+    }
+
+    const EDGES: [i64; 11] = [0, 1, -1, 2, -2, 7, -7, i64::MAX, i64::MIN, i64::MAX - 1, i64::MIN + 1];
+
+    /// The law the checked forms exist for: `n.checked_op(m)` is `None` exactly where `n op m` faults (the
+    /// interpreter's operators fault on Rust's `checked_` answering `None`), and otherwise the operator's answer.
+    #[test]
+    fn a_checked_form_is_none_exactly_where_its_operator_faults() {
+        for &n in &EDGES {
+            for &m in &EDGES {
+                for (method, op) in [
+                    ("checked_add", n.checked_add(m)),
+                    ("checked_sub", n.checked_sub(m)),
+                    ("checked_mul", n.checked_mul(m)),
+                    ("checked_div", n.checked_div(m)),
+                    ("checked_rem", n.checked_rem(m)),
+                ] {
+                    let got = some(&int(n, method, &[m]).expect("a checked form never faults"));
+                    assert_eq!(got, op, "{n}.{method}({m})");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn abs_and_pow_fault_past_the_range_and_nowhere_else() {
+        assert!(matches!(int(i64::MIN, "abs", &[]), Err(f) if f.code == "DL0901"));
+        assert!(matches!(int(i64::MIN + 1, "abs", &[]), Ok(Value::Int(i64::MAX))));
+        assert!(matches!(int(2, "pow", &[62]), Ok(Value::Int(4_611_686_018_427_387_904))));
+        assert!(matches!(int(2, "pow", &[63]), Err(f) if f.code == "DL0901"));
+        assert!(matches!(int(-2, "pow", &[63]), Ok(Value::Int(i64::MIN))));
+        assert!(matches!(int(-2, "pow", &[64]), Err(f) if f.code == "DL0901"));
+        assert!(matches!(int(0, "pow", &[0]), Ok(Value::Int(1))));
+        // An exponent past `u32`: only -1, 0 and 1 stay in range.
+        assert!(matches!(int(1, "pow", &[i64::MAX]), Ok(Value::Int(1))));
+        assert!(matches!(int(0, "pow", &[i64::MAX]), Ok(Value::Int(0))));
+        assert!(matches!(int(-1, "pow", &[i64::MAX]), Ok(Value::Int(-1))));
+        assert!(matches!(int(-1, "pow", &[i64::MAX - 1]), Ok(Value::Int(1))));
+        assert!(matches!(int(2, "pow", &[1 << 40]), Err(f) if f.code == "DL0901"));
+        assert!(matches!(int(3, "pow", &[-1]), Err(f) if f.code == "DL0908"));
+    }
+
+    #[test]
+    fn clamp_refuses_bounds_that_name_no_value() {
+        assert!(matches!(int(9, "clamp", &[1, 5]), Ok(Value::Int(5))));
+        assert!(matches!(int(-9, "clamp", &[1, 5]), Ok(Value::Int(1))));
+        assert!(matches!(int(3, "clamp", &[3, 3]), Ok(Value::Int(3))));
+        assert!(matches!(int(3, "clamp", &[4, 3]), Err(f) if f.code == "DL0908"));
+        let nan = f64::NAN;
+        assert_eq!(float(9.0, "clamp", &[1.0, 5.0]), 5.0);
+        assert!(float(nan, "clamp", &[1.0, 5.0]).is_nan(), "a NaN receiver stays NaN");
+        for (lo, hi) in [(2.0, 1.0), (nan, 1.0), (0.0, nan)] {
+            let r = call_float_method(1.5, "clamp", &[Value::Float(lo), Value::Float(hi)], sp());
+            assert!(matches!(r, Err(ref f) if f.code == "DL0908"), "clamp({lo}, {hi}) answered {r:?}");
+        }
+        // `-0.0` is below `0.0`, so a clamp to `[0.0, 1.0]` lifts it.
+        assert!(float(-0.0, "clamp", &[0.0, 1.0]).is_sign_positive());
+    }
+
+    /// `min` and `max` are IEEE 754-2019's `minimumNumber` and `maximumNumber`: the answer never depends on the order of
+    /// the operands, which Rust's `f64::min` does not promise for `0.0` and `-0.0`.
+    #[test]
+    fn min_and_max_are_symmetric_with_signed_zeros_and_nans() {
+        let vals = [0.0, -0.0, 1.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0.5];
+        for &a in &vals {
+            for &b in &vals {
+                for m in ["min", "max"] {
+                    let (ab, ba) = (float(a, m, &[b]), float(b, m, &[a]));
+                    assert!(ab.to_bits() == ba.to_bits(), "{a}.{m}({b}) = {ab} but {b}.{m}({a}) = {ba}");
+                    if a.is_nan() && !b.is_nan() {
+                        assert_eq!(ab.to_bits(), b.to_bits(), "a NaN loses to a number: {a}.{m}({b})");
+                    }
+                }
+            }
+        }
+        assert!(float(0.0, "min", &[-0.0]).is_sign_negative());
+        assert!(float(-0.0, "max", &[0.0]).is_sign_positive());
+    }
+
+    #[test]
+    fn round_is_half_away_from_zero() {
+        for (x, want) in [(0.5, 1.0), (-0.5, -1.0), (1.5, 2.0), (2.5, 3.0), (-2.5, -3.0), (0.49999999999999994, 0.0)] {
+            assert_eq!(float(x, "round", &[]), want, "{x}.round()");
+        }
+    }
+
+    #[test]
+    fn to_int_is_none_exactly_where_no_int_is_the_truncated_value() {
+        let two63 = 9_223_372_036_854_775_808.0_f64;
+        for (x, want) in [
+            (0.0, Some(0)),
+            (-0.0, Some(0)),
+            (2.9, Some(2)),
+            (-2.9, Some(-2)),
+            (-two63, Some(i64::MIN)),
+            (two63, None),
+            // The largest binary64 below 2^63.
+            (9_223_372_036_854_774_784.0, Some(9_223_372_036_854_774_784)),
+            (-9_223_372_036_854_777_856.0, None),
+            (f64::NAN, None),
+            (f64::INFINITY, None),
+            (f64::NEG_INFINITY, None),
+            (1e300, None),
+        ] {
+            assert_eq!(float_to_int(x), want, "{x}.to_int()");
+            let v = call_float_method(x, "to_int", &[], sp()).expect("to_int never faults");
+            assert_eq!(some(&v), want, "{x}.to_int() through the method");
+        }
+    }
+
+    /// The transcendental functions are `libm`'s, so these digits are the same on every OS; a platform `libm` would
+    /// differ in the last place for some of them.
+    #[test]
+    fn transcendentals_answer_libm_digits() {
+        assert_eq!(float(1.0, "exp", &[]).to_bits(), 2.718_281_828_459_045_5_f64.to_bits());
+        assert_eq!(float(2.0, "pow", &[0.5]), std::f64::consts::SQRT_2);
+        assert_eq!(float(1.0, "atan", &[]) * 4.0, std::f64::consts::PI);
+        assert_eq!(float(100.0, "log10", &[]), 2.0);
+        assert_eq!(float(1.0, "atan2", &[0.0]), std::f64::consts::FRAC_PI_2, "the receiver is the `y`");
+        assert_eq!(float(0.0, "ln", &[]), f64::NEG_INFINITY);
+        assert!(float(-1.0, "sqrt", &[]).is_nan());
+    }
+}
+
+#[cfg(test)]
+mod shift_tests {
+    use super::*;
+
+    /// Values whose bits make every shift visible: both ends of `Int`, the signs, a lone high bit, alternating patterns.
+    const VALUES: [i64; 10] =
+        [0, 1, -1, 2, -8, i64::MAX, i64::MIN, 0x5555_5555_5555_5555, -0x5555_5555_5555_5556, 0x0123_4567_89AB_CDEF];
+
+    /// RW 2.35: `prim::shift` against arithmetic that does not shift. A left shift by `n` is the product with `2^n`,
+    /// its low 64 bits kept; a right shift by `n` is the floor of the quotient by `2^n`, so the sign comes in on the left.
+    #[test]
+    fn every_count_from_0_to_63_moves_the_bits_as_the_arithmetic_says() {
+        for a in VALUES {
+            for n in 0..=63i64 {
+                let pow = 1i128 << n;
+                let left = (i128::from(a) * pow) as i64; // the product's low 64 bits
+                let right = i128::from(a).div_euclid(pow) as i64; // the floor of the quotient
+                assert_eq!(shift(true, a, n), Ok(left), "{a} << {n}");
+                assert_eq!(shift(false, a, n), Ok(right), "{a} >> {n}");
+            }
+        }
+        // The answers a reader checks first (Python: 1 << 63 wraps to -2**63 in 64 bits; -8 >> 1 == -4; -1 >> 63 == -1).
+        assert_eq!(shift(true, 1, 63), Ok(i64::MIN));
+        assert_eq!(shift(false, -8, 1), Ok(-4));
+        assert_eq!(shift(false, -1, 63), Ok(-1));
+        assert_eq!(shift(true, -1, 1), Ok(-2));
+    }
+
+    /// A count the 64 bits do not have is DL0908's text, naming the operator and the count, never a count taken modulo
+    /// 64 (WebAssembly's and the hardware's rule: `1 << 64` would be `1`).
+    #[test]
+    fn a_count_outside_0_to_63_is_refused_in_words_never_taken_modulo_64() {
+        for n in [64, 65, 127, 128, -1, -64, i64::MAX, i64::MIN] {
+            for a in [1, -1, 0] {
+                assert_eq!(
+                    shift(true, a, n),
+                    Err(format!("`<<` moves an `Int`'s 64 bits by a count from 0 to 63; it was given a count of {n}")),
+                );
+                assert_eq!(
+                    shift(false, a, n),
+                    Err(format!("`>>` moves an `Int`'s 64 bits by a count from 0 to 63; it was given a count of {n}")),
+                );
+            }
+        }
+        assert_eq!(
+            shift_count_fault(true, 64),
+            "`<<` moves an `Int`'s 64 bits by a count from 0 to 63; it was given a count of 64"
+        );
     }
 }

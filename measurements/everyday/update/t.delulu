@@ -1,0 +1,13 @@
+module job
+fn first_line(r: Cap[FsRead]) -> Str ! {Read} {
+    match r.read_text("in.txt") {
+        Ok(t) => t.trim()
+        Err(e) => "unreadable"
+    }
+}
+test "reads its input" ! {Read} {
+    assert_eq(first_line(test_root.fs_read("./data")), "hello")
+}
+test "reaches a folder the ceiling does not name" ! {Read} {
+    assert_eq(first_line(test_root.fs_read("./other")), "x")
+}

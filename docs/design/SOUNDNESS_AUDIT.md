@@ -263,6 +263,20 @@ documented as a designed leak in Constitution §5.4).
 > Witness: `crates/delulu-check/tests/secret_oracle.rs`. Full write-up:
 > `docs/design/PROOF_CAMPAIGN.md` §IF-1.
 
+> ### R-2 WAS OPEN AGAIN UNTIL 2026-12-22 — SECRET-KEEP-1 (D-V2-250)
+>
+> **"Re-closed", above, was wrong.** The note says that a pure function can encode an answer in its result. It did not say
+> that an empty effect row leaves a function free to WRITE: `k.map(fn(x: Str) -> Str { push(seen, x); x })` copied the
+> plaintext into a list outside, no oracle needed, and `seen` was printed under a report of `Write` alone. Assigning a
+> captured `var` did it too, and so did a constant whose function had a list of its own.
+>
+> **What closes it is the run, not this checker.** The function works on copies of all it could write, and they are dropped
+> with the call. A rule in the types was written first, and rested on `val`, which has known gaps (`REMAINING_WORK.md`
+> 2.56): the next reading went through it four ways. It stays, as an early refusal (DL0603).
+>
+> **What is left:** one bit a run without `Declassify`, whether the function failed, and its running time. Witnesses:
+> `laundering.rs` (`secret_keep_*`), `authority_whole_cli.rs` (`what_a_mapped_function_writes_is_gone_when_it_returns`).
+
 ### F-6 · HOLE (design gap at the Stage-6 boundary) — callbacks into and re-entrancy through plugins
 
 If a host passes a DeluluLang function value into a plugin export: a **Verified** plugin's export

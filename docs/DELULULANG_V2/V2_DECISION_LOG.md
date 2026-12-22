@@ -3771,9 +3771,26 @@ floor claimed. (6) **CODEOWNERS:** `@jessesuniljs1-collab` replaces the placehol
 `security_controls_are_decided_and_no_claim_runs_ahead_of_its_proof` replaces `pending_public_controls_are_still_marked_as_pending`
 and holds the new line; watched red on the old text. Entrenched record: this date. RW 7.8 closed.
 
+## D-V2-155 — The support matrix at 2.0: 2.0.x is the first published release and the first LTS; 1.0.x is unsupported — TAKEN (head chef, 2026-10-17, under the owner's delegation)
+
+**Context.** `docs/release/SUPPORT_MATRIX.md` (written 2026-07-20) called 1.0.x "Current + LTS", security-supported to
+2028-07, and planned 1.1 to 1.8. But 1.0.0 was tagged in the development history and never distributed — no archive, no
+release, no registry entry: D-NE-7 kept everything unpublished, and `ANNOUNCEMENT-1.0.md` says so. Published as it stood,
+the page would promise backports to a version nobody can have, and plan minors of a major that 2.0 replaces. The other
+promise a major can trigger, `VERSION_COEVOLUTION.md`'s n−1 support of a wire or DIR major, does not apply: 2.0 changes
+none — `WIRE_VERSION` is `"broker/1"` and `DIR_VERSION` is 1, as at `v1.0.0`; only the additive `PRIM_TABLE_VERSION` moved
+(1 → 7), which that page calls routine (checked 2026-10-17 with `git diff v1.0.0`).
+
+**Decision.** (1) **2.0.x is the first published release and an LTS** — minor 0, by the matrix's own every-4th-minor
+rule — with 24 months of security backports from its release date. (2) **1.0.x is recorded as tagged and never
+distributed, and is unsupported**: no backport window is promised, because no one received it; its tag stays in the
+archive's history. (3) The 2.x schedule keeps the policy's shape (~12-week minors, every 4th an LTS, 24-month windows),
+in relative dates only. (4) No wire or DIR major changed, so the n−1 obligation is not triggered by 2.0. The matrix is
+rewritten on `launch/2.0.0`, in the tree the tag names.
+
 ## D-V2-156 — A Guard path rule compares in NFC on macOS, whose filesystem ignores Unicode normalization (RW 4.17) — TAKEN (head chef, 2026-10-18, under the owner's delegation)
 
-*(Numbered 156: D-V2-155, the support matrix at 2.0, lives on `launch/2.0.0` until the launch.)*
+*(Numbered 156: D-V2-155, the support matrix at 2.0, lived on `launch/2.0.0` until the launch of 2026-12-22.)*
 
 **Measured first** (on-demand routine run 1, `witness.yml` on `macos-latest`): APFS opens `café` written precomposed
 (NFC) and decomposed (NFD) as one file, and `realpath` already resolves an EXISTING file's two spellings to one — so the
@@ -6435,3 +6452,1688 @@ is untouched.
     both engines, and their answers were checked against Python and by hand.
 - **Mutants M1186–M1200:** 15 in all, 14 red. M1194 survived: it mutates `lookup_to_assign`'s fallback, which no program
   reaches, because `bind` writes the binder beside the type. The fallback refuses. The control is green.
+
+## D-V2-223 — RW 2.38: math as pure methods on `Int` and `Float`, on both engines; each checked form is `None` exactly where its operator faults; `Float.to_int` is the checked conversion; the transcendental functions are `libm`'s — TAKEN (head chef, 2026-11-09, under the owner's delegation)
+
+**Context.** The third basic in D-V2-220's order. RW 2.38, measured 2026-11-02: `abs(-3)` and `sqrt(2.0)` were DL0301,
+and an `Int` overflow or a zero divisor stopped the program with no way to ask first. The laptop built the methods on
+both engines on 2026-11-08 (`ee207ce`, a work in progress: no witness rows, parity tests, mutants, suite or records).
+On-demand routine run 22 finished it.
+
+**Decision.**
+1. **Methods, not prelude functions.** RW 2.38 asked for prelude functions, but a prelude name is refused as a
+   declaration (C11, `PRELUDE_BUILTINS`). Four of the repository's programs declare or bind `abs`, `max`, `sqrt` or
+   `cos` (`tests/conformance/accept/01_pure.delulu`, `22_module_items.delulu`, `23_foreign_block.delulu`,
+   `docs/book/samples/08_foreign.delulu`), and the Getting Started guide declares `to_int`. Functions would have
+   refused them. A method takes no name from a program, so each still means what it did.
+2. **The surface, 33 primitives.** `Int`: `abs`, `min`, `max`, `clamp`, `pow`, `checked_add`, `checked_sub`,
+   `checked_mul`, `checked_div` and `checked_rem`. `Float`: `abs`, `min`, `max`, `clamp`, `sqrt`, `floor`, `ceil`,
+   `round`, `trunc`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `ln`, `log10`, `is_nan`,
+   `is_finite` and `to_int`. All are pure (no effect row). `PRIM_TABLE` goes from 92 to 125 entries and
+   `PRIM_TABLE_VERSION` from 9 to 10, additive by its own rule.
+3. **Faults.** `Int` arithmetic is checked as the operators are: `abs` of `Int`'s minimum and a `pow` past the range
+   are DL0901. A value no answer exists for is DL0908, which already meant an argument outside what the operation
+   accepts: a negative `Int` exponent (`2.0.pow(-1.0)` is the fraction), and `clamp(lo, hi)` with `lo > hi` or a NaN
+   bound. A `Float` never faults: a NaN or an infinity is a value, as `1.0 / 0.0` already was.
+4. **The law of the checked forms.** `n.checked_op(m)` is `None` exactly where `n op m` stops the program, and otherwise
+   `Some` of the operator's own answer: `MIN / -1` and `MIN % -1` overflow, a zero divisor is DL0902.
+5. **The conversion.** `int(x)` keeps its meaning: it saturates, so a NaN is `0` and an infinity `Int`'s limit.
+   Changing it would move what a program that checks today prints. `x.to_int()` is the way to ask first: `Some` of `x`
+   truncated toward zero, and `None` for a NaN, an infinity, or a magnitude of 2^63 or more (except -2^63 itself).
+6. **Exact meanings.** `round` is half away from zero (C's `round`, Rust's `f64::round`), not Python's half to even:
+   `2.5.round()` is `3.0`. `min` and `max` are IEEE 754-2019's `minimumNumber` and `maximumNumber`: a NaN loses to a
+   number, and `-0.0` is below `0.0`, so the order of the operands never changes the answer, which Rust's `f64::min`
+   does not promise. `y.atan2(x)` is C's `atan2(y, x)`: the receiver is `y`.
+7. **The same digits everywhere.** The transcendental functions are the `libm` crate (a port of musl's), already in the
+   tree through Wasmtime, not the platform's C library. So Linux, macOS and Windows print the same digits, and so do
+   both engines. They are not always the correctly rounded digits: `1.0.exp()` is `2.7182818284590455`, one ulp above
+   e, where glibc prints `2.718281828459045`. The agents' reference says to compare a transcendental answer within a
+   tolerance.
+8. **Both engines run one implementation.** The WASM engine calls the interpreter's own `call_int_method` and
+   `call_float_method` host-side (`delulu:math`), so their answers and faults are the interpreter's, word for word.
+   `is_nan`, `is_finite` and `to_int` compile in the guest, `to_int` with the same two exact comparisons as
+   `prim::float_to_int`. A module compiled without the checker's types (a Verified plugin recompiled from its DIR)
+   decides the math import by the method's name; it refused every math method until this run.
+9. **The refusals teach the spelling.** `abs(x)` is DL0301, whose message says `x.abs()`, which types have it, and for
+   a `Float`-only method the conversion an `Int` needs. `n.sqrt()` on an `Int` is DL0405 saying `float(n).sqrt()`. Both
+   are read from the primitive table, so a method added later is named too. No new code.
+10. **Two formatter defects, found by this basic's programs and fixed with it.** FMT-MATCH-ARM-1: a `match` that is
+    another `match` arm's value printed on one line, its block arms joined by `;`; five gated files had it. FMT-FLOAT-EXP-1:
+    a `Float` literal printed with every digit (`1.0e-300` as 300 of them); one below 1e-4 or from 1e16 up now prints
+    with an exponent, Python's `repr` threshold. A program's meaning never moved; the files were reformatted.
+
+**Classification.** Additive (`STABILITY.md` §1): new primitives, a refusal's words, and the formatter's canonical form
+of two shapes. No program that checked changes its answer, its code or its exit.
+
+**What does not move.** `tests/core-invariance/SNAPSHOT.txt`: 15 NEW cases (the new conformance files), 333 lines
+added, and one line changed. That one is `why Write`'s citation of `examples/guide/03_errors.delulu`'s `main`, moved
+from line 47 to 50 by the reformat. No answer moved. The DIR's bytes for a program that checked before are unchanged.
+
+**Evidence.**
+- **Witnessed red before the fix:** the untyped compile (`math_methods_compile_without_the_checkers_types`, *"an `Int`
+  method in a module compiled without the math interface"*), FMT-MATCH-ARM-1 and FMT-FLOAT-EXP-1, each in its test. The
+  methods' absence is RW 2.38's probe of 2026-11-02; it was not re-run this run on a pre-WIP binary.
+- **Tests:** `delulu-runtime` `math_tests` (7: the checked-form law over 11 × 11 edges, `pow` and `abs` at the range,
+  `clamp`, `min`/`max` symmetric over signed zeros and NaN, `round`, `to_int` at every boundary, `libm`'s digits);
+  `delulu-wasm` `math_parity` (5: 57 answers and 8 faults on both engines against hand-worked values, the law over a
+  7 × 7 grid of both engines' runs, evaluation order, the untyped compile); `delulu-check` `math_spelling_tests` (3);
+  `fmt` (2); conformance `accept/31_math.delulu` and five rejects, 33 witness rows (`ENTRENCHED_CHANGE_RECORD.md`), the
+  reference at 399 of 399 anchors.
+- **Programs (D-V2-220's step), on both engines:** `math_table` (the laptop's, every method over edge values),
+  `hypotenuse` (a one-liner), `loan` (an everyday utility: an annuity schedule in whole cents) and `weather` (303
+  lines: statistics, wind vectors, great-circle distances, a least-squares trend). `loan` and `weather` match an
+  independent Python implementation line for line.
+- **Mutants M1201–M1219 and M1206b:** 20, all red; each control green.
+
+## D-V2-224 — RW 2.36: ranges — `lo..hi` and `lo..=hi` are the prelude's `range` written as operators, a `List[Int]` a `for` counts without building; every free builtin reads its arguments — TAKEN (head chef, 2026-11-10, under the owner's delegation)
+
+**Context.** The fourth basic in D-V2-220's order. RW 2.36, measured 2026-11-02 and re-run 2026-11-05: `for i in 0..3`
+was DL0201 (*expected a member name, found `.`*), and the documented `for i in range(0, n)` ran on the interpreter and
+was DL1201 on WASM (RW 3.25's first construct). Probed again by on-demand routine run 23 before building, on `0ff6f5c`:
+- `range(1.5, "x")` and `range(1)` checked clean and were an empty list; `range(0, 3, 9)` ignored its third argument;
+- `range(0, 1000000000000)` aborted the interpreter (*memory allocation of 40000000000000 bytes failed*, SIGABRT, exit
+  134), and `range(-9223372036854775807, 9223372036854775807)` panicked (*capacity overflow*): no code, no span;
+- the same unread arguments in eleven more builtins: `str(1, 2)` printed `1`, `Some()` was `Some(())`, `Ok(1, 2)` was
+  `Ok(1)`, `parse_int(5)` was `None`, `len(5)` was 0 and `len(m)` of a `Map` holding pairs was 0 (a wrong answer),
+  and `push(5, 3)` checked and then faulted DL0907 (*"a checker bug"*).
+
+**Decision.**
+1. **Two operators over the prelude's `range`.** `lo..hi` is the `Int`s from `lo` up to but not including `hi`, and
+   `lo..=hi` up to and including `hi`: Rust's spellings, which Swift and Kotlin share in meaning. Each is
+   `BinOp::Range` or `BinOp::RangeInclusive`, typed `List[Int]` of two `Int` bounds, and empty when the bounds are
+   crossed (never a fault, as Python's and Rust's are). A binary operator rather than a parser rewrite to a call:
+   every walk of an expression already visits a `Binary`'s two sides, so effects, authority and the Atlas see a range
+   without knowing it exists, and the formatter prints it as written.
+2. **Precedence: looser than arithmetic, tighter than comparison** (Swift's and Kotlin's level, not Rust's lowest):
+   `0..n + 1` is `0..(n + 1)`, and `xs == 0..3` compares two lists. It does not chain: `a..b..c` is DL0201, said once
+   (the extra `..c` is read past, so no second error follows). `...`, which other languages disagree about, is DL0101
+   naming both spellings. The formatter prints a range close, `0..n`, as Rust's and Kotlin's do.
+3. **A `for` over a range counts.** `for i in lo..hi`, `lo..=hi` or `range(lo, hi)` (with no local of that name) reads
+   its bounds once, in order, and counts an `Int` on both engines without building a list, so any length is iterable;
+   `..=` stops at `hi` before its step and so reaches `Int`'s largest value. `for _ in 0..n` repeats a body: `_` is the
+   loop's write-only name, as `let _`'s has been since D63.
+4. **A range used as a list is bounded.** It holds at most 2^28 = 268,435,456 values on both engines (a 2 GiB list in
+   the WASM engine's 4 GiB memory); a longer one is DL0908 before anything is allocated, in the same words on both
+   engines (`prim::range_len`, counted in `i128`). Below that, the interpreter reserves with `try_reserve_exact` and
+   charges the run's memory budget as a list literal does; a refused reservation is DL0908 too. No range aborts or
+   panics a process.
+5. **`List.step_by(k)`**, every `k`th element from the first, is a range's step and any list's (`(0..10).step_by(3)`
+   is `[0, 3, 6, 9]`); a step below 1 is DL0908, whose words say to `reverse()` first to count down. There is no
+   three-argument `range`: its DL0403 names `step_by`. `PRIM_TABLE` 125 → 126, `PRIM_TABLE_VERSION` 10 → 11.
+6. **Every free builtin reads its arguments.** `builtin_arity` names the count of `Ok`, `Err`, `Some`, `str`, `len`,
+   `int`, `float`, `parse_int`, `parse_float` and `push` (DL0403 otherwise); `load`, `assert`, `assert_eq`, `range`
+   and `Map` keep their own words; a drift test calls every prelude builtin with one argument too many. `len` reads a
+   `Str`, a `List` or a `Map` (DL0401 otherwise) and counts a `Map`'s pairs on both engines; `parse_int` and
+   `parse_float` read a `Str`; `push`'s first argument is a `List`.
+7. **The WASM engine runs what the interpreter runs.** A range list is counted host-side by the interpreter's own
+   `prim::range_len` (`delulu:list.range_len`) and filled in the guest; `step_by` copies slots host-side
+   (`delulu:list.step_by`); the free `len(x)` and `push(xs, v)` compile; and `Cap[Console].print`, found DL1201 by this
+   basic's programs, has `delulu:cap.console_print`, the same trace, custody and refusals as `println`. Each new import
+   follows every older one and is decided from the syntax, so a module without a range, a `step_by` or a `print` is
+   byte-identical to before, and the untyped compile entry (a Verified plugin's DIR) decides as the typed one does.
+8. **What a range is not, yet.** Its list is `val`, as `range(lo, hi)`'s, `split`'s and `map`'s are (a literal and
+   `Map()` are fresh): `let xs: ref List[Int] = 0..3` is DL1603. That and the other shapes this basic's programs found
+   are rows (RW 2.50, 2.51), not part of this decision.
+
+**Classification.** Additive for every program that used `..` as an operator (none could: it did not parse) and for
+`range(lo, hi)` called correctly, whose list is the same. **Refusing (`STABILITY.md` §1, a program that checked now does
+not):** a builtin called with the wrong count or type — `range(1.5, "x")`, `str(1, 2)`, `len(5)`, `Some()` — each of
+which printed a wrong or meaningless answer. The repository holds no such call (searched: every `.delulu`, every `.md`).
+`len(m)` of a `Map` moves from 0 to its pairs: a wrong answer corrected.
+
+**What does not move.** `tests/core-invariance/SNAPSHOT.txt`: 17 NEW cases (`32_ranges.delulu` and the six new rejects), 382 lines added, none removed or changed — no answer the core gave before moved. The DIR's bytes for a program that checked
+before are unchanged, and so are the WASM bytes of a module with no range, `step_by` or `print`.
+
+**Evidence.** In `V2_LOG.md`'s entry for on-demand routine run 23: the probes above, red before the fix; the tests;
+mutants M1220–M1245 (25, all red); the full suite; the witness runs on macOS and Windows; the programs `squares`,
+`calendar` (checked against Python's `calendar`) and `numbers` (367 lines, every basic so far, checked against an
+independent Python implementation), on both engines.
+
+## D-V2-225 — RW 2.37: strings — `f"…{expr}…"` is an f-string whose every hole is `str(hole)`; `s[i]` is a character; the everyday `Str` methods and `Float.to_fixed`; `str` of a `Float` is its literal's text; with RW 2.48 — TAKEN (head chef, 2026-11-10, under the owner's delegation)
+
+**Context.** The fifth basic in D-V2-220's order. RW 2.37, measured 2026-11-02: `"hello {name}"` printed its braces,
+`s[0]` was DL0405, and there was no `find`, `ends_with`, `repeat`, padding or number formatting. RW 2.38's programs added
+that `str` of a large or tiny `Float` printed every digit (`str(100.0.exp())` 44 of them, `str(1.0e300)` 301), and RW
+2.36's that a list's text does not quote its strings. Probed again by on-demand routine run 24 before building, on
+`58f9d6b5`: each of the nine forms refused on both engines (`f"…"` DL0201, `s[1]` DL0405, `find`, `ends_with`,
+`repeat`, `pad_left`, `trim_start`, `to_fixed` DL0405), and `1e300` DL0201 *expected `)`, found identifier `e300`* (RW
+2.48).
+
+**Decision.**
+1. **The spelling is Python's f-string, `f"…"`, because it is the one that changes no program.** A plain string keeps
+   its meaning: `"{x}"` is literal text, as before. Measured: no `.delulu` file in the repository holds `f"` at a
+   token's start, and `f` directly before a string literal parsed as nothing (an identifier then a string), so every
+   program that checked means the same. `"${x}"` (Kotlin, JavaScript) and bare `"{x}"` (Rust's `format!`) would each
+   have changed every string holding the character. `f` begins an f-string only at a token's start (`buf"x"` is a name
+   and a string, as before), and before any morph's alias (a compact morph's `f` for `fn` never preceded a string in a
+   program that parsed).
+2. **A hole is `str(hole)`, and an f-string is a binary operator, `BinOp::Interp`.** The parser folds `f"a{x}b"` into
+   `Interp(Interp("a", x), "b")`: its text in `Str` literals, each hole an operand. So every walk of an expression — the
+   checker's effects, `authority` and `--within`, the Atlas, the reference-capability pass, DIR — sees a hole's code
+   without knowing f-strings exist (D-V2-224's reason for `..`). The checker types a hole as `str` types its argument:
+   a value holding a secret, a capability or `Root` has no text (DL0604, R-5) whichever way the conversion is spelled.
+   The interpreter evaluates a step as `Str + x` already did (the left side, then `x`'s display); the WASM engine
+   lowers a hole through the one function `str(x)` now compiles through (`compile_str_of`). One f-string has one shape:
+   a hole that is a plain string literal is text, adjacent text joins, and an f-string with no hole left is the `Str`
+   literal it spells — so the formatter, which prints the chain back as the f-string (text braces doubled, each hole
+   flat on its line), round-trips.
+3. **A hole holds one expression, and the f-string ends on its line.** A hole is lexed as code with its braces counted,
+   so it may hold strings, records, calls, blocks and other f-strings. Python's format spec, conversion and `=`
+   (`{x:.2f}`, `{x!r}`, `{x=}`) are DL0201 naming the methods that do each (`{x.to_fixed(2)}`, `{s.pad_left(8, " ")}`),
+   never a mini-language guessed at; `{}` is DL0202; a lone `}` is DL0101 (*write `}}`*); a line that ends inside an
+   f-string or its hole is DL0102, once. No new code.
+4. **`s[i]` is the `i`th character**, a one-character `Str` (a Unicode scalar value, counted as `len` and `slice` count),
+   DL0903 past either end in a list index's words. A string does not change in place: `s[i] = …` is DL0405 saying so
+   (the reference-capability pass no longer adds a second refusal about a list's element).
+5. **The everyday table, every position a character's:** `ends_with`, `is_empty`, `trim_start`, `trim_end`, `find` and
+   `rfind` (`Option[Int]`, Python's `find`/`rfind` with `None` for -1; the empty `sub` at 0 and at `len`), `count`
+   (Python's, non-overlapping; the empty `sub` `len + 1` times), `repeat(n)` (DL0908 for a negative `n`), `pad_left(width,
+   fill)` and `pad_right` (the fill exactly one character, else DL0908; a text already that wide unchanged — JavaScript's
+   `padStart`/`padEnd` with Python's `rjust`/`ljust` answers). A `repeat` or a pad that would build more than 2^28 bytes
+   is DL0908 before anything is allocated (`prim::STR_BUILD_MAX`, as a range's list is bounded by D-V2-224), never an
+   abort. **`Float.to_fixed(digits)`**, 0 to 100 digits (JavaScript's range, DL0908 past it), rounds to the nearest with a
+   tie to even on the value's exact binary expansion — the digits Python's `f"{x:.2f}"` prints (`2.675` is `2.67`).
+   `PRIM_TABLE` 126 → 137, `PRIM_TABLE_VERSION` 11 → 12, additive by its own rule.
+6. **`str` of a `Float` is the formatter's literal text, one function** (`delulu_syntax::num::float_text`): the shortest
+   digits that read back as the value, the same as before from 1e-4 up to 1e16 in magnitude, and outside that an
+   exponent at Python's `repr` thresholds, spelled as a DeluluLang literal is (`1.0e300`, `6.123233995736766e-17`), so
+   every printed `Float` reads back as itself through the rule the lexer and `parse_float` share (generated over 200,000
+   bit patterns). The formatter's own copy of the rule (FMT-FLOAT-EXP-1) is that function now.
+7. **RW 2.48: `1e300` is one malformed literal**, DL0104 *"a Float literal needs a fraction before its exponent: write
+   `1.0e300`"*, its token the `Float` that spelling means so nothing after it cascades. Accepting `1e300` as a literal
+   would be a grammar change and is not taken: the refusal teaches the one spelling, as `{x:.2f}`'s does.
+8. **Both engines run one implementation.** Every new method runs host-side in the WASM engine through the interpreter's
+   own `call_str_method` and `float_to_fixed` (`delulu:str.str_method` for the `Str` answers and `s[i]`,
+   `delulu:str.str_find` for `find`/`rfind`/`count`, `delulu:math.float_to_fixed`), each argument rebuilt in the method's
+   own order (`pad_left` takes an `Int` before a `Str`), and a fault is recorded in the interpreter's words and traps, so
+   the guest never runs past it. The new imports follow every older one and are decided from the syntax; a module
+   without this surface is byte-identical. A module compiled without the checker's types (a Verified plugin's DIR)
+   carries the string interface whenever it indexes anything, since it cannot tell a `Str`'s index from a list's.
+9. **A `match` on a `Str`, an `Int` or a `Bool` compiles on WASM**, each arm tried in order as the interpreter tries
+   them (`compile_match_ordered`, a `Str` literal by `__str_eq`). It was DL1201 (*"`match` on the non-variant type"*) and
+   recorded nowhere; this basic's `wrap.delulu` (`match how { "left" => … }`) found it. No module with a top-level
+   literal arm compiled before, so none that did changes.
+10. **What is not decided here.** A list's text still shows its strings unquoted (`str(["a, b"])` and `str(["a", "b"])`
+    print the same): it is Java's and Kotlin's `toString`, a program's printed answers depend on it, and JSON (RW 2.41)
+    is the unambiguous text — kept, and recorded under RW 2.41. RW 2.49 (a line beginning with an operator inside
+    parentheses) is a grammar change and stays open.
+
+**Classification.** Additive (`STABILITY.md` §1) for the syntax (`f"…"` and `s[i]` parsed or typed to nothing before),
+the new primitives, the refusals' words (`1e300`'s code is DL0104 where it was DL0201) and WASM's scalar `match`.
+**An answer moves, deliberately:** `str` of a `Float` at or past 1e16 or below 1e-4 in magnitude (non-zero) prints its
+exponent form — same value, a different text (`26881171418161356094253400435962903554686976.0` is
+`2.6881171418161356e43`, `0.000001` is `1.0e-6`). Measured: of the repository's programs one prints such a value,
+`crates/delulu/tests/programs/math_table.delulu` (five lines of its `.out`), and no conformance or snapshot answer moves.
+A program that compared such a text with a fixed string sees the new one.
+
+**What does not move.** `tests/core-invariance/SNAPSHOT.txt`: 9 NEW cases (`33_strings.delulu` and the eight new
+rejects), 517 lines added, none removed or changed. The DIR's bytes for a program that checked before are unchanged, and
+so are the WASM bytes of a module with none of this surface.
+
+**Evidence.** In `V2_LOG.md`'s entry for on-demand routine run 24: the probes above, red before the fix; the tests; the
+mutants; the full suite; the witness runs on macOS and Windows; the programs `banner` (one line), `wrap` (an everyday
+utility, checked against Python's `textwrap` and an independent implementation) and `logreport` (346 lines, every basic
+so far, checked line for line against an independent Python implementation), on both engines.
+
+## D-V2-226 — RW 2.35: bitwise operators — `&`, `|`, `^`, `~`, `<<`, `>>` on an `Int`'s 64 bits, their compound forms and `0b`/`0o` literals; a shift count outside 0 to 63 is DL0908; `fmt` keeps a literal's base and shows a bitwise operator's grouping — TAKEN (head chef, 2026-11-12, under the owner's delegation)
+
+**Context.** The sixth basic in D-V2-220's order. RW 2.35, measured 2026-11-02: `6 & 3` was DL0101 *unexpected
+character `&` (did you mean `&&`?)* and `1 << 4` DL0202. Probed again on 2026-11-12 on a debug build of `6c156b2c`, both
+engines: all six operators, `x &= 3`, `x <<= 4`, `0b101` and `0o17` refused, and `delulu fmt` rewrote `0xFF + 1_000` as
+`255 + 1000` (FMT-INT-BASE-1). A cloud session on Fable 5.2 built the operators on both engines on
+`claude/eloquent-brown-7i7fhs` (`e13eb21a`) and stopped at the owner's word, probed by hand with one crate's tests; the
+laptop (Opus 5.5) finished the slice from that branch: the tests, two corrections below (decisions 6 and 7), the
+conformance files, the programs, the documents and the mutants.
+
+**Decision.**
+1. **Six operators on `Int`, on its 64 bits in two's complement:** `&`, `|`, `^` (binary), `~` (prefix: every bit
+   flipped, `-n - 1`), `<<` and `>>`. They are binary operators in the tree (`BinOp::{BitAnd, BitOr, BitXor, Shl, Shr}`,
+   `UnOp::BitNot`), so every walk of an expression — effects, `authority`, the Atlas, the reference-capability pass, DIR
+   (which serializes an operator by name) — sees their operands without knowing they exist (D-V2-224's reason for
+   `..`). Pure; no primitive is added, so `PRIM_TABLE` does not move and no witness row is needed.
+2. **Precedence is Python's and Rust's, never C's.** Loosest first: `||`, `&&`, comparisons, ranges, `|`, `^`, `&`, the
+   shifts, `+ -`, `* / %`, prefix; each bitwise level left-associative. So `x & 1 == 0` is `(x & 1) == 0`, the reading a
+   reader means; C, C++, Java, JavaScript and C# put `&`, `|` and `^` below `==`, a recognized defect of C's that Python,
+   Rust, Go and Swift each corrected. `1 << n - 1` is `1 << (n - 1)`, and `0..1 << n` is `0..(1 << n)`.
+3. **A shift moves bits.** `<<` brings zeros in on the right and drops the bits moved past the 64th: it is not a checked
+   multiplication, so `1 << 63` is `Int`'s smallest value and not DL0901 — the top bit is written that way, and a mask
+   built by shifting must not fault (Rust's `<<` on `i64` has the same rule). `>>` is arithmetic, the sign bit copied in
+   (`-8 >> 1` is `-4`, `-1 >> 63` is `-1`), as Rust's `i64`, Java's `>>` and Python's `>>` on a negative `int`. **A count
+   outside 0 to 63 is DL0908** (*"`<<` moves an `Int`'s 64 bits by a count from 0 to 63; it was given a count of 64"*),
+   on both engines in the same words (`prim::shift`, `prim::shift_count_fault`): never a count taken modulo the
+   width, as WebAssembly, x86, Java and JavaScript take it (`1 << 64` would quietly be `1` on the first three), never
+   saturated, never a panic in one
+   build and a mask in another (Rust's debug and release). DL0908 is the existing code for an argument outside what an
+   operation accepts; no new code. `&`, `|`, `^` and `~` cannot fault.
+4. **The compound forms** `&=`, `|=`, `^=`, `<<=` and `>>=`, by RW 2.34's rewrite and its rules (D-V2-221): a call inside
+   the target is DL0207.
+5. **`0b` and `0o` literals beside `0x`**, any of them grouped by `_`, the base's letter in either case. A whole word is
+   one literal, so a digit its base lacks is DL0104 naming the digit and the literal (`0b102`, `0o8`), never `0b10`
+   followed by a stray `2`. **A literal is a value, never a bit pattern:** one past `Int`'s largest is DL0104 in every
+   base (`0xFFFF_FFFF_FFFF_FFFF`), the message naming `1 << 63` and `~` (`~0` is every bit). C and Java read such a
+   literal as a negative number; a value that is not the value written is refused here, as `1.0e400` is.
+6. **Refusals that teach, each once** (all existing codes): two `Bool`s under `&`, `|` or `^` are DL0401 naming `&&`,
+   `||`, `!=`; a `Float` operand is DL0401 naming `int(x)`; `!` on an `Int` is DL0401 naming `~` (its label says
+   `n == 0` is whether it is zero); `~` on a `Bool` is DL0401 naming `!`; a statement that begins with a binary operator
+   after a line break is DL0202 *end the line above with the operator* (the first thing a writer stacking flags with a
+   leading `|` meets; RW 2.49, the grammar's half, stays open). **Corrected by the laptop:** the branch typed the first,
+   third and fourth as `Int` or `Bool`, so `if b & b`, `if ~b` and `!n` returned from an `Int` function each drew a
+   second error. Their value is now poisoned (D-V2-19) — the writer's meaning is not known (C's `!n` is `n == 0`, Rust's
+   flips the bits) — so each is one refusal whatever its place wants. `&` and `|` on `Bool`s as non-short-circuiting
+   operators (Rust allows them) are not taken: two spellings of one meaning, one of which evaluates both sides.
+7. **The formatter keeps a literal as written and shows a bitwise operator's grouping.** An `Int` literal prints in its
+   own base, digits and grouping, the base's letter lowered; the spelling travels beside the tree by the literal's span
+   (`IntSpellings`), because the AST and DIR hold the value (FMT-INT-BASE-1, fixed by the branch). **Added by the
+   laptop:** a bitwise or shift operator never shares an unparenthesized expression with a different binary operator,
+   in either direction (`fmt::operand_min`): `(x & 1) == 0`, `(a & b) | c`, `1 << (n - 1)`, `(m + n) & 0xFF`,
+   `0..(1 << n)`. The parser reads each the same without them; the canonical text shows the grouping to a reader from a
+   C-family language, and a shift beside arithmetic trips readers in every language (Rust's `clippy::precedence`). A
+   chain of one operator (`a | b | c`, `a << b << c`) and a compound assignment's right side (`m |= a & b`) need none.
+   The branch's formatter had dropped every parenthesis no level needed, printing `x & 1 == 0`.
+8. **The WASM engine.** `&`, `|`, `^` are `i64.and`, `i64.or`, `i64.xor`; `~` is `xor -1`. A shift checks its count
+   first, read unsigned so a negative count is caught by the same test (`> 63`), and outside the range records the
+   interpreter's DL0908 through `delulu:math.shift_fault` and traps; then `i64.shl` or `i64.shr_s`. The import is decided
+   from the syntax (a compound `<<=` is a `Binary` in its statement's value), so the untyped compile entry decides as
+   the typed one does, and it follows every older import, so a module that shifts nothing is unchanged — measured: every one of the repository's kept programs, conformance
+   accept files and examples that compiles to a `.dwx` (29) compiles to the same bytes, the whole artifact, under
+   `8481bcf`'s compiler and this one (31 more compile under neither, alike).
+9. **Not built, recorded as RW 2.52:** an unsigned shift (`>>>`), wrapping arithmetic, bit counts (`count_ones`,
+   `leading_zeros`, `bit_length`), an `Int`'s text in another base and `parse_int` of another base, and a character's
+   code. The programs wrote each as a loop or a mask (a logical shift by `n` from 1 to 63 is `(x >> n) & ~(-1 << (64 -
+   n))`); the next decision on them is RW 2.52's.
+
+**Compatibility.** Additive (`STABILITY.md` §1): every operator, literal and compound form parsed to nothing or was
+refused before, and every program that checked means the same. No answer moves. The formatter's output moves for a
+source that spells an `Int` in hexadecimal or with `_` (kept now; it printed the decimal value), and its new
+parentheses appear only beside a bitwise operator, which no program could hold before.
+
+**What does not move.** `tests/core-invariance/SNAPSHOT.txt`: 9 NEW cases (`34_bitwise.delulu` and the eight new
+rejects), 489 lines added, none removed or changed.
+
+**Evidence.** In `V2_LOG.md`'s entry of 2026-11-12 (the laptop, finishing RW 2.35): the probes, red before the
+build; the tests; the mutants; the differential; the programs `rgb` (one line), `chmod` (an everyday utility, against
+Python's `stat.filemode` and an independent implementation; the interpreter alone until RW 3.33) and `ipcalc` (421
+lines, every basic so far, against Python's `ipaddress`, line for line, on both engines).
+
+## D-V2-227 — RW 6.77 and RW 6.83: a run's own record — the report and trace paths are proved writable before the program starts, so exit 2 is true again; a record lost after the run is exit 1 and says the program ran; a refused run's report carries what refused it, on the sandboxed route too — TAKEN (head chef, 2026-11-14, under the owner's delegation)
+
+**Context.** The first code slice under the owner's continuation commission of 2026-11-14
+(`docs/prompt/DeluluLang_Fable_5_2_Engineering_Architecture_Continuation_Prompt.md`), on
+`laptop/fable-deep-verification`; the head chef is Fable 5.2. Two rows of `docs/REMAINING_WORK.md`, both about the one
+file the runtime writes for a caller to trust. Witnessed again on 2026-11-14 on this branch's debug build (Windows),
+before any change:
+- `run w.delulu --grant console --grant fs.write=./out --report-out rep`, where `rep` is a directory: the program
+  wrote `out/made.txt` and printed, and the command then exited **2** — under `--json`, `error.kind: usage`, the answer
+  [agents.exit-codes] reserves for *"the program was never examined"*. A caller that believed it ran the program again.
+- `run bad.delulu --report-out r.json`, a program the checker refuses: the report said `ran: false`, `exit: 1` and
+  `"diagnostics": []`. The reason was on the terminal and nowhere a program could read it.
+- `run bad.delulu --sandbox --report-out r.json`: no report at all (RW 6.83).
+- Read in the code, not run on Windows: the sandboxed route wrote its report with `std::fs::write` and, when that
+  failed, printed one line and returned the guest's exit code — a clean run that lost its report exited **0**.
+
+**Decision.**
+1. **Proved before the run.** `run_cmd::refuse_unwritable_runtime_paths` decides `--report-out` and `--trace-out` on
+   both routes, after D-V2-21's refusal of the command line's write scopes and before an engine or a guest exists. A
+   directory and a symbolic link are refused, as the write itself refuses them; an existing ordinary file is opened for
+   writing and left as it is; a path that names nothing must lie in a directory that exists, and a file is created there
+   and removed again — the one honest test of a directory's permission; a device or a pipe is not probed, because
+   opening one can block or act; a path that cannot be examined at all is refused, because the no-follow write
+   examines what it opened and could not use it either (Windows' `NUL`: it failed after the run before, and with this
+   proof passing it — witnessed). The refusal is exit 2 and says *nothing ran*.
+2. **Lost after the run.** `run_cmd::report_lost` is the one answer when a report cannot be written after the run was
+   decided: if the program started, exit **1** (a program's own failing code is kept) and a sentence that says *the
+   program ran* and its effects stand; if it did not start, exit 2. The budget watchdog's report and `--trace-out` are
+   held to it: a clean run that lost the trace it was asked for exits 1.
+3. **The sandboxed route is held to both**, and writes its reports with `write_nofollow` — D-V2-21's second rule
+   (never through a link at the last component), which this route had not followed.
+4. **A refused run's report says why.** The one printer every route uses (`cli::print_diagnostics`) keeps what a `run`
+   printed (`run_cmd::note_refusal`); `run_report` carries those diagnostics when the run ended on them, and `summary`
+   counts them. On the sandboxed route one wrapper (`guest::cmd_run_sandboxed` around `run_sandboxed`) writes a report
+   for every non-zero return made after the run's policy is known and before the conversation's own report:
+   `outcome.ran: false`, the exit code, the diagnostics, `missing_grants` for a `--preflight` refusal, and the
+   `sandbox` object as `--mode audit` previews it — `backend: none`, nothing claimed applied. One place, because a
+   rule enforced at each return is a rule the next return forgets.
+5. **The scope refusal names the ordinary mistake.** A path whose directory does not exist was refused with *"a
+   dangling link on the way?"*; it now says the directory does not exist, and *nothing ran*.
+6. **No new `DL` code and no schema change.** A lost record is a failed command (`kind: failed`), not a language
+   diagnostic. The refusal report is the shipped `run-report` schema's, checked by `delulu schema validate`.
+
+**What it changes for a caller.** A report lost after a clean run: exit 2 becomes 1 on the ordinary route, 0 becomes 1
+on the sandboxed one. A path that cannot be written: refused before the program instead of after it. A refused run's
+report gains its diagnostics; a refused sandboxed run gains a report. Nothing a reader of the `run-report` schema
+relied on moves; every field added was already in it.
+
+**What is not decided here.** `--signoff`, the third file the runtime writes, has none of these rules (RW 6.87, new).
+A usage error decided before the policy is known — an unknown flag, a budget that cannot be meant — writes no report
+on either route, and `docs/for-agents.md` now says so. RW 6.68 (a run stopped by a signal) and RW 6.84 (a guest that
+ends without its goodbye) are as they were.
+
+**Evidence.** `V2_LOG.md`'s entry of 2026-11-14 (the laptop, Fable 5.2): each test red before its fix, the two
+Linux-only tests named as not run on the laptop, and the CI run that ran them.
+
+## D-V2-228 — FABLE-038 (RW 4.99): the broker daemon never stops serving to write its own log — a line is handed to a writer thread and waited for at most 50 ms; a reader that has stopped reading costs lines, never the broker — TAKEN (head chef, 2026-11-15, under the owner's delegation)
+
+**Context.** The owner, 2026-11-14: *"Main users of DeluluLang are AI, LLMs, Multiple AI Agents at same time,
+Autonomous vehicles, satellites, drones, Multiple Robots at same time … Multiple of these users will be using
+DeluluLang at same time."* So the first experiment after the report slice was many runs at once against one broker
+(`V2_LOG.md`, 2026-11-15). The broker held: 64 runs at once, each with its own write scope, four rounds — every run
+exit 0, every file written whole and in its own scope, the audit chain verified. It also stopped once, for good, and
+the cause was mine before it was the broker's: my harness started the daemon with its standard error as a pipe and
+never read it. That is a mistake a supervisor makes easily — and what it exposed is the broker's:
+
+- Every line the daemon said was a blocking `eprintln!` on the thread that said it (`brokerd.rs`: the serve loop, the
+  accept loop, each reader). With standard error a pipe nobody reads, the first line past the pipe's capacity blocks
+  its thread holding standard error's lock; the next 64 readers block behind it holding their slots; the accept loop
+  then blocks on its own line; nothing is ever answered again.
+- **Witnessed with a control** (Windows, debug build of `4f2af3f`, 64 runs at once, five brokered file writes each):
+  standard error in a file — 64 of 64, twice, the daemon having written 16 KB and then 24 KB of late-answer lines;
+  standard error an unread pipe — 3 of 64 and 31 of 64, `broker status` unanswered after 15 s, `broker stop`
+  unanswered after 30 s, and the pipe holding 4,073 and 4,103 bytes: 19 late-answer lines. Every failed run had
+  already written its files, and failed closed (DL1401) at its next request.
+- The daemon writes most when it is busiest (a late answer is a line), so load alone pulls the trigger; and a client
+  needs no authority to make it write (a connection that closes without a request is a line).
+- Custody held throughout: no authority was gained, every client failed closed. What was lost is availability — every
+  agent's, and an e-stop's revocation among the requests the daemon would never read.
+
+**Decision.**
+1. **One writer thread, a short deadline** (`brokerd.rs` `DaemonLog`, `install_daemon_log`, `log_line`, `blog!`). A
+   line is handed to the writer and the thread that said it waits at most 50 ms for it to be written. A file, a
+   terminal and a pipe that is read take a line in microseconds, so the log is complete and in order before the next
+   step, exactly as before — which is why no existing test of `broker.log` needed to change.
+2. **A reader that has stopped reading costs lines, never the broker.** When the writer misses the deadline the log is
+   *behind*: lines queue (256) and are then counted and dropped; no thread waits. When the reader returns, the writer
+   says how many lines were dropped, then carries on.
+3. **Every line the daemon says after it starts goes this way** — 24 call sites, all of `serve_inner` and the helpers
+   it calls. The `broker` commands in the same file run in other processes and print as before; so does a unit test
+   that drives `serve_inner` directly (the writer is installed only by `serve`, the daemon's own entry).
+4. **What is not weakened.** The audit chain is the record and its append is still the fail-stop (invariant 26): a
+   decision that cannot be recorded is still refused. A dropped line is a diagnostic. No new `DL` code.
+
+**Why not a non-blocking standard error.** On Unix `O_NONBLOCK` belongs to the open file description, shared with
+whoever else holds it — a supervisor's terminal among them — and `eprintln!` panics on a write that would block.
+
+**What it does not do.** A line written by another module of the same process straight to standard error (a panic's
+message among them) can still block its own thread. The detached daemon (`broker start`) was never affected: its
+standard error is `broker.log`, a file.
+
+**Evidence.** `V2_LOG.md`'s entry of 2026-11-15 (the laptop, Fable 5.2): the experiment, the control, the
+test red without the writer (the daemon stops after 731 unread lines) and green with it.
+
+## D-V2-229 — Architecture slice 1, first part: the CLI's commands are nodes of the Survey, read from the dispatch; an edge says whether it was read or inferred; every tracked file is held to the map by a gate — TAKEN (head chef, 2026-11-15, under the owner's delegation)
+
+**Context.** The owner's commission of 2026-11-14 (§3, §7 item 2) asks for a source-derived architecture system and
+says where to build it: *"Extend or reuse [Survey and Atlas] instead of creating a parallel source-of-truth system."*
+Inspected first, as it asks: the Survey already has `build`, `check`, `query`, `rdeps`, `impact`, `affected-by`,
+`path` and `diff`, each with `--json`; 1,734 nodes and 20,969 edges, every edge citing a file and line; a freshness
+gate; `doctor` renders its health. So the commission's suggested `architecture build | check | explain | path`
+verbs exist under other names, and none was added. What the map lacked was in the model:
+- **Nothing stood between a module and a test.** `impact mod:crates/delulu/src/run_cmd.rs` reached `main.rs`, the
+  crate, and then every test file the crate has: 111 nodes, the same answer for any module of the CLI crate — I
+  recorded that on 2026-11-14 while closing RW 6.77, having asked it too late. `NodeKind::CliVerb` was declared in
+  the model and no extractor produced one.
+- **Every edge claimed the same certainty.** The one law was *an edge cites its line*, which does not distinguish
+  *"`mod x;` is on this line"* from *"this string looks like a command"*.
+- **The inventory had no gate from git's side.** The freshness gate compares the map with what the map chose to
+  read, so a file the scanner silently skipped could not fail it.
+
+**Decision.**
+1. **Commands are nodes** (`crates/delulu-survey/src/verbs.rs`). Each arm of the dispatch `match` in
+   `crates/delulu/src/cli.rs` (`run_inner`) is a `verb:<name>` node whose summary is the arm, verbatim, and whose
+   `dispatches-to` edge names the handler's module and cites the arm's line. An arm nested inside an arm is a
+   sub-verb and is not read. An internal subcommand dispatched through a constant gets a node named after the
+   constant, marked `DYNAMIC`: its spelling is not on the line, and is not guessed. If the dispatch is not where the
+   extractor reads it, the map says so (`cli-dispatch-not-found`) instead of holding no verbs.
+2. **An edge says how it is known** (`Confidence`: `source-derived` or `inferred`). Absent from `survey.json` when
+   source-derived, so the edges that always were are unchanged byte for byte; always present in a `--json` answer
+   (`via.confidence`); and printed as *"(inferred)"* beside the kind wherever a person reads an edge. The map counts
+   its own guesses (`facts.edges_inferred`).
+3. **One inferred kind: `exercises`, test suite → command.** A suite is linked to a command when its text holds the
+   command as the first string of an argument list — how every integration suite here calls the binary. It misses a
+   suite that builds its arguments elsewhere and counts a list that merely begins with the same word, and the
+   Survey's README says so. It is there because it turns `impact` from *every suite* into *the suites that drive this
+   command*, and it is labelled because it is not evidence of coverage.
+4. **Both new kinds compose in a walk**: a handler's change reaches its command, and a command's reaches the suites
+   that drive it.
+5. **The inventory is gated from git's side** (`tests/accounting.rs`): every file `git ls-files` names is a node, or
+   is excluded by a rule that carries its reason. Measured: 1,275 tracked files, 1,274 nodes, one exclusion
+   (`.claude/settings.json`, agent scratch space).
+6. **No new source of truth, no new command, no schema break.** `survey/1` stays: two node and edge kinds, one
+   optional edge field and two facts are additions. `SURVEY.md` gains a generated *commands* table.
+
+**What this is not.** It is not a call graph: which functions a command reaches after its handler needs name
+resolution, which the Survey does not do — it reads text so that it opens when the compiler does not build. It is not
+coverage. And it is the first part of slice 1, not the slice: the 276 files of kind `other` (workflows, scripts,
+manifests, fixtures, proofs) are accounted for and not yet classified by role, and CI workflows, features and
+`cfg` gates are not yet nodes.
+
+**Evidence.** `V2_LOG.md`'s entry of 2026-11-15 (architecture slice 1): the four `verbs` tests and the accounting
+gate, each seen red under a deliberate defect; the measurements.
+
+## D-V2-230 — RW 7.30, for RW 4.98's witness and its twin: the beat is timed where it is stamped; an attempt counts only by its own measurements; a counted attempt is never measured again, and one that does not count is, three in all — TAKEN (head chef, 2026-11-15, under the owner's delegation)
+
+**Context.** `master`'s scheduled run `43582084749` (2026-11-14, at `ac2a162`) is red on Windows and nowhere else;
+the scheduled run of the day before was green at the same commit. Two unit tests of the daemon failed, in their own
+words: `a_beat_stamped_in_time_but_handed_over_late_keeps_its_dead_man` (RW 4.98's witness, D-V2-209) and its twin,
+each *"inconclusive, not red: the beat was stamped 2.1475011s into its 2 s period, outside 1.3 s to 1.9 s"* (the
+witness: 2.2995038 s). The daemon's own lines in that log say what the runner did:
+- in the twin, *"a Beat request's reader held it 646 ms between stamping it and handing it to the handler"*. The
+  reader stamped the beat about 1.5 s in, as the test intends. The test's thread, which lets the reader go, was not
+  given the processor for 646 ms — and then read **its own clock** and called that the beat's stamp;
+- in the witness, the dead-man was judged at +2,012 ms with *"none since it was armed … 1 connection(s) were being
+  read"*: the request the test sends 1.5 s in had not been read whole by then. That beat really was late.
+
+So one attempt was measured wrongly and the other was honestly inconclusive, and both failed the run. This is RW
+7.30's class — an in-process daemon test whose bound reads a runner's stall as the product's — and the row's remedy is
+a control measured on the same machine. These two tests had the control; it was timed in the wrong place, and a
+single uncounted attempt was final.
+
+**Decision.**
+1. **The stamp is the reader's.** The test-only seam (`handover_seam`) hands the test the instant the reader stamped
+   the beat, instead of telling it only that a stamp happened. The test no longer times its own wake-up.
+2. **The stamp is counted from just before the arming was asked for.** The daemon arms somewhere inside that
+   request, so a beat stamped under 1.9 s is in time wherever the arming fell; the old code counted from after the
+   answer, which a slow answer made later than the arming.
+3. **An attempt counts only if its own measurements show the shape** (`shape_held`): the beat stamped 1.3 s to 1.9 s
+   in, **and** the chain in the test's hands less than 1.9 s after the stamp. The second condition is new: the beat
+   sets a deadline 2 s after its stamp, and a chain read that late shows that deadline's firing too — which the old
+   test would have reported as RW 4.98's defect.
+4. **A counted attempt is the verdict, red or green, and is never measured again.** An attempt that does not count is
+   named and measured again, three attempts in all.
+5. **Three attempts that do not count fail the test**, naming each. A runner that can never hold the shape is a red
+   run that says so, not a pass.
+
+**What this is not.** Not a longer window and not a skip. The windows are the ones the tests had (stamped 1.3 s to
+1.9 s; the chain read at 2.4 s). The only way to pass is still a counted attempt in which the dead-man did not fire;
+the only thing that changed for a daemon that fires early is that it is caught on the first counted attempt, as
+before. It does not repair the other tests of RW 7.30, and it does not explain RW 7.25.
+
+**Evidence.** `V2_LOG.md`'s entry of 2026-11-15 (checkpoint 7): the judge's own test on the failed run's numbers; the
+witness red on its first attempt with the defect back; three uncounted attempts failing the test; and the stall
+reproduced on the laptop — the old tests inconclusive 14 times in 96, the new ones 0 in 96 with 19 attempts measured
+again, no false red in either.
+
+## D-V2-231 — RW 4.100 (FABLE-039): a connection the broker turns away at its bound is told so, unread, and its client asks again; a broker that answered at all is never called missing — TAKEN (head chef, 2026-11-16, under the owner's delegation)
+
+**Context.** The daemon reads at most 64 connections at once (`MAX_READERS`), so a flood cannot grow threads without
+bound. Past that it dropped a connection unanswered. The client read the dropped connection as a broker that is not
+there: `broker status` printed *"broker not running … start it with `delulu broker start`"*, and a run failed with
+DL1401 and the same advice, after whatever it had already done. Measured on the Windows laptop (debug build, runs
+started together, five file writes each): 64 of 64, then **101 of 128** and **129 of 256**. The owner's users are many
+agents and machines at the same time; a broker that tells the 65th it is not running is wrong in the words and wrong
+in the outcome.
+
+**Decision.**
+1. **The bound stays.** Nothing here reads more than 64 connections at once or grows a thread per connection.
+2. **A connection past the bound gets one frame, `Response::Busy { reading }`, and is closed.** Additive on
+   `broker/1`. The daemon writes it **without reading a byte of the request** — one thread (the shedder) does it for
+   every such connection, each write bounded at 2 ms, a connection kept at most 250 ms so that its client can take the
+   frame (on a Windows pipe a disconnect discards what is unread). At most 64 connections wait to be told; past that
+   one is dropped unanswered and **counted**, and the daemon's log says both numbers at most once a second.
+3. **`Busy` is a promise: nothing was decided and nothing recorded.** So a client asks again whatever the request —
+   an `Issue` or a `Revoke` as well as a `Status`. The precedent is RFC 9113 §8.7: *"Requests that have not been
+   processed have not failed; clients MAY automatically retry them, even those with non-idempotent methods … A server
+   MUST NOT indicate that a stream has not been processed unless it can guarantee that fact."* The daemon can
+   guarantee it because the shedder holds no reader.
+4. **The client asks again inside the caller's own bound, never past it.** The wait doubles from 16 ms to 400 ms,
+   half fixed and half random, so requests turned away together do not return together. A device's authority probe
+   bounded at one second still fails closed inside its second.
+5. **Two things count as turned away:** a `Busy` answer; and a connection the daemon closed **before the request
+   could be sent**, with no word left. A connection that closes with no answer **after** the request was sent is NOT
+   asked again — the daemon may have read it and acted — and the error says the outcome is not known.
+6. **The words.** Turned away for the whole bound: *"the broker is running but busy: it turned this request away
+   unread N time(s) in M ms (64 connections already being read) … nothing was done, so ask again"*. Closed after the
+   request was sent: *"the broker accepted the connection and closed it without an answer … whether it acted on the
+   request is not known"*. Neither says *"start it"*; only a broker that could not be connected to at all is called
+   not running.
+7. **The client sends without a flush.** On a Windows pipe a flush waits for the other end to read; a daemon that
+   turns the connection away never reads, and the flush held the client for the daemon's whole 250 ms.
+
+**What this is not.** Not a queue: nothing waits inside the daemon beyond the 64 it reads and the 64 it is telling.
+Not a retry of anything the daemon may have read. Not a change to what any request means, to the Guard, or to a
+dead-man: a run whose own dead-man fires while the broker is saturated is still refused with DL1403 (RW 4.101).
+
+**Evidence.** `V2_LOG.md`'s entry of 2026-11-16 (checkpoint 8): five unit tests and one test through the commands a
+person types, each seen red under its own defect (five mutants); the same storm after the change — 128 of 128,
+256 of 256 with a chain of 2,049 records verified, 10,518 connections told to ask again and none dropped unanswered;
+and 364 of 384, the 20 refusals each a run's own 10 s dead-man (DL1403), fail-closed.
+
+## D-V2-231 — amended 2026-11-17, after its own CI run was read red on Linux, ARM64 and macOS (head chef, under the owner's delegation)
+
+**What the run showed.** Run `43788300598` at `11c0cce` (`jobs=everything`): 15 of 18 green, and three red — `test
+(ubuntu-24.04)`, `arm64` and `test (macos-latest)`. Windows was green, and Windows was all the laptop had run. Two
+defects, both in D-V2-231's own change, neither in what it decided:
+
+1. **The client set its read deadline after it sent its request, and macOS refuses that on a connection whose other end
+   has closed.** `setsockopt(SO_RCVTIMEO)` answers `EINVAL` there once the peer is gone, and a daemon that has answered
+   has closed. So a request the daemon had read, decided and answered came back *"broker unreachable: Invalid argument
+   — start it with `delulu broker start`"*. Five tests on macOS, none anywhere else: three in `monitor_cli` (a
+   run's own beat answered that way, and the run revoked by its dead-man; the other two are the same runs seen
+   revoked), an actor's commands (`estop_cli`: *"REVOKED: broker unreachable: Invalid argument"*), and a use the
+   broker had refused (`broker_cli`). The words are in the log fourteen times. Before D-V2-231 the deadline was set straight after the connect, so the window was a connect wide
+   and no test had met it.
+2. **FABLE-038's test stopped being a flood.** It opens 1,600 connections and drops them, one line of the daemon's log
+   each, to fill a pipe nobody reads. With D-V2-231 a connection past the bound is answered `Busy` by a thread that
+   says so once a second — which is the decision working — so 1,600 knocks as fast as a loop makes them wrote about
+   700 lines on Linux: 71,371 bytes, less than the pipe (64 KiB) and the lines the daemon keeps (256) hold together.
+   The daemon dropped nothing, so it had nothing to say, and the assertion that it names what it dropped went red.
+   Windows knocks slowly enough that it stayed green there.
+
+**Amendment.**
+- **The read deadline is asked for before anything is sent.** A connection that cannot be given one at that point has
+  had nothing sent on it, so nothing was decided: it counts as turned away and is asked again, inside the caller's
+  bound, and it is never read without a bound. If the bound runs out, the error still says the broker is running and
+  busy, and adds why the last connection had no deadline. After a send that failed because the other end had closed,
+  the shorter wait is asked of the socket and not insisted on — a read on a closed connection returns at once, and
+  `Within` holds the bound either way. The decision's rule 5 gains this third case; nothing else in it changes.
+- **The test's knock is one line by construction.** Four bytes that claim a frame larger than any the daemon reads,
+  then a read until the daemon closes: the daemon's reader says *"what the client sent was not a request this broker
+  reads (incoming frame exceeds the maximum size)"* and drops the connection, and only then does the next knock
+  begin, so the bound is never reached. A knock that was answered (`Busy` is bytes) is not counted. The test asserts
+  what it asserted before — still serving, every knock taken, the drop count said — and is not weakened: three
+  mutants on Linux are each red (FABLE-038 itself put back; the drop count never said; the knock made a bare
+  connect-and-drop again, which reproduces the CI failure to within three bytes: 71,368).
+
+**What this says about the branch's method, recorded so it is not relearned.** A change to the broker's client or
+transport is not verified by a Windows run. The laptop has WSL; the same suites run there in minutes, and from this
+checkpoint a broker change is run on Linux before it is pushed. macOS has no local stand-in: its evidence is CI, and a
+macOS-only failure is read before the next slice is built on the commit.
+
+**Evidence.** Red: run `43788300598`, the three jobs' logs read whole by test name. Green after: `broker_cli` 22 of 22
+on Windows and 24 of 24 on Linux (WSL, Ubuntu 20.04). **macOS was not run when this was written**: the first
+defect shows only there, so the CI run on the commit that carries this amendment decides it, and its result is
+recorded when it has been read.
+
+## D-V2-232 — RW 6.51, 6.55, 6.79 and RW 6.78 (parts 1 and 3): four commands stop reporting success for work that was not done — TAKEN (head chef, 2026-11-17, under the owner's delegation)
+
+**Context.** An agent decides what to do next from an exit code and `summary.errors`. Four commands answered *"this
+passed"* when nothing had been done, or when what was asked for was wrong:
+
+| Command | What it said | What had happened |
+|---|---|---|
+| `delulu test no/such/file.delulu` | exit 0, `0 passed, 0 failed` | the path does not exist; it was read as a filter on test names, and matched none |
+| `delulu test typo_in_a_test_name` | exit 0, `0 passed, 0 failed` | no test has that in its name; the same answer as a package with no tests |
+| `delulu test -v` | exit 0, nothing run | a single-dash option was read as a filter |
+| `delulu fix f.delulu --json` | exit 0; `summary.errors` from before the repairs | an error was left (a widening repair is never applied unasked) |
+| `delulu schema validate envelope bad.json --json` | `summary.errors: 0`, beside `validate.valid: false` | the document does not conform |
+| `delulu authority p.delulu --isolation bogus` | exit 0, a report labelled `isolation: "bogus"` | `run --isolation bogus` exits 2 |
+
+**Decision.**
+1. **What a caller NAMED must exist, or nothing runs and the exit is 2.** In `delulu test`: an argument that names a
+   path (it contains `/` or `\`, ends in `.delulu` or `.solulu`, or is `.` or `..`) and names nothing on disk is
+   refused, never read as a filter; every filter must match at least one test, held against every program's tests
+   before the first test runs and before the broker is asked for a session; an option the command does not know is
+   refused with one dash as with two. **Zero tests with no filter stays exit 0** — a package with no tests asked for
+   nothing in particular, and `docs/for-agents.md` has said so since the test runner shipped.
+2. **A program that does not check keeps its own verdict.** Its test names cannot be searched, so the filter rule is
+   not applied to that run: it is `check-failed`, exit 1, as before. A refusal for the filter would hide the
+   diagnostics behind a usage error.
+3. **`fix` answers for the program it leaves.** Exit 1 while the result still has an error, 0 only when it has none.
+   The envelope's `diagnostics` and `summary` are the result's — checked again in a source map of its own, so a
+   span points into the text that is on disk afterwards (or, with `--dry-run`, the text that would be).
+   `fix.errors_before` and `fix.errors_after` are unchanged.
+4. **A report that says "no" counts what it found.** `schema validate` on a document that does not conform puts
+   the number of problems in `summary.errors` and adds the `error` object (`kind: "failed"`, `exit: 1`); the exit was
+   already 1.
+5. **`authority` refuses a mode `run` refuses**, in `run`'s words, exit 2: `--broker`, `--isolation`,
+   `--foreign-isolation`. One function (`refuse_unknown_modes`) is called by both.
+
+**Compatibility.** These change exit codes a script may read: a mistyped path or filter in `test` is now 2 (was 0),
+and `fix` with an error left is now 1 (was 0). That is the point of the change, and each was a documented promise
+already — `summary.errors == 0` *"is the machine-readable definition of this passed"* — that the command did not
+keep. No field was removed or changed in type; `error` on `schema validate` is the additive object every failing
+envelope carries. No new `DL` code: these are usage refusals and the tool's own exit, as for every other command.
+
+**Against the stability contract, said plainly.** `docs/design/STABILITY.md` §1 promises: *"`0` success, `1`
+diagnostics/failure, `2` usage error … A command's exit code for a given outcome does not change."* Two of these
+outcomes change their code (a `test` argument that names nothing: 0 to 2; `fix` with an error left: 0 to 1). The
+reading taken here is the one D-V2-227 took for `run` and JSON-EXIT-1 took before it: the table's first half defines
+what the codes mean, an outcome that was not a success was never entitled to `0`, and a command that printed `0` for
+it broke the contract rather than expressed it. `STABILITY.md` itself is not edited. Because the contract is in a
+risk class of `CONTRIBUTING.md` §4, this decision is marked **for independent review**: its author is the only
+party who has read the change.
+
+**Not done here, and still open under RW 6.78:** part 2 (`toolchain --json` lists flags scanned from usage prose) and
+part 4 (a repeated single-value flag is last-wins; `test pkg pkg` counts a test twice). Both want the one option
+table per command that the row asks for.
+
+**Evidence.** Each of the five new tests was seen red on the code before the change (`E33`), then green (`E34`); eight
+mutants, one per rule, are each red in the test that names the rule (`E35`). Tests:
+`test_runner_cli::a_path_that_is_not_there_and_a_filter_that_matches_nothing_are_refused`,
+`fix_cli::fix_exits_1_while_errors_remain_and_its_summary_is_the_result`,
+`cli_contract::authority_refuses_a_mode_that_run_refuses`,
+`json_contract::schema_validate_counts_what_it_finds_in_summary_errors`, and three rows added to
+`json_contract::a_report_shaped_failure_never_claims_zero_errors`.
+
+## D-V2-233 — the Fable 5.2 branch is an integration candidate held for independent review (pull request #145), not merged; the research-runner branch is not merged at all — TAKEN (head chef, 2026-11-17, under the owner's commission of that date)
+
+**Context.** The owner's commission of 2026-11-17
+(`docs/prompt/DeluluLang_Fable_5_2_Final_Engineering_Integration_Handover_Commission.md`, §1 and §2): *"I now also
+explicitly authorize merging verified work into `master`, provided all applicable CI, independent review, governance
+and branch-protection requirements are satisfied … If a required independent reviewer or approval is unavailable,
+preserve the integration candidate on a review branch and document the exact blocker. Your own review or another
+subagent under your control must not be misrepresented as independent approval."* It supersedes the earlier
+commissions' *"do not automatically merge"* for work that meets its conditions.
+
+**What was compared** (`git fetch origin`, 2026-11-17): `master` at `ac2a162`, unchanged since the branches forked
+from it; `laptop/fable-deep-verification`, nine commits in a straight line on `ac2a162`; `laptop/fable-research-runner`,
+three commits on `ac2a162` (one workflow, four scripts, titled *"throwaway, never merge"* by their own first commit).
+Nothing is duplicated between them and nothing conflicts: the runner branch touches no file the other does except
+the generated map.
+
+**The conditions, one by one.**
+
+| Condition | Finding |
+|---|---|
+| CI | **Met.** Every commit that changes code has a full `jobs=everything` run, read job by job: 18 of 18 at `4f2af3f`, `b1eaeae`, `3e834cc`, `bb2cfb1`, `8bb85e0`; **15 of 18 at `11c0cce`** (red on Ubuntu, ARM64, macOS — D-V2-231's amendment); **18 of 18 at `df9feb5`** (run `43938925325`), which carries the repair. On each of the four test jobs of that run the eleven tests this branch's last two commits added or repaired are `ok` by name, each job has 203 passing test-result lines and none failing, and `Invalid argument` — the macOS failure's text — appears nowhere |
+| Branch protection | **Nothing to meet.** `master` is unprotected and the repository has no rulesets (GitHub API, read 2026-11-17). Nothing here changes that |
+| Governance — independent review of a risk-class change | **Not met, and cannot be met by this session.** `CONTRIBUTING.md` §4 item 2 asks for a named sponsor who is not the author and who has read the change, for the language core, the stability contract, and authority or effect behaviour; item 3: *"No change merges on the say-so of its own author."* It counts one model reviewing its own output as one party. The author of every commit is Claude Fable 5.2. Nobody else has read them. A sub-agent this session starts is not a second party, and the commission says so in its own words |
+
+**Decision.**
+1. **`master` is not moved.** The candidate stays on `laptop/fable-deep-verification` at `origin`, and **pull
+   request #145** into `master` is open with the blocker above stated in it. A first draft of this decision
+   fast-forwarded `master` and marked two changes *"awaiting review"*; it was set aside because the commission names
+   this exact case and gives the other answer, and because *"merged, review to follow"* is how a rule stops being one.
+2. **What needs a second party's reading before the merge:** D-V2-232 (two exit codes change; `STABILITY.md` §1) and
+   D-V2-231 with its amendment (a `Busy` answer on the broker's wire; the client repeats a request the daemon said it
+   did not read) are in a risk class. D-V2-227 (a run's report) and D-V2-228 (the broker's log writer) touch a run's
+   outcome and the broker daemon and are best read with them. The rest — the audit, the Survey's command nodes
+   (D-V2-229), two timing tests (D-V2-230), the records — is in no risk class, but the commits are one line of
+   history and are not split: splitting would rewrite the hashes every record cites.
+3. **Who can lift the blocker.** Any second party in `CONTRIBUTING.md`'s sense — the owner reading it himself, a
+   person he names, or a different AI system he starts for the purpose — by reading the decisions and their diffs
+   and saying so in the pull request and under each decision here. The owner may also change the rule
+   (`CONTRIBUTING.md` is his; the recovery plan's §8 carries Codex's proposed wording for a one-maintainer project).
+   Neither is this session's to do.
+4. **How to land it when it is lifted:** a fast-forward (`git push origin laptop/fable-deep-verification:master`) or
+   a merge commit. Never a squash or a rebase: the records cite these hashes.
+5. **Work continues on the same branch** (the commission: *"BUILD DELULULANG"*), each checkpoint with its own full CI
+   run, listed in the recovery plan's §3. The pull request therefore grows; what a reviewer has and has not read is
+   said per decision, not per pull request.
+6. **`laptop/fable-research-runner` is not merged**, and stays on `origin` as the multi-platform harness the audit's
+   §11 describes. Deleting it is the owner's.
+7. **`claude/relaxed-brown-2l78i1` (RW 2.50) is not merged**: four red jobs, and its draft changes the DIR version,
+   which the artifact repair (the plan's Q1) should precede.
+8. **Nothing is released, tagged or published**, and no repository setting is changed.
+
+**For whoever reads this later.** On this branch "verified" means: green CI on the exact commit, each change
+witnessed failing before its fix and falsified after. It does not mean reviewed by anyone but its author — which is
+why it is a candidate and not `master`.
+
+## D-V2-234 — a decoded artifact's tree is held to what the parser guarantees: one id per node, no placeholders, every name one word to the lexer; `why` verifies before it reports (RW 4.93 and RW 6.67 closed; RW 4.94 and RW 5.7 in part) — TAKEN (head chef, 2026-11-17, under the owner's delegation and his commission of that date; **awaiting independent review**)
+
+**Context.** A Verified plugin ships its syntax tree (the DIR). `dir::verify` decodes it and re-runs `resolve` and
+`check_module` on it — the same rule code as for text, which is the design and is kept. But the tree did not come
+from the parser, and the checker relies on things the parser guarantees and nothing re-established (the Fable audit's
+§4 T1, after Codex's pipeline audit of 2026-11-05): the reference-capability rules and the loader's per-site tables
+are keyed by node id, so a tree in which two nodes share an id is judged as a different program than it runs as
+(RW 4.93 — DL1604 skipped; no authority escape shown by anyone); `recovered` tells the checker to say nothing about
+a placeholder because a parse error already did; and a name was never held to the lexer's rules (RW 4.94). Besides,
+`delulu why <effect> <file.dpx>` decoded the DIR and reported from its stored facts without verifying them
+(RW 6.67), and the fuzz entry never ran the verifier (RW 5.7).
+
+**Decision.**
+1. **In `Dir::decode` — the one place bytes become a tree — one walk refuses** a repeated node id, a non-empty
+   `recovered`, and any `Ident` the lexer does not read as exactly one word. All three are `DirError::Malformed`:
+   DL1504, `requires_human`, never a fallback to Contained. Being in `decode`, every reader gets them, verifying or
+   not. No wire-format change, no new diagnostic code.
+2. **The walk is driven by the tree's own serialization** — a `serde::Serializer` that writes nothing and stops at
+   two types by name, `NodeId` and `Ident`. It lists no field of any node, so a node kind added to the syntax later
+   is reached without anyone remembering this file. A hand-written walk is how such a rule goes stale
+   (`HANDOFF.md` §11, *a walk's catch-all swallows what it never names*).
+3. **The name rule is the lexer's own answer** (`delulu_syntax::lexer::is_one_word`: lex the text; no diagnostic; one
+   token spanning all of it; a name, a keyword's spelling, or `_`). No second copy of the rule exists. A keyword is
+   accepted because the parser makes one a member name after a `.`; *which word may stand where* is the parser's
+   rule and is **not** re-established here (below).
+4. **`why` on a Verified artifact verifies first** (`dir_verify`) and refuses with the loader's own diagnostic.
+5. **`fuzz_one_dir` runs the verifier**, under the property that what verifies still verifies once re-encoded.
+
+**One thing the audit asked for was tried and not built, and why.** Its §4 T1 proposed a second, independent
+tripwire: after the replay, the type table must hold exactly as many entries as the tree has expressions and blocks.
+Written and run, it refused an honest program — `docs/book/samples/08_foreign.delulu`: 32 types for 34 expressions.
+A receiver that names a foreign library (or a module) is an expression the checker gives no type, so the equation
+does not hold for honest trees and the audit's sentence *"the repository already asserts this for honest input"* was
+wrong (that test asserts the tables are not empty). The sweep below is what caught it, before it shipped. The
+tripwire's purpose — to notice a kind of node the walk misses — is met instead by construction (2) and by a test
+that reads every tree a second way (by field name, in JSON form) and requires the two counts to agree.
+
+**What is NOT re-established, stated so nobody reads "closed" as "complete":** which word may stand where (a keyword
+or a reserved word as a declared name — DL0106, DL1608); the character rules for string literals; the parser's
+nesting bound (bounded today only by the CBOR decoder's own recursion limit); the shape of a compound assignment; a
+variable reference being one segment. RW 4.94 stays open for these. The closure by construction is to print the
+decoded tree and parse the text again; the printer reads its source text and cannot yet print a tree that has none.
+That is the next step of this row, not a different idea.
+
+**Evidence** (Windows, `-j 4`, 2026-11-17; raw output outside the repository, E40 to E43).
+- **Seen failing first.** With the three refusals and the call removed — the code as it was — the three new tests
+  are red and the honest controls green (E40). `why`'s test with the reader put back: `plugin verify` refuses the
+  rewritten artifact, DL1504, and `why Read` answers *"has no export that performs `Read`"*, exit 0 (E42).
+- **Each tree is built in the test, as code**, from a module the parser made, with its stored tables re-derived so
+  it is self-consistent. Every id-bearing node of the ten corpus programs is given another node's id in turn
+  (78 trees); sixteen names the lexer refuses or text cannot spell. No artifact file is committed.
+- **Honest trees still verify:** every single-file program under `tests/`, `examples/`, `docs/book/` and
+  `measurements/` that checks clean — 84 verify, 10 meet the older refusals (actors, written reference
+  capabilities) — and the existing sixteen `dir::tests`.
+- **Ten mutants, each red, each on its own test** (E41): the repeat not refused; `recovered` not refused; the name
+  not asked; ids not seen by the walk; names not seen by the walk; the walk not called; and four of the lexer
+  predicate (diagnostics ignored, the start of the span, its end, the token's kind).
+- **Suites:** `delulu-check`, `delulu-syntax`, `delulu-runtime`, `delulu-wasm` whole, and `plugin_cli`,
+  `plugin_load_cli`, `signing_cli`, `json_contract`, `cli_contract`, `artifact_review`: 60 targets, 1,217 passed, none
+  failed, cargo's own exit 0 (E43). Linux, macOS, ARM64 and Miri: the commit's CI run.
+
+**Who is affected.** An artifact that verified yesterday is refused today only if this compiler could never have
+built it. The refusals only refuse: reverting the change restores the old behaviour exactly; no migration.
+
+**Review.** Security-critical, and in `CONTRIBUTING.md` §4's risk class (authority behaviour: what a Verified plugin
+is). Its author is the only party who has read it. It rides the same held pull request (#145, D-V2-233).
+
+**D-V2-231, second amendment (2026-11-17) — its own unit test was racy; the product was not.** Run `43965132089`
+(the pull request's run at `df9feb5`, macOS) and run `43966124449` (at `9aa8e42`, a documents-only commit; Ubuntu
+and ARM64) each failed `brokerd::tests::a_connection_past_the_bound_is_told_so_and_its_request_is_not_read` with
+`BrokenPipe`, where run `43938925325` at `df9feb5` had passed it on every system. Reproduced on Linux (WSL) beside
+six busy loops: 2 of 60 red, and two different causes, both in the tests' helpers. (1) `ask_once` returned its
+write's error: a connection past the bound is answered unread and, on a Unix socket, closed at once, so a client held
+a moment after connecting has its write refused with the answer already there to read. The real client reads it
+(the first amendment); the test's raw client did not. (2) `hold_the_bound` took one `Busy` for the bound being held
+by its sixty-four silent connections; the reader of a request served a moment before still counts until its thread
+ends, so the bound could be sixty-three and one about to leave, and the next connection was served — an `Issue` meant
+to be turned away came back `Issued`. Repaired in the tests only: the answer is read whatever became of the send, and
+each silent connection is seen to be held (the daemon takes connections in order and one thread tells those turned
+away, in order, so after a later `Busy` every earlier connection is either told or held). After: 120 of 120 on Linux
+beside the same six loops, and the whole `brokerd::` module green there; Windows green. No product code changed.
+The lesson is the first amendment's again: a test of the broker's timing is run many times on Linux, starved,
+before it is pushed.
+
+## D-V2-235 — the Fable 5.2 branch is merged into `master` on the owner's instruction of 2026-11-17; D-V2-233's hold ends; the independent reading it waited for has still not happened — TAKEN (the owner's instruction, carried out by the head chef, 2026-11-17)
+
+**The instruction.** After D-V2-233 held the branch as a candidate (pull request #145) for want of an independent
+reviewer, the owner wrote, in the session: *"After merging all ur work with master branch; Sync the master branch
+with `D:\nelan\DeluluLang`. This maybe the last session with u fable 5.2 as model"*. D-V2-233, point 3, said who could
+lift the hold: the owner. He has.
+
+**What this is and is not.** `CONTRIBUTING.md` §4 item 3 — *no change merges on the say-so of its own author* — is
+met: the merge is on the project lead's say-so, in writing, not the author's. Item 2 — a sponsor who has **read** a
+risk-class change — is **not** met and is not claimed: nobody but their author has read D-V2-227, 228, 231, 232 and
+234. The owner merged knowing that (D-V2-233 and the pull request say it in plain words). They are on `master` and
+**still awaiting an independent reading**; the recovery plan's §4 item 5 carries that as an open debt, and a finding
+is remedied by a revert commit, which this linear history allows.
+
+**How.** A fast-forward of `master` to the branch's tip, only once the tip's full `jobs=everything` run has been read
+green job by job; no squash, no rebase, no force — every cited hash is kept. Then the owner's checkout
+`D:\nelan\DeluluLang` is brought to `master`. `laptop/fable-research-runner` and `claude/relaxed-brown-2l78i1` are
+still not merged (D-V2-233, points 6 and 7). Nothing is tagged, released or published.
+
+**D-V2-231, third amendment (2026-11-17) — an older test's premise raced with this decision's wording.** Run
+`44012764481` at `b7d3e8a`: red on `test (macos-latest)` in
+`brokerd::tests::revoke_mid_run_then_daemon_death_fail_closed` (the pull request's run `44012768973` of the same
+commit passed it). The test stops the daemon — a thread of the test's own process — and expects the next operation
+to be DL1401 with the start command. The daemon's accepting thread can outlive `serve_inner` by one connection,
+which it takes and drops; until this decision a dropped connection was worded as a missing broker, so the test
+passed either way, and since it the drop is said truthfully, without the start command. The code was DL1401 both
+times: nothing was allowed. Repaired in the test: it waits until the stopped daemon takes no connection. A real
+daemon is a process and its threads end with it; `broker_cli`, `grants_cli` and `guard_e2e` assert the same words
+against real processes and were green. No product code changed.
+
+## D-V2-236 — A decoded tree is accepted only if the parser could have made it: print it, parse it, compare — TAKEN (head chef, 2026-11-17, under the owner's delegation)
+
+**What.** `Dir::decode` now ends with `parser_could_have_made` (`crates/delulu-check/src/dir.rs`): the decoded tree
+is printed as text with no source beside it (`delulu_syntax::fmt::print_module`, new), the text is parsed, and the
+artifact is refused (DL1504, `Malformed`, never a fallback to Contained) unless the text parses with no error **and**
+parses to the same tree, positions and node numbers aside (`fmt::ast_fingerprint`, the formatter's identity law).
+This is the closure by construction that D-V2-234 named and did not build: every rule the lexer and the parser have
+today, and every one they gain, binds an artifact as it binds text. No new DL code.
+
+**The guide was wrong about the obstacle.** It said the printer reads its source text. It does not: it takes from
+the source only the comments and the base an `Int` was written in, and a tree holds neither. `print_module` is the
+existing printer given no comments and no spellings.
+
+**Witnessed red first** (`E45`, the check written but not yet called): a function or parameter named `if`, `fn`,
+`return`, `module`, `let`, `match`, `true`, `consume`, `recover`; a statement marked `+=` whose value multiplies, or
+reads `2 + x`; an `Int` literal below zero; a `Float` literal that is NaN, an infinity, or negative. Each decoded
+before and is refused now. **Twin:** every corpus program, and every repository program that verified before (the
+sweep of D-V2-234), still decodes and verifies; the formatter's whole test suite now also holds the identity law with
+no source (`laws`), the repository corpus included.
+
+**Mutants.** M1296 — the comparison removed: two tests red. M1297 — the parse's errors ignored: survived at first
+(a tree that fails to parse usually also differs), then red once `consume` and `recover` were added — the parser
+reports DL1608 and recovers to the very same tree, so only its verdict refuses them.
+
+**A defect this found, older than the branch: FMT-ESCAPE-RAW-1.** A string that holds a bidirectional control or a
+line-break look-alike — legal, by its escape, and what DL0107 and DL0108 tell the author to write — was printed with
+the character raw. `delulu fmt` then refused the file (DL1702; nothing was written, so no file was harmed), and under
+this decision an honest plugin holding such a string would have been refused. In an f-string the braces of any escape
+were doubled as if they were text (`\u{{1b}}`), which does not lex. Fixed in `fmt.rs` (`escape_str` asks the lexer's
+own list, `lexer::refused_raw_characters`; `fstring_text` escapes character by character). Red first (`E47`), every
+character of the list tried, in a string and in an f-string. No mutant was run for this fix — the session's limit.
+
+**Cost, measured** (laptop, Windows, release build, 2026-11-17, the largest repository program that verifies, 13 KB
+of source, a 136 KB artifact): decode 2.1 ms before, 7.7 ms now; `verify` 8.4 ms; checking the same program from
+text 1.1 ms. Most of the new time is the fingerprint (two JSON trees), not the parse. Not optimized.
+
+**Not established.** No independent reading (it joins D-V2-227, 228, 231, 232, 234). Miri, macOS, Linux and ARM64:
+the CI run of this commit, **not yet read** when this was written — `master` is not moved for it until it is. The
+printer was read for panics on a tree the parser never makes (one `unreachable!`, guarded by its caller; indexing
+behind length checks) and the fuzz entry now reaches it, but no fuzz campaign was run locally beyond the crate's tests.
+Characters the lexer accepts raw and a terminal may not show (U+200B, U+FEFF, U+007F, ESC inside a string) are
+accepted from an artifact exactly as from text; whether text should accept them is RW 4.94's remaining question.
+
+**Rows.** RW 4.94: the artifact side closed; what remains is the terminal-safe rendering of string data. RW 5.7:
+closed — the fuzz entry verifies, and verifying now prints and re-parses.
+
+**D-V2-236, first amendment (head chef — Claude Opus 5.5 — 2026-11-17).** The mutant this decision said was not
+run: M1301, `escape_str` without the lexer's list (`fmt.rs`) — `a_character_refused_raw_in_source_is_printed_as_its_escape`
+red. Evidence `E50`.
+
+## D-V2-237 — A broker started with `--holder-key` adopts a certificate only if it was issued to that key (FABLE-022) — TAKEN (head chef, 2026-11-17, under the owner's delegation)
+
+**Who.** Begun by Claude Fable 5.2 (the check in `Broker::adopt` and its three unit tests, seen red first: `E48`);
+finished by Claude Opus 5.5 after the owner switched models in the same session (the fail-closed state, the daemon
+wiring, `broker start --holder-key`, `doctor`, the end-to-end test, the mutants, these records).
+
+**The finding (the audit, FABLE-022).** `Broker::adopt` verified a chain — signatures, issuers, windows, anchor,
+linkage, attenuation — and never compared the leaf's `subject` with anything. So a certificate was a bearer
+instrument: any broker pinned to the same anchor that obtained the file adopted it, and then held what the anchor had
+issued to another key. Shown by the audit between two OS accounts on disposable fixtures.
+
+**What.** Of the audit's three options, (A) — bind — opt-in:
+
+- `delulu broker start --require-anchored-roots <ANCHOR> --holder-key <FILE>` writes into `root_policy.json` the
+  key file's absolute path and its **public** half (never the private half). `--holder-key` without the anchor flag
+  is refused (exit 2) and writes nothing; the flags of a start write the whole policy, so a start with the anchor and
+  no `--holder-key` unpins.
+- At **every** start the daemon reads the key file again and derives its public half (`holder_key_of`; it never
+  creates a key). Equal to what the policy recorded: adoption is pinned to it (`Broker::require_holder`). The file
+  gone, unreadable or holding another key: **every adoption is refused**, saying why (`Broker::holder_unavailable`) —
+  never a placeholder key, because a certificate's subject is a plain string a signer may set to anything. So a
+  broker pinned this way holds the private half of the key every certificate it adopts must name. The audit's option
+  (A) said "the adopting broker's own key"; the broker's own key is its token-signing key, which `rotate-key`
+  replaces — a separate holder key keeps identity apart from it, and matches how the federation tests already name
+  a vehicle.
+- `Broker::adopt` refuses (DL1415, `CertUntrusted`, audited as a `deny`) a chain whose **leaf** — the certificate
+  that carries the authority — names another key, after `verify_chain` and before the replay checks, so a refusal
+  marks nothing adopted. Hex case is not identity.
+- The start-up banner, `doctor` ("certificate holder": Ok pinned / Problem key file missing / Note not pinned, in
+  strict mode only) and the audit log's `root-policy-mode` record (a new `holder` field) say which holder each start
+  pinned, so a pin removed between two starts leaves evidence.
+- A root policy whose `holder` is present and not whole poisons, like every other unreadable policy (ROOTPOLICY-1).
+
+**Why opt-in, and why no entrenched record.** RFC 0001 describes bearer certificates and does not promise holder
+binding; nothing in `rfcs/` or any other entrenched file was edited, and with no `--holder-key` every broker behaves
+exactly as before. A configured broker refusing more is hardening, not a new meaning of Authority. **Making the pin
+the default in strict mode would change what RFC 0001 describes** — that needs the entrenched route and is not taken
+here; it stays open (the guide's §4 item 2).
+
+**Witnessed and falsified.** Red first in the broker crate (`E48`: a broker pinned as `payload` adopted a certificate
+issued to `vehicle`). Mutants, each red on its own test (`E50`): M1298 the comparison removed (two unit tests and the
+end-to-end test); M1299 the daemon never pins the key it read (the end-to-end test, at its first refusal); M1300 an
+unknown holder key does not refuse (a unit test, and the end-to-end test at its last step).
+
+**Tests, Windows, this laptop.** `delulu-broker` whole, the daemon's `brokerd::` unit tests and `broker_cli`: 356
+passed (`E51`); `federation_cli` 11 passed, the new `a_broker_pinned_to_its_holder_key_adopts_only_what_was_issued_to_that_key`
+among them (`E49`); `scripts/clippy.sh` clean. Linux, macOS, ARM64, Miri: this commit's CI run, not read when this
+was written.
+
+**Not established.** No independent reading. Not run between two OS accounts again (the audit's T5 steps are the
+witness to repeat). A same-user process can still edit `root_policy.json` or the key file — the residual every
+Tier 1 setting has (`DEPLOYMENT.md`); the pin is a boundary in Tier 2, where the broker's state is another account's.
+
+**D-V2-236, second amendment (head chef — Claude Opus 5.5 — 2026-11-17): the comparison at decode was too slow, and
+a test said so.** `master`'s push run `44063570521` (at `20a7591`, a records-only commit) was **red on macOS**:
+`dir::tests::verify_is_comfortably_fast_for_per_load_use` read `verify` at 5.19 times one check of the same program,
+against its bound of 5 (D-V2-130: a ratio to a control measured in the same window). The branch runs of `e73b050`
+and `9766b7f`, and `9766b7f`'s own push run, had passed it narrowly; on this laptop it read 4.34 to 4.44 — the
+pre-D-V2-236 ratio was 2.1 to 2.5. The cause was this decision's, measured in its first form: two JSON fingerprints
+(`ast_fingerprint`) at every decode, each building the whole tree as a `serde_json::Value`, stripping, sorting and
+printing it.
+
+**The fix is the cost, not the bound.** `delulu_syntax::fmt::same_tree` gives the fingerprints' equality without
+building JSON: each tree is written once into a flat byte string by a `serde::Serializer` that skips every `Span` and
+`NodeId` by its type's name (as `shape_of` finds ids, so no field is listed), compares `imports` and `effects` as
+sets, as `normalize_sets` does, and refuses a map rather than compare it in an order a `HashMap` would not keep. It is
+stricter than JSON on one point only — a `Float` is compared bit for bit, where JSON writes NaN and the infinities as
+one `null` — and no source spells those. `parser_could_have_made` calls it; `ast_fingerprint` stays for the formatter.
+
+**After**, same laptop, debug, three runs: 2.67, 2.76, 2.69 (`E52`'s neighbour runs; the bound unchanged at 5).
+Release, the largest repository program that verifies (13 KB of source, a 136 KB artifact): decode 2.3 ms (7.7 ms in
+the first form; 2.1 ms before D-V2-236), of which print, parse and compare 0.77 ms; `verify` 3.6 ms (was 8.4 ms);
+checking the same program from text 1.3 ms (`E53`).
+
+**Held to the fingerprint.** `fmt::tests::a_tree_compared_by_bytes_agrees_with_its_fingerprint` — three pairs that
+are the same tree (layout and an `Int`'s base; imports reordered; a row's effects reordered) and nine that are not (a
+literal, an operator, a name, a string, a float, `y += 2` against `y = y + 2`, an extra function, a different import,
+a repeated import), each asking both and requiring the same answer; and a placeholder in `recovered`. Every formatter
+law (`laws`, the repository corpus included) now also asserts that the two agree. Mutants (`E52`): M1302 `same_tree`
+says yes to any two trees — that test and two `dir::` refusals red; M1303 the two sets compared in order — red.
+
+**Tests, Windows, this laptop:** `delulu-check`, `delulu-syntax`, `delulu-runtime`, `delulu-wasm` whole and six
+plugin CLI suites — 1,189 passed (`E54`); `scripts/clippy.sh` clean (after `cargo fmt`). Linux, macOS, ARM64, Miri:
+this commit's CI run, not read when this was written.
+
+**The lesson, recorded in `HANDOFF.md` §11.5:** this witness passed locally at 4.4 against 5, and the margin went
+unread. A ratio that close to its bound is a red waiting for a busy runner.
+
+**D-V2-236, second amendment — read on CI (head chef — Claude Opus 5.5 — 2026-11-17).** Run `44068658511` at `b7f5706`,
+`jobs=everything`: **18 of 18**; `verify_is_comfortably_fast_for_per_load_use`, `a_tree_compared_by_bytes_agrees_with_its_fingerprint`
+and the repository sweeps `ok` by name on macOS, Ubuntu, Windows and ARM64. A passing test's figure is not printed, so
+the macOS margin was read on its own (`witness.yml`, `macos-latest`, no busy loops): ratio 2.58, 2.93 and 2.37 against the bound of 5 in three single runs with the figure shown (`44084540629`, `44084546749`, `44084552668`; 5.19 before the fix), and ten passes of ten in a row (`44084142499`). `master` fast-forwarded to `b7f5706`.
+
+## D-V2-238 — One roadmap to a public preview: M1 the everyday language, M2 fast by default, M3 truthful outcomes, M4 one file to download, M5 agents first, M6 the preview; nothing else before it — TAKEN (head chef, 2026-11-18, under the owner's delegation)
+
+**Why.** The owner, 2026-11-17: *"Who will even use delululang if it is not better than other programming languages
+… Why everything is like half done. Even the basics was not being built until I told to finish the basics first. Even
+now a real software engineering level programs cannot be programmed using delululang"*; 2026-11-18: *"When will
+delululang be ready to be released and able to be downloaded and used by AI and developers and companies … Why
+Currently there are no concrete plans for what all to be done in order"*. Measured 2026-11-17 (V2_LOG of that date):
+32 of 34 day-one constructs and none of 18 next-step constructs run; 37% of 1,114 commits changed no Rust; 136 commits
+on security rows against 39 on language rows; the basics began at his word on 2026-11-06 and stopped on 2026-11-13,
+when the next commission arrived. There was not one plan but six orders — the guide's §5, Part II's queue,
+`AI_ONBOARDING.md`'s work order, the four reviews' fix order, the release checklist and the gap list — and each new
+commission reordered them.
+
+**Decision.** The roadmap at the top of the guide's §5 is the only order of work until a public preview: M1 to M6,
+each finished before the next begins, each with a check a machine can run, with sizes from the measured pace of the
+November basics. Nothing outside it is started before the preview. A later commission that means to change the order
+says so and records a decision; otherwise it continues the roadmap.
+
+**Rejected.** Keeping Q1 to Q10 in their order (Q3 before Q4): it serves an agent's loop but leaves the language unable
+to write an ordinary program — the owner's measure, and his word of 2026-11-06. Interfaces first: the largest design
+item (a typeclass RFC); methods, tuples and the rest are smaller and unblock more programs sooner. A native backend
+now: the WASM engine already compiles to machine code (Wasmtime's Cranelift) and measured faster than Python on three
+of four programs; its gap to native Rust, 1.5 to 5 times on compute, earns a tier only once M2 shows WASM is the
+bottleneck, and a native tier is the attack surface the Constitution (§5.11) puts behind a human's grant.
+
+**Not decided here.** The preview's tag and the final public repository stay the owner's word (`AGENTS.md`).
+
+**D-V2-238, first amendment (head chef — Claude Opus 5.5 — 2026-11-18).** The owner asked what happens when an AI
+updates a program and nobody updates its grant. Run on the laptop: an update that adds a new KIND of effect without
+declaring it does not check (DL0501, an exact repair marked as widening authority); one that reaches a new folder or
+host with an effect already declared checks, and a plain `run` with the old grants does its first step and stops at
+the first use of the new place (DL0703, exit 1) — the program's own `Err` arm never runs (RW 2.42) and its later steps
+never happen. `--preflight` refuses before anything runs, and `authority --within` the old grants answers *exceeds*
+with the line, so both catch it before a job starts. Two items join the roadmap: in **M3**, `run` preflights by default
+and RW 2.42 is decided; in **M2**, a checked file operation made cheap — 10,000 checked reads took 4.5 s against
+Python's 0.64 s (RW 3.34).
+
+**D-V2-238, second amendment (head chef — Claude Opus 5.5 — 2026-11-18): a reviewer's corrections, checked and
+adopted.** The owner passed on a second reviewer's reading of the first amendment. Each point was run before it was
+accepted (scenarios in the owner's evidence folder, `S5-harness/update/`):
+- **Preflight by default does not end mid-job refusals.** A folder chosen at run time: `--within` answers
+  *inconclusive*, `--preflight` lets the job start, and the write is refused after step 1 (DL0703). A granted folder
+  with a file name computed to escape it: `--within` answers *within* — rightly, as authority: the program can never
+  write outside `./out` — `--preflight` lets it start, and the write is refused (DL0904) after step 1. The head chef's
+  answer to the owner said a missing grant would mean "never stopped halfway"; that was wrong.
+- **A fallback needs acquisition as well as use.** `root.fs_write(p)` returns a capability; a missing grant is a DL0703
+  fault at that call, before the `Result` a program matches on. RW 2.42 named only a refusal in use (DL0904). The first
+  amendment said the program's `Err` arm never ran *because of RW 2.42*; it never ran because acquisition faulted.
+- **The deployment gate is the first line of defence** (adopted into M3): check a candidate `--within-file` the
+  production grants, run it against staging under those grants, keep the last passing version live. The check exists
+  today (v1 *within*, v2 *exceeds*, from a grants file); `delulu test` takes only an effect ceiling, not folders and
+  hosts; keeping a version live is the deployment system's.
+- **The 7 times is file-specific**: 10,000 clock reads cost 13 ms; a read about 430 µs against Python's 65 µs (RW 3.34,
+  narrowed; to profile before a fix is chosen).
+
+**D-V2-238, third amendment (head chef — Claude Opus 5.5 — 2026-11-18): the reviewer's second round, run.**
+- **`delulu test` already scopes reads.** `[test-authority]` and `--test-authority` take `effects` and `fs.read`
+  (`cli.rs`): a test reading `./data` under `fs.read = ["./data"]` passes, one reading `./other` is refused, and
+  `fs.write` is rejected as a key. The second amendment's "only an effect ceiling" was wrong; the gap is write folders
+  and network hosts — a staging run under the production grants covers them today.
+- **The clock comparison measured no authorization.** A clock call checks nothing once the capability is held
+  (`prim.rs`, `now_ms`). Measured directly instead: canonicalizing the path costs 39 µs and opening and reading the file
+  36 µs on this machine, so about 300 µs of a checked read's 430 are neither (RW 3.34 — profile the whole read).
+- **Optional before default preflight** — adopted, reordering M3. A job whose optional cache write never runs completes
+  on a plain run without the cache grant, but `--preflight` refuses it and `--within` answers *exceeds*. So the order
+  is: decide RW 2.42 (an explicit fallback for optional work at acquisition and use; required work fails visibly),
+  name optional requests apart in the authority report, and only then make preflight the default.
+- **Promotion:** `--within` advances a candidate to staging; it is promoted only after it runs under the production
+  grants; the last working version stays live through both.
+
+**D-V2-238, fourth amendment (head chef — Claude Opus 5.5 — 2026-11-18): M5's first slice may run early.** A third
+reviewer advised testing the central idea before committing to the whole roadmap: does naming the new permissions from
+the changed source make a reviewer's job easier? Its mechanical half was run (V2_LOG of this date): of nine AI updates
+of an approved program, every one that needs more authority was named before it ran, with the grant and the line, and
+none that needs none was flagged. Whether that helps a reviewer needs reviewers, not code, so it is M5's first slice,
+allowed to run beside M1. M1 is not postponed for it: without arguments, JSON and methods, even a proven gate guards
+programs nobody can write.
+
+**D-V2-238, fifth amendment (head chef — Claude Opus 5.5 — 2026-11-22): speed and the first agent trial earlier, one GPU
+experiment before the preview, reviewers from two vendors.** The owner asked for speed as well as permissions (*"Bro we
+need speed also not just permissions"*), and for a GPU path. Measured on the laptop the same day
+(`measurements/order-report/RECORD.md`): the order report — the owner's `orders.delulu` and its Python twin, unchanged —
+took 18.2 ms on plain `delulu run` against Python's 49.6 at 1,000 lines, tied at 10,000, and lost at 100,000: 519.1 ms
+on the default engine, 361.4 on WASM, 148.6 in Python. On WASM the compiled code beats Python; `split`, `parse_int` and
+the Map lose to it (RW 3.35). No real accelerator adapter exists; the laptop has an RTX 4050, and GitHub's standard
+runners have no GPU (RW 3.36).
+
+**How the order was reached.** Codex GPT 6.2 Astra proposed running the first fresh-agent trial right after the
+exit-status fix, measuring the full report rather than an in-memory loop, and proving one real GPU operation before the
+preview. The head chef's revision put the language fixes the trial names before the speed work, because a 1,000-line
+report already beats Python while agents given the Skill alone compiled 0% first try (`measurements/ai-usability/`).
+Codex approved that order with two corrections, both checked and adopted: the first benchmark harness kept only each
+lane's last report and left a failed lane out of its comparison — true; its replacement checks every repetition, rotates
+the order and keeps every raw time, and its falsification is recorded — and *"the GPU will lose at every size"* is a
+prediction, not a result. The owner forwarded that approval: *"Head Chef Claude Opus 5.5 just check and verify and
+record everything."*
+
+**The order** (`docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md`, above the roadmap's table):
+1. **Trustworthy outcomes first.** M1 item 0 — the probe committed, its `main`-returns-`Err` case expecting exit 1 —
+   and, taken forward from M1 item 6, `main`'s `Err`, returned directly or through `?`, written to standard error as a
+   useful diagnostic with exit 1, on both engines and under `--sandbox`; the orders starter propagates its read and
+   write failures. Done when valid input writes the expected report and exits 0, and a missing input or an unwritable
+   folder exits 1 with a message that says which.
+2. **The first fresh-agent trial, at once.** Fresh Claude and Codex sessions — never the model that built the step —
+   each given the starter, sample orders, a known binary, the exact grants and one working command: rank customers by
+   order count, then upload the report to a named new host. Done when the ranking works under the original grants, the
+   upload's new permission is named, and withholding it blocks the upload. What the agents stumble on orders step 3.
+3. **The M1 items the trial names, in the order it shows** — likely RW 2.50's `Option`/`Result` methods, keyed sorting,
+   the empty-collection fixes and arguments.
+4. **M2, fast by default,** with the order report's target added to its done-when (below; `measurements/order-report/`).
+5. **One real GPU experiment, capped at 2–3 sessions.** A signed `dot_self` dispatched on the laptop's RTX 4050 through
+   today's interface (`compute.rs`, `dispatch`), behind a build option, so the default build and the release targets
+   carry no GPU stack. Done when the named GPU runs it with no CPU fallback, the answer agrees with the CPU reference
+   within a stated tolerance, a withheld grant blocks the dispatch, and the timings, transfers included, are recorded at
+   several sizes. A speedup is measured, not required. GitHub's standard runners have no GPU, so CI tests the adapter's
+   refusals and limits and the GPU run is a laptop witness (RW 3.36). Past the cap, it stops and is recorded.
+6. **The rest of M1, then M3, M4, M5 and M6,** with fresh Claude and Codex sessions taking turns as authors and
+   reviewers and the owner as the operator. Model inference on a GPU comes after the preview.
+
+**What changes in the table:** M2's done-when gains the order report's target; M5's *"human reviewers beside the
+models"* becomes reviewers from a second vendor, because the owner works alone (`HANDOFF.md` §11.1); *no device work
+before the preview* gains its one exception, step 5. **What does not change:** each step finishes before the next;
+`launch/2.0.0` stays on hold; M6 is the owner's word.
+
+## D-V2-239 — Unsupported trademark statements removed: `TRADEMARK.md` deleted, `NOTICE` attribution only; Apache-2.0, the copyright and the creator's attribution unchanged — TAKEN (the owner's word, 2026-11-27, carried out by the head chef)
+
+**Why.** The owner, 2026-11-27, in audit instructions he keeps outside the repository: "DeluluLang" is not registered
+as a trademark in India or any other jurisdiction, no application has been filed or is pending, and the name may
+change before the public release. He asked for an independently checked audit, preferring that `TRADEMARK.md` go.
+He then approved the corrections, with these terms:
+- delete the file outright, an explicit exception to "never delete a `.md`";
+- keep his original-creator attribution, the copyright notices, every third-party notice and Apache-2.0;
+- remove unsupported claims and surrender no right.
+
+**What was found** (each read on 2026-11-27):
+1. **`TRADEMARK.md` claimed more than the facts support.** It said the owner *"holds all rights in the 'DeluluLang'
+   name and any DeluluLang logos or wordmarks"*. In India the exclusive right to a mark comes from registration (Trade
+   Marks Act 1999, s28(1)). An unregistered mark gives no infringement action (s27(1)); passing off remains (s27(2)).
+   - Its rename rule and *"the authorship record … may not be changed"* read as obligations with nothing behind them.
+   - Its comparison with Rust, Python and Mozilla implied an equivalence the project does not have. Their foundations
+     hold US registrations: RUST 5737390, PYTHON 2824281, MOZILLA 2815227.
+   - It never said "registered" and used no registration symbol, so it did not represent the mark as registered:
+     s107(1)(a) read with s107(3).
+2. **`NOTICE` carried the same statements to every redistribution:** *"'DeluluLang' is a trademark of Jesse Sunil"*, an
+   attribution that *"must not be removed or altered"*, and a derivative that *"must be released under a DIFFERENT
+   name"*. Apache-2.0 §4(d): *"The contents of the NOTICE file are for informational purposes only and do not modify
+   the License."* The ASF's guidance: *"Do not add anything to NOTICE which is not legally required."*
+3. **Other files repeated them:** `README.md`, `GOVERNANCE.md` §1 and §4, a `Cargo.toml` comment, and the two
+   packaging scripts. No source file, CLI message, workflow, manifest or skill made a trademark, patent or ownership
+   claim.
+4. **`LICENSE` is the standard text.** It differs from apache.org's only by a leading blank line and the appendix's
+   filled-in copyright line. It is unchanged.
+5. **Where the old wording is public:** commit `42702e2` onward, and the same two blobs on `master` and nine other
+   branches. There is no release and no workflow artifact, `v1.0.0` predates both files, and the final public
+   repository is empty. A normal corrective commit is enough: no history is rewritten and no branch is deleted.
+
+**Decided:**
+- `TRADEMARK.md` is deleted, under the owner's exception; git history keeps it.
+- `NOTICE` keeps its copyright line and adds only *"DeluluLang was originally created by Jesse Sunil."*
+- `README.md` states §6 of the licence neutrally.
+- `GOVERNANCE.md` says the owner holds the copyright *in his own work*, and that each contributor keeps whatever rights
+  they hold in theirs. It does not claim every contribution, or machine-written material, for the owner.
+- The `Cargo.toml` comment and the packaging scripts no longer mention a trademark.
+- **No right is given up.** The change removes statements that were not established. It waives, abandons or
+  surrenders no right, registered or unregistered, present or future. A trademark policy or a registration may follow
+  later, on evidence.
+
+**Tests:**
+- `governance.rs` asserts that `NOTICE` records the copyright holder and the original creator, and carries neither of
+  the old obligations: "must not be removed" and "must be released".
+- `distribution.rs` asserts that every legal file the packaging script requires exists in the tree. It used to name
+  `TRADEMARK.md`, which would now refuse every build.
+- Neither test forbids a future trademark policy or registration.
+
+**Open:**
+- RW 7.33: a professional clearance of the final name before branding, and the unheld `delulu-lang` namespace in the
+  package metadata. Nothing here says the name is cleared.
+- A question for counsel: how far the copyright line extends to code that AI models wrote at the owner's direction.
+
+## D-V2-240 — RW 2.50: `Option` and `Result` have methods, every one total and pure; nothing faults on `None` or `Err`, so there is no `unwrap` — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Context.** `o.unwrap_or(0)` was DL0405, so every use of an `Option` was a `match`, even for a default. Claude Fable 5.2
+built the methods on both engines on `claude/relaxed-brown-2l78i1` (`d5e647d`, 2026-11-13) and stopped at the owner's word
+before the conformance rows, the command-line tests, the mutants and this entry. The owner, 2026-12-22: *"Merge Fable
+Branches into main"*. The laptop (Claude Opus 5.6) finished the slice from that branch. Its code cited *D-V2-227*, a
+number `master` had since given to another decision; it cites this one now.
+
+**Decision.**
+1. **Fourteen methods, rows of the primitive table** (137 → 151; `PRIM_TABLE_VERSION` 12 → 13). `Option[T]`: `is_some`,
+   `is_none`, `unwrap_or(default)`, `map(f)`, `and_then(f)`, `ok_or(err)`. `Result[T, E]`: `is_ok`, `is_err`,
+   `unwrap_or(default)`, `ok()`, `err()`, `map(f)`, `map_err(f)`, `and_then(f)`. No change to `DELULU_CORE.md`; no new code.
+2. **No `unwrap`, no `expect`.** A method that faults on `None` would bring back the null dereference the type exists to
+   remove. `o.unwrap()` stays DL0405 and says what is written instead.
+3. **An argument is an argument:** a default and an error are evaluated whichever variant the value is, after it. **A
+   function is called at most once,** for the one variant its method names.
+4. **Rule R-4 at each of the five that call a function:** its row joins the caller's whichever variant the value turns
+   out to be, because the checker cannot know. An undeclared effect is DL0501; a function whose row is not known is DL0401.
+5. **`and_then`'s function answers the container.** One that answers a plain value is refused naming `map`.
+6. **WASM-LAMBDA-RET-1, fixed with it.** A lambda whose body ends in a bare `Ok(…)`, `None`, `[]` or `Map()` was DL1201 on
+   the WASM engine, though it writes its result type: the inlined body was compiled with no type expected. It is compiled
+   against the written type now, as a function's own body is.
+
+**Not built (RW 3.37):** a function whose parameter is a `Unit` compiles nowhere on the WASM engine, so `map` and
+`and_then` over a `Result[Unit, E]`'s `Ok` are DL1201 there, in words. The interpreter runs both.
+
+**Rejected.** `unwrap_or_else(f)`: `match` says it, and the lazy default earns its own row only once a program needs it.
+Methods on `Option[Option[T]]` (`flatten`): `and_then(fn(o) { o })` says it.
+
+**Evidence.** `V2_LOG.md`, 2026-12-22.
+
+## D-V2-241 — A `main` that returns `Err` is a failed run: DL0909, exit 1, on both engines, for a `.dwx` and in the sandbox — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Context.** The roadmap's step 1 (D-V2-238, fifth amendment). `fn main(root: Root) -> Result[Unit, IoErr]` with a `?` on a
+missing file printed nothing and exited 0, on every route. A script, a CI job or an agent that reads the exit code read a
+failed job as done; `--signoff` wrote an approval for it. In the AI usability trial (`measurements/ai-usability/`) agents
+given a file task wrote exactly this `main`. D-V2-215 had recorded the behaviour as the interpreter's semantics
+(*"discards what `main` returns"*).
+
+**Decision.**
+1. **`Err` from `main` ends the run as DL0909,** *"`main` returned `Err`: …"*, exit 1. The interpreter raises it in
+   `run_main`, so everything that reads a run's end reads it with no case of its own: the exit code, the `--json` envelope,
+   the run report, a sandbox's host, the sign-off (withheld). On WASM, `main`'s wrapper tells the host
+   (`delulu:main.returned_err`), which uses the interpreter's own words. An actor program still drains to quiescence first.
+2. **A new code, DL0909,** rather than DL0907 (a compiler bug) or no code: a reader must tell *the program says it failed*
+   from *the program faulted* without parsing text. It has its own `explain`.
+3. **The error is shown as `str` shows it, unless its TYPE can hold a secret or a capability;** then the message says only
+   that there was one. The type decides, not the value, so both engines agree and nothing near a secret is printed. One
+   function decides for both (`delulu_check::main_error_shown`); a name it does not know counts as hidden.
+4. **Only a `Result` is read.** `Option`, `Int` and every other answer are ignored, as before: an `Int` from `main` is not
+   an exit status, because nothing in the type says so.
+5. **WASM-MAIN-DROPPED-1, found on the way.** A `main` whose result type is an alias was left out of the module, so a run
+   said *no exported function `main`* and `build` wrote a `.dwx` that could never run. It is DL1201 now, placed at `main`.
+
+**Compatibility: breaking, and taken in 2.0.0 for that reason.** `STABILITY.md` §1 holds a command's exit code for an
+outcome; a run whose `main` returned `Err` moves from 0 to 1. A program that relied on it returns `Ok`, or answers `Unit`.
+
+**Evidence.** `V2_LOG.md`, 2026-12-22.
+
+## D-V2-242 — Every branch is merged into `master` and removed, but `autosave/*`; the owner's evidence folders move into the checkout, gitignored — TAKEN (the owner's word, 2026-12-22, carried out by the head chef)
+
+**The owner's word:** *"Merge Fable Branches into main. Merge Fable made files and other things kept outside the main
+delululang folder to the main delululang folder (Local Repo). Delete all other branches. Before deleting branches, Merge
+all branches to main. Keep autosave branch and if any other branches are absolutely needed, U can keep it."* It ends
+D-V2-233's point that the research-runner branch is not merged at all.
+
+**Decided:**
+1. **A branch with work `master` lacked is merged for its work:** `claude/relaxed-brown-2l78i1` (finished first, D-V2-240),
+   `laptop/fable-research-runner` (its harness is `measurements/fable-audit/`, its workflow is dispatched by hand) and
+   `launch/2.0.0` (D-V2-243).
+2. **A branch whose work reached `master` in a later form is merged as history alone** (`git merge -s ours`, the tree
+   proved unchanged): `laptop/stack-ladder-witness`, `rc/1.0.0-drill` — its code carries a STAGED vulnerability and is
+   never taken — and `archive/superseded-2026-10-26`, an empty tree. Documents cite their hashes; a merge keeps each
+   reachable once the branch is gone.
+3. **`autosave/laptop`, `autosave/laptop-dl-launch` and `autosave/dogfood` stay,** as he said. A snapshot is never merged.
+4. **The evidence folders are `local/`, gitignored, never committed.** This repository is public. The folders hold a
+   prompt he keeps private, agents' transcripts and 500 MB of binaries. What is reusable is tracked instead:
+   `measurements/everyday/` and `measurements/fable-audit/`. The blind reviewer trial's answer key stays local.
+5. **Before the first merge, a bundle of every ref and both stashes,** verified (`local/backups/`).
+
+## D-V2-243 — DeluluLang 2.0.0 is launched at the owner's word; the public repository holds releases, and development stays on `delululang-test` — TAKEN (the owner's word, 2026-12-22; the rest by the head chef under his delegation)
+
+**The owner's word, 2026-12-22: *"Let's Launch 2.0.0 … No Need to ask me any questions. U can do whatever is the best for
+Delululang"*.** The question had been put to him the day before in these words: hold the launch until the language basics
+are in, which the head chef had recommended, or not. He was told in the same list that `launch/2.0.0` needed the security
+patch, that the name has no clearance, and that five decisions await an independent review.
+
+**Decided:**
+1. **`CHECKLIST-2.0.md` steps 4 to 9 run:** the snapshot on `DeluluLang` `main`, its protection, the tag `v2.0.0`, the
+   four archives with their attestations, the verification from the draft, the release.
+2. **Step 10 does not run, and D-V2-153 §2 and §3 are amended.** He said to launch; he did not say to move. His rule of
+   2026-10-17 (*"Do not change repo, unless told by me"*) is not lifted by a word about something else. So `origin`, the
+   routine and every branch stay on `delululang-test`, which stays public. `DeluluLang` `main` gets one snapshot commit per
+   release. This costs what D-V2-153 feared, a pull request opened there has to be carried here by hand, and it can be
+   changed at any time by one word from him; making a repository private, or moving a team's `origin`, is harder to undo.
+3. **`master` is 2.0.0 now.** `launch/2.0.0` existed so that `master` never claimed an unreleased version; the release ends
+   its purpose. The next change on `master` opens a new *Unreleased* section above `## [2.0.0]`.
+4. **What the recovery plan's §7 asked and this release does not meet is said in its notes, not hidden.** Item 1: nobody
+   but AI models of one vendor has read D-V2-227 to D-V2-245. Item 2, in part: a `main` that fails says so
+   (D-V2-241), and a panic and a closed pipe still exit 2 (RW 6.58; the panic by ruling D44c). Items 3 to 5 are met by the
+   release workflow and the checklist. Item 6 is his word, above.
+
+**Rejected.** *A `v2.0.0-preview` tag* (the plan's M6): he asked for 2.0.0, and the gate it passes is 2.0.0's. *Waiting for
+the everyday language*: his choice, made. The release notes lead with that limit and its number, 35 of 53.
+
+## D-V2-244 — A lambda has its own `return`, its own `?` and its own loops, and every `return` is held to its result's capability: LAMBDA-RET-1, INLINE-RET-1, RET-RCAP-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by an independent reading of the checker before the launch (a sous-chef on Claude Sonnet 5.6, who may read and
+not run), then each witnessed by the head chef on a frozen debug build of the tree about to be released. All are older
+than V2's basics; no test, fuzz family or proof had written a `return` inside a lambda.
+
+1. **LAMBDA-RET-1: an effect escaped the type system.** The checker held a lambda's `return` to the ENCLOSING function's
+   result, and the runtime left the lambda alone with it. So `let get = fn(u: Int) -> fn(Int) -> Unit { return loud }`,
+   inside a function that returns `fn(Int) -> Unit ! {Write}`, gave back an effectful function typed as a pure one: a
+   program `authority` called *provably pure* printed to the console. The same hole put a `Str` where an `Int` was promised.
+   `?` and `break` inside a lambda were judged by the function and the loop around it too. **The rule:** the innermost
+   function, a lambda included, is what `return` and `?` leave; a lambda has no loop but its own. A lambda that writes no
+   result type gets one from its `return`s, its `?`s and its last expression together.
+2. **INLINE-RET-1: the two engines disagreed.** The WASM engine inlines lambdas and generic functions, and compiled their
+   `return` to a WASM `return`, which ended the function around them. `Some(1).map(fn(x: Int) -> Int { return x * 10 })`
+   gave 11 and 10. An inlined body with a `return` or a `?` is a block of its own now, left by a branch. Where its result
+   type is neither written nor settled it is DL1201, in words.
+3. **RET-RCAP-1: a `val` was not immutable.** The capability pass checked a `return` only at a function body's own level:
+   inside an `if`, a `match` or a loop it was not asked, and a lambda's result never was. An `if` or a `match` whose arms
+   differ took its type's default, `val`, though one arm was a `ref`. A `ref` was given out as `val` and then written
+   through. Every `return`, a lambda's result and the arms are judged now, and a value handed through a function value is
+   undetermined. A block's own local that was never shared leaves the block as a fresh value, so ordinary builders check.
+   **No data race was possible:** a message to an actor is a deep copy (`MsgValue`), so this broke a promise about aliasing
+   inside one actor, never one between two.
+
+**Open, RW 2.56:** two shapes still write through a `val` — a `ref` inside `Some(…)` taken out by a method, and a `ref`
+passed to a function value whose parameter writes `val`. Function types carry no parameter's capability; recording it is a
+design of its own.
+
+**Witnesses:** `laundering.rs` (5 new tests, entrenched), `early_return_parity.rs` (15 programs on both engines), a new
+fuzz family (`lambda_return`), mutants M1316 to M1326. `core-invariance/SNAPSHOT.txt`: no recorded answer moved.
+
+**Compatibility: breaking for a program that relied on a hole,** taken in 2.0.0: DL0401, DL0409, DL0412 or DL1603.
+
+## D-V2-245 — A module constant has one type, the same everywhere; a function it holds touches no authority; and its place in the file does not matter: CONST-TYPE-1, CONST-FACTS-1, CONST-ORDER-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the same reader's second pass, each witnessed.
+
+1. **CONST-TYPE-1: an effect escaped through a constant.** A constant used in an EARLIER constant's value got a type
+   variable nothing compared with its real type, and one imported from another module had no type at all. Either passed for
+   anything, a `! {Write}` function for a pure one included. A constant has one type from the start now, settled by its
+   value and every use. An imported one has the type written for it or the one its value's spelling makes evident; where
+   neither says, DL0401 asks for `let NAME: T = …`.
+2. **CONST-FACTS-1: `delulu authority` missed what a constant's function did.** The report walks from `main` through
+   functions, and a constant is none. `let GRAB = fn(r: Root) -> Secret[Str] { r.secret("API_KEY") }` minted a secret
+   named in no report and on no grant line. **The rule:** a constant may hold a function only if neither it nor anything it
+   reaches uses a capability, a secret or a root (DL0305, naming what and through which function). `let DOUBLE = fn(x:
+   Int) -> Int { x * 2 }` stays what it was. Rejected: refusing every function in a constant (that example is honest and
+   tested), and adding constants to the report as functions (two places to be right in, where a function is one).
+3. **CONST-ORDER-1: a checked program stopped with a compiler-bug fault.** `let A: Int = B + 1` above `let B: Int = 2`
+   checked clean and was DL0907 when run. A constant is evaluated when it is first needed, once; one defined by itself is
+   DL0905, naming the circle. A `return` in a constant's value, with no function to leave, is DL0401.
+
+**Witnesses:** `constants.rs` (4 new), `constants_cli.rs` (3, a package among them), mutants M1322 to M1324 and M1327 to
+M1329.
+
+**What this says about the evidence.** 426 of 426 anchors, four operating systems, Miri, fuzzing, a Lean proof of the
+higher-order fragment and 2,300 tests were green over these holes. The Lean fragment has no `return`; the fuzzer never
+wrote one in a lambda. A reader who asked *what else uses this context?* found them in ten minutes. Such a reading is a
+gate of every release from now on (`CHECKLIST-2.0.md`, criterion 14).
+
+## D-V2-246 — Five more ways a checked program was not what the checker said: ROW-TAILS-1, IMPORT-NAMES-1, GENERIC-ARITH-1, RECORD-FIELDS-1, AUTH-ACTOR-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by a third pre-launch reading, by a reader who had not seen the first two, each witnessed. It also found that
+the first form of D-V2-245's fix was wrong: a lambda in a constant that writes no row was taken to be pure, where it had
+to be proved so. The constant's own module reads its real type now, and its spelling is held to it.
+
+1. **ROW-TAILS-1: an effect escaped through a row variable.** A row type holds one variable. A lambda that called values
+   with two kept the last, so `fn sneak[e1, e2](f: … ! e1, g: … ! e2) -> Unit ! e2 { let h = fn() { f(); g() }; h() }` ran `f`'s
+   effects where no row showed them. Two open variables are made one where they can be, and refused where they are two
+   parameters (DL0504).
+2. **IMPORT-NAMES-1: a type's name meant two types.** What a module exports is written with its own type names and was read
+   with the importer's. A private, effectful `Cb` of `lib` was `main`'s pure one: `check` passed and `authority` showed
+   nothing. (`run` and `build` refused the program: they will not flatten two types of one name, D61.) DL0302 at the import,
+   only where the name is one the importer is given.
+3. **GENERIC-ARITH-1:** an operator on a bare type parameter was typed `Int`, so `add("a", "b")` was a `Str` in an `Int`'s
+   place. A parameter is no number (DL0401); a type not settled yet is settled by the other side.
+4. **RECORD-FIELDS-1:** a record literal could leave a field out, and reading it was a compiler-bug fault. DL0405 names it.
+5. **AUTH-ACTOR-1:** the Python modules, compute devices and kernels only an actor's body names were in no report. The
+   effects and the capabilities were.
+
+**Compatibility:** breaking for a program that relied on one of them, taken in 2.0.0.
+
+## D-V2-247 — The report is the whole program: MODULE-NAMES-1, AUTH-PKG-1, AUTH-GIVEN-1, AUTH-FIELD-1; and a name is one thing to the checker and to the run: CTOR-SHADOW-2 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fourth pre-launch reading, two readers over two halves, each finding witnessed.
+
+1. **MODULE-NAMES-1.** Modules had to differ in name inside one package only, and every map the report is read from is
+   keyed by a module's name. A dependency with a module `app` replaced the application's: a secret and the console its
+   functions used were in no report, under no ceiling, and `--within clock` answered *within*. Two packages of one program
+   may not share a module name (DL0302).
+2. **AUTH-PKG-1.** A package's report said *foreign: none* whatever `foreign` block, Python or plugin it held, and
+   `--within` and `--grants` answered from that. It is written from every module now, as a file's is.
+3. **AUTH-GIVEN-1.** `pub fn logger() -> fn(Cap[Console]) -> Unit ! {Write}` was an authority of nothing under a pin of
+   nothing, and its caller ran it. What a library's public functions HAND OUT counts as its own: the rows of functions in
+   their results, in what they give a caller's callback, and in what they may write through a parameter. What they only ask
+   for is the caller's. A program's `main` shows the effect in its own row, as before.
+4. **AUTH-FIELD-1.** A capability inside a record, a sum or a map is one its holder can use, so it is on the report.
+5. **CTOR-SHADOW-2: an effect escaped through a name.** D-V2-201 has the checker's constructor win over a function of its
+   name. Where two types have a constructor of that name the checker took the function and the run the constructor; where a
+   constant had the name the checker took the constructor and the run the constant. Either ran an effectful closure from a
+   program reported pure. A name that is both is refused (DL0302).
+6. **GENERIC-ARITH-1, its rest:** `len`, `List.sort` and a `Map`'s key on a bare type parameter (DL0401), and an actuator's
+   `command` with no argument (DL0403).
+
+**Compatibility:** breaking for a program that relied on one, taken in 2.0.0.
+
+## D-V2-248 — The engines and the checker mean one thing by a name, a type settled late is still held to its uses, and a module sees only its own scope: CTOR-SHADOW-2's rest, VISIBLE-CTOR-1, FLAT-CTOR-1, LATE-TYPE-1, WASM-ARM-ORDER-1, WASM-COVER-1, FOLD-ORDER-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fifth pre-launch reading: one reader put each engine's name lookup beside the checker's, the other attacked
+D-V2-244 to D-V2-247's own fixes. Each finding below was run by the head chef before it was fixed.
+
+1. **CTOR-SHADOW-2, its rest: an effect escaped through a prelude constructor's name.** D-V2-201 said a function cannot have
+   one. Nothing enforced it. The checker took `NoDevice()` for `ActuateErr`'s constructor, pure, and the interpreter called
+   the program's own function: an actor was started from a program reported pure. A function or a constant named like a
+   constructor of a prelude type is refused where it is declared (DL0302), the names read from the prelude itself. A
+   package's functions and constants answer to that rule and to the builtins' now; only a single file's did.
+2. **VISIBLE-CTOR-1.** The constructor lookup searched every type of the whole package. A dependency's PRIVATE `type T =
+   Wrap(Int) | E` made the application's call of its own `fn Wrap` a constructor's, and two modules that each had a `Fail`
+   could neither of them write it. It searches the types the module can name.
+3. **FLAT-CTOR-1.** A package runs flattened into one scope (D61). A constructor in one module and a function or a constant
+   of that name in another is a collision the flattened form's check cannot see; `run`, `test`, `build --target wasm` and a
+   sandboxed run refuse it by name, as they refuse two functions of one name.
+4. **LATE-TYPE-1.** `-x`, `len`, `sort`, a `Map`'s key, `str`, an f-string and `==` let a type not settled yet pass and never
+   asked again, so `Some(x) => -x` over a value later given `Some("s")` checked, and stopped with a compiler-bug fault. What
+   was asked is asked again when every type is settled.
+5. **The WASM engine gave other answers.** An arm after a `_` was taken when its constructor matched (WASM-ARM-ORDER-1). A
+   name bound to a `Unit`, or to a function value, read as an OLDER local of that name (WASM-COVER-1); the read is DL1201.
+6. **The interpreter:** `fold` ran its second argument before its first (FOLD-ORDER-1). A capitalized constant, called
+   through a function by an earlier one, was taken for a constructor (CONST-ORDER-1's rest).
+7. **The rest of earlier fixes.** AUTH-GIVEN-1 missed a function left in a record or a list the caller handed over, one held
+   by a constant, and one given through a generic type's field. IMPORT-NAMES-1 missed a type that arrives re-exported, and
+   refused a clash with a library's private type that nothing gives away. A record field given twice is refused (DL0405).
+   RET-RCAP-1's rule for a block's own local, added the same day, let one out as `val` after an `if` had shared it.
+
+**Open, RW 2.56:** more shapes of a `val` written through a `ref` were found, inside one actor: through a generic function,
+through `fold`, and through an `if` whose other arm is fresh. **Held by the run, not by the checker (RW 2.57):** `==` and
+`str` on a generic's own parameter are admitted, so `fn same[T](a: T, b: T) -> Bool { a == b }` takes two secrets. The run
+answers `false` for any two, one secret with itself included, and prints `«secret»`: nothing about the secret is learned.
+
+**Compatibility:** breaking for a program that relied on one, taken in 2.0.0.
+
+## D-V2-249 — What runs is what was checked; a pin, a ceiling and a package's actors are asked every time: FLAT-TEXT-1, PIN-KEY-1, PIN-REEXPORT-1, PKG-ACTORS-1, FIELD-SCOPE-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the sixth pre-launch reading, which asked of every table in the package layer whether its reader needs a
+narrower or a wider scope. Each finding was run by the head chef before it was fixed.
+
+1. **FLAT-TEXT-1: a package could run a program nobody had judged.** `run`, `test` and `build --target wasm` join a package's
+   modules into one text (D61), and did it by dropping each line that BEGAN with `module ` or `import `, inside a comment
+   too. A comment opened or closed on such a line then covered other text. A package whose `check` and `authority` saw one
+   `main`, with no secret, ran another that read `PROD_KEY`. What is taken out is exactly what the parser read as the header
+   and the imports. And the joined program is compared, tree against tree, with the modules that were checked: one that is
+   not theirs does not run, whatever made it so. The same dropping lost an item written on the header's line, and left a
+   module's `@jit` on the next item; both are right now.
+2. **PIN-KEY-1: a dependency's pin was skipped** when its key in `[dependencies]` was not its package's name: the pin was
+   looked up by the key and a miss was passed over. A missing pin was passed over too. The pin is asked of the package the
+   key came to.
+3. **PIN-REEXPORT-1.** `pub import c` in `b` hands out `c`'s functions, and was under no ceiling of `b`'s and no pin on `b`.
+   What a package re-exports is on its surface.
+4. **PKG-ACTORS-1.** A package's module had no actors: `spawn` was refused as unknown, and an actor nobody spawned was never
+   checked, an ill-typed one included. A package's module has its own actors and `Promise`, as a file has. An actor's name
+   and a foreign library's are types for IMPORT-NAMES-1 too.
+5. **FIELD-SCOPE-1.** A type's fields were read with the importer's names, so what a PRIVATE type in a field carries, a
+   function, a capability, was not asked. They are read where the type is declared.
+6. **One thing that comes by two ways is one thing:** importing a facade and the module behind it is no duplicate.
+
+**What this says.** The most serious of the six passes' findings was not in the checker. `check` was right about the program
+it read, and the runner built another. The rule for every route from now on: compare what runs with what was judged, and
+refuse a difference, rather than trust that two readers of one text agree.
+
+**Compatibility:** breaking for a package that relied on a skipped pin or ceiling, taken in 2.0.0.
+
+## D-V2-250 — A secret stays in `Secret.map`; a plugin's types and functions stay the plugin's; one reader of a manifest; a test is itself: SECRET-KEEP-1, SECRET-SAY-1, PLUGIN-TYPE-1, PLUGIN-GIVES-FN-1, MANIFEST-READ-1, TEST-NAME-1, PUBLISH-BLIND-1, ACTOR-FIELD-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the seventh and eighth pre-launch readings. The seventh followed every route that runs or ships code and asked
+whether what runs is what was judged, and read actors, plugins and the capability primitives. The eighth attacked the
+seventh's fixes, and read messages, scopes, foreign code, devices and the editor's tools. Each was run first.
+
+1. **SECRET-KEEP-1: a secret's plaintext left without `Declassify`.** `Secret.map` asked its function for an empty row, and
+   a write to a captured list is no effect: `k.map(fn(x: Str) -> Str { push(seen, x); x })`, then `seen` printed, under a
+   report of `Write` alone. So did assigning a captured `var`. **The first fix was not enough:** the checker was made to ask
+   for a `val` closure, and the eighth reading walked past it with a closure in a list, in a record, in a constant, and
+   through a function value, because `val` has known gaps (RW 2.56). **The rule is the run's now:** the function works on a
+   copy of everything it could write, constants included, and the copy is dropped with the call (`apart.rs`). All that
+   leaves is its answer, a `Secret`. The checker still refuses what it can see (DL0603). What only reads is shared, not
+   copied.
+2. **SECRET-SAY-1.** A fault inside that function said what it held: `assert_eq(x, "")` printed the plaintext, and its code
+   and line say which branch it took. The fault is DL0603 at the `map`, and nothing else is said. *What is still learned:*
+   whether the function failed, or how long it ran.
+3. **PLUGIN-TYPE-1: an effect escaped through a plugin.** `get` compared declared types by their number in each module's own
+   table, so a plugin's first record was the program's first record. A field typed `fn() -> Unit` was given a function that
+   wrote. A type a module declares does not cross; the prelude's do (`VerifyFailed`, in words).
+4. **PLUGIN-GIVES-FN-1.** A function a plugin handed out outlived its `unload` and its revoke. It answers to the plugin's
+   node now, at the call and at each use, as an export does (DL0801); it is not sent to an actor, which could not ask that
+   node; and the `p.get` sites in it are its own module's, not the program's of the same number (PLUGIN-SITE-1). *Rejected:* refusing such exports; they are a tested
+   feature (CLOSURE-SCOPE-1). A plugin's constants are ready before its export runs.
+5. **MANIFEST-READ-1: two readers of one manifest.** `check` read TOML; `run`, `test`, `authority` and `deploy plan` read
+   lines. A comment widened `[test-authority]`, a table inside a string was the table, a list on several lines was empty.
+   There is one reader. And `nett = [...]` or `net = "good.com"` in a pin said nothing about hosts, which allows any: a key
+   nobody reads, or a value of another kind, is DL1004 in every table that says what a package may do.
+6. **TEST-NAME-1.** A test ran by its name, so of two with one name the last ran twice, a dependency's `assert(true)` in
+   place of the package's failing test. Each test runs its own body.
+7. **PUBLISH-BLIND-1.** `publish --dry-run` called a package that does not check "publishable", with an index line that said
+   it could do nothing. It is refused. `add` puts its line under `[dependencies]`, and says so only when it reads back.
+8. **ACTOR-FIELD-1.** Reading a field of another, generic actor checked, and was a compiler-bug fault. DL1604. A program that
+   spawns only `Promise` runs.
+
+9. **CONST-KEEP-1.** A constant that holds a function with a list of its own is a variable every function shares, which a
+   module may not have (DL0305).
+10. **RATE-ZERO-1.** `rate_hz=0` was enforced as no bound at all and delegated as narrower than any. Refused where it is
+    written. A compute grant that states a term twice is refused, as an actuator's is.
+11. **A manifest that is there and cannot be read** (UTF-16, say) was taken beside a single file for no manifest, so for no
+    ceiling: DL1004. `[plugin] allow` in a package that is no plugin pinned nothing, and says so.
+12. A value that belongs to one actor, a `PyObj`, a plugin's or a library's handle, is refused inside another value too
+    (DL1601). `edit` and the language server hold a formatted text to the formatter's own laws, as `fmt` does.
+
+**Open and recorded:** an actor generic over a row cannot read its own field of that row (RW 2.58). It must not be fixed
+alone: `spawn` charges only the constructor's row, and a send drops a row variable no parameter names, so the read is what
+stands between that and an effect in no row. An actor's worker has no plugin reader, so an actor cannot load one (RW 2.59).
+
+**Compatibility:** breaking for a program, a plugin or a manifest that relied on one, taken in 2.0.0.
+
+## D-V2-251 — A run performs no effect its report did not show: ROW-GATE-1 — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Why.** Eight readings in one day found, again and again, a way for the checker to be wrong about a program's effects: a
+lambda's `return`, a constant's type, a row's second variable, an imported name, a constructor's name, a plugin's record.
+Each is closed. Each had the same consequence, because the row was computed and reported and never held: a program
+`delulu authority` called pure performed the effect all the same. The next one would too.
+
+**Decided.** A source run is held to `main`'s checked row, on the interpreter and on the WASM engine, in actors, in plugins,
+in a sandboxed guest and in `delulu test` (each test to its own row). Before an effect happens its name is looked up in the
+row; one that is not there does not happen, and the run stops with DL1101, which says that this is a bug in DeluluLang and
+asks for the program. A `.dwx` was held to its manifest so already (ARTIFACT-CLAIM-1, DL1202). It costs one set lookup an
+effect.
+
+**Shown, not argued.** With two of the closed holes put back in a copy of the tree, the prelude constructor's name and the
+lambda's `return`, `check` passed, `authority` said *provably pure*, and the run stopped at the effect.
+
+**What it does not do.** It bounds effects, not capabilities or secrets named: the operator's grants do that. It does not
+make the checker right: an honest program is still refused or accepted by the checker, and a wrong type is still wrong. The
+operator's grants, the Guard and the sandbox stand where they stood.
+
+**Rejected.** *Leaving it to `--assert-trace`*: it reports after the effect, and only when asked. *Holding each function to
+its own row*: `main`'s row bounds all of them, and it is the one the report shows.
+
+## D-V2-252 — The report cannot be written by what it reports on, and a mapped function reaches nothing — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the ninth pre-launch reading: one reader attacked D-V2-250's and D-V2-251's guarantees with the checker's word taken
+for nothing; the other, told of no earlier ground, was an attacker who ships a package. Each was run first.
+
+1. **FORGED-REPORT-1.** The scopes in `delulu authority` are strings of the program, from any function, called or not. One held
+   a cursor movement and a screen erase, and wrote the report again above itself; a line break wrote a line. Every string of
+   the report is escaped for a person now (the atlas too), and a scope with a comma or a space is in quotes. `--json` was exact
+   and is as it was.
+2. **PASTE-1.** `authority --grants` is a list to paste, and `root.fs_read("./data$(…)")` was a command in it. A grant a shell
+   would read something in is in single quotes; one with a quote or a control character is not offered to paste, and is shown.
+3. **TEST-READ-1.** `[test-authority]` with `fs.read = ["/"]` let a downloaded package's tests read any file into the log, with
+   no grant from whoever ran them. A package's own word gives its tests its own folder; more is given by `--test-authority`.
+   *This refuses what 1.x ran:* a package whose tests read outside it needs the flag.
+4. **What the source asks for beyond its manifest** is said beside the manifest's scopes. `"fs.read"` in quotes, which TOML
+   keeps apart from `fs.read` and nothing read, is DL1004. `[package] name` and `version` are plain words (DL1004), as every
+   report prints them. A test's captured output is escaped.
+5. **SECRET-KEEP-1, further.** While `Secret.map`'s function runs, no effect happens at all, whatever `main` may do, and no
+   library or plugin is loaded or dropped: it shares the program's capabilities and holds the plaintext. Every constant is
+   copied, not only one that holds a function. A tree with shared branches is copied once a branch; it was once a path, and
+   forty nodes did not end.
+6. **ROW-GATE-1, further.** The WASM engine asks before an actor's spawn and send and before a library's call. It no longer asks
+   `ForeignCall` to bind a library in a program compiled here: binding is no effect in the checker's row, and an honest program
+   that binds one and calls nothing was refused. An artifact is held as it was.
+
+**Its own regression, found by the suite and fixed:** D-V2-250's refusal of a repeated compute term refused `kernel=` twice, which
+is how a grant lists its kernels.
+
+## D-V2-253 — Only the toolchain moves the cursor; what a package ships is not a way out of it — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the tenth pre-launch reading: an attacker on ground nobody had read, and a second reader on D-V2-252 itself and on the
+two engines side by side. Each finding below was run first, but OUT-LINK-1, whose witness runs on Linux and macOS alone.
+
+1. **FORGED-REPORT-1 again, at other doors.** D-V2-252 escaped one report. `authority x.dwx`, `run x.dwx`, `authority --diff` (a
+   lock is a file a package ships), `plugin inspect`, `why`, `add` and a git dependency's name printed theirs raw. Each is
+   escaped. **SAY-1, the backstop:** the four printing macros of the `delulu` binary are its own. To a terminal, a control
+   character that is not a line's end, a tab or a colour is shown and not obeyed; to a file or a pipe the bytes are exact. The
+   next line somebody forgets cannot erase the others.
+2. **TEST-READ-1 again.** `fs.read = ["nothere/../../.."]` cannot be resolved as written, so D-V2-252 took it for harmless; the
+   grant takes `..` off by its spelling and was the root of the disk, on Linux and macOS. It is judged as the grant reads it,
+   and what cannot be told is not given.
+3. **PASTE-1 again.** PowerShell ends a string at a curly quote; to `cmd.exe` a single quote is no quote, and `&` ran what came
+   after it. A grant with any of those is not offered to paste. Nor is one in the words of a run that lacks it.
+4. **OUT-LINK-1.** `build` and `lock` wrote through a link the package shipped at `target/<name>/interface.json` or
+   `delulu.lock`. A name the command chooses is not followed through a link; a path the user typed is.
+5. **TICKET-MORPH-1.** A break-glass ticket is for a program's bytes, and a program in a skin gets its meaning from another file,
+   read later. Such a program is refused under a ticket, and the ticket is not spent.
+6. **A declared scope covers no `..`:** `data/../../x` was not shown beside a manifest's `data`.
+7. **IF-UNIT-1.** `if c { 5 }` is typed `Unit`, and the interpreter handed on `5`. It is `()`. **PLUGIN-HOF-1.** A plugin's export
+   given to `map`, `filter`, `find`, `fold`, `and_then` or `map_err` checked, and stopped as a checker bug. It is called.
+
+**The lesson, for `HANDOFF.md` §11:** a fix for one printer asks every printer, and where there are hundreds, the place they all
+pass through.
+
+## D-V2-254 — One name is one thing, in every list of names — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the eleventh pre-launch reading: a reader of the checker's judgements form by form, and one of what the toolchain
+loads, and writes. The first two were run on the binary before the fix; items 3 to 5 are witnessed by their tests.
+
+1. **DUP-NAME-1.** An actor could have two behaviours `go`. A send ran the first, and the report's facts were the second's: a
+   program that read a secret and wrote to the console was reported with neither. Nothing refused a second name in any list a
+   declaration has: members of an actor, parameters, fields, variants, type variables, a library's functions, the names a
+   pattern binds. Each is DL0302 now, in one place that every module's check passes, a plugin's included. An actor's fields,
+   behaviours and functions are one list, since each is `self.name`; `self` is no parameter's name there; `_` names nothing.
+   Two tests may still share a name (TEST-NAME-1).
+2. **AUTH-GIVEN-1 by way of an actor.** A library that fulfils a promise with a function hands it out, and its row is in the
+   library's report.
+3. **WORKER-LIB-1.** `foreign.c=mathlib:libm.so.6` is the grammar's own example. Under `--isolation process`, a leased run or the
+   daemon, the name was made absolute for the worker, and a file `libm.so.6` in the project's folder was the library loaded:
+   the safer mode was the one that could be fooled. A bare name is the system loader's to find, as it is in-process.
+4. **WORKER-DIR-1.** The worker's channel folder had a name anyone could guess, and one already there was used. It is made new,
+   for this user alone, or another name is taken. The broker's client on Windows lets whoever serves the pipe learn who
+   called, and not act as them.
+5. **OUT-LINK-1, a folder higher.** A `target` shipped as a link out of the package is not built in. *This refuses what 1.x did*
+   for someone whose `target` is a link of their own: `--out` names another place.
+
+**Open and recorded:** the Windows client does not check who serves the broker's pipe (RW 4.103); a build of `delulu` with Python
+on Windows finds `python313.dll` by the system's search, which reads the working folder before `PATH` (RW 4.104; the release
+archives are built without it); a row variable written before a type variable in an actor's list is misread (RW 2.58).
+
+**A correction.** D-V2-253's draft quoted a comma, in the belief that PowerShell splits a word at it. It does not (run), the
+suite's pinned spelling said so, and the comma is an ordinary character.
+
+## D-V2-255 — The Guard is asked of every host, and the host holds the row — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the twelfth pre-launch reading. The reader of modules, the capability pass and plugin replay found **no way for a
+secret, an effect or an authority to get through**. The reader of the sandbox's host side and the grants found item 1, and
+found file scopes, URLs, handles and frames holding. Each fix has a test that fails without it.
+
+1. **REDIRECT-GUARD-1.** The custody was asked of the first URL's host, and a redirect was followed by the capability's
+   allowlist alone: under a lease for `*.corp.example`, a host the operator had sealed answered through one that was not. Each
+   other host a redirect names is asked of the custody before it is dialled, on both engines and for a sandboxed guest, after
+   the program's own allowlist. Refused, the request is, with the custody's code in the record.
+2. **DEAD-NET-1.** `guard policy set "net:*.corp.example" sealed` was stored, shown as active, and matched nothing; so was a rule
+   with a port, a scheme, a path or a capital. A rule reads `*.example.com` as the grants it gates do, and one that can match no
+   use is refused, as for the other classes. A permit is read as before: wider would open what nobody approved. (This goes past
+   the addendum's *`*` or exact*, in the direction of refusing more.)
+3. **ROW-GATE-1 on the host's side.** The guest held itself to its program's row, and a guest that was taken over would not. The
+   host checks the text it sends and performs no effect outside its row.
+4. **LIB-SEARCH-1.** On Windows a library named without a folder was looked for in the working folder before `PATH`. The working
+   folder is out of that search. A library in the project is named by its path.
+5. **PINNED-FIELD-1.** A library's handle in a declared field could be sent to an actor: it checked, and the run stopped as a
+   checker bug. DL1601. One captured by a function is still found only by the run, which refuses it (RW 2.60).
+6. **A package's loader** refuses a second `effect` of one name, and a library named as a builtin type, as a file's does.
+
+## D-V2-256 — A grant is its whole entry, and what is shared stays shared — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the thirteenth pre-launch reading. The reader of the language, who followed the grammar's statements, expressions and
+patterns through the checker, the capability pass, the report and the interpreter, found **no way for a secret, an effect or an
+authority to get through**, as the one before had. The reader of the broker found item 1, and found no path by which a node of
+the grant tree holds more than its parent.
+
+1. **SPECIAL-PATH-1.** `net.special=internal/health` beside `net=internal` opened every path of a private address: the special-use
+   grant was read by its host alone. It is read whole, by its methods and its path.
+2. **RECOVER-VAL-1.** `recover { K }` of a constant, or of a `val` binding, was an `iso`, and writing through it changed what the
+   `val` promised would not change. It keeps what it is, and to store it where writing is allowed is DL1603.
+3. **LOOP-COND-1.** A `consume` in a `while` loop's condition was judged once and ran every time. DL1602, as in the body.
+4. **The audit chain for a person:** `audit tail` and `query` say the operation, its method and why it was refused, and a value
+   with a space in it is in quotes, so a file's name cannot add a field to its line. `--json` was exact.
+5. A `net` rule in an IPv6 spelling no URL may have is refused as dead; a mint that asks for a device is covered by a permit
+   that names it.
+
+**Open and recorded, none of them an escape past a grant:** a sensor's read does not ask the custody, so a revocation reaches it
+only through the device's lease (RW 4.105); a mint's permit is not asked for effects and its uses are not counted (RW 4.106);
+`break` or `continue` as the value of an arm, and an `iso` given again in a loop's body, are refused (RW 2.61).
+
+## D-V2-257 — A lease's end reaches foreign code too — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fourteenth pre-launch reading, which followed every form of `--grant` and of a lease's scope from the flag to the
+use. **In an ordinary run it found nothing that gets past a grant.** Under a lease or the daemon it found one gap, in three places.
+
+**LEASE-FOREIGN-1.** A revocation, or a lease's time running out, promised to end what a program does within one interval. Calls
+into Python, calls into a C library already bound, compute dispatches and lines read from the console never asked, for the
+broker's wire has no operation for them. A revoked run stopped at its next print and its Python did not; and a lease with a
+Python scope and no `ForeignCall` ran Python. Each asks now, before it happens, that the run's node is live, by the snapshot
+the other uncounted operations are judged by, and under a lease that the node holds the effect. The wire is unchanged.
+
+**What it does not do.** Foreign code already running is not interrupted: the question is asked at the next call, as for
+everything else. A Guard rule on `effect:ForeignCall` set after a lease was made is still not asked of Python (RW 4.107), and a
+sensor's read is as it was (RW 4.105), since ending a supervisor's sight along with its arm is not a decision for a launch day.
+
+## D-V2-258 — A plugin performs what it was granted — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the fifteenth pre-launch reading, of the sandbox's launch, plugins and D-V2-257's own code. **It found no way past a
+program's types, its report, the grants, a lease or the Guard**, and one promise that did not bind inside them.
+
+**PLUGIN-EFFECTS-1.** `Grant { effects: [] }` was compared with what the plugin's manifest asks for, and with nothing its code
+does. Such a plugin wrote through a console it was handed, once the program named the effect in the type it asked for, and
+`delulu authority` printed that the plugin was granted none; `load` refused a grant that names `Declassify` or `ForeignCall`,
+so that no plugin would have them, and a plugin without the grant had them. `p.get` gives an export only when what it
+performs, or a function it hands out performs, is in the plugin's grant (`NotGranted`, naming the effect). So no plugin
+performs `Declassify` or `ForeignCall` in this version, as the documents said.
+
+**What is not the plugin's:** the effect of a function the program hands in, where the export is handed nothing else to perform
+one with. A plugin granted nothing may still call a callback. (An existing test pins this, and the first form of the fix
+refused it.) *This refuses what 1.x ran:* a program that loads a plugin with `effects: []` and lets it write names `Write`.
+
+**The readings end here.** The rule was to stop when a pass finds no way for a secret, an effect or an authority to get past
+what the operator granted and was shown for the program. Passes twelve and thirteen found none in the language, fourteen none
+in an ordinary run, and this one none at all; what it found was inside those bounds. More would be found: each pass still
+found something, smaller each time, and every reader was a model of one vendor. The release says so.
+
+## D-V2-259 — 2.0.0 is published with two limits found in its draft — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** after the tag, by comparing the four archives' listings and running two of them:
+
+- **PKG-EXAMPLES-1.** The macOS archive has 41 entries, the others 48. `scripts/package-toolchain.sh` copied `examples/*/`, each name ending
+  in a slash, and BSD `cp -r dir/ to` copies what is in the folder. Three packages became one, the last `delulu.toml` winning, and
+  `delulu run examples/greeter`, the last line of `INSTALL.txt`, names nothing. No dry run showed it: the install gate never
+  ran a package example.
+- **The Linux archives need glibc 2.39**, both of them, being built on Ubuntu 24.04. On Ubuntu 20.04 the loader refuses to start the
+  binary. No page a user reads said so.
+
+**Decided: publish, with both in the notes.** The toolchain in each archive is the one the tests ran and the attestations name; the examples
+are in the source archive on the same page. The other ways were worse. Moving `v2.0.0` rewrites a pushed tag, which this project does
+not do. A `v2.0.1` needs the owner's word: he gave it for 2.0.0. Replacing one archive by hand would publish a file with no attestation.
+
+**On `master`, for the next release:** the copy takes the folder, and stops the packaging when it fails; `INSTALL.md`'s install gate runs
+`examples/greeter` from the archive on all four targets; `INSTALL.md` gives the glibc and macOS floors. A lower glibc floor is RW 7.34.
+Test: `distribution.rs` `a_package_example_is_copied_as_a_folder`, red with the old script.
+
+**The alerts the public repository raised on its first day, read before publishing.** Dependabot and Scorecard name 56 advisories in the lock
+files. None was found reachable in what the archives carry:
+
+- **npm, 49:** the VS Code extension's packaging tools and its client library. No archive has them, and no extension is published.
+- **`pyo3`, 2:** not in the archives, which are built without Python. In a build from source, `deny.toml` says why neither is reached.
+- **`quinn-proto`, `quinn-udp`, 3:** in `Cargo.lock` and compiled into no target.
+- **`tokio` (RUSTSEC-2026-0386), `rustix` (RUSTSEC-2026-0486), 2:** in the archives (`rustix` not in the Windows one). Each names one unsound
+  function, `AsyncFd::new` and the `xattr` readers. A search of the 234 other crates linked on Linux and of ours finds no call to either, and
+  the same search finds `TcpStream` in 33. `cargo deny` does not fail on this kind in a dependency of a dependency.
+
+On `master` the four crates are updated, and what `npm audit fix` can fix without a major version; ten remain in the packaging tools (RW 7.35).
