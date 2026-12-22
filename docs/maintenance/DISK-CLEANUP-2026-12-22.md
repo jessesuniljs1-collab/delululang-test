@@ -63,3 +63,13 @@ After the cleanup `delulu` and `delulu-survey` were rebuilt (158 s; `target` 4,9
 
 **The lesson:** after a day of whole-suite runs, look at `%LOCALAPPDATA%\DeluluLang\guest-runtime` too. `delulu` prunes a copy only
 after a day unused, so 80 builds in one day left 5.5 GB.
+
+## Afterwards, at the owner's word
+
+*"Update WSL delulu to 2.0.1, delete scheduled task"*:
+
+- **WSL's `/usr/local/bin/delulu`** is 2.0.1 (43,074,576 bytes in place of 364,151,952), from the released archive: its checksum right, its
+  attestation verified (`release-build.yml`, tag `v2.0.1`, commit `6358f6e0`, a GitHub-hosted runner). There, as `user`: the greeter package
+  checked, refused without a grant (exit 1), run with it, and run with `--sandbox`; `doctor --check` 21 checks passed.
+- **The scheduled task `DeluluLang-dogfood-save`** of October's test campaign is deleted. It had no next run. Its settings are kept in
+  `local/backups/scheduled-task-dogfood-save-2026-12-22.xml`. `DeluluLang-autosave` is untouched.
