@@ -221,15 +221,41 @@ struct WorkerPaths {
     iso_state: PathBuf,
 }
 
-fn worker_paths() -> WorkerPaths {
-    let n = WORKER_SEQ.fetch_add(1, Ordering::Relaxed);
-    let base = std::env::temp_dir().join(format!("delulu_fw_{}_{}", std::process::id(), n));
-    WorkerPaths {
+///
+/// The folder is made here, new and for this user alone. Its name can be guessed, and `create_dir_all` took one that was already
+/// there: another account's, who could put their own socket in it, read the calls and answer them (WORKER-DIR-1, D-V2-254).
+fn worker_paths() -> std::io::Result<WorkerPaths> {
+    #[cfg_attr(windows, allow(unused_mut))] // its mode is set where there is one
+    let mut make = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut make, 0o700);
+    let base = loop {
+        let n = WORKER_SEQ.fetch_add(1, Ordering::Relaxed);
+        let base = std::env::temp_dir().join(format!("delulu_fw_{}_{}", std::process::id(), n));
+        match make.create(&base) {
+            // Someone's, or left by a process of this number that was killed: the next name.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 10_000 => {}
+            made => break made.map(|()| base)?,
+        }
+    };
+    make.create(base.join("chan"))?;
+    Ok(WorkerPaths {
         channel_dir: base.join("chan"),
         // Deliberately NOT created: the worker resolves the broker here and finds nothing (criterion
         // 7b non-disclosure). It must NOT be the channel dir (whose socket the worker itself serves).
         iso_state: base.join("iso_state"),
+    })
+}
+
+/// The library a grant names, as the worker is to load it. A path is made absolute, for the worker's working folder is not the
+/// caller's. A bare name, `libm.so.6`, is the system loader's to find, as it is in this process: made absolute, it named a file
+/// of that name in the project's folder, and `--isolation process` ran a library a package had shipped (WORKER-LIB-1, D-V2-254).
+fn library_for_worker(path: &str) -> String {
+    let named = Path::new(path);
+    if named.file_name().is_some_and(|n| n == named.as_os_str()) {
+        return path.to_string();
     }
+    std::fs::canonicalize(named).map_or_else(|_| path.to_string(), |p| p.to_string_lossy().to_string())
 }
 
 /// Build (but do not spawn) the worker command. Factored out so a unit test can assert the isolation
@@ -251,12 +277,8 @@ pub(crate) fn build_worker_command(exe: &Path, channel_dir: &Path, iso_state: &P
 
 impl WorkerConn {
     fn spawn(exe: &Path, lib_name: &str, path: &str, sigs: Vec<ForeignSig>, max_ret: usize) -> Result<WorkerConn, ForeignErr> {
-        let paths = worker_paths();
-        std::fs::create_dir_all(&paths.channel_dir).map_err(|e| ForeignErr::Unavailable(format!("worker channel dir: {e}")))?;
-
-        // Absolute lib path so the worker (whose cwd is its channel dir) resolves the same binary the
-        // caller intended, regardless of a relative grant path.
-        let abs_path = std::fs::canonicalize(path).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| path.to_string());
+        let paths = worker_paths().map_err(|e| ForeignErr::Unavailable(format!("worker channel dir: {e}")))?;
+        let abs_path = library_for_worker(path);
 
         let mut cmd = build_worker_command(exe, &paths.channel_dir, &paths.iso_state);
         // Clear inheritance on OUR std handles just before spawning (Rust spawns bInheritHandles=TRUE).
@@ -701,5 +723,40 @@ mod tests {
             assert!(!s.contains("broker.sock"), "no broker socket in argv: {s}");
             assert!(!s.contains(r"\pipe\delulu-broker"), "no broker pipe in argv: {s}");
         }
+    }
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::*;
+
+    /// WORKER-LIB-1: a bare library name is the system loader's to find, never a file of that name in the project's folder.
+    /// `Cargo.toml` is in this test's working folder, and stands for one.
+    #[test]
+    fn a_bare_library_name_is_not_a_file_of_the_projects() {
+        assert!(Path::new("Cargo.toml").exists(), "the control: a file of that name is here");
+        assert_eq!(library_for_worker("Cargo.toml"), "Cargo.toml");
+        let there = library_for_worker("./Cargo.toml");
+        assert!(Path::new(&there).is_absolute() && there.ends_with("Cargo.toml"), "{there}");
+        assert_eq!(library_for_worker("./no-such-library.so"), "./no-such-library.so");
+    }
+
+    /// WORKER-DIR-1: a folder that is already there is somebody's, and is not taken.
+    #[test]
+    fn a_workers_folder_is_made_never_taken() {
+        let next = WORKER_SEQ.load(Ordering::Relaxed);
+        let squatted: Vec<PathBuf> =
+            (next..next + 8).map(|n| std::env::temp_dir().join(format!("delulu_fw_{}_{n}", std::process::id()))).collect();
+        let mine: Vec<&PathBuf> = squatted.iter().filter(|p| std::fs::create_dir(p).is_ok()).collect();
+        let made = worker_paths().unwrap();
+        let base = made.channel_dir.parent().unwrap().to_path_buf();
+        assert!(made.channel_dir.is_dir() && !mine.contains(&&base), "{base:?} was already there");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            assert_eq!(std::fs::metadata(&base).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        mine.iter().for_each(|p| std::fs::remove_dir(p).unwrap());
+        std::fs::remove_dir_all(base).unwrap();
     }
 }

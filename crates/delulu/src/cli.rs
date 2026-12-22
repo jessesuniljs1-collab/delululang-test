@@ -3408,6 +3408,23 @@ fn invocation() -> (String, bool) {
     INVOCATION.get().cloned().unwrap_or_default()
 }
 
+/// Make the folder `at`, under the package's folder `home`, and hold it there: `target` shipped as a link to somewhere else is not
+/// a place to build in (OUT-LINK-1).
+fn make_inside(home: &std::path::Path, at: &std::path::Path) -> std::io::Result<()> {
+    let home = std::fs::canonicalize(home)?;
+    // The nearest part of it that is there, before anything is made through it.
+    let there = at.ancestors().find_map(|p| std::fs::canonicalize(p).ok());
+    if !there.is_some_and(|p| p.starts_with(&home)) {
+        return Err(std::io::Error::other("a part of it is a link that leaves the package's folder"));
+    }
+    std::fs::create_dir_all(at)?;
+    if std::fs::canonicalize(at)?.starts_with(&home) {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("it is a link that leaves the package's folder"))
+    }
+}
+
 /// Write what a command makes. At a name of its own choosing, under the package's folder, a link is not followed: a package
 /// shipped `target/<name>/interface.json` as a link, and `build` wrote to the file it named (OUT-LINK-1, D-V2-253). A path the
 /// user typed is theirs, `/dev/stdout` too.
@@ -5273,7 +5290,7 @@ fn build_wasm_package(dir: &str, opts: &Opts) -> i32 {
         .unwrap_or_else(|| checked.module.name.dotted());
     let target = std::path::Path::new(dir).join("target").join(&name);
     if opts.out.is_none() {
-        if let Err(e) = std::fs::create_dir_all(&target) {
+        if let Err(e) = make_inside(std::path::Path::new(dir), &target) {
             eprintln!("error: could not create `{}`: {e}", target.display());
             return 2;
         }
@@ -6031,7 +6048,7 @@ fn write_interfaces(ws: &Workspace, program: &Program) {
             "api_row_hash": api_row_hash(ws, idx),
         });
         let out_dir = pkg.dir.join("target").join(&pkg.name);
-        if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        if let Err(e) = make_inside(&pkg.dir, &out_dir) {
             eprintln!("warning: cannot create `{}`: {e}", out_dir.display());
             continue;
         }

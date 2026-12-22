@@ -636,3 +636,88 @@ fn a_shipped_link_is_not_written_through() {
         std::fs::remove_file(d.0.join(link)).unwrap();
     }
 }
+
+/// DUP-NAME-1 (D-V2-254): two behaviours of one name both checked; the send ran the first, and the report read the second, so a
+/// secret and the console were in no report. One name is one thing, in every list of names a declaration has.
+#[test]
+fn no_declaration_lists_a_name_twice() {
+    let d = Dir::new();
+    let main = "fn main(root: Root) ! {Write} { root.console().println(\"x\") }";
+    let check = |decls: &str| {
+        std::fs::write(d.0.join("m.delulu"), format!("module m\n\n{decls}\n\n{main}\n")).unwrap();
+        d.run(&["check", "m.delulu"])
+    };
+    let actor = |members: &str| format!("actor W {{\n    {members}\n}}");
+    for (decls, twice) in [
+        (actor("new() { }\n    be go(r: Root) ! {Write} { r.console().println(\"hi\") }\n    be go(r: Root) { }"), "go"),
+        (actor("new() { }\n    fn a() { }\n    fn a(n: Int) { }"), "a"),
+        (actor("new() { }\n    be f(n: Int) { }\n    fn f(s: Str) { }"), "f"),
+        (actor("var n: Int\n    var n: Str\n    new() { self.n = 1 }"), "n"),
+        (actor("var f: Int\n    new() { self.f = 1 }\n    be f() { }"), "f"),
+        (actor("new(a: Int, a: Str) { }"), "a"),
+        (actor("new() { }\n    be f(a: Int, a: Str) { }"), "a"),
+        ("fn f(a: Int, a: Str) -> Str { a }".to_string(), "a"),
+        ("fn f() -> Str {\n    let g = fn(a: Int, a: Str) -> Str { a }\n    g(1, \"x\")\n}".to_string(), "a"),
+        ("fn f[T, T](a: T) -> T { a }".to_string(), "T"),
+        ("type P[T, T] { a: T }".to_string(), "T"),
+        ("type R { a: Int, a: Str }".to_string(), "a"),
+        ("type V = A(Int) | A(Str)".to_string(), "A"),
+        ("type T = N(Int, Int)\n\nfn f(t: T) -> Int { match t { N(a, a) => a } }".to_string(), "a"),
+        ("foreign \"c\" lib l {\n    fn a(x: Int) -> Int\n    fn a(x: Str) -> Int\n}".to_string(), "a"),
+        ("foreign \"c\" lib l {\n    fn a(x: Int, x: Int) -> Int\n}".to_string(), "x"),
+    ] {
+        let said = text(&check(&decls));
+        assert!(said.contains(&format!("error[DL0302]: `{twice}` is there twice")), "{decls}\n{said}");
+    }
+    let said = text(&check(&actor("new() { }\n    be f(self: Int) { }")));
+    assert!(said.contains("DL0302") && said.contains("which is the actor"), "{said}");
+    // `_` names nothing, and one name in two lists is two names.
+    let honest = "type T = N(Int, Int) | M(Int)\n\nfn f(t: T) -> Int {\n    match t {\n        N(_, _) => 1,\n        M(a) => a\n    }\n}\n\n\
+                  actor W {\n    var n: Int\n    new(n: Int) { self.n = n }\n    be go(n: Int) { self.n = n }\n}";
+    assert!(check(honest).status.success(), "{}", text(&check(honest)));
+}
+
+/// AUTH-GIVEN-1, by way of an actor: a library that fulfils a promise with a function hands that function out (D-V2-254).
+#[test]
+fn a_function_handed_out_through_a_promise_is_in_the_report() {
+    let d = Dir::new();
+    let src = "module hand\n\npub fn hand(p: Promise[val fn(Int) -> Unit ! {Write}], out: Cap[Console]) ! {Async} {\n    \
+               p.fulfill(fn(n: Int) -> Unit ! {Write} { out.println(str(n)) })\n}\n";
+    std::fs::write(d.0.join("hand.delulu"), src).unwrap();
+    let said = text(&d.run(&["authority", "hand.delulu"]));
+    assert!(said.lines().any(|l| l.trim_start().starts_with("effects:") && l.contains("Async") && l.contains("Write")), "{said}");
+}
+
+/// OUT-LINK-1, a folder higher: `target` itself shipped as a link to somewhere else (D-V2-254).
+#[test]
+fn a_target_that_leaves_the_package_is_not_built_in() {
+    let d = Dir::new();
+    d.package(
+        "p",
+        "",
+        "effects = [\"Write\"]\n",
+        "",
+        "module main\n\nfn main(root: Root) ! {Write} { root.console().println(\"x\") }\n",
+    );
+    let away = d.0.join("away");
+    std::fs::create_dir_all(away.join("p")).unwrap();
+    std::fs::write(away.join("p/p.dwx"), "mine").unwrap();
+    let link = d.0.join("p").join("target");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&away, &link).unwrap();
+    #[cfg(windows)]
+    assert!(Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&away).output().unwrap().status.success());
+    for args in [&["build", "p"][..], &["build", "--target", "wasm", "p"]] {
+        let o = d.run(args);
+        assert!(text(&o).contains("leaves the package's folder"), "{args:?}: {}", text(&o));
+    }
+    assert_eq!(std::fs::read_to_string(away.join("p/p.dwx")).unwrap(), "mine");
+    assert!(!away.join("p/interface.json").exists());
+    // A folder of its own is made as it was, and one the user names is theirs.
+    #[cfg(unix)]
+    std::fs::remove_file(&link).unwrap();
+    #[cfg(windows)]
+    std::fs::remove_dir(&link).unwrap();
+    let o = d.run(&["build", "--target", "wasm", "p"]);
+    assert!(o.status.success() && d.0.join("p/target/p/p.dwx").exists(), "{}", text(&o));
+}

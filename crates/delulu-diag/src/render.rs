@@ -61,8 +61,8 @@ pub fn pasteable(arg: &str) -> Option<Cow<'_, str>> {
     if arg.chars().any(acts) {
         return None;
     }
-    // A comma is two arguments to PowerShell; a backslash is a Windows path there and an escape in a POSIX shell.
-    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@".contains(c) || (cfg!(windows) && c == '\\');
+    // A comma inside a word is a character to every one of them, PowerShell too (run, 2026-12-22); a backslash is a Windows path there and an escape in a POSIX shell.
+    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@,".contains(c) || (cfg!(windows) && c == '\\');
     Some(if arg.chars().all(plain) { Cow::Borrowed(arg) } else { Cow::Owned(format!("'{arg}'")) })
 }
 

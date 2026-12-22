@@ -246,6 +246,15 @@ struct RowSubject<'a> {
     body_start: u32,
 }
 
+/// The names `p` binds, those of its parts included.
+fn names_bound<'p>(p: &'p Pattern, into: &mut Vec<&'p Ident>) {
+    match p {
+        Pattern::Bind(n) => into.push(n),
+        Pattern::Variant { fields, .. } => fields.iter().for_each(|f| names_bound(f, into)),
+        Pattern::Wildcard(_) | Pattern::Lit(..) => {}
+    }
+}
+
 pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
     let mut checker = Checker {
         table,
@@ -275,6 +284,7 @@ pub fn check_module(module: &Module, table: &DeclTable) -> CheckResult {
     // diagnostic), and an alias target must resolve where it is WRITTEN rather than only where it is
     // used. See `check_type_aliases`.
     checker.check_type_aliases(module);
+    module.items.iter().for_each(|item| checker.names_once(item));
     // Top-level constants first, so a use anywhere sees the type its value has (CONST-UNCHECKED-1). Each has ONE type from
     // the start, settled by its value and by every use of it, before or after (CONST-TYPE-1): a use in an earlier
     // constant's value was given a type of its own that nothing compared with the real one.
@@ -3853,6 +3863,75 @@ impl<'a> Checker<'a> {
         false
     }
 
+    /// DUP-NAME-1 (D-V2-254): one name is one thing, wherever a declaration lists names. Two behaviours `go` both checked: a send
+    /// ran the first, and what `delulu authority` says of the actor was read from the second, so a secret and a capability were
+    /// in no report. Which of two is meant was never the reader's to guess, nor three parts of the toolchain's.
+    fn names_once(&mut self, item: &Item) {
+        let params = |ps: &'_ [Param]| ps.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        match item {
+            Item::Fn(f) => {
+                self.once(&format!("the parameters of `{}`", f.name.name), &params(&f.params));
+                self.once(&format!("the type and row variables of `{}`", f.name.name), &f.generics);
+            }
+            Item::Type(d) => {
+                self.once(&format!("the parameters of type `{}`", d.name.name), &d.generics);
+                match &d.kind {
+                    TypeDeclKind::Record(fields) => {
+                        self.once(&format!("the fields of `{}`", d.name.name), fields.iter().map(|f| &f.name))
+                    }
+                    TypeDeclKind::Sum(vs) => self.once(&format!("the variants of `{}`", d.name.name), vs.iter().map(|v| &v.name)),
+                    TypeDeclKind::Alias(_) => {}
+                }
+            }
+            Item::Foreign(l) => {
+                self.once(&format!("the functions of library `{}`", l.name.name), l.fns.iter().map(|f| &f.name));
+                for f in &l.fns {
+                    self.once(&format!("the parameters of `{}`", f.name.name), &params(&f.params));
+                }
+            }
+            Item::Actor(a) => {
+                let name = &a.name.name;
+                self.once(&format!("the type and row variables of `{name}`"), &a.generics);
+                // Fields, behaviours and functions are all `self.name`.
+                let members = a.fields.iter().map(|f| &f.name);
+                let members = members.chain(a.behaviors.iter().map(|b| &b.name)).chain(a.fns.iter().map(|f| &f.name));
+                self.once(&format!("the members of actor `{name}`"), members);
+                let of = a
+                    .behaviors
+                    .iter()
+                    .map(|b| (&b.name.name[..], &b.params))
+                    .chain(a.fns.iter().map(|f| (&f.name.name[..], &f.params)));
+                for (member, ps) in of.chain([("new", &a.ctor.params)]) {
+                    self.once(&format!("the parameters of `{name}.{member}`"), &params(ps));
+                    if let Some(p) = ps.iter().find(|p| p.name.name == "self") {
+                        let d = Diagnostic::error(
+                            "DL0302",
+                            format!("a parameter of `{name}.{member}` is named `self`, which is the actor"),
+                        );
+                        self.diags.push(d.with_span(p.name.span, "give it another name"));
+                    }
+                }
+                for f in &a.fns {
+                    self.once(&format!("the type and row variables of `{name}.{}`", f.name.name), &f.generics);
+                }
+            }
+            Item::Effect(_) | Item::Const(_) | Item::Test(_) => {}
+        }
+    }
+
+    /// Refuse the second of two equal names in `names`, which are what `of` says. `_` names nothing.
+    fn once<'n>(&mut self, of: &str, names: impl IntoIterator<Item = &'n Ident>) {
+        let mut met = HashSet::new();
+        for n in names {
+            if n.name != "_" && !met.insert(n.name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error("DL0302", format!("`{}` is there twice among {of}", n.name))
+                        .with_span(n.span, "the second: which one a use means could not be told"),
+                );
+            }
+        }
+    }
+
     fn field_type(&mut self, recv: &Type, field: &Ident, _ctx: &mut FnCtx) -> Type {
         match self.cx.apply_type(recv) {
             // Actor fields type here; WHO may reach them is the rcap pass's rule (only
@@ -4174,6 +4253,9 @@ impl<'a> Checker<'a> {
             ctx.push_scope();
             let at = self.diags.len();
             self.check_pattern(&arm.pattern, &st, ctx, &mut covered, &mut has_wildcard);
+            let mut bound = Vec::new();
+            names_bound(&arm.pattern, &mut bound);
+            self.once("the names this pattern binds", bound);
             pattern_errors |= self.diags[at..].iter().any(Diagnostic::is_error);
             let (bt, br) = self.check_expr(&arm.body, ctx);
             acc.add_row_acc(&br);
@@ -4583,6 +4665,7 @@ impl<'a> Checker<'a> {
         body: &Block,
         ctx: &mut FnCtx,
     ) -> (Type, RowAcc) {
+        self.once("this function's parameters", params.iter().map(|p| &p.name));
         let param_types: Vec<Type> = params.iter().map(|p| self.lower_type(&p.ty, &ctx.genv, &mut ctx.facts)).collect();
         // A capability its parameter holds in a field is one it uses, as one written `Cap[…]` is (AUTH-FIELD-1).
         param_types.iter().for_each(|t| self.note_caps_in(t, &mut ctx.facts));
@@ -5062,6 +5145,9 @@ impl<'a> Checker<'a> {
                 self.given_effects(&a, out, into, seen);
                 self.given_effects(&b, out, into, seen);
             }
+            // What an actor holds is handed out by a send to it, whichever way the actor itself went: a `Promise` taken as a
+            // parameter is fulfilled with a function (D-V2-254).
+            Type::Actor(_, args) => args.iter().for_each(|t| self.given_effects(t, true, into, seen)),
             ref declared @ (Type::Record(id, ref args) | Type::Sum(id, ref args)) => {
                 let met = (declared.clone(), out);
                 if seen.len() >= GIVEN_DEEP || seen.contains(&met) {

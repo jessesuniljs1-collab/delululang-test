@@ -371,7 +371,7 @@ fn a_grant_no_shell_takes_as_it_is_is_not_offered() {
     std::fs::write(d.join("m.delulu"), src).unwrap();
     let said = text(&delulu(&d, &["authority", "m.delulu", "--grants"]));
     let (paste, _) = said.split_once("Not offered to paste").unwrap_or_else(|| panic!("{said}"));
-    assert!(!paste.contains("calc") && paste.contains("--grant 'fs.read=./a,b'"), "{said}");
+    assert!(!paste.contains("calc") && paste.contains("--grant fs.read=./a,b\n"), "{said}");
     let said = text(&delulu(&d, &["run", "m.delulu"]));
     assert!(
         !said.contains('\u{1b}') && !said.contains("--grant fs.read=./a&") && !said.contains("--grant fs.read=./x"),

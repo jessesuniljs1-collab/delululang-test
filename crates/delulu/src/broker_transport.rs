@@ -53,7 +53,8 @@ mod imp {
         CopySid, EqualSid, GetLengthSid, GetTokenInformation, TokenUser, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
     };
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FlushFileBuffers, ReadFile, WriteFile, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
+        CreateFileW, FlushFileBuffers, ReadFile, WriteFile, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION,
+        SECURITY_SQOS_PRESENT,
     };
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PeekNamedPipe, WaitNamedPipeW,
@@ -477,7 +478,17 @@ mod imp {
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
         loop {
             let h = unsafe {
-                CreateFileW(name_w.as_ptr(), GENERIC_READ | GENERIC_WRITE, 0, ptr::null_mut(), OPEN_EXISTING, 0, ptr::null_mut())
+                // Whoever serves the pipe may learn who called, and may not act as them.
+                let as_name_only = SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
+                CreateFileW(
+                    name_w.as_ptr(),
+                    GENERIC_READ | GENERIC_WRITE,
+                    0,
+                    ptr::null_mut(),
+                    OPEN_EXISTING,
+                    as_name_only,
+                    ptr::null_mut(),
+                )
             };
             if h != INVALID_HANDLE_VALUE {
                 return Ok(Connection { handle: h, server: false, read_timeout: None, write_timeout: None });

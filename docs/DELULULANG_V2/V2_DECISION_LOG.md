@@ -7998,3 +7998,32 @@ two engines side by side. Each finding below was run first, but OUT-LINK-1, whos
 
 **The lesson, for `HANDOFF.md` §11:** a fix for one printer asks every printer, and where there are hundreds, the place they all
 pass through.
+
+## D-V2-254 — One name is one thing, in every list of names — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the eleventh pre-launch reading: a reader of the checker's judgements form by form, and one of what the toolchain
+loads, and writes. The first two were run on the binary before the fix; items 3 to 5 are witnessed by their tests.
+
+1. **DUP-NAME-1.** An actor could have two behaviours `go`. A send ran the first, and the report's facts were the second's: a
+   program that read a secret and wrote to the console was reported with neither. Nothing refused a second name in any list a
+   declaration has: members of an actor, parameters, fields, variants, type variables, a library's functions, the names a
+   pattern binds. Each is DL0302 now, in one place that every module's check passes, a plugin's included. An actor's fields,
+   behaviours and functions are one list, since each is `self.name`; `self` is no parameter's name there; `_` names nothing.
+   Two tests may still share a name (TEST-NAME-1).
+2. **AUTH-GIVEN-1 by way of an actor.** A library that fulfils a promise with a function hands it out, and its row is in the
+   library's report.
+3. **WORKER-LIB-1.** `foreign.c=mathlib:libm.so.6` is the grammar's own example. Under `--isolation process`, a leased run or the
+   daemon, the name was made absolute for the worker, and a file `libm.so.6` in the project's folder was the library loaded:
+   the safer mode was the one that could be fooled. A bare name is the system loader's to find, as it is in-process.
+4. **WORKER-DIR-1.** The worker's channel folder had a name anyone could guess, and one already there was used. It is made new,
+   for this user alone, or another name is taken. The broker's client on Windows lets whoever serves the pipe learn who
+   called, and not act as them.
+5. **OUT-LINK-1, a folder higher.** A `target` shipped as a link out of the package is not built in. *This refuses what 1.x did*
+   for someone whose `target` is a link of their own: `--out` names another place.
+
+**Open and recorded:** the Windows client does not check who serves the broker's pipe (RW 4.103); a build of `delulu` with Python
+on Windows finds `python313.dll` by the system's search, which reads the working folder before `PATH` (RW 4.104; the release
+archives are built without it); a row variable written before a type variable in an actor's list is misread (RW 2.58).
+
+**A correction.** D-V2-253's draft quoted a comma, in the belief that PowerShell splits a word at it. It does not (run), the
+suite's pinned spelling said so, and the comma is an ordinary character.
