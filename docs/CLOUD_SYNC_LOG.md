@@ -10667,3 +10667,12 @@ Survey and doctor: in the commit below.
 - **Branches on `origin`:** `master` and `autosave/laptop`. `autosave/dogfood` and `autosave/laptop-dl-launch` deleted at his word.
 - **Open / next:** read `miri-slow` of `50992761838` and `master`'s newest run; the owner's answers on dismissing the 7 findings and on turning Dependabot alerts on
   here; then his permission, if he gives it, to release 2.0.1.
+
+### 2026-12-22 — the laptop: checkpoint 44 — 2.0.1 goes out on `delululang-test`
+- Session: `https://claude.ai/code/session_01Deh6WA7Ajjuti8V5sXXF1a`. Model: Claude Opus 5.6.
+- **The owner's word:** *"Publish 2.0.1 only to the DeluluLang test repo (delululang-test)"* (D-V2-264). `DeluluLang` stays empty (D-V2-262).
+- **Runs read since checkpoint 43:** CI `everything` `50992761838` at `11f1d721`, 18 of 18 (`miri-slow`: syntax 1 h 44 min, broker 1 h 35 min, check 2 h 26 min);
+  `master`'s push runs `50999381336`, `51002554640`, `51006383111`, `51007509686` and `51008924044`, and each one's `codeql`, all success.
+- **GitHub's own lists:** code scanning 0 open (seven dismissed, read first), Dependabot alerts on and 0, no open pull request (D-V2-263).
+- **Open / next:** the release itself: its run, the archives' checks and the page are on the Releases page and in the next checkpoint. Then RW 7.12's cadence, and
+  the everyday-language rows the notes name first (2.33, 2.39 to 2.41).

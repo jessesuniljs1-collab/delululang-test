@@ -372,7 +372,7 @@ another OS, and then takes about seven minutes itself (run 5).
    images (no KVM in the VM), the VS Code test on Windows, and every launch step (configuring the public repository, the
    fresh-history push, the tag, `RELEASES=on`, publishing) — each named in *Open / next* as the laptop's. When nothing a
    VM can do is left, go on to items 4–7 below.
-   **The launch branch is gone, and `master` is 2.0.1, prepared and not released (D-V2-262).** What follows is how
+   **The launch branch is gone, and 2.0.1 is released from `master` (D-V2-264).** What follows is how
    `launch/2.0.0` was kept current, for the next release that needs a branch of its own (on-demand run 1, release procedure step 1): `git worktree add
    ../launch-wt launch/2.0.0` with its own target (the worktree's default `target/`: the pre-commit hook looks for the
    Survey's binary there, so an exported `CARGO_TARGET_DIR` elsewhere fails it); `git merge --no-ff origin/master`; fold

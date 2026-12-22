@@ -11,9 +11,9 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
-## [2.0.1] — 2026-12-22 — prepared, not released
+## [2.0.1] — 2026-12-22
 
-Not published (D-V2-262). This is 2.0.0 with its two packaging limits and its security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
+The first release to download, from `jessesuniljs1-collab/delululang-test` (D-V2-264). This is 2.0.0 with its two packaging limits and its security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
 
 ### Fixed
 

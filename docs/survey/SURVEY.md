@@ -32,7 +32,7 @@ files, so it still opens when the tree does not build.
 | Rust lines | 220680 |
 | Rust files outside `src/` (test/bench targets) | 190 |
 | Markdown documents | 337 |
-| Markdown lines | 121162 |
+| Markdown lines | 121181 |
 | DeluluLang programs | 344 |
 | Registered diagnostic codes | 158 |
 | Recorded rulings | 144 |

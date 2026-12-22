@@ -1,8 +1,8 @@
 # The release's build, as a REUSABLE workflow (D-V2-144): SLSA v1.0 Build Level 3 asks that the build and its
 # provenance come from a workflow the calling repository's other jobs cannot alter, which GitHub's artifact
 # attestations give when the attesting job runs in a reusable workflow — verified per archive with
-# `gh attestation verify FILE -R jessesuniljs1-collab/DeluluLang --signer-workflow
-# jessesuniljs1-collab/DeluluLang/.github/workflows/release-build.yml`. Called by `release.yml` (its triggers, its
+# `gh attestation verify FILE -R jessesuniljs1-collab/delululang-test --signer-workflow
+# jessesuniljs1-collab/delululang-test/.github/workflows/release-build.yml`. Called by `release.yml` (its triggers, its
 # dry run, its draft release); nothing here runs on its own. `github.ref` is the caller's, so a dry run attests nothing
 # and uploads nothing, exactly as before (D-NE-7).
 name: release-build

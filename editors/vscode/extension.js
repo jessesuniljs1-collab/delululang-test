@@ -37,7 +37,7 @@ async function reportUnavailable(why, missingFromPath) {
         "# Installing the DeluluLang toolchain",
         "",
         "Release archives for Linux (x86-64, arm64), macOS (Apple Silicon) and Windows (x86-64) are on",
-        "https://github.com/jessesuniljs1-collab/DeluluLang/releases — `INSTALL.md` says how to verify one",
+        "https://github.com/jessesuniljs1-collab/delululang-test/releases — `INSTALL.md` says how to verify one",
         "(`SHA256SUMS`, `gh attestation verify`). There is no package-manager entry. Or build from source:",
         "",
         "```",

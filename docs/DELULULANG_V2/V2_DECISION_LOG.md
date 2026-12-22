@@ -8203,3 +8203,12 @@ reporting is on. **A commit made for that repository, when he permits one, carri
   its automatic fix pull requests are off. First reading: 540 packages, no alert. Which alerts reach his mail is his own GitHub setting.
 - **CodeQL:** five findings are unit tests inside source files, two are the program's own print functions, given a file path, node ids and a count.
   Dismissed with those words on each. A new finding will still show.
+
+## D-V2-264 — 2.0.1 is released on `delululang-test`, and there only — THE OWNER'S WORD, 2026-12-22
+
+**The owner:** *"Publish 2.0.1 only to the DeluluLang test repo (delululang-test)."* So the tag `v2.0.1` and the release are on `jessesuniljs1-collab/delululang-test`,
+the Actions variable `RELEASES` is on there for it, and the attestations name that repository and its workflow. `DeluluLang` gets nothing
+(D-V2-262). The next release, on either, is asked for again.
+
+The code was checked before the tag: CI `everything` `50992761838` at `11f1d721`, 18 of 18 jobs, the slow Miri jobs among them; the release dry run `50992755885`;
+2,921 tests on the laptop. After it only documents, one link in the editor extension and GitHub's own settings files changed.

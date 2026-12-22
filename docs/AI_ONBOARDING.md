@@ -283,7 +283,7 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 
 ## 10. Where the project stands (2026-12-22) — the newest sync-log entry supersedes this
 
-- **Nothing is released.** 2.0.1 is prepared here (D-V2-260). `github.com/jessesuniljs1-collab/DeluluLang` was emptied at the owner's word on
+- **2.0.1 is released here**, on `delululang-test`'s Releases page (D-V2-264). `github.com/jessesuniljs1-collab/DeluluLang` was emptied at the owner's word on
   2026-12-22 and waits for his permission (D-V2-262). Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
 - **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
 - **Independent readings before the launch found holes in the checker, the engines and the package layer, closed in 2.0.0

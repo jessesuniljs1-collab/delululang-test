@@ -702,8 +702,8 @@ Repeated here so no reader has to assemble it from the rest:
 10. **Foreign calls are outside the proof.** Enumerated, not eliminated.
 11. **Side channels are out of scope.**
 12. **Post-quantum options are unvalidated** and gated behind `--unstable`.
-13. **Not released.** 2.0.1 is prepared, and no archive is published (D-V2-262). When one is, it will be
-    archives for four targets, with checksums and build attestations, and no registry or package-manager
+13. **Released as archives only.** 2.0.1 is on the Releases page of `jessesuniljs1-collab/delululang-test` for four
+    targets, with checksums and build attestations; there is no registry or package-manager
     entry (`INSTALL.md` §3 says why `cargo install delulu` is not offered). 1.0.0 was tagged and never
     distributed (D-V2-155).
 14. **Robustness limits, bounded now:** an inferred type past 100,000 parts is refused (`DL0211`), and nesting past 128
