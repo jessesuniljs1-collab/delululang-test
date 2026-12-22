@@ -84,7 +84,7 @@ ml-kem = { version = "=0.3.2", features = ["zeroize"] }
 # Stage 4 C FFI (spec §4). `libloading` binds a shared library; `libffi` assembles the call because
 # a foreign signature is runtime data. Both are isolated behind `src/foreign.rs`.
 libloading = "0.8"
-libffi = "3"
+libffi = "5"
 # Stage 4 embedded CPython (spec §5). PyO3 with `auto-initialize` OFF (the interpreter is prepared
 # lazily on the first grant-checked `root.python(...)` call). Isolated behind `src/python.rs` and the
 # `python` feature. Optional so `--no-default-features` builds a Python-less delulu.
