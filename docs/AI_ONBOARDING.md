@@ -36,8 +36,8 @@ digest. The full texts are in the files each line names, and the head chef's who
    - `git fetch origin --prune`, `git status -sb`, and `git log --oneline HEAD..origin/master`.
    - Fast-forward `master`. Never merge with a merge commit.
    - List the branches (`git branch -r`) and `git stash list`. Read each branch ahead of `master` and its CI run.
-   - `origin/autosave/laptop` and `origin/autosave/dogfood` are snapshots a Windows task pushes. Read them as drafts;
-     never merge them.
+   - `origin/autosave/laptop` is a snapshot a Windows task pushes. Read it as a draft;
+     never merge it.
 2. **Read the inbox.** The newest entries of [`CLOUD_SYNC_LOG.md`](CLOUD_SYNC_LOG.md) end with **Open / next, in order**:
    that is your work queue. Then read [`REMAINING_WORK.md`](REMAINING_WORK.md) (every open row, each checked against the
    binary), [`DELULULANG_V2/V2_PHASE_STATUS.md`](DELULULANG_V2/V2_PHASE_STATUS.md), and the newest entry of
@@ -283,7 +283,7 @@ It is a Rust workspace, with Rust pinned at 1.96.1 by `rust-toolchain.toml`. Its
 
 ## 10. Where the project stands (2026-12-22) — the newest sync-log entry supersedes this
 
-- **Nothing is released.** 2.0.1 is prepared here (D-V2-260). `github.com/jessesuniljs1-collab/DeluluLang` was emptied at the owner's word on
+- **2.0.1 is released here**, on `delululang-test`'s Releases page (D-V2-264). `github.com/jessesuniljs1-collab/DeluluLang` was emptied at the owner's word on
   2026-12-22 and waits for his permission (D-V2-262). Development is here, on `delululang-test`, `master`, and nothing about `origin` changed.
 - **`master` is the only branch but `autosave/*`** (D-V2-242). Every other one was merged, then removed.
 - **Independent readings before the launch found holes in the checker, the engines and the package layer, closed in 2.0.0

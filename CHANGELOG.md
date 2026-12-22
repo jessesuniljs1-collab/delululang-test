@@ -11,9 +11,9 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
-## [2.0.1] — 2026-12-22 — prepared, not released
+## [2.0.1] — 2026-12-22
 
-Not published (D-V2-262). This is 2.0.0 with its two packaging limits and its security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
+The first release to download, from `jessesuniljs1-collab/delululang-test` (D-V2-264). This is 2.0.0 with its two packaging limits and its security alerts fixed. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
 
 ### Fixed
 
@@ -36,7 +36,7 @@ Not published (D-V2-262). This is 2.0.0 with its two packaging limits and its se
   The archives carry no Python. `tokio`, `rustix`, `quinn-proto` and `quinn-udp` are updated for five more; no call to what they name was found.
 - The VS Code extension is packaged with `vsce` 4, and `npm audit` finds nothing.
 - **How a release is built:** every action and image is pinned to a commit or a digest, pip checks hashes, a release uses no shared cache, each
-  workflow starts with read-only rights, and CodeQL and Dependabot are configured.
+  workflow starts with read-only rights, and CodeQL reads each push.
 
 ## [2.0.0] — 2026-12-22 — taken down the same day
 

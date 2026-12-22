@@ -6,8 +6,8 @@ stable), `docs/design/VERSION_COEVOLUTION.md` (broker/protocol/DIR majors across
 `docs/design/REGISTRY_POLICY.md` (advisories and the feed).
 
 This page is a **policy plus a schedule**. The policy binds from 1.0. The schedule below is a plan,
-and is labelled as such: **no release is published yet** (D-V2-262) — 1.0.0 was tagged on 2026-07-20 in
-the development history and never distributed (D-V2-155) — so every row is a commitment
+and is labelled as such: **2.0.1 is the first published release** (D-V2-264) — 1.0.0 was tagged on 2026-07-20 in
+the development history and never distributed (D-V2-155) — so every row after it is a commitment
 about cadence, not a record of a release that happened. Dates are approximate (trains are cut on
 readiness, not on a clock), and the table is updated as real minors ship.
 
@@ -42,14 +42,14 @@ Status values: **Current** (the newest release, gets every fix) · **LTS** (in i
 security-backport window) · **Maintenance** (a superseded non-LTS minor, security-only, until the
 next minor) · **EOL** (no further releases; a build against it still works, but no fixes come).
 
-**Planned schedule** — nothing here is released yet; 2.0.1 is prepared;
+**Planned schedule** — 2.0.1 is real (the `v2.0.1` tag, 2026-12-22);
 the rest is the committed cadence, not history. "Security-supported until" is the date through which
 security patches (and advisories) are promised.
 
 | Version | Kind | Released (planned) | Status today (at 2.0.0) | Security-supported until |
 |---|---|---|---|---|
 | 1.0.x | — | tagged 2026-07-20, **never distributed** | **Unsupported** (no user received it; D-V2-155) | — |
-| **2.0.x** | **LTS** | not yet released | planned: LTS | **24 months from its release (LTS window)** |
+| **2.0.x** | **LTS** | the `v2.0.1` tag | **Current + LTS** | **24 months from its release (LTS window)** |
 | 2.1.x | minor | ~12 weeks after 2.0 | not yet released | until 2.2 ships (+ overlap) |
 | 2.2.x, 2.3.x | minor | ~every 12 weeks | not yet released | each until its successor ships |
 | **2.4.x** | **LTS** | ~a year after 2.0 | not yet released | 24 months from its release |
