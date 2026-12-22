@@ -11,14 +11,32 @@ Campaign findings (`C<n>`) live in `docs/design/HARDENING_CAMPAIGN.md`.
 
 
 
-## [Unreleased]
+## [2.0.1] — 2026-12-22
+
+A patch for 2.0.0: its two packaging limits, and its security alerts. No program that 2.0.0 accepts is refused, but for the morph aliases named below.
 
 ### Fixed
 
+- **The Linux archives start on glibc 2.28 or newer** (Debian 10, Ubuntu 20.04, RHEL 8). 2.0.0's needed 2.39. The build fails if that rises, and
+  the install gate also runs on the oldest one.
 - **The macOS archive carries its package examples as folders again** (PKG-EXAMPLES-1). In 2.0.0's, `examples/greeter`, `line_driver` and
-  `plugin_shout` were poured into one another. The toolchain in it is not affected. The install gate now runs one of them.
-- `INSTALL.md` says what the archives need: glibc 2.39 or newer on Linux, macOS 11 or newer. 2.0.0 needs the same and did not say so.
-- `tokio`, `rustix`, `quinn-proto` and `quinn-udp` updated for five advisories. No call to what they name was found (D-V2-259).
+  `plugin_shout` were poured into one another. The install gate now runs one of them.
+
+### Security
+
+- **On Windows, the broker's client checks whose pipe it opened** before it sends a byte (PIPE-SERVER-1). While no daemon ran, another account of
+  the machine could answer under its name and be sent a lease's token.
+- **A sensor's read ends with the lease or the grant behind it** (SENSE-HELD-1). A revocation did not reach it.
+- **A permit covers a new grant's guarded effects, or does not cover the grant** (MINT-EFFECT-1). One for a file was enough.
+- **`--signoff` is held to the run report's rules**: refused before the run where the program could write it or nobody can, never written
+  through a link, and exit 1 when it is lost, since the program ran.
+- **A thread that panics with a device lock held does not stop the dead-man** (DEADMAN-POISON-1). No way to make one panic is known.
+- **A morph's alias may not be a Latin word spelled with another alphabet's letters**, or hold a character that shows as nothing (DL1712).
+- **`pyo3` 0.29**, in a build from source: RUSTSEC-2026-0176 and 0177, which were ignored as unreachable. No advisory is ignored now.
+  The archives carry no Python. `tokio`, `rustix`, `quinn-proto` and `quinn-udp` are updated for five more; no call to what they name was found.
+- The VS Code extension is packaged with `vsce` 4, and `npm audit` finds nothing.
+- **How a release is built:** every action and image is pinned to a commit or a digest, pip checks hashes, a release uses no shared cache, each
+  workflow starts with read-only rights, and CodeQL and Dependabot are configured.
 
 ## [2.0.0] — 2026-12-22
 

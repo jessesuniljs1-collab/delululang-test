@@ -14119,3 +14119,9 @@ their result, the suite and CI on the final tree are in `CLOUD_SYNC_LOG.md`, che
 and running them found two things: the macOS one has its package examples poured together, and the Linux ones need glibc 2.39. The notes say both
 (D-V2-259). The lesson: **an install gate proves the steps it runs.** Compare the archives with each other, and run what `INSTALL.txt` names.
 The evidence is in `docs/release/CHECKLIST-2.0.md` and `CLOUD_SYNC_LOG.md`, checkpoint 42.
+
+## 2026-12-22: 2.0.1 prepared — the two packaging limits and every alert (D-V2-260)
+
+At the owner's word. What changed is in `CHANGELOG.md`; why, and what was left, is in D-V2-260. Learned on the way: the first Linux build on the old
+image failed because the runner's shared cache gave it a compiler plug-in built on the new one. So the cache went, which a release should not
+have had: any run can write it, and the tag's run reads it. The evidence is in `CLOUD_SYNC_LOG.md`, checkpoint 43.

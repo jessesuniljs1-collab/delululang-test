@@ -19,10 +19,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          # A Linux binary starts on the glibc it was linked against or a newer one. These images carry 2.28, so the
+          # archives start on RHEL 8, Debian 10 and Ubuntu 20.04 and later. 2.0.0's needed 2.39 (RW 7.34, D-V2-260).
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            image: quay.io/pypa/manylinux_2_28_x86_64:2026.12.19-1@sha256:70ef1f19865cfe172f19bc340a8937d119f29a00822803ae3f1880a6e5ae4de7
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            image: quay.io/pypa/manylinux_2_28_aarch64:2026.12.19-1@sha256:1f465d74b21124b939ef162897c89b92d97d287e3e82480618edd5a9ae5126a6
           - { os: macos-latest, target: aarch64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    name: package (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
@@ -30,22 +37,43 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # P5-04: a tag is a release, and a release says what changed — `## [X.Y.Z]` in CHANGELOG.md for
       # the tag `vX.Y.Z`, checked before anything is built for it.
       - name: The tag has its CHANGELOG section
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: grep -q "^## \[${GITHUB_REF_NAME#v}\]" CHANGELOG.md || { echo "CHANGELOG.md has no '## [${GITHUB_REF_NAME#v}]' section for ${GITHUB_REF_NAME}"; exit 1; }
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with: { toolchain: stable }
+      # No cache: what is released is built from the commit alone, not from files another run left behind (D-V2-260).
       # `dist/` inside the checkout (the script's default, and gitignored): a relative path is the
       # one spelling every step below agrees on, the Windows runner's bash included.
       - name: Package the portable toolchain
+        if: ${{ !matrix.image }}
         shell: bash
         env:
           DELULU_BUILD_COMMIT: ${{ github.sha }}
         run: bash scripts/package-toolchain.sh
+      # The same script, with the runner's own Rust and the image's linker and C library.
+      - name: Package the portable toolchain (Linux, on an old glibc)
+        if: matrix.image
+        env:
+          DELULU_BUILD_COMMIT: ${{ github.sha }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -x
+          home=$(readlink -f "${CARGO_HOME:-$HOME/.cargo}"); rustup=$(readlink -f "${RUSTUP_HOME:-$HOME/.rustup}")
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" -v "$home:$home" -v "$rustup:$rustup" \
+            -e HOME=/tmp -e CARGO_HOME="$home" -e RUSTUP_HOME="$rustup" -e DELULU_BUILD_COMMIT "$IMAGE" \
+            bash -c 'export PATH="$CARGO_HOME/bin:/opt/python/cp313-cp313/bin:$PATH"; ldd --version | head -1; bash scripts/package-toolchain.sh'
+      - name: It needs no glibc newer than INSTALL.md says
+        if: matrix.image
+        run: |
+          needs=$(objdump -T dist/delulu-*-${{ matrix.target }}/bin/delulu | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+          says=GLIBC_$(grep -oE 'glibc [0-9]+\.[0-9]+' INSTALL.md | head -1 | cut -d' ' -f2)
+          echo "needs $needs, INSTALL.md says $says"
+          test -n "$needs" && test "$(printf '%s\n' "$needs" "$says" | sort -V | tail -1)" = "$says"
       - name: The archive is for the target this job claims
         shell: bash
         run: ls -l dist && test -f dist/delulu-*-${{ matrix.target }}.tar.gz
@@ -63,7 +91,7 @@ jobs:
       # attestation log is public and permanent (D-NE-7).
       - name: Attest the archive's provenance
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
           subject-path: dist/delulu-*.tar.gz
       # P5-05's gate: verify → unpack → PATH → new → test → authority → run → run --sandbox, exactly as
@@ -72,10 +100,16 @@ jobs:
       - name: Install it the way INSTALL.md says
         shell: bash
         run: bash scripts/check-install.sh dist/delulu-*-${{ matrix.target }}.tar.gz
+      # The oldest system the page names, not only the one that built it: 2.0.0's gate ran where it was built.
+      - name: And on the oldest glibc it claims
+        if: matrix.image
+        run: |
+          docker run --rm -v "$PWD:$PWD:ro" -w "$PWD" almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342 \
+            bash -c 'ldd --version | head -1; bash scripts/check-install.sh dist/delulu-*-${{ matrix.target }}.tar.gz'
       # Kept for the release job — a tag's run only; a dry run distributes nothing (D-NE-7).
       - name: Keep the archive for the release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: delulu-${{ matrix.target }}
           path: |

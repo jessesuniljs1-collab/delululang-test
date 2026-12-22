@@ -2,7 +2,7 @@
   "name": "delulu-lang",
   "displayName": "DeluluLang",
   "description": "DeluluLang language support — one LSP server for every editor (`delulu lsp`).",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "publisher": "delulu-lang",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "https://github.com/jessesuniljs1-collab/DeluluLang" },
@@ -114,7 +114,10 @@
     "vscode-languageclient": "^9.0.0"
   },
   "devDependencies": {
-    "@vscode/vsce": "^3.0.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.25.0"
+  },
+  "overrides": {
+    "@vscode/vsce": { "minimatch": "^11.0.21" }
   }
 }

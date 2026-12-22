@@ -600,6 +600,31 @@ fn a_faulted_sim_run_writes_no_signoff() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("sign-off withheld"), "and the omission is stated, not silent: {o:?}");
 }
 
+/// RW 6.87: the sign-off is held to the report's rules. Refused before the run where the program could write it or it cannot be
+/// written, so nothing is commanded.
+#[test]
+fn a_signoff_the_program_could_write_or_nobody_can_is_refused_before_the_run() {
+    let f = write_prog("signoff-where", "arm.delulu", &burner_program(1));
+    let d = f.parent().unwrap().to_path_buf();
+    std::fs::create_dir_all(d.join("out")).unwrap();
+    let (f, scope) = (f.to_string_lossy().to_string(), format!("fs.write={}", d.join("out").display()));
+    let run = |to: &std::path::Path| {
+        let to = to.to_string_lossy().to_string();
+        let mut a = vec!["run", f.as_str(), "--grant", "console", "--grant", GATE_GRANT, "--grant", scope.as_str()];
+        a.extend(["--broker-profile", "sim", "--signoff", to.as_str()]);
+        let o = delulu(&a);
+        (o.status.code(), String::from_utf8_lossy(&o.stderr).to_string(), String::from_utf8_lossy(&o.stdout).to_string())
+    };
+    for to in [d.join("out/ok.json"), d.join("nowhere/ok.json"), d.join("out")] {
+        let (code, err, out) = run(&to);
+        assert_eq!(code, Some(2), "{to:?}: {err}");
+        assert!(err.contains("--signoff") && err.contains("nothing ran") && out.is_empty(), "{to:?}: {err}\n{out}");
+        assert!(!to.is_file());
+    }
+    let (code, err, _) = run(&d.join("ok.json"));
+    assert!(code == Some(0) && d.join("ok.json").is_file(), "beside the scope it is written: {err}");
+}
+
 /// A sign-off can only come from a simulation. A null-adapter run commanded nothing and observed
 /// nothing; letting it sign would make the gate a formality dressed as evidence.
 #[test]

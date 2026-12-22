@@ -40,6 +40,14 @@ A branch is deleted only when its tip is an ancestor of `master` (`git merge-bas
 `git branch -d` for the 10 local ones and a plain delete for the 11 on `origin`, no force. Left: `master` here; `master` and the
 three `autosave` branches on `origin`; both stashes.
 
+**Then `autosave/dogfood`**, at the owner's word the same day (*"Can u delete or atleast rename dogfood branch"*). It held the agent test
+campaign of October: 13 commits, 845 files, 5.2 MB, never merged. Tip `ba3f0f200df473a8f247c8b47548fa53fed48e3e`, restored from the bundle
+below before it was deleted. The campaign's own files are in `local/evidence/dogfood-campaign`.
+
+**And `autosave/laptop-dl-launch`** (*"What about autosave laptop-dl-launch branch"*): four snapshots of a worktree that is gone. Every file
+they added is in `master`, and each of the 1,384 lines of code they added is in its history. Tip
+`242ce0374de30a27a4b4fdaa13505e27084906d5`, in the bundle below. So `origin` keeps `master` and `autosave/laptop`.
+
 ## What moved into `local/`
 
 8,458 files, 855,154,887 bytes, from folders beside the checkout: Fable's audit evidence, Codex's recovery research, the agent

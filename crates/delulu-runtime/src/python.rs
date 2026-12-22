@@ -233,7 +233,8 @@ mod with_python {
         T: pyo3::conversion::FromPyObjectOwned<'py>,
     {
         let obj = pyobj_arg(args, 0, span)?;
-        match obj.0.bind(py).extract::<T>() {
+        let got: Result<T, PyErr> = obj.0.bind(py).extract::<T>().map_err(Into::into);
+        match got {
             Ok(v) => Ok(Value::ok(wrap(v))),
             Err(e) => Ok(Value::err(pyerr_to_value(py, e, max))),
         }

@@ -179,7 +179,7 @@ Every `--json` command emits one object:
 {
   "command": "check",
   "schema": 1,
-  "delulu_version": "2.0.0",
+  "delulu_version": "2.0.1",
   "diagnostics": [ ... ],
   "summary": { "errors": 1, "warnings": 0 }
 }

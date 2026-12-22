@@ -45,31 +45,9 @@
 version = 2
 yanked = "deny"
 
-ignore = [
-    # ---- pyo3: NOT REACHABLE, verified rather than assumed ----------------------------------
-    # Both CVEs are in APIs this codebase does not call. `pyo3` appears in exactly one file
-    # (`delulu-runtime/src/python.rs`, 332 lines, entirely behind `#[cfg(feature = "python")]`).
-    #
-    # RUSTSEC-2026-0176 is an out-of-bounds read in `nth`/`nth_back` on **PyList/PyTuple
-    # ITERATORS**. This code only ever CONSTRUCTS them (`PyList::new`, `PyTuple::new`) and never
-    # iterates one: the only two `.iter()` calls in the file walk a Rust `&[String]` and a
-    # DeluluLang `Value::List` (an `Rc<RefCell<Vec<Value>>>`), neither of which is a Python object.
-    # There is no `.nth(` or `nth_back` anywhere in the workspace.
-    #
-    # RUSTSEC-2026-0177 is a missing `Sync` bound on `PyCFunction::new_closure`. Neither
-    # `PyCFunction` nor `new_closure` appears anywhere in this workspace.
-    #
-    # FALSIFIABLE: adding an iterator `.nth()` over a PyList/PyTuple, or any use of
-    # `PyCFunction::new_closure`, makes both reasons false and these entries must go.
-    #
-    # THE REAL FIX IS STILL THE UPGRADE, and it is deferred deliberately rather than forgotten:
-    # pyo3 >= 0.29 removes `prepare_freethreaded_python` and `Python::with_gil` and changes the
-    # GIL lifetime signatures — six compile errors, and GIL handling is precisely where a hasty
-    # migration introduces undefined behaviour. `cargo build --no-default-features` avoids pyo3
-    # entirely today.
-    { id = "RUSTSEC-2026-0176", reason = "PyList/PyTuple ITERATOR nth/nth_back — this code constructs them and never iterates one; no .nth(/nth_back in the workspace" },
-    { id = "RUSTSEC-2026-0177", reason = "PyCFunction::new_closure — neither PyCFunction nor new_closure appears anywhere in the workspace" },
-]
+# Nothing is ignored, and `governance.rs` holds it so. The two entries that stood here until 2026-12-22 were pyo3's
+# RUSTSEC-2026-0176 and 0177, argued unreachable; pyo3 0.29 has the fixes (D-V2-260, RW 7.13).
+ignore = []
 
 # ---------------------------------------------------------------------------------------------
 # CLOSED BY THE wasmtime 27 -> 47 UPGRADE (2026-08-04), and therefore NO LONGER IGNORED.

@@ -14,10 +14,9 @@
 # not have (INSTALL.md) — and the network client, so the runtime layer is genuinely small.
 
 # ---- build ------------------------------------------------------------------------------------
-# Pinned by digest-free tag deliberately: `rust-toolchain.toml` in the repository pins the exact
-# toolchain, and rustup honours it, so the base image's own Rust version is not what decides the
-# build. Pinning both would mean two places to update and one of them silently losing.
-FROM rust:1-bookworm AS build
+# Both images are pinned by digest (D-V2-260), so a moved tag cannot change what is built from or shipped on.
+# `rust-toolchain.toml` still decides the compiler: rustup honours it over the image's own.
+FROM rust:1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
 
 WORKDIR /src
 
@@ -34,7 +33,7 @@ COPY examples/ examples/
 RUN cargo build --release --locked -p delulu --no-default-features --features net
 
 # ---- runtime ----------------------------------------------------------------------------------
-FROM debian:bookworm-slim AS runtime
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS runtime
 
 # The network client verifies TLS against the platform's trust roots (D-V2-30), and a slim image has none.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*

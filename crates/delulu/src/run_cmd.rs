@@ -617,7 +617,7 @@ static BREAK_GLASS: std::sync::Mutex<Option<Json>> = std::sync::Mutex::new(None)
 /// comparing RESOLVED paths (links, `..`, case — `prim::resolve_for_decision`, the containment
 /// code's own resolution). A path that cannot be resolved is refused too: cannot tell is no.
 pub(crate) fn refuse_runtime_paths_in_write_scopes(opts: &Opts, write_roots: &[std::path::PathBuf]) -> Option<i32> {
-    for (flag, path) in [("--report-out", &opts.report_out), ("--trace-out", &opts.trace_out)] {
+    for (flag, path) in [("--report-out", &opts.report_out), ("--trace-out", &opts.trace_out), ("--signoff", &opts.signoff)] {
         let Some(path) = path else { continue };
         // A bare file name (`rep.json`) has an EMPTY parent, which no resolver can resolve; it means
         // the current directory. Without this the commonest spelling was refused as unresolvable.
@@ -671,7 +671,7 @@ pub(crate) fn refuse_runtime_paths_in_write_scopes(opts: &Opts, write_roots: &[s
 /// command line's `--grant` flags would let the program write, each read as `Grants::add` reads it. A lease's scopes are
 /// known only once it is redeemed, and each route checks them again then.
 pub(crate) fn refuse_runtime_paths_in_command_line_scopes(opts: &Opts) -> Option<i32> {
-    if opts.report_out.is_none() && opts.trace_out.is_none() {
+    if opts.report_out.is_none() && opts.trace_out.is_none() && opts.signoff.is_none() {
         return None;
     }
     let mut g = Grants::default();
@@ -690,7 +690,7 @@ pub(crate) fn refuse_runtime_paths_in_command_line_scopes(opts: &Opts) -> Option
 /// the program write is refused without being touched — and before an engine or a guest exists. A lease's or a
 /// manifest's scopes are known only later and are refused then; the proof leaves nothing behind for them to find.
 pub(crate) fn refuse_unwritable_runtime_paths(opts: &Opts) -> Option<i32> {
-    for (flag, path) in [("--report-out", &opts.report_out), ("--trace-out", &opts.trace_out)] {
+    for (flag, path) in [("--report-out", &opts.report_out), ("--trace-out", &opts.trace_out), ("--signoff", &opts.signoff)] {
         let Some(path) = path else { continue };
         if let Err(why) = prove_writable(path) {
             eprintln!(
@@ -2222,9 +2222,8 @@ fn cmd_run_inner(rest: &[String]) -> i32 {
     // certifying the thing it exists to catch.
     if let Some(path) = &opts.signoff {
         if code == 0 {
-            if let Err(e) = write_signoff(&file, path, &device_profile) {
-                eprintln!("error: {e}");
-                return 2;
+            if let Err(lost) = write_signoff(&file, path, &device_profile) {
+                return lost;
             }
         } else {
             eprintln!("sign-off withheld: the run did not complete cleanly, so `{path}` was not written");

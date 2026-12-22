@@ -1,0 +1,22 @@
+# Pinned things go stale; this says when (D-V2-260). One grouped pull request a month for each ecosystem. Nothing merges by
+# itself: a session reads it, runs the gates and lands it, as any other change.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: monthly }
+    groups: { cargo: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /editors/vscode
+    schedule: { interval: monthly }
+    groups: { npm: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: pip
+    directory: /.github/requirements
+    schedule: { interval: monthly }

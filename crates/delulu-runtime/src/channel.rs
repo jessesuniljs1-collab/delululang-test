@@ -959,7 +959,8 @@ impl<S: crate::sink::EffectSink> HostChannel<S> {
                         }
                     }
                 }
-                if capv.kind == delulu_check::ResourceKind::Console && method == "readline" {
+                use delulu_check::ResourceKind::{Console, Sensor};
+                if matches!((capv.kind, method.as_str()), (Console, "readline") | (Sensor, "read")) {
                     let held = self.custody.as_ref().map(|c| c.borrow_mut().check_held(delulu_check::Effect::Read));
                     if let Some(crate::custody::CustodyDecision::Deny(d)) = held {
                         return Response::Fault { code: d.code.to_string(), message: d.message };
