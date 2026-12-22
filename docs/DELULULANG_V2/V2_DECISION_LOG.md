@@ -8163,7 +8163,7 @@ force-push the cleaned history to GitHub"*. Of the choices put to him he took: r
 - **What went:** in old versions of the disk-cleanup records and three pages that repeated them, the names of things on his computer that are not
   DeluluLang's. The pages say "what is not DeluluLang's" in their place, in every commit.
 - **What stayed:** all 1,416 commits, with their authors, dates, messages and order. 30 file versions changed, in 8 files. 1,161 commits have a new
-  name; those before 2026-08-09, and the tag `v1.0.0`, have their own.
+  name; the 255 before 2026-08-04, and the tag `v1.0.0`, keep theirs.
 - **Checked** on a copy before the push: each commit's parents, author and dates against the old one; all 12,359 file versions and every message
   searched for the words. The tree of the newest commit was the same before and after.
 - **The commits these documents cite** were renamed in them, 5,092 times in 118 files, so a citation opens. A CI run's own page shows the former name.
