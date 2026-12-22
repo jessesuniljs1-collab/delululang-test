@@ -142,7 +142,7 @@ landlock = "0.4"
 # because it is what `sha256sum`, kernel.org and GitHub's release digests all speak. Not a new crate:
 # `sha2` 0.10 is already in the tree through wasmtime and Cranelift, at the same version (and through
 # `ed25519-dalek` 2 until 2026-12-21; its version 3 uses `sha2` 0.11).
-sha2 = "0.10"
+sha2 = "0.11"
 
 # PS-A2 round three: the macOS guest gets a processor-time ceiling and no core dump, applied in
 # `pre_exec` with `setrlimit`. macOS has no `PR_SET_PDEATHSIG`, so a guest that is COMPUTING and asking
