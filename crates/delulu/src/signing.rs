@@ -274,7 +274,7 @@ pub fn cmd_sign(rest: &[String]) -> i32 {
         delulu_runtime::sign_detached(&seed, &data)
     };
     let sig_path = format!("{artifact}.sig");
-    if let Err(e) = std::fs::write(&sig_path, &sig) {
+    if let Err(e) = crate::cli::write_out(&sig_path, false, &sig) {
         eprintln!("error: cannot write {sig_path}: {e}");
         return 2;
     }
@@ -630,7 +630,7 @@ pub fn cmd_add(rest: &[String]) -> i32 {
             json!({ "name": pkg, "version": version, "authority": { "effects": effects }, "from": "index-line-only" }),
         );
     } else {
-        println!("add: {pkg} {version}");
+        println!("add: {pkg} {}", delulu_diag::terminal_line(version));
         println!(
             "  authority (from the index, no download): {}",
             if effects.is_empty() { "pure".to_string() } else { format!("effects {effects:?}") }

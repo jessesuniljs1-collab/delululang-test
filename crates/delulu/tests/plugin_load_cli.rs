@@ -2035,3 +2035,22 @@ fn a_plugins_function_stays_with_its_plugin() {
     assert!(text.contains("RAN 42"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// PLUGIN-HOF-1 (D-V2-253): an export is a function, and a method that takes one takes it. It checked, and the run stopped at
+/// *map expects a function (checker bug)*.
+#[test]
+fn a_plugins_export_is_a_function_to_every_method_that_takes_one() {
+    let dir = tmp("hands-hof");
+    let src = "pub fn double(x: Int) -> Int { x * 2 }\n\npub fn big(x: Int) -> Bool { x > 2 }\n\npub fn add(a: Int, x: Int) -> Int { a + x }\n\n\
+               pub fn half(x: Int) -> Option[Int] { Some(x / 2) }";
+    let exports = "double = \"fn(Int) -> Int\"\nbig = \"fn(Int) -> Bool\"\nadd = \"fn(Int, Int) -> Int\"\nhalf = \"fn(Int) -> Option[Int]\"";
+    build_hands(&dir, exports, src);
+    let body = "let double: fn(Int) -> Int ! {} = p.get(\"double\")?\n    let big: fn(Int) -> Bool ! {} = p.get(\"big\")?\n    \
+                let add: fn(Int, Int) -> Int ! {} = p.get(\"add\")?\n    let half: fn(Int) -> Option[Int] ! {} = p.get(\"half\")?\n    \
+                let xs = [1, 2, 3].map(double)\n    \
+                Ok(str(xs) + str(xs.filter(big)) + str(xs.find(big)) + str(xs.fold(0, add)) + str(Some(8).map(double)) + str(Some(8).and_then(half)))";
+    std::fs::write(dir.join("hof.delulu"), hands_host("", body)).unwrap();
+    let text = run_in(&dir, "hof.delulu", &["console", "plugin=."]);
+    assert!(text.contains("RAN [2, 4, 6][4, 6]Some(4)12Some(16)Some(4)"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -597,3 +597,42 @@ fn a_manifest_does_not_hide_what_the_source_asks_for() {
     let o = d.run(&["check", "p"]);
     assert!(!o.status.success() && text(&o).contains("error[DL1004]") && text(&o).contains("without the quotes"), "{}", text(&o));
 }
+
+/// TEST-READ-1 and the report, by a spelling that is not where it seems: `..` after a folder that is not there cannot be resolved
+/// as written, and the grant took it off by its spelling; and `data/../..` begins with `data/` (D-V2-253).
+#[test]
+fn a_dotted_path_is_where_it_leads() {
+    let d = Dir::new();
+    std::fs::write(d.0.join("secret.txt"), "topsecret").unwrap();
+    let there = d.0.to_string_lossy().replace('\\', "/");
+    let src = format!(
+        "module main\n\nfn main(root: Root) ! {{Read}} {{ let _t = root.fs_read(\"data/../../s\").read_text(\"x\") }}\n\n\
+         test \"reads\" ! {{Read}} {{\n    match test_root.fs_read(\"{there}\").read_text(\"secret.txt\") {{\n        \
+         Ok(t) => assert_eq(t, \"\"),\n        Err(_) => assert(true)\n    }}\n}}\n"
+    );
+    let ceiling = "[test-authority]\neffects = [\"Read\"]\nfs.read = [\"nothere/../..\"]\n";
+    d.package("p", "", "effects = [\"Read\"]\nfs.read = [\"data\"]\n", ceiling, &src);
+    let o = d.run(&["test", "p"]);
+    assert!(!text(&o).contains("topsecret") && text(&o).contains("outside the package"), "{}", text(&o));
+    let said = text(&d.run(&["authority", "p"]));
+    assert!(said.contains("data; the source also asks for data/../../s"), "{said}");
+}
+
+/// OUT-LINK-1 (D-V2-253): a command writes at a name of its own choosing in the package's folder, and a package shipped a link
+/// there. It is not followed; a path the user typed is.
+#[cfg(unix)]
+#[test]
+fn a_shipped_link_is_not_written_through() {
+    let d = Dir::new();
+    d.package("p", LIB, "effects = [\"Write\"]\n", "", SAY);
+    let mine = d.0.join("mine.txt");
+    std::fs::create_dir_all(d.0.join("p/target/p")).unwrap();
+    for (link, args) in [("p/target/p/interface.json", &["build", "p"][..]), ("p/delulu.lock", &["lock", "p"])] {
+        std::fs::write(&mine, "mine").unwrap();
+        std::os::unix::fs::symlink(&mine, d.0.join(link)).unwrap();
+        let o = d.run(args);
+        assert_eq!(std::fs::read_to_string(&mine).unwrap(), "mine", "{args:?}: {}", text(&o));
+        assert!(text(&o).contains("symbolic link"), "{args:?}: {}", text(&o));
+        std::fs::remove_file(d.0.join(link)).unwrap();
+    }
+}

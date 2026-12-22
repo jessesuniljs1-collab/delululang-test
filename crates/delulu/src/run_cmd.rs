@@ -176,6 +176,14 @@ pub(crate) fn flattened_package(dir: &str) -> Option<String> {
     (errors(&delulu_check::check_flattened(0, &flat, &modules).diagnostics) == 0).then_some(flat)
 }
 
+/// `--grant G` in a sentence, as it may be pasted, or `G` and that it may not (PASTE-1).
+fn grant_words(grant: &str) -> String {
+    match delulu_diag::pasteable(grant) {
+        Some(g) => format!("`--grant {g}`"),
+        None => format!("a grant of `{}`, not to be pasted as it is", delulu_diag::terminal_line(grant)),
+    }
+}
+
 /// The effects `main` was checked to have: what the report shows, and all that its run may perform (ROW-GATE-1).
 pub(crate) fn program_row(checked: &delulu_check::Checked) -> delulu_runtime::interp::ProgramRow {
     std::sync::Arc::new(checked.result.main_row.iter().flatten().map(|e| e.name().to_string()).collect())
@@ -299,6 +307,8 @@ fn run_dwx_artifact(file: &str, opts: &Opts) -> i32 {
     let effects = artifact.authority.get("effects").map(strs).unwrap_or_default();
     if !opts.json {
         let effects_str = if effects.is_empty() { "(none — provably pure)".to_string() } else { effects.join(", ") };
+        // The artifact's own strings (FORGED-REPORT-1).
+        let effects_str = delulu_diag::terminal_line(&effects_str);
         eprintln!("running `{file}` — authority verified; declared effects: {effects_str}");
     }
 
@@ -360,7 +370,7 @@ fn run_dwx_artifact(file: &str, opts: &Opts) -> i32 {
                     eprintln!("quiesce: {} surviving actor(s), {} turn(s) run", report.surviving_actors, report.total_turns);
                 }
             }
-            print!("{output}");
+            std::print!("{output}");
             0
         }
         Err(e) => {
@@ -448,7 +458,7 @@ pub(crate) fn preflight_refusal(
         ),
     );
     if let Some(at) = first.at {
-        d = d.with_span(at, format!("this call needs `--grant {}`", first.grant));
+        d = d.with_span(at, format!("this call needs {}", grant_words(&first.grant)));
     }
     print_run_fault(d, &lacking, map, json);
     Some(1)
@@ -469,7 +479,7 @@ fn print_run_fault(mut d: Diagnostic, lacking: &[crate::within::Finding], map: &
             beyond_the_message = true;
         }
         if let Some(at) = f.at.filter(|at| Some(*at) != reached) {
-            d = d.with_secondary_span(at, format!("this call needs `--grant {}`, which this run lacks", f.grant));
+            d = d.with_secondary_span(at, format!("this call needs {}, which this run lacks", grant_words(&f.grant)));
         }
     }
     let lines: Vec<String> = lacking.iter().map(|f| f.grant.clone()).collect();
@@ -493,7 +503,14 @@ fn print_run_fault(mut d: Diagnostic, lacking: &[crate::within::Finding], map: &
         if !beyond_the_message {
             return;
         }
-        let flags: Vec<String> = lines.iter().map(|g| format!("--grant {g}")).collect();
+        // Each names a string of the program's (PASTE-1).
+        let flags: Vec<String> = lines
+            .iter()
+            .map(|g| match delulu_diag::pasteable(g) {
+                Some(g) => format!("--grant {g}"),
+                None => format!("({}: not to be pasted as it is)", delulu_diag::terminal_line(g)),
+            })
+            .collect();
         eprintln!(
             "note: by its text, this program asks for {} grant(s) this run lacks: {} (`delulu authority FILE --grants` \
              lists every grant it needs)",
@@ -1351,6 +1368,19 @@ pub(crate) fn cmd_run(rest: &[String]) -> i32 {
     {
         let program = file.as_deref().and_then(|f| std::fs::read(f).ok());
         let sandboxed = opts.sandbox.as_deref() == Some("on") || microvm;
+        // A ticket is for exactly this program, by its bytes; a skin, which gives those bytes their meaning, is another file and
+        // is read later (TICKET-MORPH-1, D-V2-253).
+        let skin = program.as_deref().and_then(|p| std::str::from_utf8(p).ok()).and_then(delulu_syntax::morph::pragma_of);
+        if let (Some(id), false, Some(_)) = (skin, sandboxed, &opts.break_glass) {
+            eprintln!(
+                "error: `{}` is written in the skin `{}`, and a break-glass ticket is for a program's own bytes: whoever changes the \
+                 skin's file changes what they mean. Write it in the canonical language (`delulu morph render FILE --to-canonical`), have that \
+                 file signed, and run it.",
+                file.as_deref().unwrap_or("?"),
+                delulu_diag::terminal_line(id)
+            );
+            return 2;
+        }
         match crate::breakglass::gate("run", sandboxed, opts.break_glass.as_deref(), program.as_deref()) {
             Err(code) => return code,
             Ok(Some(accepted)) => {
@@ -1789,7 +1819,7 @@ fn cmd_run_inner(rest: &[String]) -> i32 {
 
         let code = match run_result {
             Ok(output) => {
-                print!("{output}");
+                std::print!("{output}");
                 0
             }
             Err(e) => {

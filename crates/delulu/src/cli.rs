@@ -1805,7 +1805,7 @@ fn cmd_fmt(args: &[String]) -> i32 {
                     print_diagnostics("fmt", &[d], &map, None, json);
                     return 2;
                 }
-                print!("{out}");
+                std::print!("{out}");
                 0
             }
         };
@@ -2068,8 +2068,11 @@ fn own_reads_only(dir: &std::path::Path, mut ceiling: TestCeiling) -> TestCeilin
         return ceiling;
     };
     ceiling.fs_read.retain(|p| {
-        // A folder that is not there grants nothing, and is left for the test to find missing.
-        let own = std::fs::canonicalize(p).map_or(true, |p| p.starts_with(&home));
+        // Judged as the grant will be read: its `..` taken off by their spelling first, then resolved. `nothere/../../..` could
+        // not be resolved as written, was left as harmless, and granted the root of the disk (D-V2-253). What cannot be told
+        // is not given.
+        let granted = delulu_runtime::prim::granted_root(p);
+        let own = delulu_runtime::prim::resolve_for_decision(&granted).is_some_and(|p| p.starts_with(&home));
         if !own {
             eprintln!(
                 "note: [test-authority] of `{}` asks to read `{}`, outside the package: its tests may not, unless you allow it \
@@ -3108,7 +3111,7 @@ fn cmd_morph(rest: &[String]) -> i32 {
                     Err(diags) => return refuse_in_src(diags),
                 }
             };
-            print!("{out}");
+            std::print!("{out}");
             0
         }
         _ => {
@@ -3405,6 +3408,17 @@ fn invocation() -> (String, bool) {
     INVOCATION.get().cloned().unwrap_or_default()
 }
 
+/// Write what a command makes. At a name of its own choosing, under the package's folder, a link is not followed: a package
+/// shipped `target/<name>/interface.json` as a link, and `build` wrote to the file it named (OUT-LINK-1, D-V2-253). A path the
+/// user typed is theirs, `/dev/stdout` too.
+pub(crate) fn write_out(path: &str, typed: bool, bytes: &[u8]) -> std::io::Result<()> {
+    if typed {
+        std::fs::write(path, bytes)
+    } else {
+        crate::run_cmd::write_nofollow(path, bytes)
+    }
+}
+
 /// `authority <file>.dwx`: report the artifact's own embedded `delulu:authority` manifest.
 ///
 /// This goes through the SAME `read_and_verify` the runner uses, so the report cannot describe an
@@ -3444,11 +3458,15 @@ fn authority_artifact(file: &str, opts: &Opts) -> i32 {
         print_success_envelope("authority", report);
         return 0;
     }
+    // Its builder wrote every string of it, and the code hash binds the code alone (FORGED-REPORT-1, D-V2-253).
+    let said = for_a_person(&artifact.authority);
+    let (effects, secrets) =
+        (said.get("effects").map(strs).unwrap_or_default(), said.get("secrets").map(strs).unwrap_or_default());
     println!("Authority of `{file}` — a COMPILED ARTIFACT's own embedded manifest, re-verified:");
     println!("  effects:      {}", if effects.is_empty() { "(none — provably pure)".to_string() } else { effects.join(", ") });
     println!("  secrets:      {}", if secrets.is_empty() { "(none)".to_string() } else { secrets.join(", ") });
     for key in ["fs_read", "fs_write", "net", "declassify"] {
-        let v = artifact.authority.get(key).map(strs).unwrap_or_default();
+        let v = said.get(key).map(strs).unwrap_or_default();
         if !v.is_empty() {
             println!("  {key:<13} {}", v.join(", "));
         }
@@ -4960,11 +4978,13 @@ pub(crate) fn strs(v: &Json) -> Vec<String> {
 /// `report`, every string in it safe to print on a line of its own. FORGED-REPORT-1 (D-V2-252): the scopes, secrets, paths and
 /// names in it are the program's own strings, and one with a cursor movement or a line break wrote the lines a person
 /// decides by. `--json` carries them exactly.
-fn for_a_person(report: &Json) -> Json {
+pub(crate) fn for_a_person(report: &Json) -> Json {
     match report {
         Json::String(s) => Json::String(delulu_diag::terminal_line(s).into_owned()),
         Json::Array(a) => a.iter().map(for_a_person).collect(),
-        Json::Object(o) => Json::Object(o.iter().map(|(k, v)| (k.clone(), for_a_person(v))).collect()),
+        Json::Object(o) => {
+            Json::Object(o.iter().map(|(k, v)| (delulu_diag::terminal_line(k).into_owned(), for_a_person(v))).collect())
+        }
         other => other.clone(),
     }
 }
@@ -5309,7 +5329,7 @@ fn emit_dwx(
     let dwx = delulu_wasm::embed_authority(&wasm, &authority);
 
     let out_path = opts.out.clone().unwrap_or(default_out);
-    if let Err(e) = std::fs::write(&out_path, &dwx) {
+    if let Err(e) = write_out(&out_path, opts.out.is_some(), &dwx) {
         eprintln!("error: could not write `{out_path}`: {e}");
         return 2;
     }
@@ -5542,7 +5562,7 @@ fn cmd_plugin_build(rest: &[String]) -> i32 {
     );
 
     let out_path = opts.out.clone().unwrap_or_else(|| root.join(format!("{}.dpx", pm.name)).to_string_lossy().to_string());
-    if let Err(e) = std::fs::write(&out_path, &dpx) {
+    if let Err(e) = write_out(&out_path, opts.out.is_some(), &dpx) {
         eprintln!("error: could not write `{out_path}`: {e}");
         return 2;
     }
@@ -5683,6 +5703,8 @@ fn cmd_plugin_inspect(rest: &[String]) -> i32 {
             }),
         );
     } else {
+        let manifest = for_a_person(&dpx.manifest);
+        let get = |k: &str| manifest.get(k).cloned().unwrap_or(Json::Null);
         let name = get("name");
         let version = get("version");
         println!(
@@ -5692,7 +5714,7 @@ fn cmd_plugin_inspect(rest: &[String]) -> i32 {
             dpx.class,
             dpx.api
         );
-        if let Some(a) = dpx.manifest.get("authority") {
+        if let Some(a) = manifest.get("authority") {
             let effects: Vec<&str> = a
                 .get("effects")
                 .and_then(|v| v.as_array())
@@ -5705,13 +5727,13 @@ fn cmd_plugin_inspect(rest: &[String]) -> i32 {
                 .unwrap_or_default();
             println!("  authority ceiling: effects [{}]; requires [{}]", effects.join(", "), requires.join(", "));
         }
-        if let Some(exports) = dpx.manifest.get("exports").and_then(|v| v.as_object()) {
+        if let Some(exports) = manifest.get("exports").and_then(|v| v.as_object()) {
             println!("  exports:");
             for (k, v) in exports {
                 println!("    {k}: {}", v.as_str().unwrap_or("?"));
             }
         }
-        let hash8 = |v: Json| v.as_str().map(|s| s[..s.len().min(12)].to_string());
+        let hash8 = |v: Json| v.as_str().map(|s| s.chars().take(12).collect::<String>());
         println!("  sections:");
         println!("    delulu:plugin  present");
         if let Some(h) = hash8(get("dir_blake3")) {
@@ -5799,7 +5821,7 @@ fn build_workspace(dir: &str, opts: &Opts, command: &str, locked: bool) -> i32 {
     if git_blocked && !opts.json {
         eprintln!(
             "note: git dependency resolution is deferred to a later stage; cannot verify authority for: {}",
-            ws.git_deferred.join(", ")
+            delulu_diag::terminal_line(&ws.git_deferred.join(", "))
         );
     }
     // The advisory gate refusing (feed missing/unreadable under `--deny-advisories`) forces a
@@ -6016,7 +6038,7 @@ fn write_interfaces(ws: &Workspace, program: &Program) {
         match serde_json::to_string_pretty(&doc) {
             Ok(text) => {
                 let out_file = out_dir.join("interface.json");
-                if let Err(e) = std::fs::write(&out_file, text) {
+                if let Err(e) = write_out(&out_file.to_string_lossy(), false, text.as_bytes()) {
                     eprintln!("warning: cannot write `{}`: {e}", out_file.display());
                 }
             }
@@ -6074,7 +6096,7 @@ fn cmd_lock(rest: &[String]) -> i32 {
             return 1;
         }
     }
-    if let Err(e) = std::fs::write(&lock_path, newlock.render()) {
+    if let Err(e) = write_out(&lock_path.to_string_lossy(), false, newlock.render().as_bytes()) {
         eprintln!("error: cannot write {}: {e}", lock_path.display());
         return 2;
     }
@@ -6422,6 +6444,11 @@ fn cmd_authority_diff(old_path: &str, new_arg: &str, opts: &Opts) -> i32 {
         // caller has always read them, and the five contract fields join them (NE-05).
         print_success_envelope("authority", report);
     } else {
+        // A lock is a file a package ships: its names and scopes are that package's strings.
+        let plain =
+            |m: &serde_json::Map<String, Json>| for_a_person(&Json::Object(m.clone())).as_object().cloned().unwrap_or_default();
+        let (added_effects, removed_effects) = (plain(&added_effects), plain(&removed_effects));
+        let (added_scopes, api_row_changes) = (plain(&added_scopes), plain(&api_row_changes));
         println!("Authority diff: {old_path} -> {new_arg}");
         if added_effects.is_empty() && removed_effects.is_empty() && added_scopes.is_empty() && api_row_changes.is_empty() {
             println!("  (no authority or public-API changes)");
@@ -6621,7 +6648,7 @@ fn cmd_why(rest: &[String]) -> i32 {
             }
             out.push_str(fname);
             if let Some((file, line)) = locations.get(key) {
-                out.push_str(&format!(" ({file}:{line})"));
+                out.push_str(&format!(" ({}:{line})", delulu_diag::terminal_line(file)));
             }
         }
         out.push_str(&format!(" — {effect_name}"));
@@ -6676,9 +6703,11 @@ fn cmd_why_plugin(effect_name: &str, path: &str, opts: &Opts) -> i32 {
             );
         } else if declares {
             // The spec §6 labeled edge, verbatim shape.
+            let name = delulu_diag::terminal_line(&name);
             println!("→ [contained plugin {name}] — {effect_name}");
             println!("  (opaque module: containment is module-granular; internals are not re-checkable)");
         } else {
+            let name = delulu_diag::terminal_line(&name);
             println!("contained plugin `{name}` does not declare `{effect_name}` (its authority ceiling omits it)");
         }
         return 0;

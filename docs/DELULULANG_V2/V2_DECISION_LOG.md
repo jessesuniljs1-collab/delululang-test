@@ -7972,3 +7972,29 @@ for nothing; the other, told of no earlier ground, was an attacker who ships a p
 
 **Its own regression, found by the suite and fixed:** D-V2-250's refusal of a repeated compute term refused `kernel=` twice, which
 is how a grant lists its kernels.
+
+## D-V2-253 — Only the toolchain moves the cursor; what a package ships is not a way out of it — TAKEN (head chef, 2026-12-22, under the owner's delegation)
+
+**Found** by the tenth pre-launch reading: an attacker on ground nobody had read, and a second reader on D-V2-252 itself and on the
+two engines side by side. Each finding below was run first, but OUT-LINK-1, whose witness runs on Linux and macOS alone.
+
+1. **FORGED-REPORT-1 again, at other doors.** D-V2-252 escaped one report. `authority x.dwx`, `run x.dwx`, `authority --diff` (a
+   lock is a file a package ships), `plugin inspect`, `why`, `add` and a git dependency's name printed theirs raw. Each is
+   escaped. **SAY-1, the backstop:** the four printing macros of the `delulu` binary are its own. To a terminal, a control
+   character that is not a line's end, a tab or a colour is shown and not obeyed; to a file or a pipe the bytes are exact. The
+   next line somebody forgets cannot erase the others.
+2. **TEST-READ-1 again.** `fs.read = ["nothere/../../.."]` cannot be resolved as written, so D-V2-252 took it for harmless; the
+   grant takes `..` off by its spelling and was the root of the disk, on Linux and macOS. It is judged as the grant reads it,
+   and what cannot be told is not given.
+3. **PASTE-1 again.** PowerShell ends a string at a curly quote; to `cmd.exe` a single quote is no quote, and `&` ran what came
+   after it. A grant with any of those is not offered to paste. Nor is one in the words of a run that lacks it.
+4. **OUT-LINK-1.** `build` and `lock` wrote through a link the package shipped at `target/<name>/interface.json` or
+   `delulu.lock`. A name the command chooses is not followed through a link; a path the user typed is.
+5. **TICKET-MORPH-1.** A break-glass ticket is for a program's bytes, and a program in a skin gets its meaning from another file,
+   read later. Such a program is refused under a ticket, and the ticket is not spent.
+6. **A declared scope covers no `..`:** `data/../../x` was not shown beside a manifest's `data`.
+7. **IF-UNIT-1.** `if c { 5 }` is typed `Unit`, and the interpreter handed on `5`. It is `()`. **PLUGIN-HOF-1.** A plugin's export
+   given to `map`, `filter`, `find`, `fold`, `and_then` or `map_err` checked, and stopped as a checker bug. It is called.
+
+**The lesson, for `HANDOFF.md` §11:** a fix for one printer asks every printer, and where there are hundreds, the place they all
+pass through.

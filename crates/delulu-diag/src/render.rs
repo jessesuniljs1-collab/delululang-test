@@ -51,15 +51,18 @@ pub fn terminal_line(text: &str) -> Cow<'_, str> {
 
 /// One argument of a command line, as a person may paste it: as it is where no shell reads anything in it, and otherwise in
 /// single quotes, which bash, zsh and PowerShell all take literally. `None` where there is no such spelling: it holds a
-/// quote, or a character a terminal would act on or hide.
+/// quote, one of the curly ones PowerShell ends a string at too, a character `cmd.exe` acts on, to which a single quote is no
+/// quote at all, or one a terminal would act on or hide.
 ///
 /// PASTE-1 (D-V2-252): `delulu authority --grants` is a list to paste, made of strings the program's author chose, and
 /// `root.fs_read("./data$(…)")` was a command in it.
 pub fn pasteable(arg: &str) -> Option<Cow<'_, str>> {
-    if arg.contains('\'') || arg.chars().any(|c| hidden(c, true)) {
+    let acts = |c: char| matches!(c, '\'' | '\u{2018}'..='\u{201F}' | '"' | '&' | '|' | '<' | '>' | '^' | '%') || hidden(c, true);
+    if arg.chars().any(acts) {
         return None;
     }
-    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@,".contains(c);
+    // A comma is two arguments to PowerShell; a backslash is a Windows path there and an escape in a POSIX shell.
+    let plain = |c: char| c.is_ascii_alphanumeric() || "_-+./:=@".contains(c) || (cfg!(windows) && c == '\\');
     Some(if arg.chars().all(plain) { Cow::Borrowed(arg) } else { Cow::Owned(format!("'{arg}'")) })
 }
 

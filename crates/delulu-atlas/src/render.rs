@@ -292,6 +292,10 @@ fn one_scope(s: &str) -> String {
 fn declared_covers(declared: &[String], asked: &str) -> bool {
     let bare = |s: &str| s.replace('\\', "/").trim_start_matches("./").trim_end_matches('/').to_string();
     let a = bare(asked);
+    // `data/../../etc` begins with `data/` and is not in it.
+    if a.split('/').any(|part| part == "..") {
+        return false;
+    }
     declared.iter().map(|d| bare(d)).any(|d| {
         a == d
             || a.starts_with(&format!("{d}/"))

@@ -548,7 +548,10 @@ pub fn host_matches(host: &str, pat: &str) -> bool {
 /// engines told it to pass the flag the run refuses (found by on-demand routine run 5). Both engines word it here.
 pub fn grant_remedy(lease: Option<&str>, grant: &str) -> String {
     match lease {
-        None => format!("pass `--grant {grant}`"),
+        None => match delulu_diag::pasteable(grant) {
+            Some(grant) => format!("pass `--grant {grant}`"),
+            None => "grant it with `--grant`, written by hand: no shell takes this one as it is".to_string(),
+        },
         Some(node) => format!(
             "the lease this run redeemed (node `{node}`) does not carry `{grant}`, and a `--lease` run takes its authority \
              from its delegation alone (a local `--grant` is refused)"

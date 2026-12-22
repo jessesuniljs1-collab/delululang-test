@@ -28,18 +28,18 @@ files, so it still opens when the tree does not build.
 | … plus crates that are their OWN workspace (not members) | 1 — `delulu-fuzz-targets` |
 | … shipped language crates | 9 |
 | … repository tooling (`publish = false`) | 4 |
-| Rust files | 364 |
-| Rust lines | 219226 |
+| Rust files | 365 |
+| Rust lines | 219588 |
 | Rust files outside `src/` (test/bench targets) | 190 |
 | Markdown documents | 336 |
-| Markdown lines | 120590 |
+| Markdown lines | 120616 |
 | DeluluLang programs | 344 |
 | Registered diagnostic codes | 158 |
 | Recorded rulings | 144 |
 | Recorded campaign findings | 92 |
 | CLI verbs, read from the dispatch | 47 |
-| Nodes / edges in this map | 1855 / 22319 |
-| … edges that are **inferred**, not read (each says so) | 419 |
+| Nodes / edges in this map | 1856 / 22343 |
+| … edges that are **inferred**, not read (each says so) | 423 |
 | Open discrepancies | 49 |
 
 Lines are counted as text lines. Test *counts* are not here: the number of passing tests
@@ -97,7 +97,7 @@ The DeluluLang CLI: check | run | repl | authority
 
 - **Depends on:** `delulu-atlas`, `delulu-broker`, `delulu-check`, `delulu-diag`, `delulu-measure`, `delulu-runtime`, `delulu-survey`, `delulu-syntax`, `delulu-wasm`
 - **Depended on by:** —  ← change this crate, and these must be re-checked
-- **Modules:** 44 files, 51340 lines
+- **Modules:** 45 files, 51501 lines
 
 | Module | Lines | What it is |
 |---|---:|---|
@@ -113,7 +113,7 @@ The DeluluLang CLI: check | run | repl | authority
 | `src/budget.rs` | 397 | PS-B-01: resource budgets on the main program — the owner's ruling D-V2-25, answering D-NE-31: |
 | `src/ceiling.rs` | 181 | The guest's end of a memory ceiling (campaign finding SANDBOX-STOP-1). |
 | `src/cert_crypto.rs` | 189 | RFC 0001 phase F2 — the real signature backend for grant certificates. |
-| `src/cli.rs` | 12219 | Command dispatch and the four Stage-1 commands (§9.5). |
+| `src/cli.rs` | 12248 | Command dispatch and the four Stage-1 commands (§9.5). |
 | `src/completions.rs` | 163 | `delulu completions` — a shell completion script, generated rather than kept. |
 | `src/deploy.rs` | 394 | `delulu deploy plan` — the whole-deployment authority answer, computed and checked BEFORE |
 | `src/device_cmd.rs` | 141 | P8-03: `delulu device sim` — the in-tree simulator run as a **device**, on a line. |
@@ -129,7 +129,7 @@ The DeluluLang CLI: check | run | repl | authority
 | `src/launcher.rs` | 184 | PS-E-04 (`V2_OPENSHELL_STUDY.md` §4.4): an external launcher, resolved once, hashed, pinnable — and, |
 | `src/locale.rs` | 304 | Locale selection + the first-run experience (Stage 8, spec §6.2–§6.3). |
 | `src/lsp.rs` | 2191 | `delulu lsp` — the language server (Stage 8, spec §3). Stdio, LSP 3.17, one instance |
-| `src/main.rs` | 95 | The `delulu` CLI (spec §9.5). Terminal-first: everything the language can do is reachable |
+| `src/main.rs` | 98 | The `delulu` CLI (spec §9.5). Terminal-first: everything the language can do is reachable |
 | `src/mcp.rs` | 858 | P4-03: `delulu mcp` — a Model Context Protocol server over stdio, READ-ONLY by construction |
 | `src/microvm.rs` | 1476 | PS-C — L2, the microVM on Linux + KVM (V2 security model §6–§7). |
 | `src/monitor_cmd.rs` | 1118 | P8-04: `delulu monitor watch` — an out-of-band monitor that quarantines a run by revoking it. |
@@ -139,8 +139,9 @@ The DeluluLang CLI: check | run | repl | authority
 | `src/pipe_channel.rs` | 582 | PS-B-03: the sandbox channel of a Windows guest started under a separate identity. |
 | `src/policy.rs` | 526 | PS-A-06: `SandboxPolicy` — what a run's confinement IS, as one value. |
 | `src/repl.rs` | 161 | A pragmatic Stage-1 REPL (§9.5, acceptance criterion 1). Declarations accumulate; an |
-| `src/run_cmd.rs` | 2547 | `delulu run` — the command that actually executes a program. |
+| `src/run_cmd.rs` | 2577 | `delulu run` — the command that actually executes a program. |
 | `src/sandbox.rs` | 689 | `delulu sandbox probe [--json]` (PS-0-04): which isolation levels this host can give a program |
+| `src/say.rs` | 99 | What this binary says to a person, held to one rule: only the toolchain moves the cursor (SAY-1, D-V2-253). |
 | `src/schema.rs` | 1075 | P4-09: `delulu schema` — the JSON the toolchain emits, described as JSON Schema, and checked. |
 | `src/signing.rs` | 898 | Signing + the registry client groundwork (Stage 8, phase 8h; spec §7). |
 | `src/toolchain.rs` | 167 | P4-02: `delulu toolchain --json` — what this toolchain IS, as data. |
@@ -152,7 +153,7 @@ The Atlas: a typed, deterministic code + authority graph derived only from Delul
 
 - **Depends on:** `delulu-check`, `delulu-diag`, `delulu-syntax`
 - **Depended on by:** `delulu`  ← change this crate, and these must be re-checked
-- **Modules:** 6 files, 2321 lines
+- **Modules:** 6 files, 2325 lines
 
 | Module | Lines | What it is |
 |---|---:|---|
@@ -161,7 +162,7 @@ The Atlas: a typed, deterministic code + authority graph derived only from Delul
 | `src/lib.rs` | 265 | The Atlas — a typed, deterministic graph of a checked Delulu program, derived ONLY from |
 | `src/model.rs` | 303 | The Atlas data model: typed nodes and edges, stable ids, and the versioned `atlas/1` envelope. |
 | `src/query.rs` | 450 | Agent-side query verbs: `node`, `path`, `callers`, `calls`, `why`. Each answers a small |
-| `src/render.rs` | 321 | Human/agent text formats for the atlas: the `tree` overview and the token-budgeted `digest`. |
+| `src/render.rs` | 325 | Human/agent text formats for the atlas: the `tree` overview and the token-budgeted `digest`. |
 
 ### `delulu-broker`
 
@@ -245,7 +246,7 @@ DeluluLang diagnostics: spans, source map, code registry, JSON envelope, typed r
 
 - **Depends on:** —
 - **Depended on by:** `delulu`, `delulu-atlas`, `delulu-broker`, `delulu-check`, `delulu-conform`, `delulu-fuzz`, `delulu-runtime`, `delulu-syntax`, `delulu-wasm`  ← change this crate, and these must be re-checked
-- **Modules:** 9 files, 4089 lines
+- **Modules:** 9 files, 4092 lines
 
 | Module | Lines | What it is |
 |---|---:|---|
@@ -255,7 +256,7 @@ DeluluLang diagnostics: spans, source map, code registry, JSON envelope, typed r
 | `src/json.rs` | 173 | The machine-facing JSON envelope (spec §10.1–§10.2). Field names and shapes are |
 | `src/lib.rs` | 30 | DeluluLang diagnostics. |
 | `src/palette.rs` | 592 | The Palette — a role-based color system for every human-facing CLI surface (Surface addendum |
-| `src/render.rs` | 324 | Human-facing rendering. This text is presentation, not contract: it may change |
+| `src/render.rs` | 327 | Human-facing rendering. This text is presentation, not contract: it may change |
 | `src/source.rs` | 92 |  |
 | `src/span.rs` | 27 |  |
 
@@ -312,7 +313,7 @@ DeluluLang runtime: values, capability table, Stage-1 grant broker, tree-walking
 
 - **Depends on:** `delulu-broker`, `delulu-check`, `delulu-diag`, `delulu-syntax`
 - **Depended on by:** `delulu`, `delulu-fuzz`, `delulu-fuzz-targets`, `delulu-registry`, `delulu-wasm`  ← change this crate, and these must be re-checked
-- **Modules:** 26 files, 26369 lines
+- **Modules:** 26 files, 26378 lines
 
 | Module | Lines | What it is |
 |---|---:|---|
@@ -329,12 +330,12 @@ DeluluLang runtime: values, capability table, Stage-1 grant broker, tree-walking
 | `src/egress.rs` | 1435 | The egress client (PS-B-02, owner ruling D-V2-30): the first code in DeluluLang that sends a byte |
 | `src/egress/tests.rs` | 1515 | The egress client's tests. Most of the policy is tested OFFLINE, with a resolver and a transport |
 | `src/foreign.rs` | 456 | Stage 4 C FFI runtime (spec §4). **Every native-dependency line in the interpreter lives here** |
-| `src/interp.rs` | 3559 | The Stage-1 tree-walking interpreter (spec §7). It runs the *checked* AST, so it assumes |
+| `src/interp.rs` | 3565 | The Stage-1 tree-walking interpreter (spec §7). It runs the *checked* AST, so it assumes |
 | `src/lib.rs` | 462 | DeluluLang runtime: values, the capability table, the Stage-1 grant broker, and the |
 | `src/netclass.rs` | 334 | Special-use network addresses (NE-18, owner ruling D-NE-28, PS-0-09). |
 | `src/plugin.rs` | 2253 | The plugin loader (Stage 6 "Live", spec §3.1) — steps 1–4 land in phase 6d. |
 | `src/pqc.rs` | 484 | Stage 10 phase 10i — post-quantum signatures (Track G, spec §8, invariant 51). |
-| `src/prim.rs` | 2813 | The runtime primitive table (spec §7.3): the execution half of the effect truth. Every |
+| `src/prim.rs` | 2816 | The runtime primitive table (spec §7.3): the execution half of the effect truth. Every |
 | `src/python.rs` | 328 | Stage 4 embedded-CPython runtime (spec §5). **Every PyO3 line in the interpreter lives here**, |
 | `src/scrub.rs` | 108 | RW 4.67: a secret's bytes leave no copy behind in this process once a send is done. |
 | `src/sim.rs` | 399 | The reference device simulator, and the device PROCESS it can be run as (P8-03). |
@@ -424,7 +425,7 @@ suites with `delulu-survey impact mod:<path> --depth 2`.
 | `audit` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1267` | 19 |
 | `authority` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1263` | 44 |
 | `broker` | `crates/delulu/src/brokerd.rs` | `crates/delulu/src/cli.rs:1270` | 19 |
-| `build` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1259` | 16 |
+| `build` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1259` | 18 |
 | `check` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1243` | 43 |
 | `completions` | `crates/delulu/src/completions.rs` | `crates/delulu/src/cli.rs:1303` | 2 |
 | `deploy` | `crates/delulu/src/deploy.rs` | `crates/delulu/src/cli.rs:1256` | 4 |
@@ -441,12 +442,12 @@ suites with `delulu-survey impact mod:<path> --depth 2`.
 | `help` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1307` | 0 |
 | `keygen` | `crates/delulu/src/signing.rs` | `crates/delulu/src/cli.rs:1252` | 11 |
 | `locale` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1277` | 3 |
-| `lock` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1260` | 4 |
+| `lock` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1260` | 5 |
 | `login` | `crates/delulu/src/signing.rs` | `crates/delulu/src/cli.rs:1258` | 3 |
 | `lsp` | `crates/delulu/src/lsp.rs` | `crates/delulu/src/cli.rs:1250` | 1 |
 | `mcp` | `crates/delulu/src/mcp.rs` | `crates/delulu/src/cli.rs:1251` | 0 |
 | `monitor` | `crates/delulu/src/monitor_cmd.rs` | `crates/delulu/src/cli.rs:1290` | 2 |
-| `morph` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1278` | 4 |
+| `morph` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1278` | 5 |
 | `new` | `crates/delulu/src/new.rs` | `crates/delulu/src/cli.rs:1242` | 4 |
 | `plugin` | `crates/delulu/src/cli.rs` | `crates/delulu/src/cli.rs:1262` | 8 |
 | `publish` | `crates/delulu/src/signing.rs` | `crates/delulu/src/cli.rs:1255` | 3 |

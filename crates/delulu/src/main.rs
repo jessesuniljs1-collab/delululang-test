@@ -3,6 +3,9 @@
 //! (Constitution §8.4). Exit codes are part of the stable contract: 0 ok / 1 diagnostics /
 //! 2 internal.
 
+#[macro_use]
+mod say; // first: its macros are the ones every module below prints with
+
 mod advisories;
 mod atlas_chain;
 mod attest;

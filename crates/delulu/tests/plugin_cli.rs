@@ -278,3 +278,19 @@ fn why_on_a_verified_artifact_reports_only_what_it_re_proved() {
     assert_eq!(v["summary"]["errors"], 1, "{v}");
     assert_eq!(v["diagnostics"][0]["code"], "DL1504", "{v}");
 }
+
+/// FORGED-REPORT-1 (D-V2-253): what `plugin inspect` prints is the plugin author's.
+#[test]
+fn a_plugin_cannot_write_its_own_inspection() {
+    let dir = scaffold("forged", MANIFEST, CODE);
+    assert!(delulu(&["plugin", "build", dir.to_str().unwrap()]).status.success());
+    let at = dir.join("summarize.dpx");
+    let dpx = delulu_wasm::read_dpx(&std::fs::read(&at).unwrap()).unwrap();
+    let mut manifest = dpx.manifest.clone();
+    manifest["version"] = "0.1.0\u{1b}[2J\nplugin `other` v9".into();
+    std::fs::write(&at, delulu_wasm::write_dpx(&manifest, dpx.dir.as_deref(), None, None, None)).unwrap();
+    let o = delulu(&["plugin", "inspect", at.to_str().unwrap()]);
+    let said = stdout(&o);
+    assert!(said.contains("\\u{1b}[2J") && !said.contains('\u{1b}'), "{said:?} {}", stderr(&o));
+    assert!(!said.lines().any(|l| l.starts_with("plugin `other`")), "{said}");
+}

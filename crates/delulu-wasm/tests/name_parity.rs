@@ -184,3 +184,18 @@ fn a_shared_tree_is_copied_once_a_branch() {
     assert!(ran.is_ok(), "{:?}", ran.err().map(|f| f.message));
     assert_eq!(take_capture().unwrap_or_default(), "v40\n");
 }
+
+/// IF-UNIT-1 (D-V2-253): an `if` without an `else` is `Unit`, whatever its block ends in. The interpreter handed on the block's
+/// value, so a function of type `Unit` answered `5`.
+#[test]
+fn an_if_without_an_else_is_unit() {
+    let src = "module m\n\nfn f() -> Unit { if true { 5 } }\n\nfn g(n: Int) -> Unit { if n > 0 { \"x\" } }\n\n\
+               fn main(root: Root) ! {Write} {\n  let out = root.console()\n  out.println(str(f()) + str(g(1)) + str(f() == g(0)))\n}\n";
+    let checked = check_source(0, src);
+    assert!(!checked.has_errors(), "{:?}", checked.diagnostics);
+    set_capture(true);
+    let g = Grants { console: true, ..Default::default() };
+    let ran = Interp::new(&checked.module).run_main(Value::Root(Rc::new(g.build_root())));
+    assert!(ran.is_ok(), "{:?}", ran.err().map(|f| f.message));
+    assert_eq!(take_capture().unwrap_or_default(), "()()true\n");
+}

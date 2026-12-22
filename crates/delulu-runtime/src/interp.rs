@@ -1072,6 +1072,18 @@ impl Interp {
         self.finish_call(result)
     }
 
+    /// Call `f`, a function of the program's or one a plugin exports. A method that takes a function took only the first, and an
+    /// export given to `map` checked and stopped as a checker bug (PLUGIN-HOF-1, D-V2-253).
+    fn call_function(&self, f: &Value, args: Vec<Value>, span: delulu_diag::Span) -> R<Value> {
+        match f {
+            Value::Closure(clo) => self.call_closure(clo, args),
+            Value::PluginFn(f) => self.call_plugin_export(f, args, span),
+            other => {
+                Err(Escape::Fault(Fault::at("DL0907", format!("`{}` is not a function (checker bug)", other.display()), span)))
+            }
+        }
+    }
+
     fn call_closure(&self, clo: &Rc<Closure>, args: Vec<Value>) -> R<Value> {
         self.enter()?;
         let env = Scope::child_sized(&clo.env, clo.params.len());
@@ -1376,6 +1388,9 @@ impl Interp {
             }
             Expr::Binary { op, lhs, rhs, span, .. } => self.binary(*op, lhs, rhs, *span, env),
             Expr::If { cond, then_, else_, .. } => match self.eval_expr(cond, env)? {
+                // Without an `else` it is a statement, `Unit` whatever its block ends in, as the checker types it: the block's
+                // value was handed on, and a `Unit` printed `5` (IF-UNIT-1, D-V2-253).
+                Value::Bool(true) if else_.is_none() => self.exec_block_value(then_, env).map(|_| Value::Unit),
                 Value::Bool(true) => self.exec_block_value(then_, env),
                 _ => match else_ {
                     Some(e) => self.eval_expr(e, env),
@@ -1642,19 +1657,12 @@ impl Interp {
                 // Arguments run left to right: `fold`'s start before its function (FOLD-ORDER-1).
                 let start = if name.name == "fold" { Some(self.eval_expr(&args[0], env)?) } else { None };
                 let f = self.eval_expr(&args[usize::from(start.is_some())], env)?;
-                let Value::Closure(clo) = f else {
-                    return Err(Escape::Fault(Fault::at(
-                        "DL0907",
-                        format!("List.{} expects a function (checker bug)", name.name),
-                        span,
-                    )));
-                };
                 let snapshot: Vec<Value> = items.borrow().clone();
                 match name.name.as_str() {
                     "filter" => {
                         let mut out = Vec::new();
                         for it in snapshot {
-                            match self.call_closure(&clo, vec![it.clone()])? {
+                            match self.call_function(&f, vec![it.clone()], span)? {
                                 Value::Bool(true) => out.push(it),
                                 Value::Bool(false) => {}
                                 other => {
@@ -1676,7 +1684,7 @@ impl Interp {
                     // reference makes rather than an implementation detail.
                     "find" => {
                         for it in snapshot {
-                            match self.call_closure(&clo, vec![it.clone()])? {
+                            match self.call_function(&f, vec![it.clone()], span)? {
                                 Value::Bool(true) => return Ok(Value::variant("Some", vec![it])),
                                 Value::Bool(false) => {}
                                 other => {
@@ -1695,7 +1703,7 @@ impl Interp {
                     _ => {
                         let mut acc = start.unwrap_or(Value::Unit);
                         for it in snapshot {
-                            acc = self.call_closure(&clo, vec![acc, it])?;
+                            acc = self.call_function(&f, vec![acc, it], span)?;
                         }
                         self.note_alloc(&acc);
                         return Ok(acc);
@@ -1714,7 +1722,7 @@ impl Interp {
                 _ => None,
             };
             if let Some(calls) = calls {
-                let Some(Value::Closure(clo)) = args.first().map(|a| self.eval_expr(a, env)).transpose()? else {
+                let Some(f) = args.first().map(|a| self.eval_expr(a, env)).transpose()? else {
                     return Err(Escape::Fault(Fault::at(
                         "DL0907",
                         format!("`{}` expects a function (checker bug)", name.name),
@@ -1724,7 +1732,7 @@ impl Interp {
                 if !calls {
                     return Ok(recvv.clone());
                 }
-                let made = self.call_closure(&clo, vec![fields.first().cloned().unwrap_or(Value::Unit)])?;
+                let made = self.call_function(&f, vec![fields.first().cloned().unwrap_or(Value::Unit)], span)?;
                 let v = match name.name.as_str() {
                     // `and_then`'s function answers the whole `Option` or `Result`.
                     "and_then" => made,
@@ -1741,13 +1749,10 @@ impl Interp {
             match &recvv {
                 Value::List(items) => {
                     let f = self.eval_expr(&args[0], env)?;
-                    let Value::Closure(clo) = f else {
-                        return Err(Escape::Fault(Fault::at("DL0907", "map expects a function", span)));
-                    };
                     let mut out = Vec::new();
                     let snapshot: Vec<Value> = items.borrow().clone();
                     for it in snapshot {
-                        out.push(self.call_closure(&clo, vec![it])?);
+                        out.push(self.call_function(&f, vec![it], span)?);
                     }
                     let v = Value::List(Rc::new(std::cell::RefCell::new(out)));
                     self.note_alloc(&v); // 10d
@@ -1770,16 +1775,17 @@ impl Interp {
                         )));
                     }
                     let f = self.eval_expr(&args[0], env)?;
-                    let Value::Closure(clo) = f else {
-                        return Err(Escape::Fault(Fault::at("DL0907", "Secret.map expects a function", span)));
-                    };
                     let inner = Value::str(s.reveal());
                     // SECRET-KEEP-1 (D-V2-250): it runs on a copy of all it could write, so nothing keeps what it was given.
-                    let clo = crate::apart::closure_apart(&clo, &self.home());
+                    let f = match f {
+                        Value::Closure(clo) => Value::Closure(crate::apart::closure_apart(&clo, &self.home())),
+                        // A plugin's export runs in an interpreter of its own, with constants of its own.
+                        other => other,
+                    };
                     // SECRET-SAY-1: a fault's words can hold what the function was given, `assert_eq(x, "")` printed the
                     // plaintext, and its code and its line say which branch it took. One bit is left, that it failed.
                     let before = self.sealed.replace(true);
-                    let mapped = self.call_closure(&clo, vec![inner]);
+                    let mapped = self.call_function(&f, vec![inner], span);
                     self.sealed.set(before);
                     let mapped = mapped.map_err(|e| match e {
                         Escape::Fault(_) => Escape::Fault(Fault::at(

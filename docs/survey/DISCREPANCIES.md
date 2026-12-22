@@ -34,10 +34,10 @@ graded by how bad they look — an `error` is a statement that contradicts the t
 **What to do:** update the number, or say plainly that it is a snapshot of a past moment
 
 - `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:442` — says 157 registered diagnostic codes; the tree has 158
-- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:533` — says 1268 Rust files; the tree has 364
-- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:533` — says 28 Rust files; the tree has 364
-- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:533` — says 349 Rust files; the tree has 364
-- `docs/review/DeluluLang_Codex_Strategic_Review.md:128` — says 340 Rust files; the tree has 364
+- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:533` — says 1268 Rust files; the tree has 365
+- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:533` — says 28 Rust files; the tree has 365
+- `docs/DELULULANG_AI_FIRST_RECOVERY_PLAN.md:533` — says 349 Rust files; the tree has 365
+- `docs/review/DeluluLang_Codex_Strategic_Review.md:128` — says 340 Rust files; the tree has 365
 
 ## note — `c-token-not-a-campaign-finding` (1)
 
