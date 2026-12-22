@@ -1024,3 +1024,13 @@ re-closed; a program that printed a secret under a report of `Write` alone says 
 **Verified before the change.** Each new rejection was accepted before its fix. Mutants: `V2_LOG.md`, the same day.
 
 **How to revert.** `git checkout <this-commit>^ -- <the file>`, together with the decisions' code.
+
+## 2026-12-22 — `SECURITY.md` §6: two controls say what is true now
+
+**Changed.** *Dependency alerts*: from "LIVE on the public repository" to `cargo deny` in CI, Dependabot alerts off. *Private vulnerability
+reporting*: the public repository was created again that day, and it is on there. **Approved by** the head chef, under the owner's delegation, after
+his words on Dependabot's e-mails (D-V2-262, D-V2-263).
+
+**Why.** The new repository has no Dependabot alerts (read back: 404), so the row claimed a control that is not there.
+
+**How to revert.** `git checkout <this-commit>^ -- SECURITY.md`, once the alerts are on.

@@ -8193,3 +8193,13 @@ Repo"*), since a repository that had a commit keeps its contributors and languag
 reporting is on. **A commit made for that repository, when he permits one, carries his name alone:** no `Co-Authored-By`, no session link.
 
 **2.0.1** stays on `master` here, prepared and checked. Its release waits for his permission, given for that repository by name.
+
+## D-V2-263 — No Dependabot; CodeQL's seven findings dismissed — TAKEN (head chef, 2026-12-22, on the owner's words)
+
+**The owner:** *"Yes, dismiss the false alarms … Dependabot is sending too many emails"*.
+
+- `.github/dependabot.yml`, a day's addition of D-V2-260, is removed, and Dependabot alerts stay off. `cargo deny` reads the Rust advisories on every push
+  and every night. **What this leaves out:** nothing reads npm's advisories for the extension's packaging tools. Run `npm audit` in `editors/vscode`
+  before the extension is packaged for anybody.
+- **CodeQL:** five findings are unit tests inside source files, two are the program's own print functions, given a file path, node ids and a count.
+  Dismissed with those words on each. A new finding will still show.
